@@ -1104,8 +1104,6 @@ def build_lang():
         "item.ironvault.encoded_pattern.of": "Pattern: %s",
         "tooltip.ironvault.pattern.output": "Makes %s x %s",
         "tooltip.ironvault.pattern.inputs": "Uses:",
-        "gui.ironvault.encode": "Encode",
-        "gui.ironvault.encode.tooltip": "Put a Blank Pattern in the slot below, set up a recipe in the grid, then encode it",
         "gui.ironvault.craft_short": "Craft",
         "gui.ironvault.craftable.click": "Craftable: click to request",
         "gui.ironvault.craftable.ctrl": "Craftable: Ctrl-click to request more",

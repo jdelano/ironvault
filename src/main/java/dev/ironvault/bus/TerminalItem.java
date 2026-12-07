@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.context.UseOnContext;
 
 /**
- * Terminal and Crafting Terminal items. Used on a cable they mount on the clicked side as a thin
+ * Terminal, Crafting Terminal and Pattern Encoding Terminal items. Used on a cable they mount on the clicked side as a thin
  * screen panel (a cable bus part); anywhere else they place the full block.
  */
 public class TerminalItem extends BlockItem {

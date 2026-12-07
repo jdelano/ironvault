@@ -46,6 +46,7 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 - **Free networks:** a network whose devices cost nothing (for example a lone Vault Chest) runs without a Power Cell.
 - **Out of power:** the network goes offline. Terminals show "No power" and Importers/Exporters stop, but nothing is lost. It restarts once the cells hold a second's worth of upkeep.
 - **Config:** `config/ironvault-common.toml` has `requirePower` (default `true`) and both generators' output.
+- **Client config:** `config/ironvault-client.toml` has `theme` (`SYSTEM7`, the classic Mac OS look, or `VANILLA`), the Terminal size (`terminalWidth`, `terminalHeight`) and `jeiSearchSync`.
 
 ## Cable bus, parts and facades
 
@@ -71,7 +72,7 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 | | What it does |
 |---|---|
 | **Vault Chest** | One-block storage with a built-in terminal and one disk slot (any tier). No power needed on its own; connect it to a network and its disk joins in. |
-| **Terminal** | Shows everything in the network. Left-click takes a stack, right-click takes half, shift-click sends a stack to your inventory. Click with an item to store it, or shift-click items in your inventory. Search by name, or `@modid` to filter by mod (right-click the box to clear it). Sort by count, name or mod. **JEI: On/Off** syncs the search box with JEI. Craftable items show even when none are stored. Fluids show with their amount (in buckets): click one with a bucket to fill it, or right-click anywhere with a filled bucket to empty it into storage. |
+| **Terminal** | Shows everything in the network. Left-click takes a stack, right-click takes half, shift-click sends a stack to your inventory. Click with an item to store it, or shift-click items in your inventory. Search by name, or `@modid` to filter by mod (right-click the box to clear it). Sort by count, name or mod. **JEI: On/Off** syncs the search box with JEI. Craftable items show even when none are stored. Fluids show with their amount (in buckets): click one with a bucket to fill it, or right-click anywhere with a filled bucket to empty it into storage. Drag the grow box (bottom-right corner) to resize it (9, 12 or 15 columns wide, and as tall as your window allows), or click the zoom box in the title bar to make it as big as possible. |
 | **Crafting Terminal** | A Terminal with a 3×3 grid that refills from storage, so one shift-click on the result crafts as many as your storage allows. ✕ returns the grid to storage. |
 | **Pattern Encoding Terminal** | A Terminal with a ghost grid for writing patterns: slots only record items, so you can encode recipes for things you don't have. **Crafting** mode is a 3×3 recipe; **Processing** mode takes up to 9 inputs and 3 outputs with amounts (scroll over a slot to change it). The ✓ button writes the grid onto a Blank Pattern; put an encoded pattern in the lower slot to load it back and edit it. The grid and patterns stay in the terminal. |
 | **Disk Drive** | Holds 8 Storage or Fluid Disks, with a fill bar and a green/amber/red light per disk plus a drive total. Its front shows every inserted disk in its tier's colours, with the same fill light. New item types go to disks before linked chests. |
@@ -148,13 +149,19 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 
 ## Screenshots
 
-| Vault Chest | Crafting Terminal | Cable bus parts and facades |
+| Vault Chest | Crafting Terminal | Pattern Encoding Terminal |
 |---|---|---|
-| ![Vault Chest](docs/images/vault_chest.png) | ![Crafting Terminal](docs/images/crafting_terminal.png) | ![Cable bus](docs/images/cable_bus.png) |
+| ![Vault Chest](docs/images/vault_chest.png) | ![Crafting Terminal](docs/images/crafting_terminal.png) | ![Pattern Encoding Terminal with a smelting pattern](docs/images/pattern_terminal.png) |
+
+![Cable bus parts and facades](docs/images/cable_bus.png)
 
 ## How disk contents are stored
 
 A disk item carries only an ID and a small usage summary. Its contents live in the world's save data (`data/ironvault/disks.dat`, and `fluid_disks.dat` for Fluid Disks), so item stacks stay tiny however full a disk is. Each disk tier also limits how many item types it holds (as AE2 does), which keeps the save file bounded. NeoForge writes the file atomically, so a crash mid-save can't corrupt it. A disk copied in creative shares its contents with the original and is only counted once. Disks only work in the world they were filled in.
+
+## Upgrading from 0.3
+
+Worlds load as they are. Patterns encoded in 0.3 keep working. The Crafting Terminal no longer has an Encode button: encode new patterns in a **Pattern Encoding Terminal** (Terminal + Blank Pattern + circuit). Two recipes changed: Facades are four Cables around a block (makes 4), and the Vault Chest is `PGP` / `PDP` / `PPP`.
 
 ## Upgrading from 0.2
 
