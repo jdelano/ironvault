@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
@@ -44,6 +45,16 @@ public class CraftingJob {
                 Codec.LONG.fieldOf("amount").forGetter(Entry::amount)).apply(i, Entry::new));
     }
 
+    /** A machine a processing step (by index) handed a batch to, whose results haven't all come back yet. */
+    public record Machine(GlobalPos pos, int step) {
+        static final Codec<Machine> CODEC = RecordCodecBuilder.create(i -> i.group(
+                GlobalPos.CODEC.fieldOf("pos").forGetter(Machine::pos),
+                Codec.INT.fieldOf("step").forGetter(Machine::step)).apply(i, Machine::new));
+    }
+
+    /** At most this many machines are remembered per job. */
+    private static final int MAX_MACHINES = 16;
+
     public record StepState(PatternData pattern, int crafts, int done) {
         static final Codec<StepState> CODEC = RecordCodecBuilder.create(i -> i.group(
                 PatternData.CODEC.fieldOf("pattern").forGetter(StepState::pattern),
@@ -62,7 +73,8 @@ public class CraftingJob {
             Codec.LONG.optionalFieldOf("memory_items", 0L).forGetter(j -> j.memoryItems),
             Codec.INT.optionalFieldOf("memory_types", 0).forGetter(j -> j.memoryTypes),
             Codec.LONG.optionalFieldOf("memory_fluid", 0L).forGetter(j -> j.memoryFluid),
-            Codec.INT.optionalFieldOf("memory_fluid_types", 0).forGetter(j -> j.memoryFluidTypes)
+            Codec.INT.optionalFieldOf("memory_fluid_types", 0).forGetter(j -> j.memoryFluidTypes),
+            Machine.CODEC.listOf().optionalFieldOf("machines", List.of()).forGetter(j -> j.machines)
     ).apply(i, CraftingJob::new));
 
     public final Resource target;
@@ -79,10 +91,13 @@ public class CraftingJob {
     /** The same for fluids made along the way, in millibuckets. */
     private final long memoryFluid;
     private final int memoryFluidTypes;
+    /** Machines working on this job's processing steps, oldest first. */
+    private final List<Machine> machines = new ArrayList<>();
     private int status = STATUS_RUNNING;
 
     private CraftingJob(Resource target, int amount, List<StepState> steps, int stepIndex, List<Entry> buffer, Optional<UUID> requester,
-                        List<Entry> awaiting, long memoryItems, int memoryTypes, long memoryFluid, int memoryFluidTypes) {
+                        List<Entry> awaiting, long memoryItems, int memoryTypes, long memoryFluid, int memoryFluidTypes,
+                        List<Machine> machines) {
         this.target = target;
         this.amount = amount;
         this.steps = new ArrayList<>(steps);
@@ -94,6 +109,7 @@ public class CraftingJob {
         this.memoryTypes = memoryTypes;
         this.memoryFluid = memoryFluid;
         this.memoryFluidTypes = memoryFluidTypes;
+        this.machines.addAll(machines);
     }
 
     /** Starts a job from a plan, taking its ingredients out of the network. Returns null if they are no longer there. */
@@ -112,7 +128,7 @@ public class CraftingJob {
         List<Entry> entries = new ArrayList<>();
         taken.forEach((r, a) -> entries.add(new Entry(r, a)));
         return new CraftingJob(plan.target, plan.amount, steps, 0, entries, Optional.ofNullable(requester), List.of(),
-                plan.memoryItems(), plan.memoryTypes(), plan.memoryFluid(), plan.memoryFluidTypes());
+                plan.memoryItems(), plan.memoryTypes(), plan.memoryFluid(), plan.memoryFluidTypes(), List.of());
     }
 
     private List<Entry> bufferEntries() {
@@ -174,8 +190,13 @@ public class CraftingJob {
         long want = awaiting.getOrDefault(resource, 0L);
         long taken = Math.min(want, amount);
         if (taken <= 0 || simulate) return Math.max(0, taken);
-        if (taken == want) awaiting.remove(resource);
-        else awaiting.put(resource, want - taken);
+        if (taken == want) {
+            awaiting.remove(resource);
+            // Everything that output was awaited from is back: its machines are done with this job
+            machines.removeIf(m -> m.step() >= steps.size() || steps.get(m.step()).pattern().mainOutput().equals(resource));
+        } else {
+            awaiting.put(resource, want - taken);
+        }
         keep(resource, taken, memory, network);
         if (awaiting.isEmpty() && stepsDone()) status = STATUS_RUNNING;
         return taken;
@@ -200,6 +221,58 @@ public class CraftingJob {
 
     public int status() {
         return status;
+    }
+
+    /**
+     * The status to show: a job whose processing results are still out is waiting for its machines, even when
+     * its next step lacks ingredients (they are those results) or every machine is full (they are busy with it).
+     */
+    public int displayStatus() {
+        if (isAwaiting() && (stepsDone() || !machines.isEmpty() && (status == STATUS_WAITING_INPUT || status == STATUS_NO_MACHINE))) {
+            return STATUS_WAITING_RESULTS;
+        }
+        return status;
+    }
+
+    /** Machines working on this job's processing steps (results still to come back), oldest first. */
+    public List<Machine> machines() {
+        return java.util.Collections.unmodifiableList(machines);
+    }
+
+    public StepState step(int index) {
+        return steps.get(index);
+    }
+
+    /**
+     * How far along the job is, 0..1: each step counts the same, a processing batch only once its result is
+     * back. {@code partial} says how much of a step's main output (by step index) its machines have under way
+     * (part-cooked, or done but not yet collected), so the progress moves while a machine works.
+     */
+    public double progress(java.util.function.IntToDoubleFunction partial) {
+        if (steps.isEmpty()) return 0;
+        Map<Resource, Long> left = new java.util.HashMap<>(awaiting);
+        double sum = 0;
+        // Outstanding results belong to the latest steps that make them
+        for (int i = steps.size() - 1; i >= 0; i--) {
+            StepState s = steps.get(i);
+            if (s.crafts() <= 0) {
+                sum += 1;
+                continue;
+            }
+            double done = s.done();
+            PatternData p = s.pattern();
+            if (p.processing() && s.done() > 0) {
+                Resource out = p.mainOutput();
+                long per = Math.max(1, p.mainAmount());
+                long outLeft = left.getOrDefault(out, 0L);
+                long mine = Math.min(outLeft, s.done() * per);
+                if (mine > 0) left.put(out, outLeft - mine);
+                double pending = (double) mine / per;
+                done -= pending - Math.min(pending, Math.max(0, partial.applyAsDouble(i)) / per);
+            }
+            sum += Math.min(1, Math.max(0, done) / s.crafts());
+        }
+        return sum / steps.size();
     }
 
     public @Nullable UUID requester() {
@@ -293,14 +366,12 @@ public class CraftingJob {
             if (have < e.getValue()) return Attempt.NO_INPUT;
         }
         if (step.pattern().processing()) {
-            PatternProviderLogic provider = null;
+            GlobalPos machine = null;
             for (PatternProviderLogic p : network.patternProviders()) {
-                if (p.hasPattern(step.pattern()) && p.push(step.pattern())) {
-                    provider = p;
-                    break;
-                }
+                if (p.hasPattern(step.pattern()) && (machine = p.push(step.pattern())) != null) break;
             }
-            if (provider == null) return Attempt.NO_MACHINE;
+            if (machine == null) return Attempt.NO_MACHINE;
+            noteMachine(new Machine(machine, index));
             need.forEach((res, count) -> consume(res, count, memory));
             awaiting.merge(step.pattern().mainOutput(), step.pattern().mainAmount(), Long::sum);
         } else {
@@ -317,6 +388,12 @@ public class CraftingJob {
         }
         steps.set(index, new StepState(step.pattern(), step.crafts(), step.done() + 1));
         return Attempt.DONE;
+    }
+
+    private void noteMachine(Machine machine) {
+        if (machines.contains(machine)) return;
+        if (machines.size() == MAX_MACHINES) machines.removeFirst();
+        machines.add(machine);
     }
 
     /** Moves everything in the buffer, and what is left in memory, into storage. Returns true once both are empty. */

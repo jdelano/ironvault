@@ -39,6 +39,9 @@ public class CraftAmountScreen extends Screen {
     private Button startButton;
     private @Nullable CraftPlanPayload plan;
     private int requestedAmount = -1;
+    /** Ticks until a typed amount is previewed (-1: nothing to preview), so typing "250" asks once, not three times. */
+    private int previewIn = -1;
+    private static final int TYPING_PAUSE = 6;
 
     static {
         CraftPlanPayload.clientHandler = payload -> {
@@ -75,6 +78,7 @@ public class CraftAmountScreen extends Screen {
         amountBox.setResponder(s -> {
             plan = null;
             startButton.active = false;
+            previewIn = TYPING_PAUSE;
         });
         addRenderableWidget(amountBox);
         setInitialFocus(amountBox);
@@ -109,7 +113,14 @@ public class CraftAmountScreen extends Screen {
         send(false);
     }
 
+    @Override
+    public void tick() {
+        super.tick();
+        if (previewIn > 0 && --previewIn == 0) send(false);
+    }
+
     private void send(boolean start) {
+        previewIn = -1;
         requestedAmount = amount();
         ClientPacketDistributor.sendToServer(new CraftRequestPayload(menu.containerId, resource, requestedAmount, start));
     }

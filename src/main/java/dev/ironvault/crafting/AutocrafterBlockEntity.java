@@ -156,7 +156,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
                 case 3 -> step == null ? 0 : step.done();
                 case 4 -> step == null ? 0 : step.crafts();
                 case 5 -> jobs.size();
-                default -> job.status();
+                default -> job.displayStatus();
             };
         }
 

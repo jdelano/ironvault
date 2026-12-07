@@ -105,6 +105,7 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("upgrade_kit_keeps_contents", () -> IronvaultGameTests::upgradeKitKeepsContents);
         TEST_FUNCTIONS.register("sneak_use_inserts_disks_and_cards", () -> IronvaultGameTests::sneakUseInsertsDisksAndCards);
         TEST_FUNCTIONS.register("generator_charges_cell_through_cable", () -> IronvaultGameTests::generatorChargesCellThroughCable);
+        TEST_FUNCTIONS.register("crafting_status_shows_machine", () -> IronvaultGameTests::craftingStatusShowsMachine);
     }
 
     private IronvaultGameTests() {
@@ -117,6 +118,7 @@ public final class IronvaultGameTests {
             int maxTicks = switch (id.getPath()) {
                 case "import_export", "coal_generator_charges_cell" -> 400;
                 case "pattern_providers_run_furnaces" -> 700;
+                case "crafting_status_shows_machine" -> 400;
                 case "upkeep_drains_power_cell", "generator_charges_cell_through_cable" -> 100;
                 case "stack_upgrades_speed_up_importer" -> 40;
                 case "importer_placed_on_cable_faces_chest" -> 100;
@@ -992,7 +994,9 @@ public final class IronvaultGameTests {
                     h.assertValueEqual(views.get(0).status(), dev.ironvault.crafting.CraftingJob.STATUS_WAITING_RESULTS, "waiting for the furnace");
                     h.assertTrue(views.get(0).awaiting().size() == 1 && views.get(0).awaiting().get(0).resource().equals(ItemResource.of(Items.STONE)),
                             "...for stone");
-                    h.assertTrue(views.get(0).progress() == 1.0, "every step done");
+                    h.assertTrue(views.get(0).progress() < 1.0, "the smelting only counts once the stone is back");
+                    h.assertValueEqual(views.get(0).machines().size(), 1, "one machine works on the stone job");
+                    h.assertValueEqual(views.get(0).machines().get(0).pos().pos(), h.absolutePos(sideFurnace), "the furnace the slim provider faces");
                     fuelled(h, sideFurnace, furnace.apply(sideFurnace));
                 })
                 .thenWaitUntil(() -> h.assertTrue(furnace.apply(topFurnace).getItem(0).is(Items.OAK_LOG),
@@ -1009,6 +1013,71 @@ public final class IronvaultGameTests {
                     h.assertValueEqual(n.count(ItemResource.of(Items.COAL)), 0L, "both coal went in as fuel");
                     h.assertTrue(furnace.apply(sideFurnace).getItem(2).isEmpty() && furnace.apply(topFurnace).getItem(2).isEmpty(),
                             "both result slots emptied");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The Crafting Status Terminal shows the machine a job waits on: out of fuel at first, then cooking with
+     * a time left, and the job's progress moves as the furnace cooks and as the results come back.
+     */
+    private static void craftingStatusShowsMachine(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        powered(h, new BlockPos(2, 1, 0));
+        h.setBlock(new BlockPos(1, 1, 1), ModBlocks.PATTERN_PROVIDER.get());
+        BlockPos furnacePos = new BlockPos(1, 2, 1);
+        h.setBlock(furnacePos, Blocks.FURNACE);
+        h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        ItemStack pattern = new ItemStack(ModItems.ENCODED_PATTERN.get());
+        pattern.set(dev.ironvault.setup.ModComponents.PATTERN.get(), dev.ironvault.crafting.PatternData.processing(
+                java.util.List.of(new ItemStack(Items.COBBLESTONE)), java.util.List.of(new ItemStack(Items.STONE))));
+        h.getBlockEntity(new BlockPos(1, 1, 1), dev.ironvault.crafting.PatternProviderBlockEntity.class).logic().patterns().setItem(0, pattern);
+
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        net.insert(ItemResource.of(Items.COBBLESTONE), 3, false);
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.STONE), 3, net.resourceSnapshot(), net.patterns());
+        h.assertTrue(plan.isPossible(), "plan for stone");
+        crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, net, null));
+
+        var furnace = h.getBlockEntity(furnacePos, net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity.class);
+        java.util.function.Supplier<dev.ironvault.menu.CraftingStatusMenu.JobView> view = () -> {
+            var views = dev.ironvault.menu.CraftingStatusMenu.views(network(h, new BlockPos(0, 1, 0)));
+            h.assertValueEqual(views.size(), 1, "one job");
+            return views.get(0);
+        };
+        java.util.function.Function<dev.ironvault.menu.CraftingStatusMenu.JobView, dev.ironvault.crafting.MachineStatus> machine = job -> {
+            h.assertValueEqual(job.machines().size(), 1, "one machine");
+            return job.machines().get(0);
+        };
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(furnace.getItem(0).getCount(), 3, "all three cobblestone in the furnace"))
+                .thenExecute(() -> {
+                    var job = view.get();
+                    h.assertValueEqual(job.status(), dev.ironvault.crafting.CraftingJob.STATUS_WAITING_RESULTS, "the job waits for the furnace");
+                    var m = machine.apply(job);
+                    h.assertValueEqual(m.pos().pos(), h.absolutePos(furnacePos), "where the furnace is");
+                    h.assertValueEqual(m.pos().dimension(), h.getLevel().dimension(), "...in this dimension");
+                    h.assertValueEqual(m.state(), dev.ironvault.crafting.MachineStatus.NO_FUEL, "the furnace has no fuel");
+                    h.assertValueEqual(m.queued(), 3L, "three to cook");
+                    h.assertValueEqual(m.ticksLeft(), -1, "no time left while it can't cook");
+                    h.assertTrue(job.progress() == 0, "nothing back yet");
+                    furnace.setItem(1, new ItemStack(Items.COAL));
+                })
+                .thenWaitUntil(() -> {
+                    var job = view.get();
+                    var m = machine.apply(job);
+                    h.assertValueEqual(m.state(), dev.ironvault.crafting.MachineStatus.WORKING, "the furnace is cooking");
+                    h.assertTrue(m.progress() > 0 && m.ticksLeft() > 0 && m.ticksLeft() < 600, "it shows how far along it is: " + m);
+                    h.assertTrue(m.fuelCount() == 0 && m.fuelShort() == false, "one coal cooks all three: " + m);
+                    h.assertTrue(job.progress() > 0 && job.progress() < 1.0 / 3, "the job moves as the first one cooks: " + job.progress());
+                })
+                .thenWaitUntil(() -> h.assertTrue(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.STONE)) >= 1, "the first stone is back"))
+                .thenExecute(() -> {
+                    var job = view.get();
+                    h.assertTrue(job.progress() >= 1.0 / 3 - 0.001, "a third done once one stone is back: " + job.progress());
+                    h.assertValueEqual(machine.apply(job).queued(), 2L, "two left to cook");
                 })
                 .thenSucceed();
     }

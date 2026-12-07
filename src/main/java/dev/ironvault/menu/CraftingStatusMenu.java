@@ -10,8 +10,13 @@ import dev.ironvault.packet.JobListPayload;
 import dev.ironvault.setup.ModMenus;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import dev.ironvault.crafting.MachineStatus;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -33,10 +38,16 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
     private static final int SYNC_INTERVAL = 10;
     /** At most this many awaited items per job are listed. */
     private static final int MAX_AWAITED = 4;
+    /** At most this many machines per job are sent (problems first). */
+    private static final int MAX_MACHINES = 8;
 
-    /** One job, as the screen shows it. {@code queue} is 0 for the job an Autocrafter is running, else its place in line. */
+    /**
+     * One job, as the screen shows it. {@code queue} is 0 for the job an Autocrafter is running, else its place
+     * in line. {@code progress} is in thousandths; {@code machines} are the machines still working on it, the
+     * one most in need of attention first.
+     */
     public record JobView(Resource target, int amount, int step, int steps, int done, int crafts, int status, int queue,
-                          List<ResourceEntry> awaiting) {
+                          List<ResourceEntry> awaiting, int progressPermille, List<MachineStatus> machines) {
         public static final StreamCodec<RegistryFriendlyByteBuf, JobView> STREAM_CODEC = StreamCodec.of((buf, v) -> {
             Resources.STREAM_CODEC.encode(buf, v.target);
             buf.writeVarInt(v.amount);
@@ -47,14 +58,16 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
             buf.writeVarInt(v.status);
             buf.writeVarInt(v.queue);
             ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_AWAITED)).encode(buf, v.awaiting);
+            buf.writeVarInt(v.progressPermille);
+            MachineStatus.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_MACHINES)).encode(buf, v.machines);
         }, buf -> new JobView(Resources.STREAM_CODEC.decode(buf), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
                 buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-                ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_AWAITED)).decode(buf)));
+                ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_AWAITED)).decode(buf), buf.readVarInt(),
+                MachineStatus.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_MACHINES)).decode(buf)));
 
-        /** Progress through the job, 0..1. */
+        /** Progress through the job, 0..1 (processing counts as its results come back). */
         public double progress() {
-            if (steps <= 0) return 0;
-            return Math.min(1, (step + (crafts == 0 ? 0 : (double) done / crafts)) / steps);
+            return Math.min(1, progressPermille / 1000.0);
         }
 
         public ItemStack icon() {
@@ -125,10 +138,24 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
             if (awaiting.size() == MAX_AWAITED) break;
             awaiting.add(new ResourceEntry(e.getKey(), e.getValue()));
         }
-        // Every step done and results still out: that's waiting, whatever the Autocrafter last noted
-        int status = step == null && job.isAwaiting() ? CraftingJob.STATUS_WAITING_RESULTS : job.status();
+        // Look at the machines still working on it: how far along they are counts towards the job's progress
+        Map<Integer, Double> underWay = new HashMap<>();
+        Map<GlobalPos, MachineStatus> machines = new LinkedHashMap<>();
+        MinecraftServer server = row.crafter().getLevel() == null ? null : row.crafter().getLevel().getServer();
+        if (server != null) {
+            for (CraftingJob.Machine m : job.machines()) {
+                if (m.step() < 0 || m.step() >= job.stepCount()) continue;
+                MachineStatus.Inspection look = MachineStatus.inspect(server, m.pos(), job.step(m.step()).pattern());
+                underWay.merge(m.step(), look.underWay(), Double::sum);
+                machines.putIfAbsent(m.pos(), look.status());
+            }
+        }
+        List<MachineStatus> sorted = new ArrayList<>(machines.values());
+        sorted.sort(Comparator.comparingInt(MachineStatus::severity).reversed());
+        if (sorted.size() > MAX_MACHINES) sorted = new ArrayList<>(sorted.subList(0, MAX_MACHINES));
+        int progress = (int) Math.round(job.progress(i -> underWay.getOrDefault(i, 0.0)) * 1000);
         return new JobView(job.target, job.amount, job.stepIndex(), job.stepCount(), step == null ? 0 : step.done(),
-                step == null ? 0 : step.crafts(), status, queue, awaiting);
+                step == null ? 0 : step.crafts(), job.displayStatus(), queue, awaiting, progress, List.copyOf(sorted));
     }
 
     @Override

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
@@ -215,7 +216,7 @@ public class PatternProviderLogic {
         return level != null && level.getBlockEntity(host.pos().relative(dir)) instanceof AbstractFurnaceBlockEntity f ? f : null;
     }
 
-    private static RecipeType<?> cookingType(AbstractFurnaceBlockEntity furnace) {
+    static RecipeType<?> cookingType(AbstractFurnaceBlockEntity furnace) {
         if (furnace instanceof BlastFurnaceBlockEntity) return RecipeType.BLASTING;
         if (furnace instanceof SmokerBlockEntity) return RecipeType.SMOKING;
         return RecipeType.SMELTING;
@@ -286,9 +287,9 @@ public class PatternProviderLogic {
 
     /**
      * Pushes one batch of a pattern's inputs (items and fluids) into a machine that takes all of them.
-     * Machines take turns. Returns false if none had room.
+     * Machines take turns. Returns where the machine is, or null if none had room.
      */
-    public boolean push(PatternData pattern) {
+    public @Nullable GlobalPos push(PatternData pattern) {
         Direction[] sides = host.machineSides();
         for (int i = 0; i < sides.length; i++) {
             int index = (nextSide + i) % sides.length;
@@ -313,9 +314,10 @@ public class PatternProviderLogic {
                 fedSides |= 1 << dir.ordinal();
                 host.markChanged();
             }
-            return true;
+            Level level = host.level();
+            return level == null ? null : GlobalPos.of(level.dimension(), host.pos().relative(dir));
         }
-        return false;
+        return null;
     }
 
     /** Passes on what was pushed in and, every few ticks, collects awaited outputs from fed machines. */
