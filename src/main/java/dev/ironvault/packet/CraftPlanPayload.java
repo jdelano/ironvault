@@ -10,23 +10,39 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /** Server to client: the preview of a crafting request, or the outcome of starting one. */
-public record CraftPlanPayload(ItemResource resource, int amount, int state, List<GridEntry> used, List<GridEntry> missing,
-                               List<GridEntry> crafted, Memory memory) implements CustomPacketPayload {
+public record CraftPlanPayload(ItemResource resource, int amount, int state, List<ResourceEntry> used, List<ResourceEntry> missing,
+                               List<ResourceEntry> crafted, Memory memory) implements CustomPacketPayload {
     /**
-     * Crafting memory: what the job needs (intermediates held at once, and their kinds) and the most any
-     * Autocrafter on the network has.
+     * Crafting memory: what the job needs (intermediates held at once, and their kinds; the same for fluids,
+     * in millibuckets) and the most any Autocrafter on the network has.
      */
-    public record Memory(long items, int types, long bestItems, int bestTypes) {
-        public static final Memory NONE = new Memory(0, 0, 0, 0);
-        public static final StreamCodec<RegistryFriendlyByteBuf, Memory> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_LONG, Memory::items,
-                ByteBufCodecs.VAR_INT, Memory::types,
-                ByteBufCodecs.VAR_LONG, Memory::bestItems,
-                ByteBufCodecs.VAR_INT, Memory::bestTypes,
-                Memory::new);
+    public record Memory(long items, int types, long bestItems, int bestTypes, long fluid, int fluidTypes, long bestFluid,
+                         int bestFluidTypes) {
+        public static final Memory NONE = new Memory(0, 0, 0, 0, 0, 0, 0, 0);
+        public static final StreamCodec<RegistryFriendlyByteBuf, Memory> STREAM_CODEC = StreamCodec.of(
+                (buf, m) -> {
+                    buf.writeVarLong(m.items);
+                    buf.writeVarInt(m.types);
+                    buf.writeVarLong(m.bestItems);
+                    buf.writeVarInt(m.bestTypes);
+                    buf.writeVarLong(m.fluid);
+                    buf.writeVarInt(m.fluidTypes);
+                    buf.writeVarLong(m.bestFluid);
+                    buf.writeVarInt(m.bestFluidTypes);
+                },
+                buf -> new Memory(buf.readVarLong(), buf.readVarInt(), buf.readVarLong(), buf.readVarInt(),
+                        buf.readVarLong(), buf.readVarInt(), buf.readVarLong(), buf.readVarInt()));
+
+        public boolean fitsItems() {
+            return items <= bestItems && types <= bestTypes;
+        }
+
+        public boolean fitsFluid() {
+            return fluid <= bestFluid && fluidTypes <= bestFluidTypes;
+        }
 
         public boolean fits() {
-            return items <= bestItems && types <= bestTypes;
+            return fitsItems() && fitsFluid();
         }
     }
 
@@ -44,9 +60,9 @@ public record CraftPlanPayload(ItemResource resource, int amount, int state, Lis
             ItemResource.STREAM_CODEC, CraftPlanPayload::resource,
             ByteBufCodecs.VAR_INT, CraftPlanPayload::amount,
             ByteBufCodecs.VAR_INT, CraftPlanPayload::state,
-            GridEntry.STREAM_CODEC.apply(ByteBufCodecs.list(256)), CraftPlanPayload::used,
-            GridEntry.STREAM_CODEC.apply(ByteBufCodecs.list(256)), CraftPlanPayload::missing,
-            GridEntry.STREAM_CODEC.apply(ByteBufCodecs.list(256)), CraftPlanPayload::crafted,
+            ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(256)), CraftPlanPayload::used,
+            ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(256)), CraftPlanPayload::missing,
+            ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(256)), CraftPlanPayload::crafted,
             Memory.STREAM_CODEC, CraftPlanPayload::memory,
             CraftPlanPayload::new);
 

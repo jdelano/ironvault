@@ -236,7 +236,10 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         Map<FluidResource, Long> fluids = network == null ? Map.of() : network.fluidSnapshot();
         boolean connected = network != null;
         boolean powered = network != null && network.isPowered();
-        java.util.Set<ItemResource> craftables = network == null ? java.util.Set.of() : network.patterns().keySet();
+        java.util.Set<ItemResource> craftables = new java.util.HashSet<>();
+        if (network != null) {
+            for (var key : network.patterns().keySet()) if (key instanceof ItemResource item) craftables.add(item);
+        }
         if (connected == lastConnected && powered == lastPowered && Objects.equals(snapshot, lastSent)
                 && Objects.equals(fluids, lastFluids) && craftables.equals(lastCraftables)) return;
         lastCraftables = new java.util.HashSet<>(craftables);
@@ -362,17 +365,22 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
             reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.NO_NETWORK, null, dev.ironvault.packet.CraftPlanPayload.Memory.NONE);
             return;
         }
-        dev.ironvault.crafting.CraftingPlan plan = dev.ironvault.crafting.CraftingPlan.plan(resource, amount, network.snapshot(), network.patterns());
+        dev.ironvault.crafting.CraftingPlan plan = dev.ironvault.crafting.CraftingPlan.plan(resource, amount, network.resourceSnapshot(), network.patterns());
         List<dev.ironvault.crafting.AutocrafterBlockEntity> crafters = network.autocrafters();
         long bestItems = 0;
         int bestTypes = 0;
+        long bestFluid = 0;
+        int bestFluidTypes = 0;
         for (dev.ironvault.crafting.AutocrafterBlockEntity a : crafters) {
             dev.ironvault.crafting.CraftingMemory m = a.memory();
             bestItems = Math.max(bestItems, m.capacity());
             bestTypes = Math.max(bestTypes, m.maxTypes());
+            bestFluid = Math.max(bestFluid, m.fluidCapacity());
+            bestFluidTypes = Math.max(bestFluidTypes, m.fluidMaxTypes());
         }
-        var memory = new dev.ironvault.packet.CraftPlanPayload.Memory(plan.memoryItems(), plan.memoryTypes(), bestItems, bestTypes);
-        boolean fits = crafters.stream().anyMatch(a -> a.hasMemoryFor(plan.memoryItems(), plan.memoryTypes()));
+        var memory = new dev.ironvault.packet.CraftPlanPayload.Memory(plan.memoryItems(), plan.memoryTypes(), bestItems, bestTypes,
+                plan.memoryFluid(), plan.memoryFluidTypes(), bestFluid, bestFluidTypes);
+        boolean fits = crafters.stream().anyMatch(a -> a.hasMemoryFor(plan.memoryItems(), plan.memoryTypes(), plan.memoryFluid(), plan.memoryFluidTypes()));
         if (!plan.isPossible() || !start) {
             int state = !plan.isPossible() ? dev.ironvault.packet.CraftPlanPayload.MISSING
                     : !crafters.isEmpty() && !fits ? dev.ironvault.packet.CraftPlanPayload.NO_MEMORY : dev.ironvault.packet.CraftPlanPayload.OK;
@@ -381,7 +389,7 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         }
         dev.ironvault.crafting.AutocrafterBlockEntity crafter = null;
         for (dev.ironvault.crafting.AutocrafterBlockEntity a : crafters) {
-            if (!a.canAcceptJob() || !a.hasMemoryFor(plan.memoryItems(), plan.memoryTypes())) continue;
+            if (!a.canAcceptJob() || !a.hasMemoryFor(plan.memoryItems(), plan.memoryTypes(), plan.memoryFluid(), plan.memoryFluidTypes())) continue;
             if (crafter == null || a.queueSize() < crafter.queueSize()) crafter = a;
         }
         if (crafter == null) {
@@ -401,10 +409,10 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.STARTED, plan, memory);
     }
 
-    private static List<GridEntry> entries(java.util.Map<ItemResource, Long> map) {
-        List<GridEntry> list = new ArrayList<>();
+    private static List<dev.ironvault.packet.ResourceEntry> entries(java.util.Map<net.neoforged.neoforge.transfer.resource.Resource, Long> map) {
+        List<dev.ironvault.packet.ResourceEntry> list = new ArrayList<>();
         map.forEach((r, a) -> {
-            if (list.size() < 256) list.add(new GridEntry(r, a));
+            if (list.size() < 256) list.add(new dev.ironvault.packet.ResourceEntry(r, a));
         });
         return list;
     }

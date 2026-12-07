@@ -1,5 +1,140 @@
 {
-  "parent": "ironvault:block/part_pattern_terminal",
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "ironvault:block/machine_side",
+    "front": "ironvault:block/pattern_terminal_front",
+    "back": "ironvault:block/machine_back",
+    "side": "ironvault:block/machine_side"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        2,
+        5.5
+      ],
+      "to": [
+        14,
+        14,
+        7.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#front",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#back",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            14,
+            2,
+            16,
+            14
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            0,
+            2,
+            2,
+            14
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            2,
+            0,
+            14,
+            2
+          ]
+        },
+        "down": {
+          "texture": "#side",
+          "uv": [
+            2,
+            14,
+            14,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        4,
+        7.5
+      ],
+      "to": [
+        12,
+        12,
+        10.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#side",
+          "uv": [
+            11,
+            4,
+            14,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            2,
+            4,
+            5,
+            12
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            4,
+            2,
+            12,
+            5
+          ]
+        },
+        "down": {
+          "texture": "#side",
+          "uv": [
+            4,
+            11,
+            12,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ]
+        }
+      }
+    }
+  ],
   "display": {
     "gui": {
       "rotation": [

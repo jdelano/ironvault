@@ -3,7 +3,9 @@ package dev.ironvault.menu;
 import dev.ironvault.crafting.AutocrafterBlockEntity;
 import dev.ironvault.crafting.CraftingJob;
 import dev.ironvault.network.StorageNetwork;
-import dev.ironvault.packet.GridEntry;
+import dev.ironvault.crafting.Resources;
+import dev.ironvault.packet.ResourceEntry;
+import net.neoforged.neoforge.transfer.resource.Resource;
 import dev.ironvault.packet.JobListPayload;
 import dev.ironvault.setup.ModMenus;
 import java.util.ArrayList;
@@ -33,10 +35,10 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
     private static final int MAX_AWAITED = 4;
 
     /** One job, as the screen shows it. {@code queue} is 0 for the job an Autocrafter is running, else its place in line. */
-    public record JobView(ItemResource target, int amount, int step, int steps, int done, int crafts, int status, int queue,
-                          List<GridEntry> awaiting) {
+    public record JobView(Resource target, int amount, int step, int steps, int done, int crafts, int status, int queue,
+                          List<ResourceEntry> awaiting) {
         public static final StreamCodec<RegistryFriendlyByteBuf, JobView> STREAM_CODEC = StreamCodec.of((buf, v) -> {
-            ItemResource.STREAM_CODEC.encode(buf, v.target);
+            Resources.STREAM_CODEC.encode(buf, v.target);
             buf.writeVarInt(v.amount);
             buf.writeVarInt(v.step);
             buf.writeVarInt(v.steps);
@@ -44,10 +46,10 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
             buf.writeVarInt(v.crafts);
             buf.writeVarInt(v.status);
             buf.writeVarInt(v.queue);
-            GridEntry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_AWAITED)).encode(buf, v.awaiting);
-        }, buf -> new JobView(ItemResource.STREAM_CODEC.decode(buf), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+            ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_AWAITED)).encode(buf, v.awaiting);
+        }, buf -> new JobView(Resources.STREAM_CODEC.decode(buf), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
                 buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-                GridEntry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_AWAITED)).decode(buf)));
+                ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_AWAITED)).decode(buf)));
 
         /** Progress through the job, 0..1. */
         public double progress() {
@@ -56,7 +58,7 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
         }
 
         public ItemStack icon() {
-            return target.toStack();
+            return Resources.icon(target);
         }
     }
 
@@ -118,10 +120,10 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
             queue++;
         }
         CraftingJob.StepState step = job.currentStep();
-        List<GridEntry> awaiting = new ArrayList<>();
-        for (Map.Entry<ItemResource, Long> e : job.awaitingView().entrySet()) {
+        List<ResourceEntry> awaiting = new ArrayList<>();
+        for (Map.Entry<Resource, Long> e : job.awaitingView().entrySet()) {
             if (awaiting.size() == MAX_AWAITED) break;
-            awaiting.add(new GridEntry(e.getKey(), e.getValue()));
+            awaiting.add(new ResourceEntry(e.getKey(), e.getValue()));
         }
         // Every step done and results still out: that's waiting, whatever the Autocrafter last noted
         int status = step == null && job.isAwaiting() ? CraftingJob.STATUS_WAITING_RESULTS : job.status();

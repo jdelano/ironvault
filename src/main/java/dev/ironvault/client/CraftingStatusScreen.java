@@ -4,7 +4,8 @@ import dev.ironvault.client.widget.Icons;
 import dev.ironvault.crafting.CraftingJob;
 import dev.ironvault.menu.CraftingStatusMenu;
 import dev.ironvault.menu.CraftingStatusMenu.JobView;
-import dev.ironvault.packet.GridEntry;
+import dev.ironvault.crafting.Resources;
+import dev.ironvault.packet.ResourceEntry;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -24,13 +25,16 @@ public class CraftingStatusScreen extends IronvaultScreen<CraftingStatusMenu> {
     private static final int LIST_X = 8;
     private static final int LIST_Y = 21;
     private static final int ROW_H = 26;
-    private static final int ROWS = 8;
-    private static final int LIST_W = WIDTH - LIST_X - 8 - 14;
+    private static final int DEFAULT_ROWS = 8;
     private static final int SCROLL_W = 12;
-    private static final int HEIGHT = LIST_Y + ROWS * ROW_H + 9;
+    private static final int HEIGHT = LIST_Y + DEFAULT_ROWS * ROW_H + 9;
     private static final int CANCEL = 12;
 
-    private final ListScroller scroller = new ListScroller(SCROLL_W, ROWS * ROW_H + 1);
+    /** Rows that fit, the list's width and its height (a Universal Terminal sizes the window to its other tabs). */
+    private int rows = DEFAULT_ROWS;
+    private int listW = WIDTH - LIST_X - 8 - 14;
+    private int listH = DEFAULT_ROWS * ROW_H + 1;
+    private final ListScroller scroller = new ListScroller(SCROLL_W, DEFAULT_ROWS * ROW_H + 1);
 
     public CraftingStatusScreen(CraftingStatusMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, WIDTH, HEIGHT);
@@ -38,15 +42,24 @@ public class CraftingStatusScreen extends IronvaultScreen<CraftingStatusMenu> {
 
     @Override
     protected void init() {
+        if (menu.universalTab() != null) {
+            var layout = GridScreen.universalLayout(width, height);
+            imageWidth = layout.width();
+            imageHeight = layout.height();
+        }
+        listW = imageWidth - LIST_X - 8 - 14;
+        listH = imageHeight - LIST_Y - 8;
+        rows = Math.max(1, (listH - 1) / ROW_H);
         super.init();
         addTerminalTabs();
-        scroller.place(leftPos + LIST_X + LIST_W + 2, topPos + LIST_Y);
+        scroller.resize(listH);
+        scroller.place(leftPos + LIST_X + listW + 2, topPos + LIST_Y);
     }
 
     @Override
     protected void containerTick() {
         super.containerTick();
-        scroller.setRows(menu.clientJobs().size(), ROWS);
+        scroller.setRows(menu.clientJobs().size(), rows);
     }
 
     private List<JobView> jobs() {
@@ -59,36 +72,37 @@ public class CraftingStatusScreen extends IronvaultScreen<CraftingStatusMenu> {
         extractWindow(g);
         int x = leftPos + LIST_X;
         int y = topPos + LIST_Y;
-        GuiUtil.well(g, x, y, LIST_W, ROWS * ROW_H + 1);
-        scroller.setRows(jobs().size(), ROWS);
+        GuiUtil.well(g, x, y, listW, listH);
+        scroller.setRows(jobs().size(), rows);
         scroller.draw(g);
         List<JobView> jobs = jobs();
         if (jobs.isEmpty()) {
-            GuiUtil.centeredText(g, font, Component.translatable("gui.ironvault.status.none"), x + LIST_W / 2, y + ROWS * ROW_H / 2 - 4,
+            GuiUtil.centeredText(g, font, Component.translatable("gui.ironvault.status.none"), x + listW / 2, y + listH / 2 - 4,
                     GuiUtil.hint());
             return;
         }
         int line = GuiUtil.system7() ? 0xFFC0C0C0 : 0xFF3A3A3A;
-        for (int r = 0; r < ROWS; r++) {
+        for (int r = 0; r < rows; r++) {
             int index = scroller.offset() + r;
             if (index >= jobs.size()) break;
             JobView job = jobs.get(index);
             int ry = y + 1 + r * ROW_H;
-            if (r > 0) g.fill(x + 1, ry - 1, x + LIST_W - 1, ry, line);
-            g.item(job.icon(), x + 4, ry + 4);
-            int textW = LIST_W - 26 - CANCEL - 6;
-            Component name = Component.translatable("gui.ironvault.status.job", GuiUtil.formatCount(job.amount()), job.icon().getHoverName());
+            if (r > 0) g.fill(x + 1, ry - 1, x + listW - 1, ry, line);
+            if (job.target() instanceof net.neoforged.neoforge.transfer.fluid.FluidResource fluid) FluidRender.icon(g, fluid, x + 4, ry + 4);
+            else g.item(job.icon(), x + 4, ry + 4);
+            int textW = listW - 26 - CANCEL - 6;
+            Component name = Component.translatable("gui.ironvault.status.job", Resources.line(job.target(), job.amount()));
             GuiUtil.fittedText(g, font, name, x + 24, ry + 3, textW, GuiUtil.system7() ? 0xFF000000 : 0xFFFFFFFF);
             boolean problem = job.queue() == 0 && (job.status() == CraftingJob.STATUS_WAITING_INPUT
                     || job.status() == CraftingJob.STATUS_OUTPUT_BLOCKED || job.status() == CraftingJob.STATUS_NO_MACHINE);
             GuiUtil.fittedText(g, font, statusLine(job), x + 24, ry + 13, textW, problem ? 0xFFC03020 : 0xFF808080);
             // Progress
             int bx = x + 24;
-            int bw = LIST_W - 24 - CANCEL - 8;
+            int bw = listW - 24 - CANCEL - 8;
             g.fill(bx, ry + 22, bx + bw, ry + 24, GuiUtil.system7() ? 0xFFE0E0E0 : 0xFF202020);
             g.fill(bx, ry + 22, bx + (int) (bw * job.progress()), ry + 24, job.queue() > 0 ? 0xFF9090A0 : 0xFF3FD14A);
             // Cancel button
-            int cx = x + LIST_W - CANCEL - 4;
+            int cx = x + listW - CANCEL - 4;
             int cy = ry + 6;
             boolean hovered = mouseX >= cx && mouseX < cx + CANCEL && mouseY >= cy && mouseY < cy + CANCEL;
             boolean pressed = hovered && Minecraft.getInstance().mouseHandler.isLeftPressed();
@@ -106,8 +120,8 @@ public class CraftingStatusScreen extends IronvaultScreen<CraftingStatusMenu> {
             case CraftingJob.STATUS_NO_MACHINE -> Component.translatable("gui.ironvault.autocrafter.no_machine");
             case CraftingJob.STATUS_WAITING_RESULTS -> job.awaiting().isEmpty()
                     ? Component.translatable("gui.ironvault.autocrafter.waiting_results")
-                    : Component.translatable("gui.ironvault.status.waiting_for", GuiUtil.formatCount(job.awaiting().get(0).amount()),
-                    job.awaiting().get(0).resource().toStack().getHoverName());
+                    : Component.translatable("gui.ironvault.status.waiting_for",
+                    Resources.line(job.awaiting().get(0).resource(), job.awaiting().get(0).amount()));
             default -> Component.translatable("gui.ironvault.autocrafter.step", Math.min(job.step() + 1, job.steps()), job.steps());
         };
     }
@@ -121,14 +135,14 @@ public class CraftingStatusScreen extends IronvaultScreen<CraftingStatusMenu> {
     private int rowAt(double mx, double my) {
         int x = leftPos + LIST_X;
         int y = topPos + LIST_Y + 1;
-        if (mx < x || mx >= x + LIST_W || my < y || my >= y + ROWS * ROW_H) return -1;
+        if (mx < x || mx >= x + listW || my < y || my >= y + rows * ROW_H) return -1;
         int index = scroller.offset() + (int) ((my - y) / ROW_H);
         return index < jobs().size() ? index : -1;
     }
 
     private boolean onCancel(double mx, double my, int index) {
         int r = index - scroller.offset();
-        int cx = leftPos + LIST_X + LIST_W - CANCEL - 4;
+        int cx = leftPos + LIST_X + listW - CANCEL - 4;
         int cy = topPos + LIST_Y + 1 + r * ROW_H + 6;
         return mx >= cx && mx < cx + CANCEL && my >= cy && my < cy + CANCEL;
     }
@@ -144,16 +158,15 @@ public class CraftingStatusScreen extends IronvaultScreen<CraftingStatusMenu> {
             lines.add(Component.translatable("gui.ironvault.status.cancel").getVisualOrderText());
             lines.add(Component.translatable("gui.ironvault.status.cancel.tooltip").withStyle(ChatFormatting.GRAY).getVisualOrderText());
         } else {
-            lines.add(Component.translatable("gui.ironvault.status.job", GuiUtil.formatCount(job.amount()), job.icon().getHoverName())
-                    .getVisualOrderText());
+            lines.add(Component.translatable("gui.ironvault.status.job", Resources.line(job.target(), job.amount())).getVisualOrderText());
             if (job.steps() > 0) {
                 lines.add(Component.translatable("gui.ironvault.autocrafter.step", Math.min(job.step() + 1, job.steps()), job.steps())
                         .withStyle(ChatFormatting.GRAY).getVisualOrderText());
             }
             if (!job.awaiting().isEmpty()) {
                 lines.add(Component.translatable("gui.ironvault.status.awaiting").withStyle(ChatFormatting.GRAY).getVisualOrderText());
-                for (GridEntry e : job.awaiting()) {
-                    lines.add(Component.literal("  " + GuiUtil.formatCount(e.amount()) + " × ").append(e.resource().toStack().getHoverName())
+                for (ResourceEntry e : job.awaiting()) {
+                    lines.add(Component.literal("  ").append(Resources.line(e.resource(), e.amount()))
                             .withStyle(ChatFormatting.GRAY).getVisualOrderText());
                 }
             }

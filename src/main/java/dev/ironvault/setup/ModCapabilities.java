@@ -19,5 +19,9 @@ public final class ModCapabilities {
         // ...and through a Pattern Provider part, on the side it is mounted on.
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.CABLE_BUS.get(),
                 (be, side) -> side != null && be.getPart(side) instanceof dev.ironvault.bus.PatternProviderPart p ? p.logic().itemHandler() : null);
+        // Fluid results come back the same way.
+        event.registerBlockEntity(Capabilities.Fluid.BLOCK, ModBlockEntities.PATTERN_PROVIDER.get(), (be, side) -> be.logic().fluidHandler());
+        event.registerBlockEntity(Capabilities.Fluid.BLOCK, ModBlockEntities.CABLE_BUS.get(),
+                (be, side) -> side != null && be.getPart(side) instanceof dev.ironvault.bus.PatternProviderPart p ? p.logic().fluidHandler() : null);
     }
 }

@@ -8,7 +8,7 @@ final class ListScroller {
     private int x;
     private int y;
     private final int w;
-    private final int h;
+    private int h;
     private int offset;
     private int max;
     private boolean dragging;
@@ -21,6 +21,11 @@ final class ListScroller {
     void place(int x, int y) {
         this.x = x;
         this.y = y;
+    }
+
+    /** Changes the track's height (for windows that size to the game window). */
+    void resize(int h) {
+        this.h = h;
     }
 
     /** Sets how many rows there are and how many fit; keeps the offset in range. */

@@ -1,7 +1,7 @@
 package dev.ironvault.crafting;
 
 import dev.ironvault.packet.AutocrafterMemoryPayload;
-import dev.ironvault.packet.GridEntry;
+import dev.ironvault.packet.ResourceEntry;
 import dev.ironvault.setup.ModMenus;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -57,7 +57,7 @@ public class AutocrafterMenu extends AbstractContainerMenu {
     private final @Nullable ServerPlayer player;
 
     // Server side
-    private List<GridEntry> sentContents = List.of();
+    private List<ResourceEntry> sentContents = List.of();
     private AutocrafterMemoryPayload.@Nullable State sent;
     private int syncTimer;
 
@@ -159,15 +159,15 @@ public class AutocrafterMenu extends AbstractContainerMenu {
 
     private static AutocrafterMemoryPayload.State state(AutocrafterBlockEntity be) {
         CraftingMemory memory = be.memory();
-        List<GridEntry> contents = new ArrayList<>();
-        memory.contents().forEach((r, a) -> contents.add(new GridEntry(r, a)));
-        // A steady order, so entries don't jump about under the mouse as amounts change
-        contents.sort(Comparator.comparing((GridEntry e) -> BuiltInRegistries.ITEM.getKey(e.resource().getItem()).toString())
-                .thenComparingInt(e -> e.resource().hashCode()));
+        List<ResourceEntry> contents = new ArrayList<>();
+        memory.contents().forEach((r, a) -> contents.add(new ResourceEntry(r, a)));
+        // A steady order (items, then fluids), so entries don't jump about under the mouse as amounts change
+        contents.sort(Comparator.comparing(ResourceEntry::resource, Resources.ORDER));
         CraftingJob job = be.jobs().isEmpty() ? null : be.jobs().iterator().next();
-        ItemStack target = job == null ? ItemStack.EMPTY : job.target.toStack(Math.max(1, Math.min(job.amount, job.target.getMaxStackSize())));
-        return new AutocrafterMemoryPayload.State(target, memory.used(), memory.capacity(), memory.types(), memory.maxTypes(),
-                job == null ? 0 : job.memoryItems(), be.lockedDisks(), contents);
+        return new AutocrafterMemoryPayload.State(job == null ? ItemResource.EMPTY : job.target, memory.used(), memory.capacity(),
+                memory.types(), memory.maxTypes(), job == null ? 0 : job.memoryItems(), be.lockedDisks(),
+                memory.fluidUsed(), memory.fluidCapacity(), memory.fluidTypes(), memory.fluidMaxTypes(),
+                job == null ? 0 : job.memoryFluid(), contents);
     }
 
     public void setClientState(AutocrafterMemoryPayload.State state) {
@@ -199,7 +199,9 @@ public class AutocrafterMenu extends AbstractContainerMenu {
         int entry = (id - MEMORY_BUTTONS) / 3;
         int mode = (id - MEMORY_BUTTONS) % 3;
         if (entry >= sentContents.size()) return false;
-        boolean took = take(sentContents.get(entry).resource(), mode, be.memory());
+        // Fluids can't be carried by hand: they go back to storage when the Autocrafter is idle
+        if (!(sentContents.get(entry).resource() instanceof ItemResource item)) return false;
+        boolean took = take(item, mode, be.memory());
         syncTimer = 0;
         return took;
     }

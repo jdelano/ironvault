@@ -18,23 +18,40 @@ import static dev.ironvault.menu.PatternAccessMenu.*;
  */
 public class PatternAccessScreen extends IronvaultScreen<PatternAccessMenu> {
     private static final int SCROLL_W = 12;
-    private static final int LIST_H = VISIBLE_ROWS * ROW_H;
 
-    private final ListScroller scroller = new ListScroller(SCROLL_W, LIST_H);
+    /** Layout: rows shown, the list's height, how far right the list and inventory sit, and the inventory's top. */
+    private int rows = VISIBLE_ROWS;
+    private int listH = VISIBLE_ROWS * ROW_H;
+    private int dx;
+    private int inventoryY = INVENTORY_Y;
+    private final ListScroller scroller = new ListScroller(SCROLL_W, VISIBLE_ROWS * ROW_H);
     private int shown = -1;
 
     public PatternAccessScreen(PatternAccessMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, WIDTH, HEIGHT);
-        inventoryLabelX = SLOTS_X;
-        inventoryLabelY = INVENTORY_Y - 11;
     }
 
     @Override
     protected void init() {
+        if (menu.universalTab() != null) {
+            // Same window as the Universal Terminal's other tabs: the inventory where theirs is, the rows above it
+            var layout = GridScreen.universalLayout(width, height);
+            imageWidth = layout.width();
+            imageHeight = layout.height();
+            dx = layout.sectionX() - SLOTS_X;
+            inventoryY = layout.invY();
+            rows = Math.max(1, (inventoryY - 19 - LIST_Y) / ROW_H);
+            listH = inventoryY - 19 - LIST_Y;
+            menu.applyLayout(rows, dx, inventoryY);
+            shown = -1;
+        }
+        inventoryLabelX = SLOTS_X + dx;
+        inventoryLabelY = inventoryY - 11;
         super.init();
         addTerminalTabs();
-        scroller.place(leftPos + SCROLL_X, topPos + LIST_Y);
-        scroller.setRows(menu.holders().size(), VISIBLE_ROWS);
+        scroller.resize(listH);
+        scroller.place(leftPos + SCROLL_X + dx, topPos + LIST_Y);
+        scroller.setRows(menu.holders().size(), rows);
         syncRows();
     }
 
@@ -51,15 +68,15 @@ public class PatternAccessScreen extends IronvaultScreen<PatternAccessMenu> {
         super.extractBackground(g, mouseX, mouseY, partialTick);
         syncRows();
         extractWindow(g);
-        int x = leftPos + LIST_X - 2;
+        int x = leftPos + LIST_X + dx - 2;
         int y = topPos + LIST_Y - 2;
-        GuiUtil.well(g, x, y, SCROLL_X - LIST_X, LIST_H + 2);
+        GuiUtil.well(g, x, y, SCROLL_X - LIST_X, listH + 2);
         scroller.draw(g);
         GuiUtil.slots(g, menu, leftPos, topPos);
         List<PatternHolder> holders = menu.holders();
         if (holders.isEmpty()) {
             GuiUtil.centeredText(g, font, Component.translatable("gui.ironvault.access.none"), x + (SCROLL_X - LIST_X) / 2,
-                    y + LIST_H / 2 - 4, GuiUtil.hint());
+                    y + listH / 2 - 4, GuiUtil.hint());
         }
     }
 
@@ -68,21 +85,21 @@ public class PatternAccessScreen extends IronvaultScreen<PatternAccessMenu> {
         super.extractLabels(g, mouseX, mouseY);
         List<PatternHolder> holders = menu.holders();
         int text = GuiUtil.system7() ? 0xFF000000 : 0xFFE0E0E0;
-        for (int r = 0; r < VISIBLE_ROWS; r++) {
+        for (int r = 0; r < rows; r++) {
             int index = scroller.offset() + r;
             if (index >= holders.size()) break;
             PatternHolder holder = holders.get(index);
             int ry = LIST_Y + r * ROW_H;
-            g.item(holder.icon(), LIST_X, ry + ROW_SLOT_Y);
-            GuiUtil.fittedText(g, font, holder.name(), SLOTS_X, ry + 1, PatternHolder.SLOTS * 18, text);
+            g.item(holder.icon(), LIST_X + dx, ry + ROW_SLOT_Y);
+            GuiUtil.fittedText(g, font, holder.name(), SLOTS_X + dx, ry + 1, PatternHolder.SLOTS * 18, text);
         }
     }
 
     /** The holder whose icon or name is under the mouse, or -1. */
     private int holderAt(double mx, double my) {
-        double x = mx - leftPos;
+        double x = mx - leftPos - dx;
         double y = my - topPos - LIST_Y;
-        if (y < 0 || y >= LIST_H) return -1;
+        if (y < 0 || y >= rows * ROW_H) return -1;
         int r = (int) (y / ROW_H);
         double inRow = y - r * ROW_H;
         boolean onIcon = x >= LIST_X && x < LIST_X + 16 && inRow >= ROW_SLOT_Y && inRow < ROW_SLOT_Y + 16;
@@ -134,7 +151,7 @@ public class PatternAccessScreen extends IronvaultScreen<PatternAccessMenu> {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (mouseY < topPos + INVENTORY_Y - 12 && scroller.scrolled(scrollY)) {
+        if (mouseY < topPos + inventoryY - 12 && scroller.scrolled(scrollY)) {
             syncRows();
             return true;
         }

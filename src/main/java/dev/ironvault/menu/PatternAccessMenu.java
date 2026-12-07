@@ -33,6 +33,9 @@ public class PatternAccessMenu extends AbstractContainerMenu implements Terminal
     private final List<PatternHolder> holders;
     private final int playerStart;
     private @Nullable TerminalKind universalTab;
+    /** Client layout: rows shown at once and how far the rows and inventory sit right of the default spot. */
+    private int visibleRows = VISIBLE_ROWS;
+    private int dx;
 
     public PatternAccessMenu(int id, Inventory inventory, @Nullable GridHost host, List<PatternHolder> holders) {
         super(ModMenus.PATTERN_ACCESS.get(), id);
@@ -65,15 +68,29 @@ public class PatternAccessMenu extends AbstractContainerMenu implements Terminal
         return slots.get(holder * PatternHolder.SLOTS + index);
     }
 
+    /**
+     * Fits the menu to a bigger window (a Universal Terminal's): how many rows show at once, how far right the
+     * rows and the inventory move, and the inventory's top. Only the client needs slot positions.
+     */
+    public void applyLayout(int visibleRows, int dx, int inventoryY) {
+        this.visibleRows = visibleRows;
+        this.dx = dx;
+        for (int i = 0; i < 36; i++) {
+            Slot s = slots.get(playerStart + i);
+            s.x = SLOTS_X + dx + (i % 9) * 18;
+            s.y = i < 27 ? inventoryY + (i / 9) * 18 : inventoryY + 58;
+        }
+    }
+
     /** Shows the rows from {@code first} on (client: places their slots; the rest become inactive). */
     public void showRows(int first) {
         for (int h = 0; h < holders.size(); h++) {
             int row = h - first;
-            boolean visible = row >= 0 && row < VISIBLE_ROWS;
+            boolean visible = row >= 0 && row < visibleRows;
             for (int i = 0; i < PatternHolder.SLOTS; i++) {
                 PatternSlot slot = (PatternSlot) holderSlot(h, i);
                 slot.visible = visible;
-                slot.x = SLOTS_X + i * 18;
+                slot.x = SLOTS_X + dx + i * 18;
                 slot.y = visible ? LIST_Y + row * ROW_H + ROW_SLOT_Y : -1000;
             }
         }

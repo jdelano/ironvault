@@ -53,6 +53,9 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> SOLAR_PANEL = ITEMS.registerSimpleBlockItem("solar_panel", ModBlocks.SOLAR_PANEL);
 
     public static final DeferredItem<Item> BLANK_PATTERN = ITEMS.registerSimpleItem("blank_pattern");
+    /** Stands for a fluid in the pattern encoder's ghost grid; never a real item. */
+    public static final DeferredItem<dev.ironvault.crafting.GhostFluid.Marker> FLUID_GHOST = ITEMS.registerItem("fluid_ghost",
+            dev.ironvault.crafting.GhostFluid.Marker::new);
     public static final DeferredItem<dev.ironvault.crafting.PatternItem> ENCODED_PATTERN = ITEMS.registerItem("encoded_pattern",
             dev.ironvault.crafting.PatternItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<Item> DISK_HOUSING = ITEMS.registerSimpleItem("disk_housing");

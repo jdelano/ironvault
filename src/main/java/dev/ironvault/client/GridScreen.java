@@ -110,15 +110,29 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
 
     /** The layout for a height and width choice, shrunk to fit the game window. */
     protected TerminalLayout computeLayout(ClientConfig.TerminalWidth widthChoice, ClientConfig.TerminalHeight heightChoice) {
-        int columns = widthChoice.columns;
         int sideRoom = menu.hasSidePanel() || menu.universalTab() != null ? 30 : 0;
-        while (columns > 9 && TerminalLayout.widthFor(columns) + 2 * sideRoom + 8 > width) columns -= 3;
-        int section = menu.sectionHeight();
+        return layoutFor(widthChoice, heightChoice, menu.sectionHeight(), sideRoom, width, height);
+    }
+
+    /** The layout for a size choice and a section height, shrunk to fit a game window of {@code screenW} x {@code screenH}. */
+    public static TerminalLayout layoutFor(ClientConfig.TerminalWidth widthChoice, ClientConfig.TerminalHeight heightChoice,
+                                           int section, int sideRoom, int screenW, int screenH) {
+        int columns = widthChoice.columns;
+        while (columns > 9 && TerminalLayout.widthFor(columns) + 2 * sideRoom + 8 > screenW) columns -= 3;
         int fixed = TerminalLayout.of(columns, 0, section).height();
-        int maxRows = Mth.clamp((height - 8 - fixed) / 18, TerminalLayout.MIN_ROWS, TerminalLayout.MAX_ROWS);
+        int maxRows = Mth.clamp((screenH - 8 - fixed) / 18, TerminalLayout.MIN_ROWS, TerminalLayout.MAX_ROWS);
         int rows = heightChoice == ClientConfig.TerminalHeight.AUTO ? maxRows
                 : Mth.clamp(heightChoice.rows - (section > 0 ? 2 : 0), TerminalLayout.MIN_ROWS, maxRows);
         return TerminalLayout.of(columns, rows, section);
+    }
+
+    /**
+     * The window every tab of a Universal Terminal uses: the size its Crafting tab has, so switching tabs
+     * never moves the tab column or resizes the window.
+     */
+    public static TerminalLayout universalLayout(int screenW, int screenH) {
+        return layoutFor(ClientConfig.terminalWidth(), ClientConfig.terminalHeight(),
+                dev.ironvault.menu.CraftingTerminalMenu.SECTION_H, 30, screenW, screenH);
     }
 
     @Override

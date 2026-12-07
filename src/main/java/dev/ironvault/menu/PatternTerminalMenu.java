@@ -1,5 +1,6 @@
 package dev.ironvault.menu;
 
+import dev.ironvault.crafting.GhostFluid;
 import dev.ironvault.crafting.PatternData;
 import dev.ironvault.crafting.PatternEncoder;
 import dev.ironvault.crafting.PatternItem;
@@ -16,6 +17,10 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.fluid.FluidUtil;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -132,28 +137,36 @@ public class PatternTerminalMenu extends GridMenu {
         return slot >= INPUT_START && slot < OUTPUT_START || slot >= OUTPUT_START && slot < BLANK_SLOT && isProcessing();
     }
 
-    /** Sets a ghost slot (from a JEI drag or the scroll wheel). Amounts beyond 1 only stick in processing mode. */
+    /**
+     * What a ghost slot may hold given {@code stack}: amounts beyond 1 and fluids (marker stacks, see
+     * {@link GhostFluid}) only in processing mode.
+     */
+    private static ItemStack ghostValue(ItemStack stack, boolean processing) {
+        if (stack.isEmpty()) return ItemStack.EMPTY;
+        if (GhostFluid.isFluid(stack)) {
+            FluidStack fluid = GhostFluid.fluid(stack);
+            return processing && !fluid.isEmpty() ? GhostFluid.stack(FluidResource.of(fluid), fluid.getAmount()) : ItemStack.EMPTY;
+        }
+        return stack.copyWithCount(Math.clamp(stack.getCount(), 1, processing ? PatternEncoder.MAX_AMOUNT : 1));
+    }
+
+    /** Sets a ghost slot (from a JEI drag or the scroll wheel). */
     public void setGhost(int slot, ItemStack stack) {
         if (!isEditableGhost(slot)) return;
-        int max = isProcessing() ? PatternEncoder.MAX_AMOUNT : 1;
-        ItemStack value = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(Math.clamp(stack.getCount(), 1, max));
-        slots.get(slot).set(value);
+        slots.get(slot).set(ghostValue(stack, isProcessing()));
         refresh();
     }
 
-    /** Fills the whole grid from a JEI recipe. */
+    /** Fills the whole grid from a JEI recipe. Fluids come as {@link GhostFluid} marker stacks. */
     public void setRecipe(boolean processingMode, List<ItemStack> inputs, List<ItemStack> outputs) {
         encoder.setProcessing(processingMode);
         encoder.clear();
-        int max = processingMode ? PatternEncoder.MAX_AMOUNT : 1;
         for (int i = 0; i < Math.min(inputs.size(), PatternData.INPUTS); i++) {
-            ItemStack s = inputs.get(i);
-            encoder.inputs.setItem(i, s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(Math.clamp(s.getCount(), 1, max)));
+            encoder.inputs.setItem(i, ghostValue(inputs.get(i), processingMode));
         }
         if (processingMode) {
             for (int i = 0; i < Math.min(outputs.size(), PatternData.OUTPUTS); i++) {
-                ItemStack s = outputs.get(i);
-                encoder.outputs.setItem(i, s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(Math.clamp(s.getCount(), 1, max)));
+                encoder.outputs.setItem(i, ghostValue(outputs.get(i), true));
             }
         }
         refresh();
@@ -184,6 +197,8 @@ public class PatternTerminalMenu extends GridMenu {
     /**
      * Ghost slots: left-click with an item sets the slot to it (the whole stack in processing mode),
      * right-click sets one or adds one, an empty hand clears (right-click takes one off in processing mode).
+     * In processing mode, left-click with a bucket or tank sets its fluid instead (or adds to the same
+     * fluid); right-click still sets the container item itself.
      */
     @Override
     public void clicked(int slotIndex, int button, ContainerInput input, Player player) {
@@ -200,8 +215,17 @@ public class PatternTerminalMenu extends GridMenu {
         if (input == ContainerInput.QUICK_MOVE || input == ContainerInput.THROW) {
             next = ItemStack.EMPTY;
         } else if (input == ContainerInput.PICKUP) {
-            if (carried.isEmpty()) {
+            FluidStack held = proc && button == 0 ? FluidUtil.getFirstStackContained(carried) : FluidStack.EMPTY;
+            FluidStack ghost = GhostFluid.fluid(current);
+            if (carried.isEmpty() && !ghost.isEmpty()) {
+                // A bucket less, or clear
+                next = button == 1 && ghost.getAmount() > FluidType.BUCKET_VOLUME
+                        ? GhostFluid.stack(FluidResource.of(ghost), ghost.getAmount() - FluidType.BUCKET_VOLUME) : ItemStack.EMPTY;
+            } else if (carried.isEmpty()) {
                 next = button == 1 && proc && current.getCount() > 1 ? current.copyWithCount(current.getCount() - 1) : ItemStack.EMPTY;
+            } else if (!held.isEmpty()) {
+                int amount = FluidStack.isSameFluidSameComponents(held, ghost) ? ghost.getAmount() + held.getAmount() : held.getAmount();
+                next = GhostFluid.stack(FluidResource.of(held), amount);
             } else if (button == 0) {
                 next = carried.copyWithCount(proc ? carried.getCount() : 1);
             } else {

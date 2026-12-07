@@ -6,17 +6,22 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.resource.Resource;
 
 /**
- * An Autocrafter's crafting memory: where a running job keeps the intermediate items it has crafted
- * until a later step uses them. It is the Autocrafter's built-in memory plus the disks in its memory
- * slots, filled in that order (and emptied disks first), so disks stay empty, and removable, as long as
- * the built-in part is enough. Nothing but the job puts items in.
+ * An Autocrafter's crafting memory: where a running job keeps the intermediate items and fluids it has
+ * crafted until a later step uses them. It is the Autocrafter's built-in memory (one part for items, one
+ * for fluids) plus the disks in its memory slots: item disks hold items and fluid disks hold fluids. Parts
+ * fill in order (and empty from the last), so disks stay empty, and removable, as long as the built-in part
+ * is enough. Nothing but the job puts anything in.
  */
 public final class CraftingMemory {
-    /** One place items can go: the built-in memory or a disk. */
-    public record Part(ResourceInventory<ItemResource> inventory, long capacity, int maxTypes) {
+    /** One place things can go: a built-in part or a disk. Fluid parts hold fluids (millibuckets), the rest items. */
+    public record Part(ResourceInventory<? extends Resource> inventory, long capacity, int maxTypes, boolean fluid) {
+        @SuppressWarnings("unchecked")
+        ResourceInventory<Resource> store() {
+            return (ResourceInventory<Resource>) inventory;
+        }
     }
 
     /** No memory at all: every intermediate stays with the job. */
@@ -28,28 +33,50 @@ public final class CraftingMemory {
         this.parts = parts;
     }
 
-    public long capacity() {
+    private long sum(boolean fluid, java.util.function.ToLongFunction<Part> f) {
         long n = 0;
-        for (Part p : parts) n += p.capacity();
+        for (Part p : parts) if (p.fluid() == fluid) n += f.applyAsLong(p);
         return n;
+    }
+
+    private int kinds(boolean fluid) {
+        Set<Resource> seen = new HashSet<>();
+        for (Part p : parts) if (p.fluid() == fluid) seen.addAll(p.inventory().contents().keySet());
+        return seen.size();
+    }
+
+    /** Items it can hold. */
+    public long capacity() {
+        return sum(false, Part::capacity);
     }
 
     public int maxTypes() {
-        int n = 0;
-        for (Part p : parts) n += p.maxTypes();
-        return n;
+        return (int) sum(false, Part::maxTypes);
     }
 
     public long used() {
-        long n = 0;
-        for (Part p : parts) n += p.inventory().total();
-        return n;
+        return sum(false, p -> p.inventory().total());
     }
 
     public int types() {
-        Set<ItemResource> seen = new HashSet<>();
-        for (Part p : parts) seen.addAll(p.inventory().contents().keySet());
-        return seen.size();
+        return kinds(false);
+    }
+
+    /** Fluid it can hold, in millibuckets. */
+    public long fluidCapacity() {
+        return sum(true, Part::capacity);
+    }
+
+    public int fluidMaxTypes() {
+        return (int) sum(true, Part::maxTypes);
+    }
+
+    public long fluidUsed() {
+        return sum(true, p -> p.inventory().total());
+    }
+
+    public int fluidTypes() {
+        return kinds(true);
     }
 
     public boolean isEmpty() {
@@ -57,38 +84,42 @@ public final class CraftingMemory {
         return true;
     }
 
-    public long amount(ItemResource resource) {
+    public long amount(Resource resource) {
         long n = 0;
         for (Part p : parts) n += p.inventory().contents().getOrDefault(resource, 0L);
         return n;
     }
 
     /** Everything held, merged across parts. */
-    public Map<ItemResource, Long> contents() {
-        Map<ItemResource, Long> map = new LinkedHashMap<>();
+    public Map<Resource, Long> contents() {
+        Map<Resource, Long> map = new LinkedHashMap<>();
         for (Part p : parts) p.inventory().contents().forEach((r, a) -> map.merge(r, a, Long::sum));
         return map;
     }
 
-    /** Stores what fits, topping up parts that already hold the item first. Returns how many went in. */
-    public long insert(ItemResource resource, long amount, boolean simulate) {
+    /** Stores what fits, topping up parts that already hold it first. Returns how much went in. */
+    public long insert(Resource resource, long amount, boolean simulate) {
+        boolean fluid = Resources.isFluid(resource);
         long left = amount;
         for (int pass = 0; pass < 2 && left > 0; pass++) {
             for (Part p : parts) {
                 if (left <= 0) break;
+                if (p.fluid() != fluid) continue;
                 boolean holds = p.inventory().contents().containsKey(resource);
                 if (holds != (pass == 0)) continue;
-                left -= p.inventory().insert(resource, left, p.capacity(), p.maxTypes(), simulate);
+                left -= p.store().insert(resource, left, p.capacity(), p.maxTypes(), simulate);
             }
         }
         return amount - left;
     }
 
-    /** Takes up to {@code amount}, from the last disk back to the built-in memory. Returns how many came out. */
-    public long extract(ItemResource resource, long amount, boolean simulate) {
+    /** Takes up to {@code amount}, from the last disk back to the built-in memory. Returns how much came out. */
+    public long extract(Resource resource, long amount, boolean simulate) {
+        boolean fluid = Resources.isFluid(resource);
         long left = amount;
         for (int i = parts.size() - 1; i >= 0 && left > 0; i--) {
-            left -= parts.get(i).inventory().extract(resource, left, simulate);
+            Part p = parts.get(i);
+            if (p.fluid() == fluid) left -= p.store().extract(resource, left, simulate);
         }
         return amount - left;
     }

@@ -5,11 +5,11 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.resource.Resource;
 
 /**
- * The result of planning a crafting request: the crafting steps in order, the items to take from
- * storage, and anything missing.
+ * The result of planning a crafting request: the crafting steps in order, the items and fluids to take
+ * from storage, and anything missing. Items and fluids are planned alike (fluid amounts in millibuckets).
  *
  * <p>Planning works on the recipe graph rather than the recipe tree. Each item gets one pattern, picked
  * so that no item ends up needing itself, and the graph is put in order with a depth-first search
@@ -26,35 +26,38 @@ public final class CraftingPlan {
     /** Deeper chains than this are treated as uncraftable (a guard against absurd pattern sets). */
     private static final int MAX_DEPTH = 512;
 
-    public final ItemResource target;
+    public final Resource target;
     public final int amount;
     /** Steps in the order they run: every step's ingredients are made by earlier steps (or come from storage). */
     public final List<Step> steps = new ArrayList<>();
     /** Items taken from network storage. */
-    public final Map<ItemResource, Long> reserve = new LinkedHashMap<>();
+    public final Map<Resource, Long> reserve = new LinkedHashMap<>();
     /** Items that are neither stored nor craftable. */
-    public final Map<ItemResource, Long> missing = new LinkedHashMap<>();
+    public final Map<Resource, Long> missing = new LinkedHashMap<>();
     /** Items the plan crafts (totals, including the target). */
-    public final Map<ItemResource, Long> crafted = new LinkedHashMap<>();
+    public final Map<Resource, Long> crafted = new LinkedHashMap<>();
     /**
      * The most crafted intermediate items the job holds at once (and the most kinds of them): what an
      * Autocrafter's crafting memory needs room for. Ingredients from storage and the final result don't count.
+     * The same for fluids made along the way, in millibuckets.
      */
     private long memoryItems;
     private int memoryTypes;
+    private long memoryFluid;
+    private int memoryFluidTypes;
     /** Some step would need more crafts than a job can count. */
     private boolean tooLarge;
 
-    private final Map<ItemResource, Long> stock;
-    private final Map<ItemResource, List<PatternData>> patterns;
+    private final Map<Resource, Long> stock;
+    private final Map<Resource, List<PatternData>> patterns;
     /** The pattern used for each item that has one. */
-    private final Map<ItemResource, PatternData> chosen = new HashMap<>();
+    private final Map<Resource, PatternData> chosen = new HashMap<>();
     /** Every item looked at, each after all of its chosen pattern's ingredients. */
-    private final List<ItemResource> order = new ArrayList<>();
-    private final Map<ItemResource, Boolean> resolvable = new HashMap<>();
-    private final Map<ItemResource, Boolean> onPath = new HashMap<>();
+    private final List<Resource> order = new ArrayList<>();
+    private final Map<Resource, Boolean> resolvable = new HashMap<>();
+    private final Map<Resource, Boolean> onPath = new HashMap<>();
 
-    private CraftingPlan(ItemResource target, int amount, Map<ItemResource, Long> stock, Map<ItemResource, List<PatternData>> patterns) {
+    private CraftingPlan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns) {
         this.target = target;
         this.amount = amount;
         this.stock = stock;
@@ -73,11 +76,19 @@ public final class CraftingPlan {
         return memoryTypes;
     }
 
+    public long memoryFluid() {
+        return memoryFluid;
+    }
+
+    public int memoryFluidTypes() {
+        return memoryFluidTypes;
+    }
+
     /**
      * Plans crafting {@code amount} of {@code target}. The target itself is always crafted (never just
      * taken from storage); its ingredients come from storage first, then from sub-crafts.
      */
-    public static CraftingPlan plan(ItemResource target, int amount, Map<ItemResource, Long> stock, Map<ItemResource, List<PatternData>> patterns) {
+    public static CraftingPlan plan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns) {
         CraftingPlan plan = new CraftingPlan(target, amount, stock, patterns);
         plan.visit(target, 0);
         plan.distribute();
@@ -94,7 +105,7 @@ public final class CraftingPlan {
      * that doesn't loop back, so the preview can say what is missing. A pattern needing an item that is
      * already being worked out further up (iron ingots from blocks from ingots...) is never picked.
      */
-    private boolean visit(ItemResource res, int depth) {
+    private boolean visit(Resource res, int depth) {
         Boolean known = resolvable.get(res);
         if (known != null) return known;
         onPath.put(res, true);
@@ -103,10 +114,10 @@ public final class CraftingPlan {
         List<PatternData> options = patterns.get(res);
         if (options != null && depth < MAX_DEPTH) {
             for (PatternData p : options) {
-                Map<ItemResource, Integer> inputs = p.inputCounts();
+                Map<Resource, Long> inputs = p.ingredients();
                 if (inputs.isEmpty() || loopsBack(inputs)) continue;
                 boolean all = true;
-                for (ItemResource in : inputs.keySet()) {
+                for (Resource in : inputs.keySet()) {
                     if (!visit(in, depth + 1)) all = false;
                 }
                 if (pick == null) pick = p;
@@ -125,8 +136,8 @@ public final class CraftingPlan {
         return result;
     }
 
-    private boolean loopsBack(Map<ItemResource, Integer> inputs) {
-        for (ItemResource in : inputs.keySet()) {
+    private boolean loopsBack(Map<Resource, Long> inputs) {
+        for (Resource in : inputs.keySet()) {
             if (onPath.containsKey(in)) return true;
         }
         return false;
@@ -136,11 +147,11 @@ public final class CraftingPlan {
 
     /** Works out, item by item from the target down, what comes from storage and how many crafts make the rest. */
     private void distribute() {
-        Map<ItemResource, Long> demand = new HashMap<>();
-        Map<ItemResource, Long> crafts = new HashMap<>();
+        Map<Resource, Long> demand = new HashMap<>();
+        Map<Resource, Long> crafts = new HashMap<>();
         demand.put(target, (long) amount);
         for (int i = order.size() - 1; i >= 0; i--) {
-            ItemResource res = order.get(i);
+            Resource res = order.get(i);
             long need = demand.getOrDefault(res, 0L);
             if (need <= 0) continue;
             if (!res.equals(target)) {
@@ -156,25 +167,25 @@ public final class CraftingPlan {
                 missing.put(res, need);
                 continue;
             }
-            long perCraft = Math.max(1, pattern.outputCount());
+            long perCraft = Math.max(1, pattern.mainAmount());
             long n = need / perCraft + (need % perCraft == 0 ? 0 : 1);
             if (n > Integer.MAX_VALUE) tooLarge = true;
             crafts.put(res, n);
             crafted.put(res, saturatedMultiply(n, perCraft));
-            for (Map.Entry<ItemResource, Integer> in : pattern.inputCounts().entrySet()) {
+            for (Map.Entry<Resource, Long> in : pattern.ingredients().entrySet()) {
                 demand.merge(in.getKey(), saturatedMultiply(n, in.getValue()), CraftingPlan::saturatedAdd);
             }
         }
-        for (ItemResource res : order) {
+        for (Resource res : order) {
             Long n = crafts.get(res);
             if (n != null) steps.add(new Step(chosen.get(res), (int) Math.min(Integer.MAX_VALUE, n)));
         }
         // The previews list the target first, like before
         if (crafted.containsKey(target)) {
-            Map<ItemResource, Long> sorted = new LinkedHashMap<>();
+            Map<Resource, Long> sorted = new LinkedHashMap<>();
             sorted.put(target, crafted.get(target));
             for (int i = order.size() - 1; i >= 0; i--) {
-                ItemResource res = order.get(i);
+                Resource res = order.get(i);
                 if (crafted.containsKey(res)) sorted.putIfAbsent(res, crafted.get(res));
             }
             crafted.clear();
@@ -190,29 +201,43 @@ public final class CraftingPlan {
      * from storage, the same as {@link CraftingJob} does.
      */
     private void measureMemory() {
-        Map<ItemResource, Long> held = new HashMap<>();
-        long total = 0;
+        Map<Resource, Long> held = new HashMap<>();
+        long items = 0;
+        long fluid = 0;
         for (Step step : steps) {
-            ItemResource out = step.pattern().outputResource();
-            long made = saturatedMultiply(step.crafts(), Math.max(1, step.pattern().outputCount()));
+            Resource out = step.pattern().mainOutput();
+            long made = saturatedMultiply(step.crafts(), Math.max(1, step.pattern().mainAmount()));
             boolean intermediate = !out.equals(target);
             // Mid-step, the last ingredients and the first results are in memory together
-            int typesDuring = held.size() + (intermediate && !held.containsKey(out) ? 1 : 0);
-            memoryTypes = Math.max(memoryTypes, typesDuring);
-            for (Map.Entry<ItemResource, Integer> in : step.pattern().inputCounts().entrySet()) {
+            int itemTypes = 0;
+            int fluidTypes = 0;
+            for (Resource r : held.keySet()) {
+                if (Resources.isFluid(r)) fluidTypes++;
+                else itemTypes++;
+            }
+            if (intermediate && !held.containsKey(out)) {
+                if (Resources.isFluid(out)) fluidTypes++;
+                else itemTypes++;
+            }
+            memoryTypes = Math.max(memoryTypes, itemTypes);
+            memoryFluidTypes = Math.max(memoryFluidTypes, fluidTypes);
+            for (Map.Entry<Resource, Long> in : step.pattern().ingredients().entrySet()) {
                 long want = saturatedMultiply(step.crafts(), in.getValue());
                 long have = held.getOrDefault(in.getKey(), 0L);
                 long used = Math.min(want, have);
                 if (used == 0) continue;
-                total -= used;
+                if (Resources.isFluid(in.getKey())) fluid -= used;
+                else items -= used;
                 if (used == have) held.remove(in.getKey());
                 else held.put(in.getKey(), have - used);
             }
             if (intermediate) {
                 held.merge(out, made, CraftingPlan::saturatedAdd);
-                total = saturatedAdd(total, made);
+                if (Resources.isFluid(out)) fluid = saturatedAdd(fluid, made);
+                else items = saturatedAdd(items, made);
             }
-            memoryItems = Math.max(memoryItems, total);
+            memoryItems = Math.max(memoryItems, items);
+            memoryFluid = Math.max(memoryFluid, fluid);
         }
     }
 

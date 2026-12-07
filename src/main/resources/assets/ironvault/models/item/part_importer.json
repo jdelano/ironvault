@@ -1,5 +1,217 @@
 {
-  "parent": "ironvault:block/part_importer",
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "ironvault:block/machine_side",
+    "front": "ironvault:block/importer_front",
+    "back": "ironvault:block/machine_back",
+    "side": "ironvault:block/machine_side"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        3,
+        5.5
+      ],
+      "to": [
+        13,
+        13,
+        7.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#side",
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ]
+        },
+        "south": {
+          "texture": "#front",
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            14,
+            3,
+            16,
+            13
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            0,
+            3,
+            2,
+            13
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            3,
+            0,
+            13,
+            2
+          ]
+        },
+        "down": {
+          "texture": "#side",
+          "uv": [
+            3,
+            14,
+            13,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        5,
+        7.5
+      ],
+      "to": [
+        11,
+        11,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#side",
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ]
+        },
+        "south": {
+          "texture": "#back",
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            12,
+            5,
+            14,
+            11
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            2,
+            5,
+            4,
+            11
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            5,
+            2,
+            11,
+            4
+          ]
+        },
+        "down": {
+          "texture": "#side",
+          "uv": [
+            5,
+            12,
+            11,
+            14
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        6,
+        9.5
+      ],
+      "to": [
+        10,
+        10,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#side",
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ]
+        },
+        "south": {
+          "texture": "#back",
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            11,
+            6,
+            12,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            4,
+            6,
+            5,
+            10
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            6,
+            4,
+            10,
+            5
+          ]
+        },
+        "down": {
+          "texture": "#side",
+          "uv": [
+            6,
+            11,
+            10,
+            12
+          ]
+        }
+      }
+    }
+  ],
   "display": {
     "gui": {
       "rotation": [

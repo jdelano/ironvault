@@ -8,6 +8,9 @@ import dev.ironvault.setup.ModBlockEntities;
 import dev.ironvault.setup.ModComponents;
 import dev.ironvault.storage.DiskInventory;
 import dev.ironvault.storage.DiskSavedData;
+import dev.ironvault.storage.FluidDiskInventory;
+import dev.ironvault.storage.FluidDiskSavedData;
+import dev.ironvault.storage.ResourceInventory;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -32,13 +35,14 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.resource.Resource;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Holds crafting patterns and runs crafting jobs, one at a time, with more queued behind. A running job
  * keeps the intermediates it crafts in the Autocrafter's crafting memory: a small built-in memory plus
- * up to four empty item disks. Players can take items out of the memory but never put any in.
+ * up to four empty disks (item disks add room for items, fluid disks for fluids). Players can take items
+ * out of the memory but never put any in.
  */
 public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider, PowerConsumer {
     public static final int PATTERN_SLOTS = 9;
@@ -47,6 +51,9 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     /** Built-in crafting memory: enough for everyday sub-crafts (a stack of pistons, a few chests). */
     public static final long BUILTIN_CAPACITY = 512;
     public static final int BUILTIN_TYPES = 16;
+    /** Built-in fluid memory: 16 buckets of up to 4 fluids. */
+    public static final long BUILTIN_FLUID = 16_000;
+    public static final int BUILTIN_FLUID_TYPES = 4;
     private static final int INTERVAL = 4;
     private static final int CRAFTS_PER_OPERATION = 2;
 
@@ -86,6 +93,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         }
     };
     private DiskInventory builtin = new DiskInventory();
+    private FluidDiskInventory builtinFluid = new FluidDiskInventory();
     private final Deque<CraftingJob> jobs = new ArrayDeque<>();
     /** The disks' tooltips (items stored) need refreshing. */
     private boolean usageDirty = true;
@@ -120,6 +128,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     public AutocrafterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.AUTOCRAFTER.get(), pos, state);
         builtin.setOnChange(this::setChanged);
+        builtinFluid.setOnChange(this::setChanged);
     }
 
     /** Only crafting patterns: processing patterns belong in a Pattern Provider. */
@@ -129,19 +138,24 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     /**
-     * Memory slots take empty item disks: the memory is for a job's intermediates, so a disk can't bring
-     * items in with it. On the client (no server) the disk's own usage summary decides.
+     * Memory slots take empty disks, item or fluid: the memory is for a job's intermediates, so a disk can't
+     * bring anything in with it. On the client (no server) the disk's own usage summary decides.
      */
     public static boolean acceptsDisk(ItemStack stack, @Nullable MinecraftServer server) {
-        if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.isFluid()) return false;
+        if (!(stack.getItem() instanceof StorageDiskItem)) return false;
         if (server == null) {
             ModComponents.DiskUsage usage = stack.get(ModComponents.DISK_USAGE.get());
             return usage == null || usage.used() == 0;
         }
-        UUID id = stack.get(ModComponents.DISK_ID.get());
-        if (id == null) return true;
-        DiskInventory inv = DiskSavedData.get(server).find(id);
+        ResourceInventory<?> inv = diskContents(stack, server);
         return inv == null || inv.total() == 0;
+    }
+
+    /** What is on a disk (null if it has never been used). */
+    private static @Nullable ResourceInventory<?> diskContents(ItemStack stack, MinecraftServer server) {
+        UUID id = stack.get(ModComponents.DISK_ID.get());
+        if (id == null || !(stack.getItem() instanceof StorageDiskItem disk)) return null;
+        return disk.isFluid() ? FluidDiskSavedData.get(server).find(id) : DiskSavedData.get(server).find(id);
     }
 
     public SimpleContainer getPatterns() {
@@ -165,23 +179,27 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     /** The built-in memory and every disk in the memory slots (disks only count on the server). */
     public CraftingMemory memory() {
-        List<CraftingMemory.Part> parts = new ArrayList<>(1 + DISK_SLOTS);
-        parts.add(new CraftingMemory.Part(builtin, BUILTIN_CAPACITY, BUILTIN_TYPES));
+        List<CraftingMemory.Part> parts = new ArrayList<>(2 + DISK_SLOTS);
+        parts.add(new CraftingMemory.Part(builtin, BUILTIN_CAPACITY, BUILTIN_TYPES, false));
+        parts.add(new CraftingMemory.Part(builtinFluid, BUILTIN_FLUID, BUILTIN_FLUID_TYPES, true));
         if (level instanceof ServerLevel serverLevel) {
-            DiskSavedData data = DiskSavedData.get(serverLevel.getServer());
+            DiskSavedData items = DiskSavedData.get(serverLevel.getServer());
+            FluidDiskSavedData fluids = FluidDiskSavedData.get(serverLevel.getServer());
             for (int i = 0; i < DISK_SLOTS; i++) {
                 ItemStack stack = disks.getItem(i);
-                if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.isFluid()) continue;
-                parts.add(new CraftingMemory.Part(data.getOrCreate(ensureId(stack)), disk.capacity(), disk.maxTypes()));
+                if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
+                ResourceInventory<?> inv = disk.isFluid() ? fluids.getOrCreate(ensureId(stack)) : items.getOrCreate(ensureId(stack));
+                parts.add(new CraftingMemory.Part(inv, disk.capacity(), disk.maxTypes(), disk.isFluid()));
             }
         }
         return new CraftingMemory(parts);
     }
 
-    /** Whether a job needing this much memory fits here at all. */
-    public boolean hasMemoryFor(long items, int types) {
+    /** Whether a job needing this much memory (items and kinds, millibuckets and fluid kinds) fits here at all. */
+    public boolean hasMemoryFor(long items, int types, long fluid, int fluidTypes) {
         CraftingMemory memory = memory();
-        return memory.capacity() >= items && memory.maxTypes() >= types;
+        return memory.capacity() >= items && memory.maxTypes() >= types
+                && memory.fluidCapacity() >= fluid && memory.fluidMaxTypes() >= fluidTypes;
     }
 
     /**
@@ -192,18 +210,19 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         ItemStack stack = disks.getItem(slot);
         if (!(stack.getItem() instanceof StorageDiskItem disk)) return true;
         if (level instanceof ServerLevel serverLevel) {
-            UUID id = stack.get(ModComponents.DISK_ID.get());
-            DiskInventory inv = id == null ? null : DiskSavedData.get(serverLevel.getServer()).find(id);
+            ResourceInventory<?> inv = diskContents(stack, serverLevel.getServer());
             if (inv != null && inv.total() > 0) return false;
         }
-        long items = 0;
+        long need = 0;
         int types = 0;
         for (CraftingJob job : jobs) {
-            items = Math.max(items, job.memoryItems());
-            types = Math.max(types, job.memoryTypes());
+            need = Math.max(need, disk.isFluid() ? job.memoryFluid() : job.memoryItems());
+            types = Math.max(types, disk.isFluid() ? job.memoryFluidTypes() : job.memoryTypes());
         }
         CraftingMemory memory = memory();
-        return memory.capacity() - disk.capacity() >= items && memory.maxTypes() - disk.maxTypes() >= types;
+        long room = disk.isFluid() ? memory.fluidCapacity() : memory.capacity();
+        int kinds = disk.isFluid() ? memory.fluidMaxTypes() : memory.maxTypes();
+        return room - disk.capacity() >= need && kinds - disk.maxTypes() >= types;
     }
 
     /** Bit {@code i} set: the disk in memory slot i can't come out right now. */
@@ -230,8 +249,9 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         usageDirty = false;
         for (int i = 0; i < DISK_SLOTS; i++) {
             ItemStack stack = disks.getItem(i);
-            if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.isFluid()) continue;
-            DiskInventory inv = DiskSavedData.get(level.getServer()).getOrCreate(ensureId(stack));
+            if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
+            ResourceInventory<?> inv = disk.isFluid() ? FluidDiskSavedData.get(level.getServer()).getOrCreate(ensureId(stack))
+                    : DiskSavedData.get(level.getServer()).getOrCreate(ensureId(stack));
             ModComponents.DiskUsage usage = new ModComponents.DiskUsage(inv.total(), inv.types());
             if (!usage.equals(stack.get(ModComponents.DISK_USAGE.get()))) {
                 stack.set(ModComponents.DISK_USAGE.get(), usage);
@@ -247,12 +267,12 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         return jobs;
     }
 
-    /** Offers an item entering the network to the job here that is waiting for it; returns how many it took. */
-    public long credit(ItemResource resource, long amount, boolean simulate) {
+    /** Offers an item or fluid entering the network to the job here that is waiting for it; returns how much it took. */
+    public long credit(StorageNetwork network, Resource resource, long amount, boolean simulate) {
         CraftingJob job = jobs.peek();
         // Only the running job hands work to machines, so only it can be waiting for something
         if (job == null || job.awaited(resource) <= 0) return 0;
-        long taken = job.credit(resource, amount, simulate, simulate ? CraftingMemory.NONE : memory());
+        long taken = job.credit(resource, amount, simulate, simulate ? CraftingMemory.NONE : memory(), network);
         if (taken > 0 && !simulate) {
             usageDirty = true;
             setChanged();
@@ -305,7 +325,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
             job.setWaitingForResults();
         } else if (job.flush(network, memory)) {
             jobs.poll();
-            notifyRequester(serverLevel, job, Component.translatable("message.ironvault.craft.done", job.amount, job.target.getHoverName()));
+            notifyRequester(serverLevel, job, Component.translatable("message.ironvault.craft.done", Resources.line(job.target, job.amount)));
         }
         usageDirty = true;
         setChanged();
@@ -346,6 +366,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         ContainerHelper.saveAllItems(output.child("patterns"), patterns.getItems());
         ContainerHelper.saveAllItems(output.child("disks"), disks.getItems());
         output.store("memory", DiskInventory.CODEC, builtin);
+        output.store("fluid_memory", FluidDiskInventory.CODEC, builtinFluid);
         output.store("jobs", CraftingJob.CODEC.listOf(), List.copyOf(jobs));
     }
 
@@ -358,6 +379,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         ContainerHelper.loadAllItems(input.childOrEmpty("disks"), disks.getItems());
         builtin = input.read("memory", DiskInventory.CODEC).orElseGet(DiskInventory::new);
         builtin.setOnChange(this::setChanged);
+        builtinFluid = input.read("fluid_memory", FluidDiskInventory.CODEC).orElseGet(FluidDiskInventory::new);
+        builtinFluid.setOnChange(this::setChanged);
         jobs.clear();
         input.read("jobs", CraftingJob.CODEC.listOf()).ifPresent(jobs::addAll);
         usageDirty = true;
@@ -391,6 +414,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
             }
         });
         builtin = new DiskInventory();
+        builtinFluid = new FluidDiskInventory();
         if (level instanceof ServerLevel serverLevel) refreshDiskUsage(serverLevel);
         Containers.dropContents(level, pos, patterns);
         Containers.dropContents(level, pos, disks);

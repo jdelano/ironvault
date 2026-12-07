@@ -18,12 +18,12 @@ Ironvault is a full storage, management and retrieval system in the spirit of Ap
 
 ## Getting started
 
-**Day one:** craft a **Vault Chest**. That's a vanilla chest recipe with a glass pane on top and a **Copper Storage Chip** (copper and glass) in the middle, and it comes with a Copper Storage Disk installed. Right-click it for a searchable terminal. Swap in a bigger disk any time.
+**Day one:** craft a **Vault Chest**. That's a vanilla chest recipe with a glass pane on top and a **Copper Storage Chip** (copper and glass) in the middle, and it comes with a Copper Storage Disk installed. Right-click it for a searchable terminal. Swap in a bigger disk any time. Link several Vault Chests with **Cable** (three copper ingots in a row, no redstone) and each one's screen shows them all. That needs no power, so it works before you've found any redstone, and the same cables join a full network later.
 
 **A real network:**
 1. **Power:** a **Solar Panel** or **Coal Generator** (copper, no redstone) next to a **Power Cell**.
 2. **Vault Circuits** (iron, gold, redstone): every network device uses one.
-3. **Cable** (copper + redstone) connected to the Power Cell.
+3. **Cable** (three copper ingots) connected to the Power Cell.
 4. **Chest Link:** sneak-use it on a chest you already own. That chest is now network storage.
 5. **Terminal:** connect it and open it to see everything in one searchable, sortable view.
 
@@ -139,7 +139,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Coal Generator | `CCC` / `CFC` / `SSS`: copper ingot, furnace, cobblestone |
 | Power Cell | `ICI` / `CBC` / `ICI`: iron, copper ingot, block of copper |
 | Vault Circuit ×2 | ` R ` / `IGI` / ` R `: iron ingot, gold ingot, redstone |
-| Cable ×8 | `CRC`: copper ingot, redstone |
+| Cable ×8 | `CCC`: three copper ingots in a row |
 | Terminal | `IGI` / `ICI` / `IRI`: iron, glass pane, circuit, redstone |
 | Crafting Terminal | Terminal + crafting table + circuit (shapeless) |
 | Disk Drive | `III` / `CHC` / `III`: iron, circuit, chest |

@@ -5,7 +5,9 @@ import dev.ironvault.crafting.AutocrafterBlockEntity;
 import dev.ironvault.crafting.AutocrafterMenu;
 import dev.ironvault.crafting.CraftingJob;
 import dev.ironvault.packet.AutocrafterMemoryPayload;
-import dev.ironvault.packet.GridEntry;
+import dev.ironvault.crafting.Resources;
+import dev.ironvault.packet.ResourceEntry;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -56,7 +58,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         scroller.setRows(rows(), MEMORY_ROWS);
     }
 
-    private List<GridEntry> contents() {
+    private List<ResourceEntry> contents() {
         return menu.clientState().contents();
     }
 
@@ -101,7 +103,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             int w = Math.max(1, (int) Math.round((bw - 2) * fill));
             g.fill(bx + 1, topPos + 21, bx + 1 + w, topPos + 26, fill < 0.75 ? 0xFF3FD14A : fill < 0.95 ? 0xFFE8A33A : 0xFFD03A2E);
         }
-        List<GridEntry> contents = contents();
+        List<ResourceEntry> contents = contents();
         int first = scroller.offset() * MEMORY_COLS;
         int hovered = entryAt(mouseX, mouseY);
         for (int i = 0; i < MEMORY_COLS * MEMORY_ROWS; i++) {
@@ -109,9 +111,14 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             if (index >= contents.size()) break;
             int ix = gx + (i % MEMORY_COLS) * 18;
             int iy = gy + (i / MEMORY_COLS) * 18;
-            GridEntry e = contents.get(index);
-            g.item(e.resource().toStack(), ix, iy);
-            GuiUtil.smallCount(g, font, GuiUtil.formatCount(e.amount()), ix, iy);
+            ResourceEntry e = contents.get(index);
+            if (e.resource() instanceof FluidResource fluid) {
+                FluidRender.icon(g, fluid, ix, iy);
+                GuiUtil.smallCount(g, font, FluidRender.shortAmount(e.amount()), ix, iy);
+            } else {
+                g.item(Resources.icon(e.resource()), ix, iy);
+                GuiUtil.smallCount(g, font, GuiUtil.formatCount(e.amount()), ix, iy);
+            }
             if (index == hovered) g.fill(ix, iy, ix + 16, iy + 16, 0x80FFFFFF);
         }
         if (contents.isEmpty()) {
@@ -147,15 +154,17 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         AutocrafterMemoryPayload.State state = menu.clientState();
         if (menu.hasJob()) {
             int textX = STATUS_X;
-            ItemStack target = state.target();
+            var target = state.target();
             if (!target.isEmpty()) {
                 // A picture of what's being made, faded so it doesn't read as items sitting in a slot
-                g.item(target, STATUS_X, 18);
+                if (target instanceof FluidResource fluid) FluidRender.icon(g, fluid, STATUS_X, 18);
+                else g.item(Resources.icon(target), STATUS_X, 18);
                 g.fill(STATUS_X, 18, STATUS_X + 16, 34, GuiUtil.system7() ? 0x88DDDDDD : 0x88C6C6C6);
                 textX = STATUS_X + 20;
             }
-            g.text(font, Component.translatable("gui.ironvault.autocrafter.crafting", menu.amount()), textX, 18, GuiUtil.label(), false);
-            if (!target.isEmpty()) GuiUtil.fittedText(g, font, target.getHoverName(), textX, 27, STATUS_X + STATUS_W - textX, GuiUtil.hint());
+            String amount = target.isEmpty() ? GuiUtil.formatCount(menu.amount()) : Resources.amount(target, menu.amount());
+            g.text(font, Component.translatable("gui.ironvault.autocrafter.crafting", amount), textX, 18, GuiUtil.label(), false);
+            if (!target.isEmpty()) GuiUtil.fittedText(g, font, Resources.name(target), textX, 27, STATUS_X + STATUS_W - textX, GuiUtil.hint());
             Component status = switch (menu.status()) {
                 case CraftingJob.STATUS_WAITING_INPUT -> Component.translatable("gui.ironvault.autocrafter.waiting");
                 case CraftingJob.STATUS_OUTPUT_BLOCKED -> Component.translatable("gui.ironvault.autocrafter.blocked");
@@ -193,8 +202,14 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         AutocrafterMemoryPayload.State state = menu.clientState();
         int entry = entryAt(mouseX, mouseY);
         if (entry >= 0) {
-            GridEntry e = contents().get(entry);
-            ItemStack stack = e.resource().toStack();
+            ResourceEntry e = contents().get(entry);
+            if (e.resource() instanceof FluidResource fluid) {
+                g.setComponentTooltipForNextFrame(font, List.of(fluid.getHoverName(),
+                        Component.translatable("gui.ironvault.stored", FluidRender.longAmount(e.amount())).withStyle(ChatFormatting.GRAY),
+                        Component.translatable("gui.ironvault.autocrafter.memory.fluid_hint").withStyle(ChatFormatting.DARK_GRAY)), mouseX, mouseY);
+                return;
+            }
+            ItemStack stack = Resources.icon(e.resource());
             List<Component> lines = new ArrayList<>(getTooltipFromItem(minecraft, stack));
             lines.add(Component.translatable("gui.ironvault.stored", String.format("%,d", e.amount())).withStyle(ChatFormatting.GRAY));
             lines.add(Component.translatable("gui.ironvault.autocrafter.memory.take").withStyle(ChatFormatting.DARK_GRAY));
@@ -209,8 +224,16 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             lines.add(Component.translatable("gui.ironvault.autocrafter.memory.items", String.format("%,d", state.used()),
                     String.format("%,d", state.capacity())).withStyle(ChatFormatting.GRAY));
             lines.add(Component.translatable("gui.ironvault.autocrafter.memory.kinds", state.types(), state.maxTypes()).withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("gui.ironvault.autocrafter.memory.fluid", Resources.fluidAmount(state.fluidUsed()),
+                    Resources.fluidAmount(state.fluidCapacity())).withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("gui.ironvault.autocrafter.memory.fluid_kinds", state.fluidTypes(), state.fluidMaxTypes())
+                    .withStyle(ChatFormatting.GRAY));
             if (state.needed() > 0) {
                 lines.add(Component.translatable("gui.ironvault.autocrafter.memory.job", String.format("%,d", state.needed())).withStyle(ChatFormatting.GRAY));
+            }
+            if (state.fluidNeeded() > 0) {
+                lines.add(Component.translatable("gui.ironvault.autocrafter.memory.job_fluid", Resources.fluidAmount(state.fluidNeeded()))
+                        .withStyle(ChatFormatting.GRAY));
             }
             lines.add(Component.translatable("gui.ironvault.autocrafter.memory.about").withStyle(ChatFormatting.DARK_GRAY));
             g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);

@@ -89,6 +89,9 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("crafting_memory_holds_intermediates", () -> IronvaultGameTests::craftingMemoryHoldsIntermediates);
         TEST_FUNCTIONS.register("crafting_memory_disks", () -> IronvaultGameTests::craftingMemoryDisks);
         TEST_FUNCTIONS.register("crafting_memory_is_read_only", () -> IronvaultGameTests::craftingMemoryIsReadOnly);
+        TEST_FUNCTIONS.register("fluid_pattern_chain", () -> IronvaultGameTests::fluidPatternChain);
+        TEST_FUNCTIONS.register("encoder_fluid_slots", () -> IronvaultGameTests::encoderFluidSlots);
+        TEST_FUNCTIONS.register("results_reach_storage_as_made", () -> IronvaultGameTests::resultsReachStorageAsMade);
     }
 
     private IronvaultGameTests() {
@@ -107,6 +110,7 @@ public final class IronvaultGameTests {
                 case "autocraft_chests_from_logs", "autocraft_job_survives_reload", "processing_pattern_via_provider",
                      "slim_pattern_provider_part", "crafting_status_lists_and_cancels" -> 200;
                 case "crafting_memory_disks" -> 1000;
+                case "fluid_pattern_chain", "results_reach_storage_as_made" -> 300;
                 default -> 20;
             };
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(env, Identifier.withDefaultNamespace("empty"),
@@ -535,7 +539,7 @@ public final class IronvaultGameTests {
         dev.ironvault.crafting.AutocrafterBlockEntity crafter = craftingSetup(h, 10);
         StorageNetwork net = network(h, new BlockPos(0, 1, 0));
         h.assertTrue(net.patterns().containsKey(ItemResource.of(Items.CHEST)), "chests are craftable");
-        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 2, net.snapshot(), net.patterns());
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 2, net.resourceSnapshot(), net.patterns());
         h.assertTrue(plan.isPossible(), "plan is possible");
         h.assertValueEqual(plan.reserve.get(ItemResource.of(Items.OAK_LOG)), 4L, "logs reserved");
         h.assertValueEqual(plan.steps.size(), 2, "two steps: planks then chests");
@@ -555,7 +559,7 @@ public final class IronvaultGameTests {
     private static void autocraftReportsMissing(GameTestHelper h) {
         craftingSetup(h, 0);
         StorageNetwork net = network(h, new BlockPos(0, 1, 0));
-        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 1, net.snapshot(), net.patterns());
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 1, net.resourceSnapshot(), net.patterns());
         h.assertTrue(!plan.isPossible(), "not possible without logs");
         h.assertValueEqual(plan.missing.get(ItemResource.of(Items.OAK_LOG)), 2L, "2 logs missing (8 planks)");
         h.succeed();
@@ -565,7 +569,7 @@ public final class IronvaultGameTests {
     private static void autocraftJobSurvivesReload(GameTestHelper h) {
         dev.ironvault.crafting.AutocrafterBlockEntity crafter = craftingSetup(h, 8);
         StorageNetwork network = network(h, new BlockPos(0, 1, 0));
-        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 4, network.snapshot(), network.patterns());
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 4, network.resourceSnapshot(), network.patterns());
         crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, network, null));
         var registries = h.getLevel().registryAccess();
         net.minecraft.nbt.CompoundTag saved = crafter.saveWithoutMetadata(registries);
@@ -792,7 +796,7 @@ public final class IronvaultGameTests {
         StorageNetwork net = network(h, new BlockPos(0, 1, 0));
         net.insert(ItemResource.of(Items.COBBLESTONE), 4, false);
         h.assertTrue(net.patterns().containsKey(ItemResource.of(Items.STONE)), "stone is craftable through the provider");
-        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.STONE_BRICKS), 4, net.snapshot(), net.patterns());
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.STONE_BRICKS), 4, net.resourceSnapshot(), net.patterns());
         h.assertTrue(plan.isPossible(), "plan: 4 cobblestone -> 4 stone -> 4 stone bricks");
         crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, net, null));
 
@@ -854,7 +858,7 @@ public final class IronvaultGameTests {
         StorageNetwork net = network(h, new BlockPos(0, 1, 0));
         net.insert(ItemResource.of(Items.COBBLESTONE), 2, false);
         h.assertTrue(net.patterns().containsKey(ItemResource.of(Items.STONE)), "stone is craftable through the slim provider");
-        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.STONE), 2, net.snapshot(), net.patterns());
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.STONE), 2, net.resourceSnapshot(), net.patterns());
         h.assertTrue(plan.isPossible(), "plan: 2 cobblestone -> 2 stone");
         crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, net, null));
 
@@ -953,7 +957,7 @@ public final class IronvaultGameTests {
         net.insert(ItemResource.of(Items.OAK_LOG), 1, false);
         net.insert(ItemResource.of(Items.COAL), 2, false);
         for (Item out : new Item[]{Items.STONE, Items.CHARCOAL}) {
-            var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(out), 1, net.snapshot(), net.patterns());
+            var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(out), 1, net.resourceSnapshot(), net.patterns());
             h.assertTrue(plan.isPossible(), "plan for " + out);
             crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, net, null));
         }
@@ -1009,9 +1013,9 @@ public final class IronvaultGameTests {
         StorageNetwork network = network(h, new BlockPos(0, 1, 0));
         ItemResource chest = ItemResource.of(Items.CHEST);
         crafter.addJob(dev.ironvault.crafting.CraftingJob.start(
-                dev.ironvault.crafting.CraftingPlan.plan(chest, 2, network.snapshot(), network.patterns()), network, null));
+                dev.ironvault.crafting.CraftingPlan.plan(chest, 2, network.resourceSnapshot(), network.patterns()), network, null));
         crafter.addJob(dev.ironvault.crafting.CraftingJob.start(
-                dev.ironvault.crafting.CraftingPlan.plan(chest, 1, network.snapshot(), network.patterns()), network, null));
+                dev.ironvault.crafting.CraftingPlan.plan(chest, 1, network.resourceSnapshot(), network.patterns()), network, null));
         h.assertValueEqual(network.count(ItemResource.of(Items.OAK_LOG)), 4L, "both jobs took their logs");
 
         var views = dev.ironvault.menu.CraftingStatusMenu.views(network);
@@ -1147,8 +1151,8 @@ public final class IronvaultGameTests {
 
 
     /** A made-up recipe graph shaped like a late-game modpack chain: layers of parts, each made from parts a few layers down. */
-    private record RecipeGraph(ItemResource target, java.util.Map<ItemResource, Long> stock,
-                               java.util.Map<ItemResource, java.util.List<dev.ironvault.crafting.PatternData>> patterns) {
+    private record RecipeGraph(ItemResource target, java.util.Map<net.neoforged.neoforge.transfer.resource.Resource, Long> stock,
+                               java.util.Map<net.neoforged.neoforge.transfer.resource.Resource, java.util.List<dev.ironvault.crafting.PatternData>> patterns) {
     }
 
     private static ItemStack part(int id, int count) {
@@ -1160,8 +1164,8 @@ public final class IronvaultGameTests {
     private static RecipeGraph recipeGraph(long seed, int layers, int width, int raw) {
         java.util.Random rnd = new java.util.Random(seed);
         java.util.List<java.util.List<ItemStack>> byLayer = new java.util.ArrayList<>();
-        java.util.Map<ItemResource, Long> stock = new java.util.HashMap<>();
-        java.util.Map<ItemResource, java.util.List<dev.ironvault.crafting.PatternData>> patterns = new java.util.HashMap<>();
+        java.util.Map<net.neoforged.neoforge.transfer.resource.Resource, Long> stock = new java.util.HashMap<>();
+        java.util.Map<net.neoforged.neoforge.transfer.resource.Resource, java.util.List<dev.ironvault.crafting.PatternData>> patterns = new java.util.HashMap<>();
         int id = 0;
         java.util.List<ItemStack> base = new java.util.ArrayList<>();
         for (int i = 0; i < raw; i++) {
@@ -1192,14 +1196,14 @@ public final class IronvaultGameTests {
 
     /** Runs a plan's steps on paper: every step must find its ingredients in what was reserved or made before it. */
     private static boolean replays(dev.ironvault.crafting.CraftingPlan plan) {
-        java.util.Map<ItemResource, Long> have = new java.util.HashMap<>(plan.reserve);
+        java.util.Map<net.neoforged.neoforge.transfer.resource.Resource, Long> have = new java.util.HashMap<>(plan.reserve);
         for (var step : plan.steps) {
-            for (var in : step.pattern().inputCounts().entrySet()) {
+            for (var in : step.pattern().ingredients().entrySet()) {
                 long left = have.getOrDefault(in.getKey(), 0L) - (long) step.crafts() * in.getValue();
                 if (left < 0) return false;
                 have.put(in.getKey(), left);
             }
-            have.merge(step.pattern().outputResource(), (long) step.crafts() * step.pattern().outputCount(), Long::sum);
+            have.merge(step.pattern().mainOutput(), (long) step.crafts() * step.pattern().mainAmount(), Long::sum);
         }
         return have.getOrDefault(plan.target, 0L) >= plan.amount;
     }
@@ -1224,15 +1228,15 @@ public final class IronvaultGameTests {
         Item I = Items.IRON_INGOT, A = Items.AIR;
         var toBlock = dev.ironvault.crafting.PatternItem.data(pattern(Items.IRON_BLOCK, 1, I, I, I, I, I, I, I, I, I));
         var toIngots = dev.ironvault.crafting.PatternItem.data(pattern(Items.IRON_INGOT, 9, Items.IRON_BLOCK, A, A, A, A, A, A, A, A));
-        java.util.Map<ItemResource, java.util.List<dev.ironvault.crafting.PatternData>> patterns = new java.util.HashMap<>();
+        java.util.Map<net.neoforged.neoforge.transfer.resource.Resource, java.util.List<dev.ironvault.crafting.PatternData>> patterns = new java.util.HashMap<>();
         patterns.put(ItemResource.of(Items.IRON_BLOCK), java.util.List.of(toBlock));
         patterns.put(ItemResource.of(Items.IRON_INGOT), java.util.List.of(toIngots));
         var blocks = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.IRON_BLOCK), 2,
-                java.util.Map.of(ItemResource.of(Items.IRON_INGOT), 18L), patterns);
+                java.util.Map.<net.neoforged.neoforge.transfer.resource.Resource, Long>of(ItemResource.of(Items.IRON_INGOT), 18L), patterns);
         h.assertTrue(blocks.isPossible(), "blocks from stored ingots");
         h.assertValueEqual(blocks.reserve.get(ItemResource.of(Items.IRON_INGOT)), 18L, "18 ingots used");
         var ingots = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.IRON_INGOT), 18,
-                java.util.Map.of(ItemResource.of(Items.IRON_BLOCK), 2L), patterns);
+                java.util.Map.<net.neoforged.neoforge.transfer.resource.Resource, Long>of(ItemResource.of(Items.IRON_BLOCK), 2L), patterns);
         h.assertTrue(ingots.isPossible(), "ingots from stored blocks");
         h.assertValueEqual(ingots.reserve.get(ItemResource.of(Items.IRON_BLOCK)), 2L, "2 blocks used");
         var none = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.IRON_BLOCK), 1, java.util.Map.of(), patterns);
@@ -1246,7 +1250,7 @@ public final class IronvaultGameTests {
         dev.ironvault.crafting.AutocrafterBlockEntity crafter = craftingSetup(h, 10);
         StorageNetwork network = network(h, new BlockPos(0, 1, 0));
         ItemResource planks = ItemResource.of(Items.OAK_PLANKS);
-        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 2, network.snapshot(), network.patterns());
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 2, network.resourceSnapshot(), network.patterns());
         h.assertValueEqual(plan.memoryItems(), 16L, "16 planks held at once");
         h.assertValueEqual(plan.memoryTypes(), 1, "one kind");
         var job = dev.ironvault.crafting.CraftingJob.start(plan, network, null);
@@ -1265,9 +1269,9 @@ public final class IronvaultGameTests {
     private static void craftingMemoryDisks(GameTestHelper h) {
         dev.ironvault.crafting.AutocrafterBlockEntity crafter = craftingSetup(h, 200);
         StorageNetwork network = network(h, new BlockPos(0, 1, 0));
-        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 100, network.snapshot(), network.patterns());
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 100, network.resourceSnapshot(), network.patterns());
         h.assertValueEqual(plan.memoryItems(), 800L, "800 planks at once");
-        h.assertTrue(!crafter.hasMemoryFor(plan.memoryItems(), plan.memoryTypes()), "built-in memory is too small");
+        h.assertTrue(!crafter.hasMemoryFor(plan.memoryItems(), plan.memoryTypes(), plan.memoryFluid(), plan.memoryFluidTypes()), "built-in memory is too small");
         var server = h.getLevel().getServer();
         // A disk with items on it is refused
         ItemStack used = new ItemStack(ModItems.IRON_DISK.get());
@@ -1275,11 +1279,11 @@ public final class IronvaultGameTests {
         used.set(dev.ironvault.setup.ModComponents.DISK_ID.get(), id);
         dev.ironvault.storage.DiskSavedData.get(server).getOrCreate(id).insert(ItemResource.of(Items.DIRT), 1, 4096, 64, false);
         h.assertTrue(!dev.ironvault.crafting.AutocrafterBlockEntity.acceptsDisk(used, server), "disk with items refused");
-        h.assertTrue(!dev.ironvault.crafting.AutocrafterBlockEntity.acceptsDisk(new ItemStack(ModItems.IRON_FLUID_DISK.get()), server),
-                "fluid disk refused");
+        h.assertTrue(dev.ironvault.crafting.AutocrafterBlockEntity.acceptsDisk(new ItemStack(ModItems.IRON_FLUID_DISK.get()), server),
+                "empty fluid disk taken");
         h.assertTrue(dev.ironvault.crafting.AutocrafterBlockEntity.acceptsDisk(new ItemStack(ModItems.IRON_DISK.get()), server), "empty disk taken");
         crafter.getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
-        h.assertTrue(crafter.hasMemoryFor(plan.memoryItems(), plan.memoryTypes()), "4,608 items with the disk");
+        h.assertTrue(crafter.hasMemoryFor(plan.memoryItems(), plan.memoryTypes(), plan.memoryFluid(), plan.memoryFluidTypes()), "4,608 items with the disk");
         h.assertTrue(crafter.canRemoveDisk(0), "removable while idle");
         crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, network, null));
         h.assertTrue(!crafter.canRemoveDisk(0), "locked while a job needs it");
@@ -1312,5 +1316,191 @@ public final class IronvaultGameTests {
         h.assertValueEqual(player.getInventory().countItem(Items.OAK_PLANKS), 36, "rest in the inventory");
         h.assertTrue(crafter.memory().isEmpty(), "memory empty");
         h.succeed();
+    }
+
+    private static ItemStack encoded(dev.ironvault.crafting.PatternData data) {
+        ItemStack stack = new ItemStack(ModItems.ENCODED_PATTERN.get());
+        stack.set(dev.ironvault.setup.ModComponents.PATTERN.get(), data);
+        return stack;
+    }
+
+    private static net.neoforged.neoforge.transfer.fluid.FluidResource lava() {
+        return net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.LAVA);
+    }
+
+    /**
+     * A job that runs on fluids: a "melter" (cauldron A) turns 1 B of lava into 1 B of water, and a
+     * "freezer" (cauldron B) turns 1 B of water into an ice block. The providers pour lava and water into
+     * the cauldrons, the water is drained back out of cauldron A and held in crafting memory until it is
+     * poured into cauldron B, and the ice goes to storage.
+     */
+    private static void fluidPatternChain(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        powered(h, new BlockPos(2, 1, 0));
+        h.setBlock(new BlockPos(0, 1, 1), ModBlocks.PATTERN_PROVIDER.get());
+        h.setBlock(new BlockPos(2, 1, 1), ModBlocks.PATTERN_PROVIDER.get());
+        BlockPos melter = new BlockPos(0, 1, 2);
+        BlockPos freezer = new BlockPos(2, 1, 2);
+        h.setBlock(melter, Blocks.CAULDRON);
+        h.setBlock(freezer, Blocks.CAULDRON);
+        var disks = h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks();
+        disks.setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        disks.setItem(1, new ItemStack(ModItems.IRON_FLUID_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        var melt = h.getBlockEntity(new BlockPos(0, 1, 1), dev.ironvault.crafting.PatternProviderBlockEntity.class);
+        var freeze = h.getBlockEntity(new BlockPos(2, 1, 1), dev.ironvault.crafting.PatternProviderBlockEntity.class);
+        net.neoforged.neoforge.fluids.FluidStack bucketOfLava = lava().toStack(1000);
+        net.neoforged.neoforge.fluids.FluidStack bucketOfWater = water().toStack(1000);
+        melt.logic().patterns().setItem(0, encoded(dev.ironvault.crafting.PatternData.processing(
+                java.util.List.of(), java.util.List.of(bucketOfLava), java.util.List.of(), java.util.List.of(bucketOfWater))));
+        freeze.logic().patterns().setItem(0, encoded(dev.ironvault.crafting.PatternData.processing(
+                java.util.List.of(), java.util.List.of(bucketOfWater), java.util.List.of(new ItemStack(Items.ICE)), java.util.List.of())));
+
+        StorageNetwork storage = network(h, new BlockPos(0, 1, 0));
+        h.assertValueEqual(storage.insertFluid(lava(), 1000, false), 1000L, "1 B of lava stored");
+        h.assertTrue(storage.patterns().containsKey(water()), "water is craftable");
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.ICE), 1, storage.resourceSnapshot(), storage.patterns());
+        h.assertTrue(plan.isPossible(), "plan: lava -> water -> ice");
+        h.assertValueEqual(plan.reserve.get(lava()), 1000L, "1 B of lava reserved");
+        h.assertValueEqual(plan.memoryFluid(), 1000L, "1 B of water held between steps");
+        h.assertTrue(crafter.hasMemoryFor(plan.memoryItems(), plan.memoryTypes(), plan.memoryFluid(), plan.memoryFluidTypes()),
+                "built-in fluid memory is enough");
+        crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, storage, null));
+
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertBlockPresent(Blocks.LAVA_CAULDRON, melter))
+                .thenExecute(() -> {
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).countFluid(lava()), 0L, "the lava left storage");
+                    // "Melt": the cauldron now holds water, which the provider drains back out
+                    h.setBlock(melter, Blocks.WATER_CAULDRON.defaultBlockState()
+                            .setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
+                })
+                .thenWaitUntil(() -> h.assertBlockPresent(Blocks.WATER_CAULDRON, freezer))
+                .thenExecute(() -> {
+                    h.assertBlockPresent(Blocks.CAULDRON, melter);
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).countFluid(water()), 0L, "the water never went to storage");
+                    h.assertValueEqual(crafter.memory().amount(water()), 0L, "memory poured it all into the freezer");
+                    // "Freeze": the water becomes ice, which comes back through the provider
+                    h.setBlock(freezer, Blocks.CAULDRON);
+                    try (var tx = Transaction.openRoot()) {
+                        freeze.logic().itemHandler().insert(ItemResource.of(Items.ICE), 1, tx);
+                        tx.commit();
+                    }
+                })
+                .thenWaitUntil(() -> {
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(n.count(ItemResource.of(Items.ICE)), 1L, "ice in storage");
+                    h.assertValueEqual(crafter.queueSize(), 0, "job finished");
+                })
+                .thenExecute(() -> {
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(n.countFluid(water()), 0L, "no water left over");
+                    h.assertValueEqual(n.countFluid(lava()), 0L, "no lava left over");
+                    h.assertTrue(crafter.memory().isEmpty(), "memory empty");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Fluids in the encoder's grid: a water bucket clicked into a processing slot sets 1 B of water (twice
+     * makes 2 B), right-click with the bucket sets the bucket item, the pattern keeps the fluid, loading it
+     * brings the fluid back, and crafting mode clears fluids.
+     */
+    private static void encoderFluidSlots(GameTestHelper h) {
+        BlockPos pos = new BlockPos(0, 1, 0);
+        h.setBlock(pos, ModBlocks.PATTERN_TERMINAL.get());
+        var terminal = h.getBlockEntity(pos, dev.ironvault.block.entity.TerminalBlockEntity.class);
+        dev.ironvault.crafting.PatternEncoder encoder = terminal.encoder();
+        net.minecraft.world.entity.player.Player player = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var menu = new dev.ironvault.menu.PatternTerminalMenu(1, player.getInventory(), terminal, encoder);
+        int in = dev.ironvault.menu.PatternTerminalMenu.INPUT_START;
+        int out = dev.ironvault.menu.PatternTerminalMenu.OUTPUT_START;
+        var pickup = net.minecraft.world.inventory.ContainerInput.PICKUP;
+
+        // Crafting mode: a water bucket is just an item
+        menu.setCarried(new ItemStack(Items.WATER_BUCKET));
+        menu.clicked(in, 0, pickup, player);
+        h.assertTrue(encoder.inputs.getItem(0).is(Items.WATER_BUCKET), "crafting mode: the bucket item");
+
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_PROCESSING);
+        menu.clicked(in, 0, pickup, player);
+        h.assertValueEqual(dev.ironvault.crafting.GhostFluid.fluid(encoder.inputs.getItem(0)).getAmount(), 1000, "left-click: 1 B of water");
+        menu.clicked(in, 0, pickup, player);
+        h.assertValueEqual(dev.ironvault.crafting.GhostFluid.fluid(encoder.inputs.getItem(0)).getAmount(), 2000, "again: 2 B");
+        h.assertTrue(menu.getCarried().is(Items.WATER_BUCKET), "the bucket stays full");
+        menu.clicked(in + 1, 1, pickup, player);
+        h.assertTrue(encoder.inputs.getItem(1).is(Items.WATER_BUCKET), "right-click: the bucket item");
+        menu.setCarried(new ItemStack(Items.LAVA_BUCKET));
+        menu.clicked(out, 0, pickup, player);
+        menu.setCarried(new ItemStack(Items.OBSIDIAN));
+        menu.clicked(out + 1, 0, pickup, player);
+        menu.setCarried(ItemStack.EMPTY);
+
+        encoder.patterns.setItem(dev.ironvault.crafting.PatternEncoder.BLANK, new ItemStack(ModItems.BLANK_PATTERN.get()));
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_ENCODE);
+        ItemStack encodedStack = encoder.patterns.getItem(dev.ironvault.crafting.PatternEncoder.ENCODED);
+        dev.ironvault.crafting.PatternData data = dev.ironvault.crafting.PatternItem.data(encodedStack);
+        h.assertTrue(data != null && data.processing(), "encoded");
+        h.assertValueEqual(data.ingredients().get(water()), 2000L, "2 B of water in");
+        h.assertValueEqual(data.ingredients().get(ItemResource.of(Items.WATER_BUCKET)), 1L, "and a water bucket");
+        h.assertTrue(data.mainOutput().equals(lava()) && data.mainAmount() == 1000, "main output: 1 B of lava");
+        h.assertValueEqual(data.results().get(ItemResource.of(Items.OBSIDIAN)), 1L, "obsidian as a byproduct");
+        h.assertTrue(encodedStack.getHoverName().getString().contains("Lava"), "named after the lava: " + encodedStack.getHoverName().getString());
+
+        // Survives a save, and loads back into the grid
+        var registries = h.getLevel().registryAccess();
+        var ops = registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        var tag = dev.ironvault.crafting.PatternData.CODEC.encodeStart(ops, data).getOrThrow();
+        h.assertTrue(dev.ironvault.crafting.PatternData.CODEC.parse(ops, tag).getOrThrow().equals(data), "pattern round-trips");
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_CLEAR);
+        encoder.load(data);
+        h.assertValueEqual(dev.ironvault.crafting.GhostFluid.fluid(encoder.inputs.getItem(0)).getAmount(), 2000, "fluid input loaded");
+        h.assertTrue(dev.ironvault.crafting.GhostFluid.isFluid(encoder.outputs.getItem(0)), "fluid output loaded");
+        h.assertTrue(encoder.outputs.getItem(1).is(Items.OBSIDIAN), "byproduct loaded");
+        h.assertTrue(encoder.pattern().equals(data), "the grid describes the same pattern");
+
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_CRAFTING);
+        h.assertTrue(encoder.inputs.getItem(0).isEmpty() && encoder.outputs.getItem(0).isEmpty(), "crafting mode drops fluids");
+        h.assertTrue(encoder.inputs.getItem(1).is(Items.WATER_BUCKET), "items stay");
+        h.succeed();
+    }
+
+    /** Each finished item reaches storage as soon as it is made, not when the whole job ends. */
+    private static void resultsReachStorageAsMade(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        powered(h, new BlockPos(2, 1, 0));
+        h.setBlock(new BlockPos(0, 1, 1), ModBlocks.PATTERN_PROVIDER.get());
+        h.setBlock(new BlockPos(0, 1, 2), Blocks.CHEST);
+        h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        var provider = h.getBlockEntity(new BlockPos(0, 1, 1), dev.ironvault.crafting.PatternProviderBlockEntity.class);
+        ChestBlockEntity chest = h.getBlockEntity(new BlockPos(0, 1, 2), ChestBlockEntity.class);
+        provider.logic().patterns().setItem(0, encoded(dev.ironvault.crafting.PatternData.processing(
+                java.util.List.of(new ItemStack(Items.COBBLESTONE)), java.util.List.of(new ItemStack(Items.STONE)))));
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        net.insert(ItemResource.of(Items.COBBLESTONE), 3, false);
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.STONE), 3, net.resourceSnapshot(), net.patterns());
+        crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, net, null));
+        java.util.function.Consumer<Integer> smelt = n -> {
+            try (var tx = Transaction.openRoot()) {
+                provider.logic().itemHandler().insert(ItemResource.of(Items.STONE), n, tx);
+                tx.commit();
+            }
+        };
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(count(chest, Items.COBBLESTONE), 3, "3 batches pushed"))
+                .thenExecute(() -> smelt.accept(1))
+                .thenWaitUntil(() -> h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.STONE)), 1L, "first stone in storage"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(crafter.queueSize(), 1, "while the job still runs");
+                    smelt.accept(2);
+                })
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.STONE)), 3L, "all 3 in storage");
+                    h.assertValueEqual(crafter.queueSize(), 0, "job finished");
+                })
+                .thenSucceed();
     }
 }

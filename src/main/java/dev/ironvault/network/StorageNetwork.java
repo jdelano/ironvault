@@ -181,17 +181,17 @@ public class StorageNetwork {
      * Every pattern on the network, by the item it makes: crafting patterns in Autocrafters, then processing
      * patterns in Pattern Providers. Empty while unpowered.
      */
-    public Map<ItemResource, List<dev.ironvault.crafting.PatternData>> patterns() {
-        Map<ItemResource, List<dev.ironvault.crafting.PatternData>> map = new HashMap<>();
+    public Map<Resource, List<dev.ironvault.crafting.PatternData>> patterns() {
+        Map<Resource, List<dev.ironvault.crafting.PatternData>> map = new HashMap<>();
         if (!isPowered()) return map;
         for (dev.ironvault.crafting.AutocrafterBlockEntity a : autocrafters()) {
             for (dev.ironvault.crafting.PatternData p : a.patternList()) {
-                map.computeIfAbsent(p.outputResource(), k -> new ArrayList<>()).add(p);
+                map.computeIfAbsent(p.mainOutput(), k -> new ArrayList<>()).add(p);
             }
         }
         for (dev.ironvault.crafting.PatternProviderLogic provider : patternProviders()) {
             for (dev.ironvault.crafting.PatternData p : provider.patternList()) {
-                List<dev.ironvault.crafting.PatternData> list = map.computeIfAbsent(p.outputResource(), k -> new ArrayList<>());
+                List<dev.ironvault.crafting.PatternData> list = map.computeIfAbsent(p.mainOutput(), k -> new ArrayList<>());
                 if (!list.contains(p)) list.add(p);
             }
         }
@@ -199,20 +199,20 @@ public class StorageNetwork {
     }
 
     /** Totals of what running jobs are waiting for machines to return. */
-    public Map<ItemResource, Long> awaitedOutputs() {
-        Map<ItemResource, Long> map = new HashMap<>();
+    public Map<Resource, Long> awaitedOutputs() {
+        Map<Resource, Long> map = new HashMap<>();
         for (dev.ironvault.crafting.AutocrafterBlockEntity a : autocrafters()) {
             for (dev.ironvault.crafting.CraftingJob job : a.jobs()) job.awaitingView().forEach((r, n) -> map.merge(r, n, Long::sum));
         }
         return map;
     }
 
-    /** Gives items entering the network to jobs waiting for them first; returns how many they took. */
-    private long creditJobs(ItemResource resource, long amount, boolean simulate) {
+    /** Gives items or fluid entering the network to jobs waiting for them first; returns how much they took. */
+    private long creditJobs(Resource resource, long amount, boolean simulate) {
         long taken = 0;
         for (dev.ironvault.crafting.AutocrafterBlockEntity a : autocrafters()) {
             if (taken >= amount) break;
-            taken += a.credit(resource, amount - taken, simulate);
+            taken += a.credit(this, resource, amount - taken, simulate);
         }
         return taken;
     }
@@ -251,9 +251,37 @@ public class StorageNetwork {
         return extract(storages(), resource, amount, simulate);
     }
 
-    /** Inserts fluid (millibuckets), like {@link #insert}. */
+    /** Inserts fluid (millibuckets), like {@link #insert}: jobs waiting for it take it first. */
     public long insertFluid(FluidResource resource, long amount, boolean simulate) {
-        return insert(fluidStorages(), resource, amount, simulate);
+        if (resource.isEmpty() || amount <= 0) return 0;
+        long credited = creditJobs(resource, amount, simulate);
+        return credited + insert(fluidStorages(), resource, amount - credited, simulate);
+    }
+
+    // ------------------------------------------------------------- items or fluids (for crafting)
+
+    /** Inserts an item or a fluid; jobs waiting for it take it first. */
+    public long insertAny(Resource resource, long amount, boolean simulate) {
+        if (resource instanceof FluidResource fluid) return insertFluid(fluid, amount, simulate);
+        return insert((ItemResource) resource, amount, simulate);
+    }
+
+    /** Puts an item or a fluid straight into storage, past any job waiting for it (a job's own results). */
+    public long store(Resource resource, long amount, boolean simulate) {
+        if (resource instanceof FluidResource fluid) return insert(fluidStorages(), fluid, amount, simulate);
+        return insert(storages(), (ItemResource) resource, amount, simulate);
+    }
+
+    public long extractAny(Resource resource, long amount, boolean simulate) {
+        if (resource instanceof FluidResource fluid) return extractFluid(fluid, amount, simulate);
+        return extract((ItemResource) resource, amount, simulate);
+    }
+
+    /** Every item and fluid stored, for planning. */
+    public Map<Resource, Long> resourceSnapshot() {
+        Map<Resource, Long> map = new HashMap<>(snapshot());
+        map.putAll(fluidSnapshot());
+        return map;
     }
 
     /** Extracts fluid (millibuckets), like {@link #extract}. */

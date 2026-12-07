@@ -1,5 +1,6 @@
 package dev.ironvault.compat.jei;
 
+import dev.ironvault.crafting.GhostFluid;
 import dev.ironvault.crafting.PatternData;
 import dev.ironvault.menu.PatternTerminalMenu;
 import dev.ironvault.packet.GridEntry;
@@ -13,6 +14,7 @@ import java.util.Set;
 import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.gui.ingredient.IRecipeSlotView;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
+import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.transfer.IRecipeTransferError;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandler;
@@ -26,6 +28,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
@@ -38,10 +42,18 @@ public final class PatternTransferHandlers {
     private PatternTransferHandlers() {
     }
 
-    /** For each slot, the shown item, or an alternative the network has if there is one. */
+    /**
+     * For each slot, the shown item, or an alternative the network has if there is one. A slot that only
+     * holds fluid gives its fluid as a {@link GhostFluid} marker stack.
+     */
     private static ItemStack choose(IRecipeSlotView view, Set<ItemResource> stored) {
         List<ItemStack> options = view.getItemStacks().filter(s -> !s.isEmpty()).limit(64).toList();
-        if (options.isEmpty()) return ItemStack.EMPTY;
+        if (options.isEmpty()) {
+            FluidStack fluid = view.getDisplayedIngredient(NeoForgeTypes.FLUID_STACK)
+                    .or(() -> view.getIngredients(NeoForgeTypes.FLUID_STACK).findFirst())
+                    .orElse(FluidStack.EMPTY);
+            return GhostFluid.stack(fluid);
+        }
         ItemStack shown = view.getDisplayedItemStack().filter(s -> !s.isEmpty()).orElse(options.getFirst());
         if (stored.contains(ItemResource.of(shown))) return shown.copy();
         for (ItemStack s : options) {
@@ -87,14 +99,17 @@ public final class PatternTransferHandlers {
             if (!doTransfer) return null;
             Set<ItemResource> stored = stored(menu);
             List<ItemStack> inputs = new ArrayList<>();
-            for (IRecipeSlotView view : views) inputs.add(choose(view, stored).copyWithCount(1));
+            for (IRecipeSlotView view : views) {
+                ItemStack s = choose(view, stored);
+                inputs.add(GhostFluid.isFluid(s) ? ItemStack.EMPTY : s.copyWithCount(1));
+            }
             while (inputs.size() < PatternData.INPUTS) inputs.add(ItemStack.EMPTY);
             ClientPacketDistributor.sendToServer(new PatternTransferPayload(menu.containerId, false, inputs, List.of()));
             return null;
         }
     }
 
-    /** Any other recipe: item inputs and outputs, with amounts, as a processing pattern. */
+    /** Any other recipe: item and fluid inputs and outputs, with amounts, as a processing pattern. */
     public static class Processing implements IUniversalRecipeTransferHandler<PatternTerminalMenu> {
         private final IRecipeTransferHandlerHelper helper;
 
@@ -130,18 +145,26 @@ public final class PatternTransferHandlers {
             return null;
         }
 
-        /** The item stacks of some slots, with equal items added together. Fluids and other ingredients are left out. */
+        /**
+         * The items and fluids of some slots (fluids as {@link GhostFluid} marker stacks), with equal ones added
+         * together. Other kinds of ingredient are left out.
+         */
         private static List<ItemStack> merge(List<IRecipeSlotView> views, Set<ItemResource> stored) {
             List<ItemStack> list = new ArrayList<>();
             for (IRecipeSlotView view : views) {
                 ItemStack s = choose(view, stored);
                 if (s.isEmpty()) continue;
+                FluidStack fluid = GhostFluid.fluid(s);
                 boolean added = false;
-                for (ItemStack existing : list) {
-                    if (ItemStack.isSameItemSameComponents(existing, s)) {
+                for (int i = 0; i < list.size() && !added; i++) {
+                    ItemStack existing = list.get(i);
+                    FluidStack had = GhostFluid.fluid(existing);
+                    if (!fluid.isEmpty() && FluidStack.isSameFluidSameComponents(had, fluid)) {
+                        list.set(i, GhostFluid.stack(FluidResource.of(had), had.getAmount() + fluid.getAmount()));
+                        added = true;
+                    } else if (fluid.isEmpty() && had.isEmpty() && ItemStack.isSameItemSameComponents(existing, s)) {
                         existing.grow(s.getCount());
                         added = true;
-                        break;
                     }
                 }
                 if (!added) list.add(s);

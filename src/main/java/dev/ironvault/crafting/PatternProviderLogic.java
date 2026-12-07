@@ -24,7 +24,11 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.DelegatingResourceHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.resource.Resource;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
@@ -40,6 +44,9 @@ import org.jspecify.annotations.Nullable;
  * <p>It reaches every face of the machine, not only the one it touches: furnaces get cookable inputs in
  * the top, fuel in the side and give results from the bottom; anything else gets inputs through the
  * touching face first and through its other faces only what that face refuses.
+ *
+ * <p>Fluids work the same way: fluid inputs go into the machine's tanks, fluid results come back when the
+ * machine pushes them into the provider or when the provider drains them from the machine it fed.
  */
 public class PatternProviderLogic {
     public static final int PATTERN_SLOTS = 9;
@@ -97,12 +104,34 @@ public class PatternProviderLogic {
         }
     };
 
+    /** Fluid pushed into the provider, on its way into the network. */
+    private final FluidStacksResourceHandler fluidReturns = new FluidStacksResourceHandler(3, 16_000) {
+        @Override
+        protected void onContentsChanged(int index, FluidStack previousContents) {
+            host.markChanged();
+        }
+    };
+    private final ResourceHandler<FluidResource> fluidInsertOnly = new DelegatingResourceHandler<>(fluidReturns) {
+        @Override
+        public int extract(int index, FluidResource resource, int amount, TransactionContext transaction) {
+            return 0;
+        }
+
+        @Override
+        public int extract(FluidResource resource, int amount, TransactionContext transaction) {
+            return 0;
+        }
+    };
+
     /** Faces tried after the touching one, in order. */
     private static final Direction[] FACE_ORDER = {Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN};
 
     /** Item handler caches per machine side and machine face. */
     @SuppressWarnings("unchecked")
     private final @Nullable BlockCapabilityCache<ResourceHandler<ItemResource>, @Nullable Direction>[] machines = new BlockCapabilityCache[36];
+    /** Fluid handler caches, the same way. */
+    @SuppressWarnings("unchecked")
+    private final @Nullable BlockCapabilityCache<ResourceHandler<FluidResource>, @Nullable Direction>[] tanks = new BlockCapabilityCache[36];
     private int nextSide;
     /** Sides it has pushed inputs into (bit per direction): the only ones it takes outputs back from. */
     private int fedSides;
@@ -124,6 +153,11 @@ public class PatternProviderLogic {
     /** The insert-only handler machines and hoppers hand results back through. */
     public ResourceHandler<ItemResource> itemHandler() {
         return insertOnly;
+    }
+
+    /** The insert-only handler machines hand fluid results back through. */
+    public ResourceHandler<FluidResource> fluidHandler() {
+        return fluidInsertOnly;
     }
 
     public List<PatternData> patternList() {
@@ -159,6 +193,19 @@ public class PatternProviderLogic {
         if (cache == null) {
             cache = BlockCapabilityCache.create(Capabilities.Item.BLOCK, level, host.pos().relative(dir), face);
             machines[key] = cache;
+        }
+        return cache.getCapability();
+    }
+
+    /** The fluid handler of the machine on one side as seen from one of its faces, or null. */
+    private @Nullable ResourceHandler<FluidResource> tank(Direction dir, Direction face) {
+        ServerLevel level = machineLevel(dir);
+        if (level == null) return null;
+        int key = dir.ordinal() * 6 + face.ordinal();
+        BlockCapabilityCache<ResourceHandler<FluidResource>, @Nullable Direction> cache = tanks[key];
+        if (cache == null) {
+            cache = BlockCapabilityCache.create(Capabilities.Fluid.BLOCK, level, host.pos().relative(dir), face);
+            tanks[key] = cache;
         }
         return cache.getCapability();
     }
@@ -219,20 +266,41 @@ public class PatternProviderLogic {
         return done;
     }
 
+    /** Puts fluid into the machine on one side, touching face first; returns how much went in. */
+    private int insertFluid(Direction dir, FluidResource fluid, int amount, TransactionContext tx) {
+        int done = 0;
+        for (Direction face : touchingFirst(dir.getOpposite())) {
+            ResourceHandler<FluidResource> handler = tank(dir, face);
+            if (handler == null) continue;
+            done += handler.insert(fluid, amount - done, tx);
+            if (done >= amount) break;
+        }
+        return done;
+    }
+
+    /** Whether there is something on that side to feed: an inventory, a tank or a furnace. */
+    private boolean isMachine(Direction dir) {
+        Direction face = dir.getOpposite();
+        return machine(dir, face) != null || tank(dir, face) != null || furnace(dir) != null;
+    }
+
     /**
-     * Pushes one batch of a pattern's inputs into a machine that takes all of them. Machines take turns.
-     * Returns false if none had room.
+     * Pushes one batch of a pattern's inputs (items and fluids) into a machine that takes all of them.
+     * Machines take turns. Returns false if none had room.
      */
     public boolean push(PatternData pattern) {
         Direction[] sides = host.machineSides();
         for (int i = 0; i < sides.length; i++) {
             int index = (nextSide + i) % sides.length;
             Direction dir = sides[index];
-            if (machine(dir, dir.getOpposite()) == null && furnace(dir) == null) continue;
+            if (!isMachine(dir)) continue;
             try (Transaction tx = Transaction.openRoot()) {
                 boolean all = true;
-                for (Map.Entry<ItemResource, Integer> in : pattern.inputCounts().entrySet()) {
-                    if (insert(dir, in.getKey(), in.getValue(), tx) < in.getValue()) {
+                for (Map.Entry<Resource, Long> in : pattern.ingredients().entrySet()) {
+                    int amount = (int) Math.min(Integer.MAX_VALUE, in.getValue());
+                    int done = in.getKey() instanceof FluidResource fluid ? insertFluid(dir, fluid, amount, tx)
+                            : insert(dir, (ItemResource) in.getKey(), amount, tx);
+                    if (done < amount) {
                         all = false;
                         break;
                     }
@@ -272,6 +340,25 @@ public class PatternProviderLogic {
                 }
             }
         }
+        for (int i = 0; i < fluidReturns.size(); i++) {
+            FluidResource res = fluidReturns.getResource(i);
+            if (res.isEmpty()) continue;
+            int amount = fluidReturns.getAmountAsInt(i);
+            long accepted = network.insertFluid(res, amount, true);
+            if (accepted <= 0) continue;
+            int taken;
+            try (Transaction tx = Transaction.openRoot()) {
+                taken = fluidReturns.extract(i, res, (int) accepted, tx);
+                tx.commit();
+            }
+            long stored = network.insertFluid(res, taken, false);
+            if (stored < taken) {
+                try (Transaction tx = Transaction.openRoot()) {
+                    fluidReturns.insert(i, res, (int) (taken - stored), tx);
+                    tx.commit();
+                }
+            }
+        }
         if (level.getGameTime() % PULL_INTERVAL == 0) pullResults(network);
     }
 
@@ -281,18 +368,47 @@ public class PatternProviderLogic {
      */
     private void pullResults(StorageNetwork network) {
         if (fedSides == 0) return;
-        Map<ItemResource, Long> awaited = network.awaitedOutputs();
+        Map<Resource, Long> awaited = network.awaitedOutputs();
         if (awaited.isEmpty()) return;
         for (Direction dir : host.machineSides()) {
             if ((fedSides & (1 << dir.ordinal())) == 0) continue;
             for (Direction face : extractFaces(dir)) {
                 ResourceHandler<ItemResource> handler = machine(dir, face);
                 if (handler != null) pullFrom(handler, network, awaited);
+                ResourceHandler<FluidResource> tank = tank(dir, face);
+                if (tank != null) drainFrom(tank, network, awaited);
             }
         }
     }
 
-    private void pullFrom(ResourceHandler<ItemResource> handler, StorageNetwork network, Map<ItemResource, Long> awaited) {
+    /** Drains awaited fluid out of a machine's tanks into the network (only what the network has room for). */
+    private void drainFrom(ResourceHandler<FluidResource> handler, StorageNetwork network, Map<Resource, Long> awaited) {
+        for (int slot = 0; slot < handler.size(); slot++) {
+            FluidResource res = handler.getResource(slot);
+            long want = awaited.getOrDefault(res, 0L);
+            if (res.isEmpty() || want <= 0) continue;
+            long room = network.insertFluid(res, want, true);
+            if (room <= 0) continue;
+            int got;
+            try (Transaction tx = Transaction.openRoot()) {
+                got = handler.extract(slot, res, (int) Math.min(room, Integer.MAX_VALUE), tx);
+                tx.commit();
+            }
+            if (got <= 0) continue;
+            long stored = network.insertFluid(res, got, false);
+            if (stored < got) {
+                try (Transaction tx = Transaction.openRoot()) {
+                    int left = (int) (got - stored);
+                    left -= fluidReturns.insert(res, left, tx);
+                    if (left > 0) handler.insert(slot, res, left, tx);
+                    tx.commit();
+                }
+            }
+            awaited.merge(res, -(long) got, Long::sum);
+        }
+    }
+
+    private void pullFrom(ResourceHandler<ItemResource> handler, StorageNetwork network, Map<Resource, Long> awaited) {
         for (int slot = 0; slot < handler.size(); slot++) {
             ItemResource res = handler.getResource(slot);
             long want = awaited.getOrDefault(res, 0L);
@@ -328,6 +444,7 @@ public class PatternProviderLogic {
     public void save(ValueOutput output) {
         ContainerHelper.saveAllItems(output.child("patterns"), patterns.getItems());
         returns.serialize(output.child("returns"));
+        fluidReturns.serialize(output.child("fluid_returns"));
         output.putInt("machine_sides", fedSides);
     }
 
@@ -335,6 +452,7 @@ public class PatternProviderLogic {
         patterns.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("patterns"), patterns.getItems());
         returns.deserialize(input.childOrEmpty("returns"));
+        fluidReturns.deserialize(input.childOrEmpty("fluid_returns"));
         fedSides = input.getIntOr("machine_sides", 0);
     }
 

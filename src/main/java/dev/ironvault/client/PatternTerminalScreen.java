@@ -2,6 +2,7 @@ package dev.ironvault.client;
 
 import dev.ironvault.client.widget.IconButton;
 import dev.ironvault.client.widget.Icons;
+import dev.ironvault.crafting.GhostFluid;
 import dev.ironvault.crafting.PatternEncoder;
 import dev.ironvault.menu.PatternTerminalMenu;
 import dev.ironvault.packet.SetPatternSlotPayload;
@@ -15,6 +16,9 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import org.jspecify.annotations.Nullable;
 
 /** Pattern Encoding Terminal: a terminal with a ghost grid for writing crafting and processing patterns. */
@@ -95,7 +99,10 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
         Slot slot = hoveredSlot;
         if (slot != null && PatternTerminalMenu.isGhost(slot.index)) {
             if (menu.isEditableGhost(slot.index)) {
-                if (menu.isProcessing()) lines.add(Component.translatable("gui.ironvault.pattern.amount_hint").withStyle(ChatFormatting.GRAY));
+                if (menu.isProcessing()) {
+                    lines.add(Component.translatable(GhostFluid.isFluid(stack) ? "gui.ironvault.pattern.fluid_amount_hint"
+                            : "gui.ironvault.pattern.amount_hint").withStyle(ChatFormatting.GRAY));
+                }
                 lines.add(Component.translatable("gui.ironvault.pattern.clear_hint").withStyle(ChatFormatting.GRAY));
             } else {
                 lines.add(Component.translatable("gui.ironvault.pattern.result_hint").withStyle(ChatFormatting.GRAY));
@@ -111,19 +118,46 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
         if (slot == null || slot.hasItem() || !menu.getCarried().isEmpty()) return;
         String key = slot.index == PatternTerminalMenu.BLANK_SLOT ? "gui.ironvault.pattern.blank_slot"
                 : slot.index == PatternTerminalMenu.ENCODED_SLOT ? "gui.ironvault.pattern.encoded_slot"
-                : menu.isEditableGhost(slot.index) ? "gui.ironvault.pattern.ghost_slot" : null;
+                : menu.isEditableGhost(slot.index) ? menu.isProcessing() ? "gui.ironvault.pattern.ghost_slot_processing" : "gui.ironvault.pattern.ghost_slot"
+                : null;
         if (key == null) return;
         g.setTooltipForNextFrame(font, List.of(Component.translatable(key), Component.translatable(key + ".tooltip").withStyle(ChatFormatting.GRAY)),
                 Optional.empty(), mouseX, mouseY);
     }
 
-    /** Scrolling over a processing slot changes its amount (by 8 with shift). */
+    /** Fluids in ghost slots draw as the fluid with its amount, not as the marker item. */
+    @Override
+    protected void renderSlotContents(GuiGraphicsExtractor g, ItemStack stack, Slot slot, @Nullable String itemCount) {
+        FluidStack fluid = GhostFluid.fluid(stack);
+        if (fluid.isEmpty()) {
+            super.renderSlotContents(g, stack, slot, itemCount);
+            return;
+        }
+        FluidRender.icon(g, FluidResource.of(fluid), slot.x, slot.y);
+        GuiUtil.smallCount(g, font, FluidRender.shortAmount(fluid.getAmount()), slot.x, slot.y);
+    }
+
+    /**
+     * Scrolling over a processing slot changes its amount: items by 1 (8 with shift), fluids by a bucket
+     * (100 mB with shift).
+     */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         Slot slot = editableGhost();
         if (slot != null && slot.hasItem() && menu.isProcessing() && scrollY != 0) {
-            int step = (minecraft.hasShiftDown() ? 8 : 1) * (int) Math.signum(scrollY);
+            int sign = (int) Math.signum(scrollY);
             ItemStack stack = slot.getItem();
+            FluidStack fluid = GhostFluid.fluid(stack);
+            if (!fluid.isEmpty()) {
+                int step = minecraft.hasShiftDown() ? 100 : FluidType.BUCKET_VOLUME;
+                // Snap to whole steps first, so 250 mB scrolls to 1,000 rather than 1,250
+                int amount = fluid.getAmount();
+                int next = sign > 0 ? (amount / step + 1) * step : ((amount + step - 1) / step - 1) * step;
+                next = Math.clamp(next, step, GhostFluid.MAX_AMOUNT);
+                if (next != amount) setGhost(slot.index, GhostFluid.stack(FluidResource.of(fluid), next));
+                return true;
+            }
+            int step = (minecraft.hasShiftDown() ? 8 : 1) * sign;
             int count = Math.clamp(stack.getCount() + step, 1, PatternEncoder.MAX_AMOUNT);
             if (count != stack.getCount()) setGhost(slot.index, stack.copyWithCount(count));
             return true;

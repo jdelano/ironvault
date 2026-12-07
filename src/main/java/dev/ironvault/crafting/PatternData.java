@@ -16,7 +16,10 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.resource.Resource;
 
 /**
  * An encoded pattern.
@@ -24,79 +27,176 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
  *     <li>A <b>crafting</b> pattern is the exact 3x3 grid (one item per slot) and the result it makes. The
  *     recipe is looked up again at craft time, so container items (buckets, ...) come back correctly.
  *     Autocrafters run these.</li>
- *     <li>A <b>processing</b> pattern lists up to 9 input stacks (with amounts) that a machine turns into
- *     {@link #output()}, plus optional {@link #byproducts()}. Pattern Providers push the inputs into the
- *     machine next to them; the job waits for the main output to come back into the network.</li>
+ *     <li>A <b>processing</b> pattern lists up to 9 inputs and up to 3 outputs, each an item stack or an
+ *     amount of fluid, for a machine to process. The first output is the main one; the rest are
+ *     byproducts. Pattern Providers push the inputs into the machine next to them; the job waits for the
+ *     main output to come back into the network.</li>
  * </ul>
+ * Fluid inputs sit in {@link #fluidInputs()} at the same index as their slot (an input slot holds an item
+ * or a fluid, never both). {@link #fluidOutputs()} lists fluid outputs in order; when the main output is a
+ * fluid, {@link #output()} is empty and the main output is the first fluid output.
  */
-public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemStack> byproducts, boolean processing) {
+public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemStack> byproducts, boolean processing,
+                          List<FluidStack> fluidInputs, List<FluidStack> fluidOutputs) {
     public static final int INPUTS = 9;
     /** Outputs of a processing pattern, the main one included. */
     public static final int OUTPUTS = 3;
 
     public static final Codec<PatternData> CODEC = RecordCodecBuilder.create(i -> i.group(
             ItemStack.OPTIONAL_CODEC.listOf().fieldOf("inputs").forGetter(PatternData::inputs),
-            ItemStack.CODEC.fieldOf("output").forGetter(PatternData::output),
+            ItemStack.OPTIONAL_CODEC.optionalFieldOf("output", ItemStack.EMPTY).forGetter(PatternData::output),
             ItemStack.CODEC.listOf().optionalFieldOf("byproducts", List.of()).forGetter(PatternData::byproducts),
-            Codec.BOOL.optionalFieldOf("processing", false).forGetter(PatternData::processing)
+            Codec.BOOL.optionalFieldOf("processing", false).forGetter(PatternData::processing),
+            FluidStack.OPTIONAL_CODEC.listOf().optionalFieldOf("fluid_inputs", List.of()).forGetter(PatternData::fluidInputs),
+            FluidStack.CODEC.listOf().optionalFieldOf("fluid_outputs", List.of()).forGetter(PatternData::fluidOutputs)
     ).apply(i, PatternData::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, PatternData> STREAM_CODEC = StreamCodec.composite(
             ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(INPUTS)), PatternData::inputs,
-            ItemStack.STREAM_CODEC, PatternData::output,
+            ItemStack.OPTIONAL_STREAM_CODEC, PatternData::output,
             ItemStack.STREAM_CODEC.apply(ByteBufCodecs.list(OUTPUTS)), PatternData::byproducts,
             ByteBufCodecs.BOOL, PatternData::processing,
+            FluidStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(INPUTS)), PatternData::fluidInputs,
+            FluidStack.STREAM_CODEC.apply(ByteBufCodecs.list(OUTPUTS)), PatternData::fluidOutputs,
             PatternData::new);
 
     public PatternData {
         List<ItemStack> copy = new ArrayList<>(INPUTS);
+        List<FluidStack> fluidCopy = new ArrayList<>(INPUTS);
         for (int i = 0; i < INPUTS; i++) {
             ItemStack s = i < inputs.size() ? inputs.get(i) : ItemStack.EMPTY;
             copy.add(s.isEmpty() ? ItemStack.EMPTY : processing ? s.copy() : s.copyWithCount(1));
+            FluidStack f = processing && s.isEmpty() && i < fluidInputs.size() ? fluidInputs.get(i) : FluidStack.EMPTY;
+            fluidCopy.add(f.isEmpty() ? FluidStack.EMPTY : f.copy());
         }
         inputs = List.copyOf(copy);
+        fluidInputs = List.copyOf(fluidCopy);
         output = output.copy();
-        List<ItemStack> extra = new ArrayList<>();
+        List<FluidStack> fluidsOut = new ArrayList<>();
+        // At most OUTPUTS outputs in all: the main one, then item byproducts, then fluid byproducts
+        int slots = output.isEmpty() ? OUTPUTS : OUTPUTS - 1;
         if (processing) {
-            for (ItemStack s : byproducts) if (!s.isEmpty() && extra.size() < OUTPUTS - 1) extra.add(s.copy());
+            for (FluidStack f : fluidOutputs) if (!f.isEmpty() && fluidsOut.size() < slots) fluidsOut.add(f.copy());
+        }
+        List<ItemStack> extra = new ArrayList<>();
+        if (processing && !(output.isEmpty() && fluidsOut.isEmpty())) {
+            int room = slots - fluidsOut.size();
+            for (ItemStack s : byproducts) if (!s.isEmpty() && extra.size() < room) extra.add(s.copy());
         }
         byproducts = List.copyOf(extra);
+        fluidOutputs = List.copyOf(fluidsOut);
     }
 
     /** A crafting pattern. */
     public PatternData(List<ItemStack> inputs, ItemStack output) {
-        this(inputs, output, List.of(), false);
+        this(inputs, output, List.of(), false, List.of(), List.of());
+    }
+
+    /** A pattern without fluids. */
+    public PatternData(List<ItemStack> inputs, ItemStack output, List<ItemStack> byproducts, boolean processing) {
+        this(inputs, output, byproducts, processing, List.of(), List.of());
     }
 
     /** A processing pattern; empty stacks in {@code outputs} are skipped and the first one left is the main output. */
     public static PatternData processing(List<ItemStack> inputs, List<ItemStack> outputs) {
-        List<ItemStack> outs = outputs.stream().filter(s -> !s.isEmpty()).toList();
-        if (outs.isEmpty()) throw new IllegalArgumentException("A processing pattern needs an output");
-        return new PatternData(inputs, outs.getFirst(), outs.subList(1, outs.size()), true);
+        return processing(inputs, List.of(), outputs, List.of());
     }
 
+    /**
+     * A processing pattern from input and output slots that each hold an item or a fluid ({@code fluidInputs}
+     * and {@code fluidOutputs} line up with {@code inputs} and {@code outputs}). The first output slot that
+     * holds anything is the main output.
+     */
+    public static PatternData processing(List<ItemStack> inputs, List<FluidStack> fluidInputs, List<ItemStack> outputs,
+                                         List<FluidStack> fluidOutputs) {
+        ItemStack main = ItemStack.EMPTY;
+        boolean mainIsFluid = false;
+        boolean found = false;
+        List<ItemStack> items = new ArrayList<>();
+        List<FluidStack> fluids = new ArrayList<>();
+        int slots = Math.max(outputs.size(), fluidOutputs.size());
+        for (int i = 0; i < slots; i++) {
+            ItemStack item = i < outputs.size() ? outputs.get(i) : ItemStack.EMPTY;
+            FluidStack fluid = i < fluidOutputs.size() ? fluidOutputs.get(i) : FluidStack.EMPTY;
+            if (!item.isEmpty()) {
+                if (!found) main = item;
+                else items.add(item);
+                found = true;
+            } else if (!fluid.isEmpty()) {
+                if (!found) mainIsFluid = true;
+                fluids.add(fluid);
+                found = true;
+            }
+        }
+        if (!found) throw new IllegalArgumentException("A processing pattern needs an output");
+        if (mainIsFluid) main = ItemStack.EMPTY;
+        return new PatternData(inputs, main, items, true, fluidInputs, fluids);
+    }
+
+    /** The item the pattern makes; empty when its main output is a fluid. */
     public ItemResource outputResource() {
         return ItemResource.of(output);
     }
 
+    /** How many of {@link #outputResource()} one craft makes (0 when the main output is a fluid). */
     public int outputCount() {
         return output.getCount();
     }
 
-    /** The main output followed by the byproducts. */
+    /** What the pattern makes: an item, or a fluid. */
+    public Resource mainOutput() {
+        return !output.isEmpty() || fluidOutputs.isEmpty() ? ItemResource.of(output) : FluidResource.of(fluidOutputs.getFirst());
+    }
+
+    /** How much of {@link #mainOutput()} one craft or batch makes (millibuckets for a fluid). */
+    public long mainAmount() {
+        return !output.isEmpty() || fluidOutputs.isEmpty() ? output.getCount() : fluidOutputs.getFirst().getAmount();
+    }
+
+    /** The main output (if an item) followed by the item byproducts. */
     public List<ItemStack> outputs() {
         List<ItemStack> list = new ArrayList<>(1 + byproducts.size());
-        list.add(output);
+        if (!output.isEmpty()) list.add(output);
         list.addAll(byproducts);
         return list;
     }
 
-    /** How many of each item one craft (or one batch of a processing pattern) consumes. */
+    /** Every output with its amount, the main one first. */
+    public Map<Resource, Long> results() {
+        Map<Resource, Long> map = new LinkedHashMap<>();
+        map.put(mainOutput(), mainAmount());
+        for (ItemStack s : byproducts) map.merge(ItemResource.of(s), (long) s.getCount(), Long::sum);
+        for (int i = output.isEmpty() ? 1 : 0; i < fluidOutputs.size(); i++) {
+            FluidStack f = fluidOutputs.get(i);
+            map.merge(FluidResource.of(f), (long) f.getAmount(), Long::sum);
+        }
+        return map;
+    }
+
+    public boolean usesFluids() {
+        if (!fluidOutputs.isEmpty()) return true;
+        for (FluidStack f : fluidInputs) if (!f.isEmpty()) return true;
+        return false;
+    }
+
+    /** How many of each item one craft (or one batch of a processing pattern) consumes. Fluids are left out. */
     public Map<ItemResource, Integer> inputCounts() {
         Map<ItemResource, Integer> counts = new LinkedHashMap<>();
         for (ItemStack s : inputs) {
             if (!s.isEmpty()) counts.merge(ItemResource.of(s), s.getCount(), Integer::sum);
         }
         return counts;
+    }
+
+    /** How much of each item and fluid one craft or batch consumes (fluids in millibuckets). */
+    public Map<Resource, Long> ingredients() {
+        Map<Resource, Long> map = new LinkedHashMap<>();
+        for (ItemStack s : inputs) {
+            if (!s.isEmpty()) map.merge(ItemResource.of(s), (long) s.getCount(), Long::sum);
+        }
+        for (FluidStack f : fluidInputs) {
+            if (!f.isEmpty()) map.merge(FluidResource.of(f), (long) f.getAmount(), Long::sum);
+        }
+        return map;
     }
 
     public CraftingInput craftingInput() {
@@ -108,13 +208,19 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
         return level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, craftingInput(), level);
     }
 
+    private static boolean fluidsMatch(List<FluidStack> a, List<FluidStack> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) if (!FluidStack.matches(a.get(i), b.get(i))) return false;
+        return true;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (!(o instanceof PatternData other)) return false;
         if (processing != other.processing || !ItemStack.matches(output, other.output)) return false;
         if (!ItemStack.listMatches(byproducts, other.byproducts)) return false;
         for (int i = 0; i < INPUTS; i++) if (!ItemStack.matches(inputs.get(i), other.inputs.get(i))) return false;
-        return true;
+        return fluidsMatch(fluidInputs, other.fluidInputs) && fluidsMatch(fluidOutputs, other.fluidOutputs);
     }
 
     @Override
@@ -122,6 +228,8 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
         int h = (ItemStack.hashItemAndComponents(output) * 31 + output.getCount()) * 31 + (processing ? 1 : 0);
         for (ItemStack s : inputs) h = h * 31 + (s.isEmpty() ? 0 : ItemStack.hashItemAndComponents(s) * 31 + s.getCount());
         for (ItemStack s : byproducts) h = h * 31 + ItemStack.hashItemAndComponents(s);
+        for (FluidStack f : fluidInputs) h = h * 31 + (f.isEmpty() ? 0 : FluidStack.hashFluidAndComponents(f) * 31 + f.getAmount());
+        for (FluidStack f : fluidOutputs) h = h * 31 + FluidStack.hashFluidAndComponents(f) * 31 + f.getAmount();
         return h;
     }
 }

@@ -14,6 +14,7 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.fluids.FluidStack;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -75,14 +76,18 @@ public class PatternEncoder {
         return processing;
     }
 
-    /** Switches mode. Crafting grids use one of each item, so amounts drop back to 1. */
+    /** Switches mode. Crafting grids use one of each item and no fluids, so amounts drop back to 1 and fluids go. */
     public void setProcessing(boolean processing) {
         if (this.processing == processing) return;
         this.processing = processing;
         if (!processing) {
             for (int i = 0; i < inputs.getContainerSize(); i++) {
                 ItemStack s = inputs.getItem(i);
-                if (s.getCount() > 1) inputs.setItem(i, s.copyWithCount(1));
+                if (GhostFluid.isFluid(s)) inputs.setItem(i, ItemStack.EMPTY);
+                else if (s.getCount() > 1) inputs.setItem(i, s.copyWithCount(1));
+            }
+            for (int i = 0; i < outputs.getContainerSize(); i++) {
+                if (GhostFluid.isFluid(outputs.getItem(i))) outputs.setItem(i, ItemStack.EMPTY);
             }
         }
         onChange.run();
@@ -99,7 +104,10 @@ public class PatternEncoder {
         if (processing) return;
         ItemStack result = ItemStack.EMPTY;
         List<ItemStack> grid = new ArrayList<>();
-        for (int i = 0; i < inputs.getContainerSize(); i++) grid.add(inputs.getItem(i).copyWithCount(Math.min(1, inputs.getItem(i).getCount())));
+        for (int i = 0; i < inputs.getContainerSize(); i++) {
+            ItemStack s = inputs.getItem(i);
+            grid.add(GhostFluid.isFluid(s) ? ItemStack.EMPTY : s.copyWithCount(Math.min(1, s.getCount())));
+        }
         CraftingInput input = CraftingInput.of(3, 3, grid);
         Optional<RecipeHolder<CraftingRecipe>> recipe = level.getServer().getRecipeManager()
                 .getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level);
@@ -110,21 +118,31 @@ public class PatternEncoder {
     /** The pattern the grid describes, or null if it is not a complete pattern. */
     public @Nullable PatternData pattern() {
         List<ItemStack> in = new ArrayList<>();
+        List<FluidStack> fluidIn = new ArrayList<>();
         boolean any = false;
         for (int i = 0; i < inputs.getContainerSize(); i++) {
             ItemStack s = inputs.getItem(i);
-            in.add(s.copy());
-            any |= !s.isEmpty();
+            FluidStack fluid = GhostFluid.fluid(s);
+            if (!fluid.isEmpty() && !processing) fluid = FluidStack.EMPTY;
+            in.add(fluid.isEmpty() && !GhostFluid.isFluid(s) ? s.copy() : ItemStack.EMPTY);
+            fluidIn.add(fluid);
+            any |= !in.getLast().isEmpty() || !fluid.isEmpty();
         }
         if (!any) return null;
         if (!processing) {
             ItemStack result = outputs.getItem(0);
-            return result.isEmpty() ? null : new PatternData(in, result);
+            return result.isEmpty() || GhostFluid.isFluid(result) ? null : new PatternData(in, result);
         }
         List<ItemStack> out = new ArrayList<>();
-        for (int i = 0; i < outputs.getContainerSize(); i++) out.add(outputs.getItem(i).copy());
-        if (out.stream().allMatch(ItemStack::isEmpty)) return null;
-        return PatternData.processing(in, out);
+        List<FluidStack> fluidOut = new ArrayList<>();
+        for (int i = 0; i < outputs.getContainerSize(); i++) {
+            ItemStack s = outputs.getItem(i);
+            FluidStack fluid = GhostFluid.fluid(s);
+            out.add(GhostFluid.isFluid(s) ? ItemStack.EMPTY : s.copy());
+            fluidOut.add(fluid);
+        }
+        if (out.stream().allMatch(ItemStack::isEmpty) && fluidOut.stream().allMatch(FluidStack::isEmpty)) return null;
+        return PatternData.processing(in, fluidIn, out, fluidOut);
     }
 
     /**
@@ -153,9 +171,23 @@ public class PatternEncoder {
     /** Copies an encoded pattern back into the grid, so it can be changed and encoded again. */
     public void load(PatternData data) {
         processing = data.processing();
-        for (int i = 0; i < inputs.getContainerSize(); i++) inputs.setItem(i, data.inputs().get(i).copy());
-        List<ItemStack> outs = data.outputs();
-        for (int i = 0; i < outputs.getContainerSize(); i++) outputs.setItem(i, i < outs.size() ? outs.get(i).copy() : ItemStack.EMPTY);
+        for (int i = 0; i < inputs.getContainerSize(); i++) {
+            ItemStack item = data.inputs().get(i);
+            inputs.setItem(i, item.isEmpty() ? GhostFluid.stack(data.fluidInputs().get(i)) : item.copy());
+        }
+        // Main output first (item or fluid), then item byproducts, then fluid byproducts
+        List<ItemStack> outs = new ArrayList<>();
+        List<FluidStack> fluids = data.fluidOutputs();
+        int fluidFrom = 0;
+        if (!data.output().isEmpty()) {
+            outs.add(data.output().copy());
+        } else if (!fluids.isEmpty()) {
+            outs.add(GhostFluid.stack(fluids.getFirst()));
+            fluidFrom = 1;
+        }
+        for (ItemStack s : data.byproducts()) outs.add(s.copy());
+        for (int i = fluidFrom; i < fluids.size(); i++) outs.add(GhostFluid.stack(fluids.get(i)));
+        for (int i = 0; i < outputs.getContainerSize(); i++) outputs.setItem(i, i < outs.size() ? outs.get(i) : ItemStack.EMPTY);
         onChange.run();
     }
 

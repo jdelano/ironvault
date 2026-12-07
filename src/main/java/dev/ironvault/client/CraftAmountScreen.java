@@ -3,7 +3,8 @@ package dev.ironvault.client;
 import dev.ironvault.menu.GridMenu;
 import dev.ironvault.packet.CraftPlanPayload;
 import dev.ironvault.packet.CraftRequestPayload;
-import dev.ironvault.packet.GridEntry;
+import dev.ironvault.crafting.Resources;
+import dev.ironvault.packet.ResourceEntry;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -179,15 +180,29 @@ public class CraftAmountScreen extends Screen {
             if (plan.state() == CraftPlanPayload.NO_MEMORY) {
                 ChatFormatting red = light ? ChatFormatting.DARK_RED : ChatFormatting.RED;
                 lines.add(Component.translatable("gui.ironvault.craft.no_memory").withStyle(red, ChatFormatting.BOLD));
-                lines.add(Component.translatable("gui.ironvault.craft.memory_needs", count(memory.items())).withStyle(red));
-                lines.add(Component.translatable("gui.ironvault.craft.memory_best", count(memory.bestItems())).withStyle(red));
-                if (memory.types() > memory.bestTypes()) {
-                    lines.add(Component.translatable("gui.ironvault.craft.memory_kinds", memory.types(), memory.bestTypes()).withStyle(red));
+                if (!memory.fitsItems()) {
+                    lines.add(Component.translatable("gui.ironvault.craft.memory_needs", count(memory.items())).withStyle(red));
+                    lines.add(Component.translatable("gui.ironvault.craft.memory_best", count(memory.bestItems())).withStyle(red));
+                    if (memory.types() > memory.bestTypes()) {
+                        lines.add(Component.translatable("gui.ironvault.craft.memory_kinds", memory.types(), memory.bestTypes()).withStyle(red));
+                    }
                 }
-                lines.add(Component.translatable("gui.ironvault.craft.memory_hint").withStyle(red));
-            } else if (memory.items() > 0 && plan.missing().isEmpty()) {
-                lines.add(Component.translatable("gui.ironvault.craft.memory", count(memory.items()))
-                        .withStyle(light ? ChatFormatting.DARK_GRAY : ChatFormatting.GRAY));
+                if (!memory.fitsFluid()) {
+                    lines.add(Component.translatable("gui.ironvault.craft.memory_fluid_needs", Resources.fluidAmount(memory.fluid())).withStyle(red));
+                    lines.add(Component.translatable("gui.ironvault.craft.memory_fluid_best", Resources.fluidAmount(memory.bestFluid())).withStyle(red));
+                    if (memory.fluidTypes() > memory.bestFluidTypes()) {
+                        lines.add(Component.translatable("gui.ironvault.craft.memory_fluid_kinds", memory.fluidTypes(), memory.bestFluidTypes())
+                                .withStyle(red));
+                    }
+                }
+                lines.add(Component.translatable(memory.fitsItems() ? "gui.ironvault.craft.memory_fluid_hint" : "gui.ironvault.craft.memory_hint")
+                        .withStyle(red));
+            } else if (plan.missing().isEmpty()) {
+                ChatFormatting gray = light ? ChatFormatting.DARK_GRAY : ChatFormatting.GRAY;
+                if (memory.items() > 0) lines.add(Component.translatable("gui.ironvault.craft.memory", count(memory.items())).withStyle(gray));
+                if (memory.fluid() > 0) {
+                    lines.add(Component.translatable("gui.ironvault.craft.memory_fluid", Resources.fluidAmount(memory.fluid())).withStyle(gray));
+                }
             }
             addSection(lines, "gui.ironvault.craft.missing", plan.missing(), light ? ChatFormatting.DARK_RED : ChatFormatting.RED);
             addSection(lines, "gui.ironvault.craft.crafts", plan.crafted(), light ? ChatFormatting.DARK_GREEN : ChatFormatting.GREEN);
@@ -209,11 +224,11 @@ public class CraftAmountScreen extends Screen {
         return String.format("%,d", n);
     }
 
-    private static void addSection(List<Component> lines, String key, List<GridEntry> entries, ChatFormatting color) {
+    private static void addSection(List<Component> lines, String key, List<ResourceEntry> entries, ChatFormatting color) {
         if (entries.isEmpty()) return;
         lines.add(Component.translatable(key).withStyle(color, ChatFormatting.BOLD));
-        for (GridEntry e : entries) {
-            lines.add(Component.literal("  " + String.format("%,d", e.amount()) + " x ").append(e.resource().getHoverName()).withStyle(color));
+        for (ResourceEntry e : entries) {
+            lines.add(Component.literal("  ").append(Resources.line(e.resource(), e.amount())).withStyle(color));
         }
     }
 }

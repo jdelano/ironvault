@@ -37,6 +37,9 @@ public class IronvaultJeiPlugin implements IModPlugin {
 
     @Override
     public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {
+        // The fluid marker only lives in the pattern encoder's grid
+        runtime.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK,
+                java.util.List.of(new net.minecraft.world.item.ItemStack(ModItems.FLUID_GHOST.get())));
         mezz.jei.api.runtime.IIngredientFilter filter = runtime.getIngredientFilter();
         dev.ironvault.client.SearchSync.setBridge(new dev.ironvault.client.SearchSync.Bridge() {
             @Override

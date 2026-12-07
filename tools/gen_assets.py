@@ -902,6 +902,32 @@ def terminal_part_model(front):
     }
 
 
+def auto_uv(face, frm, to):
+    """The UV a face gets from its element's position when it has none (as vanilla works it out)."""
+    x1, y1, z1 = frm
+    x2, y2, z2 = to
+    return {"down": [x1, 16 - z2, x2, 16 - z1], "up": [x1, z1, x2, z2],
+            "north": [16 - x2, 16 - y2, 16 - x1, 16 - y1], "south": [x1, 16 - y2, x2, 16 - y1],
+            "west": [z1, 16 - y2, z2, 16 - y1], "east": [16 - z2, 16 - y2, 16 - z1, 16 - y1]}[face]
+
+
+def centred_item_model(model, display):
+    """A part's model moved to the middle of the block, for its item.
+
+    Parts are modelled against one face of the block, so used as they are the item sits in a corner of
+    its inventory slot. UVs are pinned first so moving the boxes doesn't change which texels show."""
+    elements = model["elements"]
+    z0 = min(e["from"][2] for e in elements)
+    z1 = max(e["to"][2] for e in elements)
+    dz = 8 - (z0 + z1) / 2
+    moved = []
+    for e in elements:
+        faces = {f: dict(face, uv=face.get("uv", auto_uv(f, e["from"], e["to"]))) for f, face in e["faces"].items()}
+        moved.append({"from": [e["from"][0], e["from"][1], e["from"][2] + dz],
+                      "to": [e["to"][0], e["to"][1], e["to"][2] + dz], "faces": faces})
+    return dict(model, elements=moved, display=display)
+
+
 def cable():
     base = os.path.join(ASSETS, "models", "block")
     write_json(os.path.join(base, "cable_core.json"), {
@@ -926,8 +952,8 @@ def cable():
         write_json(os.path.join(ASSETS, "items", part + ".json"),
                    {"model": {"type": "minecraft:model", "model": m(f"item/part_{part}")}})
         write_json(os.path.join(ASSETS, "models", "item", f"part_{part}.json"),
-                   {"parent": m(f"block/part_{part}"),
-                    "display": TERMINAL_ITEM_DISPLAY if part in OUTER_FRONT_PARTS else PART_ITEM_DISPLAY})
+                   centred_item_model(part_model(part, boxes),
+                                      TERMINAL_ITEM_DISPLAY if part in OUTER_FRONT_PARTS else PART_ITEM_DISPLAY))
     for part, front in TERMINAL_PARTS.items():
         write_json(os.path.join(base, f"part_{part}.json"), terminal_part_model(front))
         part_models[part] = {d: dict({"model": m(f"block/part_{part}")}, **r) for d, r in NORTH_ROT.items()}
@@ -935,7 +961,7 @@ def cable():
         write_json(os.path.join(ASSETS, "items", part + ".json"),
                    {"model": {"type": "minecraft:model", "model": m(f"item/part_{part}")}})
         write_json(os.path.join(ASSETS, "models", "item", f"part_{part}.json"),
-                   {"parent": m(f"block/part_{part}"), "display": TERMINAL_ITEM_DISPLAY})
+                   centred_item_model(terminal_part_model(front), TERMINAL_ITEM_DISPLAY))
     write_json(os.path.join(ASSETS, "blockstates", "cable.json"), {"variants": {"": {
         "type": m("cable_bus"),
         "core": {"model": m("block/cable_core")},
@@ -1045,6 +1071,7 @@ def models():
                  "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing"]:
         flat_item(item)
     facade_item()
+    block_item("fluid_ghost", "minecraft:item/bucket")
     for tier in TIERS:
         flat_item(f"{tier}_fluid_disk")
 
@@ -1104,7 +1131,8 @@ def recipes():
     I, G, R = "minecraft:iron_ingot", "minecraft:gold_ingot", "minecraft:redstone"
     C = m("vault_circuit")
     shaped("vault_circuit", [" R ", "IGI", " R "], {"R": R, "I": I, "G": G}, count=2, category="misc")
-    shaped("cable", ["CRC"], {"C": "minecraft:copper_ingot", "R": R}, count=8)
+    # Copper only, so Vault Chests can be linked before the player has found redstone.
+    shaped("cable", ["CCC"], {"C": "minecraft:copper_ingot"}, count=8)
     shaped("terminal", ["IGI", "ICI", "IRI"], {"I": I, "G": "#c:glass_panes", "C": C, "R": R})
     shapeless("crafting_terminal", [m("terminal"), "minecraft:crafting_table", C])
     shaped("disk_drive", ["III", "CHC", "III"], {"I": I, "C": C, "H": "#c:chests"})
@@ -1198,9 +1226,9 @@ GUIDE = [
      "Craft a Power Cell and put your generator next to it. Every network needs one to run."),
     ("circuit", "power_cell", "vault_circuit", [m("vault_circuit")], "The Brains",
      "Craft Vault Circuits from iron, gold and redstone. Every Ironvault device uses one."),
-    ("cable", "circuit", "cable", [m("cable")], "Wired Up",
-     "Craft Cable from copper and redstone. Touching blocks connect too: no channels, no limits."),
-    ("chest_link", "cable", "chest_link", [m("chest_link")], "Chests, Assemble!",
+    ("cable", "vault_chest", "cable", [m("cable")], "Wired Up",
+     "Craft Cable from three copper ingots and link your Vault Chests: each one shows them all. No channels, no limits."),
+    ("chest_link", "circuit", "chest_link", [m("chest_link")], "Chests, Assemble!",
      "Craft a Chest Link and place it against a chest. That chest is now network storage."),
     ("terminal", "chest_link", "terminal", [m("terminal")], "Everything at a Glance",
      "Craft a Terminal and connect it. Search, sort, and take any item from every linked chest."),
@@ -1268,9 +1296,9 @@ def build_lang():
         "gui.ironvault.tab.access": "Pattern Access",
         "gui.ironvault.tab.status": "Crafting Status",
         "gui.ironvault.status.none": "No crafting jobs",
-        "gui.ironvault.status.job": "%s × %s",
+        "gui.ironvault.status.job": "%s",
         "gui.ironvault.status.queued": "Queued (#%s)",
-        "gui.ironvault.status.waiting_for": "Waiting for %s × %s",
+        "gui.ironvault.status.waiting_for": "Waiting for %s",
         "gui.ironvault.status.awaiting": "Waiting for machines to return:",
         "gui.ironvault.status.cancel": "Cancel job",
         "gui.ironvault.status.cancel.tooltip": "Its items go back into storage.",
@@ -1324,6 +1352,11 @@ def build_lang():
         "gui.ironvault.craft.memory_best": "  Largest memory: %s items",
         "gui.ironvault.craft.memory_kinds": "  and %s kinds of item (room for %s)",
         "gui.ironvault.craft.memory_hint": "  Add empty disks to an Autocrafter",
+        "gui.ironvault.craft.memory_fluid_hint": "  Add empty Fluid Disks to an Autocrafter",
+        "gui.ironvault.craft.memory_fluid_needs": "  This job holds up to %s of fluid at once",
+        "gui.ironvault.craft.memory_fluid_best": "  Largest fluid memory: %s",
+        "gui.ironvault.craft.memory_fluid_kinds": "  and %s fluids (room for %s)",
+        "gui.ironvault.craft.memory_fluid": "Fluid memory needed: %s",
         "gui.ironvault.craft.memory": "Crafting memory needed: %s items",
         "gui.ironvault.autocrafter.crafting": "Crafting %s",
         "gui.ironvault.autocrafter.step": "Step %s of %s",
@@ -1335,7 +1368,7 @@ def build_lang():
         "gui.ironvault.autocrafter.ready": "Request what its patterns make from any Terminal",
         "gui.ironvault.autocrafter.cancel": "Cancel",
         "message.ironvault.craft.started": "Crafting %s x %s",
-        "message.ironvault.craft.done": "Finished crafting %s x %s",
+        "message.ironvault.craft.done": "Finished crafting %s",
         "block.ironvault.wireless_antenna": "Wireless Antenna",
         "message.ironvault.wireless.no_antenna": "The linked network has no Wireless Antenna",
         "tooltip.ironvault.wireless.range_bonus": "Range bonus: +%s blocks",
@@ -1412,10 +1445,16 @@ def build_lang():
         "gui.ironvault.pattern.encode": "Encode",
         "gui.ironvault.pattern.encode.tooltip": "Writes the grid onto a Blank Pattern, or rewrites the pattern below",
         "gui.ironvault.pattern.amount_hint": "Scroll or right-click to change the amount (shift: 8)",
+        "gui.ironvault.pattern.fluid_amount_hint": "Scroll to change by a bucket (shift: 100 mB); right-click takes a bucket off",
         "gui.ironvault.pattern.clear_hint": "Click with an empty hand to clear",
         "gui.ironvault.pattern.result_hint": "The recipe's result",
         "gui.ironvault.pattern.ghost_slot": "Pattern slot",
         "gui.ironvault.pattern.ghost_slot.tooltip": "Click with an item, drag from JEI or use JEI's + button. Your items stay with you.",
+        "gui.ironvault.pattern.ghost_slot_processing": "Pattern slot",
+        "gui.ironvault.pattern.ghost_slot_processing.tooltip": "Click with an item, or with a bucket or tank for its fluid (right-click puts the container itself). Drag from JEI or use JEI's + button. Your items stay with you.",
+        "item.ironvault.fluid_ghost": "Fluid",
+        "tooltip.ironvault.pattern.output_fluid": "Makes %s %s",
+        "tooltip.ironvault.pattern.byproduct_fluid": "Also %s %s",
         "gui.ironvault.pattern.blank_slot": "Blank Patterns",
         "gui.ironvault.pattern.blank_slot.tooltip": "Encoding uses one",
         "gui.ironvault.pattern.encoded_slot": "Encoded pattern",
@@ -1434,10 +1473,14 @@ def build_lang():
         "gui.ironvault.autocrafter.memory.items": "Items: %s / %s",
         "gui.ironvault.autocrafter.memory.kinds": "Kinds: %s / %s",
         "gui.ironvault.autocrafter.memory.job": "This job needs up to %s items",
-        "gui.ironvault.autocrafter.memory.about": "Holds the parts a job crafts until it uses them.",
+        "gui.ironvault.autocrafter.memory.about": "Holds the parts (and fluids) a job makes until it uses them.",
         "gui.ironvault.autocrafter.memory.take": "Click: take a stack. Right-click: half. Shift: to inventory",
+        "gui.ironvault.autocrafter.memory.fluid_hint": "Goes back to storage when the job is done",
+        "gui.ironvault.autocrafter.memory.fluid": "Fluid: %s / %s",
+        "gui.ironvault.autocrafter.memory.fluid_kinds": "Fluid kinds: %s / %s",
+        "gui.ironvault.autocrafter.memory.job_fluid": "This job needs up to %s of fluid",
         "gui.ironvault.autocrafter.disk_slot": "Memory disk slot",
-        "gui.ironvault.autocrafter.disk_slot.hint": "An empty item disk adds its space to the memory",
+        "gui.ironvault.autocrafter.disk_slot.hint": "An empty item or fluid disk adds its space to the memory",
         "gui.ironvault.autocrafter.disk_locked": "In use: the jobs here need this disk",
         "gui.ironvault.height": "Height: %s",
         "gui.ironvault.height.small": "Small",

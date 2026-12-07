@@ -52,6 +52,10 @@ public final class ModComponents {
     public static final Supplier<DataComponentType<dev.ironvault.crafting.PatternData>> PATTERN = COMPONENTS.registerComponentType("pattern",
             b -> b.persistent(dev.ironvault.crafting.PatternData.CODEC).networkSynchronized(dev.ironvault.crafting.PatternData.STREAM_CODEC));
 
+    /** A fluid and amount in a Pattern Encoding Terminal's ghost grid. */
+    public static final Supplier<DataComponentType<dev.ironvault.crafting.GhostFluid>> GHOST_FLUID = COMPONENTS.registerComponentType("ghost_fluid",
+            b -> b.persistent(dev.ironvault.crafting.GhostFluid.CODEC).networkSynchronized(dev.ironvault.crafting.GhostFluid.STREAM_CODEC));
+
     private ModComponents() {
     }
 }
