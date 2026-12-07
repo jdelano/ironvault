@@ -3,6 +3,7 @@ package dev.ironvault.bus;
 import dev.ironvault.item.UpgradeItem;
 import dev.ironvault.menu.TransferMenu;
 import dev.ironvault.network.StorageNetwork;
+import dev.ironvault.storage.Fluids;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.Direction;
@@ -18,18 +19,22 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Importer (pulls from the faced inventory into the network) or Exporter (pushes filtered items
- * from the network into it). Has a 9-slot filter and 4 upgrade slots.
+ * from the network into it). Has a 9-slot filter and 4 upgrade slots. Both also move fluids when
+ * the faced block has a tank: a bucket (or other filled container) in the filter lists its fluid.
  */
 public class TransferPart extends Part implements MenuProvider {
     public static final int FILTER_SLOTS = 9;
     private static final int[] INTERVALS = {10, 6, 4, 2, 1};
     public static final int BASE_ITEMS_PER_TRANSFER = 16;
+    /** Millibuckets moved per item of transfer budget: 16 items a transfer is 2 buckets. */
+    public static final int MB_PER_ITEM = 125;
 
     public static final int STATUS_OK = 0;
     public static final int STATUS_NO_INVENTORY = 1;
@@ -127,7 +132,7 @@ public class TransferPart extends Part implements MenuProvider {
 
     public int status() {
         if (level() == null || level().isClientSide()) return STATUS_OK;
-        if (target() == null) return STATUS_NO_INVENTORY;
+        if (target() == null && fluidTarget() == null) return STATUS_NO_INVENTORY;
         StorageNetwork network = network();
         if (network == null) return STATUS_NO_NETWORK;
         return network.isPowered() ? STATUS_OK : STATUS_NO_POWER;
@@ -146,15 +151,80 @@ public class TransferPart extends Part implements MenuProvider {
         return whitelist == listed;
     }
 
+    /** Whether a fluid passes the filter: the Importer's white/blacklist, or one the Exporter lists. */
+    private boolean matchesFluidFilter(FluidResource fluid) {
+        boolean listed = false;
+        for (int i = 0; i < FILTER_SLOTS; i++) {
+            if (Fluids.filterMatches(filter.getItem(i), fluid)) {
+                listed = true;
+                break;
+            }
+        }
+        return importer ? whitelist == listed : listed;
+    }
+
     @Override
     public void serverTick() {
         if (--cooldown > 0) return;
         cooldown = interval();
         StorageNetwork network = network();
+        if (network == null || !network.isPowered()) return;
         ResourceHandler<ItemResource> target = target();
-        if (network == null || target == null || !network.isPowered()) return;
-        if (importer) importFrom(network, target);
-        else exportTo(network, target);
+        if (target != null) {
+            if (importer) importFrom(network, target);
+            else exportTo(network, target);
+        }
+        ResourceHandler<FluidResource> tank = fluidTarget();
+        if (tank != null) {
+            if (importer) importFluids(network, tank);
+            else exportFluids(network, tank);
+        }
+    }
+
+    private void importFluids(StorageNetwork network, ResourceHandler<FluidResource> tank) {
+        int budget = itemsPerTransfer() * MB_PER_ITEM;
+        for (int slot = 0; slot < tank.size() && budget > 0; slot++) {
+            FluidResource res = tank.getResource(slot);
+            if (res.isEmpty() || tank.getAmountAsLong(slot) <= 0 || !matchesFluidFilter(res)) continue;
+            int want = (int) Math.min(budget, network.insertFluid(res, budget, true));
+            if (want <= 0) continue;
+            int got;
+            try (Transaction tx = Transaction.openRoot()) {
+                got = tank.extract(slot, res, want, tx);
+                tx.commit();
+            }
+            if (got <= 0) continue;
+            long stored = network.insertFluid(res, got, false);
+            if (stored < got) {
+                try (Transaction tx = Transaction.openRoot()) {
+                    tank.insert(res, (int) (got - stored), tx);
+                    tx.commit();
+                }
+            }
+            budget -= (int) stored;
+        }
+    }
+
+    private void exportFluids(StorageNetwork network, ResourceHandler<FluidResource> tank) {
+        int budget = itemsPerTransfer() * MB_PER_ITEM;
+        for (FluidResource res : network.fluidSnapshot().keySet()) {
+            if (budget <= 0) break;
+            if (!matchesFluidFilter(res)) continue;
+            int accepted;
+            try (Transaction sim = Transaction.openRoot()) {
+                accepted = tank.insert(res, budget, sim);
+            }
+            if (accepted <= 0) continue;
+            int taken = (int) network.extractFluid(res, accepted, false);
+            if (taken <= 0) continue;
+            int inserted;
+            try (Transaction tx = Transaction.openRoot()) {
+                inserted = tank.insert(res, taken, tx);
+                tx.commit();
+            }
+            if (inserted < taken) network.insertFluid(res, taken - inserted, false);
+            budget -= inserted;
+        }
     }
 
     private void importFrom(StorageNetwork network, ResourceHandler<ItemResource> target) {

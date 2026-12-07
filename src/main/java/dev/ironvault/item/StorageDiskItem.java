@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -36,14 +37,44 @@ public class StorageDiskItem extends Item {
         return tier;
     }
 
-    /** Fraction of item capacity used, from the summary the drive keeps on the stack. */
+    /** Whether this disk stores fluids instead of items. */
+    public boolean isFluid() {
+        return false;
+    }
+
+    /** Capacity in items (millibuckets for fluid disks). */
+    public long capacity() {
+        return tier.capacity();
+    }
+
+    public int maxTypes() {
+        return tier.maxTypes();
+    }
+
+    /** The empty housing left when the disk is taken apart. */
+    protected Item housing() {
+        return ModItems.DISK_HOUSING.get();
+    }
+
+    /** Total stored on the disk with this id (0 if it has never been used). */
+    protected long storedTotal(MinecraftServer server, UUID id) {
+        DiskInventory inv = DiskSavedData.get(server).find(id);
+        return inv == null ? 0 : inv.total();
+    }
+
+    /** Forgets an empty disk's contents record. */
+    protected void forget(MinecraftServer server, UUID id) {
+        DiskSavedData.get(server).remove(id);
+    }
+
+    /** Fraction of capacity used, from the summary the drive keeps on the stack. */
     public static double fillFraction(ItemStack stack) {
         if (!(stack.getItem() instanceof StorageDiskItem disk)) return 0;
         ModComponents.DiskUsage usage = stack.get(ModComponents.DISK_USAGE.get());
         if (usage == null) return 0;
-        double items = (double) usage.used() / disk.tier.capacity();
-        double types = (double) usage.types() / disk.tier.maxTypes();
-        return Math.max(items, types);
+        double amount = (double) usage.used() / disk.capacity();
+        double types = (double) usage.types() / disk.maxTypes();
+        return Math.max(amount, types);
     }
 
     /** Sneak-use an empty disk to take it apart into its housing and storage chip. */
@@ -54,14 +85,13 @@ public class StorageDiskItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         UUID id = stack.get(ModComponents.DISK_ID.get());
         if (id != null) {
-            DiskInventory inv = DiskSavedData.get(serverLevel.getServer()).find(id);
-            if (inv != null && inv.total() > 0) {
+            if (storedTotal(serverLevel.getServer(), id) > 0) {
                 player.sendOverlayMessage(Component.translatable("message.ironvault.disk.not_empty").withStyle(ChatFormatting.YELLOW));
                 return InteractionResult.FAIL;
             }
-            DiskSavedData.get(serverLevel.getServer()).remove(id);
+            forget(serverLevel.getServer(), id);
         }
-        player.setItemInHand(hand, new ItemStack(ModItems.DISK_HOUSING.get()));
+        player.setItemInHand(hand, new ItemStack(housing()));
         ItemStack chipStack = new ItemStack(chip.get());
         if (!player.getInventory().add(chipStack)) player.drop(chipStack, false);
         level.playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.5f, 1.2f);
@@ -70,11 +100,22 @@ public class StorageDiskItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag flag) {
+        usageLines(stack, builder);
+    }
+
+    /** "Items: 120 / 1,024" and "Types: 3 / 63" (buckets and fluids for fluid disks), in gray. */
+    public void usageLines(ItemStack stack, Consumer<Component> builder) {
         ModComponents.DiskUsage usage = stack.get(ModComponents.DISK_USAGE.get());
         long used = usage == null ? 0 : usage.used();
         int types = usage == null ? 0 : usage.types();
         builder.accept(Component.translatable("tooltip.ironvault.disk.items", String.format("%,d", used), String.format("%,d", tier.capacity()))
                 .withStyle(ChatFormatting.GRAY));
         builder.accept(Component.translatable("tooltip.ironvault.disk.types", types, tier.maxTypes()).withStyle(ChatFormatting.GRAY));
+    }
+
+    /** Used space in item units (a bucket of fluid counts as one item), for drive-wide totals. */
+    public long usedUnits(ItemStack stack) {
+        ModComponents.DiskUsage usage = stack.get(ModComponents.DISK_USAGE.get());
+        return usage == null ? 0 : usage.used();
     }
 }

@@ -4,13 +4,17 @@ import dev.ironvault.client.widget.IconButton;
 import dev.ironvault.client.widget.Icons;
 import dev.ironvault.menu.GridMenu;
 import dev.ironvault.menu.TerminalLayout;
+import dev.ironvault.packet.FluidActionPayload;
+import dev.ironvault.packet.FluidEntry;
 import dev.ironvault.packet.GridActionPayload;
 import dev.ironvault.packet.GridEntry;
+import dev.ironvault.storage.Fluids;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -26,6 +30,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
@@ -51,7 +58,17 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         }
     }
 
-    private record ViewEntry(GridEntry entry, ItemStack stack, String name, String modId, boolean craftable) {
+    /** A grid cell: an item, or a fluid ({@code item} null and {@code stack} empty). */
+    private record ViewEntry(@Nullable ItemResource item, @Nullable FluidResource fluid, long amount, ItemStack stack,
+                             String name, String modId, boolean craftable) {
+        boolean isFluid() {
+            return fluid != null;
+        }
+
+        /** Weight when sorting by count: a bucket counts as one item. */
+        double weight() {
+            return isFluid() ? amount / 1_000.0 : amount;
+        }
     }
 
     // Remembered across screens for the session, like most storage mods.
@@ -289,15 +306,18 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             ItemStack stack = e.resource().toStack(1);
             String name = stack.getHoverName().getString();
             String mod = BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace();
-            if (!query.isEmpty()) {
-                String hay = byMod ? mod : name.toLowerCase(Locale.ROOT);
-                if (!hay.contains(query)) continue;
-            }
-            list.add(new ViewEntry(e, stack, name, mod, craftables.contains(e.resource())));
+            if (!matches(query, byMod, name, mod)) continue;
+            list.add(new ViewEntry(e.resource(), null, e.amount(), stack, name, mod, craftables.contains(e.resource())));
+        }
+        for (FluidEntry f : menu.getClientFluids()) {
+            String name = f.resource().getHoverName().getString();
+            String mod = BuiltInRegistries.FLUID.getKey(f.resource().getFluid()).getNamespace();
+            if (!matches(query, byMod, name, mod)) continue;
+            list.add(new ViewEntry(null, f.resource(), f.amount(), ItemStack.EMPTY, name, mod, false));
         }
         Comparator<ViewEntry> byName = Comparator.comparing(v -> v.name().toLowerCase(Locale.ROOT));
         Comparator<ViewEntry> cmp = switch (sortMode) {
-            case COUNT -> Comparator.<ViewEntry>comparingLong(v -> v.entry().amount()).thenComparing(byName.reversed());
+            case COUNT -> Comparator.<ViewEntry>comparingDouble(ViewEntry::weight).thenComparing(byName.reversed());
             case NAME -> byName.reversed();
             case MOD -> Comparator.comparing(ViewEntry::modId).thenComparing(byName).reversed();
         };
@@ -305,6 +325,10 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         list.sort(cmp);
         view = list;
         scrollRow = Mth.clamp(scrollRow, 0, maxScroll());
+    }
+
+    private static boolean matches(String query, boolean byMod, String name, String mod) {
+        return query.isEmpty() || (byMod ? mod : name.toLowerCase(Locale.ROOT)).contains(query);
     }
 
     private int totalRows() {
@@ -359,7 +383,13 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     /** The item shown in the grid cell under the mouse, if any (used for JEI's R/U lookup). */
     public @Nullable ItemStack getStackUnderMouse(double mouseX, double mouseY) {
         ViewEntry v = entryAt(mouseX, mouseY);
-        return v == null ? null : v.stack();
+        return v == null || v.isFluid() ? null : v.stack();
+    }
+
+    /** The fluid shown in the grid cell under the mouse, if any (used for JEI's R/U lookup). */
+    public @Nullable FluidStack getFluidUnderMouse(double mouseX, double mouseY) {
+        ViewEntry v = entryAt(mouseX, mouseY);
+        return v == null || v.fluid() == null ? null : v.fluid().toStack(FluidType.BUCKET_VOLUME);
     }
 
     /** Screen-space origin (top-left) of the grid cell under the mouse. */
@@ -422,9 +452,14 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
                     ViewEntry v = view.get(index);
                     int ix = gx + c * 18;
                     int iy = gy + r * 18;
-                    g.fakeItem(v.stack(), ix, iy);
-                    g.itemDecorations(font, v.stack(), ix, iy, "");
-                    GuiUtil.smallCount(g, font, v.entry().amount() == 0 ? I18nText.CRAFT : GuiUtil.formatCount(v.entry().amount()), ix, iy);
+                    if (v.fluid() != null) {
+                        FluidRender.icon(g, v.fluid(), ix, iy);
+                        GuiUtil.smallCount(g, font, FluidRender.shortAmount(v.amount()), ix, iy);
+                    } else {
+                        g.fakeItem(v.stack(), ix, iy);
+                        g.itemDecorations(font, v.stack(), ix, iy, "");
+                        GuiUtil.smallCount(g, font, v.amount() == 0 ? I18nText.CRAFT : GuiUtil.formatCount(v.amount()), ix, iy);
+                    }
                     if (v.craftable()) g.fill(ix, iy, ix + 2, iy + 2, 0xFF3FD14A);
                     if (index == hovered) g.fill(ix, iy, ix + 16, iy + 16, 0x80FFFFFF);
                 }
@@ -492,10 +527,18 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         if (!menu.isClientConnected() || !menu.isClientPowered()) return;
         ViewEntry v = entryAt(mouseX, mouseY);
         if (v == null) return;
+        if (v.fluid() != null) {
+            List<Component> lines = new ArrayList<>();
+            lines.add(v.fluid().getHoverName());
+            lines.add(Component.translatable("gui.ironvault.stored", FluidRender.longAmount(v.amount())).withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("gui.ironvault.fluid.fill").withStyle(ChatFormatting.GRAY));
+            g.setTooltipForNextFrame(font, lines, Optional.empty(), mouseX, mouseY);
+            return;
+        }
         List<Component> lines = new ArrayList<>(getTooltipFromItem(minecraft, v.stack()));
-        lines.add(Component.translatable("gui.ironvault.stored", String.format("%,d", v.entry().amount())).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("gui.ironvault.stored", String.format("%,d", v.amount())).withStyle(ChatFormatting.GRAY));
         if (v.craftable()) {
-            lines.add(Component.translatable(v.entry().amount() == 0 ? "gui.ironvault.craftable.click" : "gui.ironvault.craftable.ctrl")
+            lines.add(Component.translatable(v.amount() == 0 ? "gui.ironvault.craftable.click" : "gui.ironvault.craftable.ctrl")
                     .withStyle(ChatFormatting.GREEN));
         }
         g.setTooltipForNextFrame(font, lines, v.stack().getTooltipImage(), v.stack(), mouseX, mouseY);
@@ -505,6 +548,10 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
 
     protected void sendAction(ItemResource resource, int action) {
         ClientPacketDistributor.sendToServer(new GridActionPayload(menu.containerId, resource, action));
+    }
+
+    protected void sendFluidAction(FluidResource resource, int action) {
+        ClientPacketDistributor.sendToServer(new FluidActionPayload(menu.containerId, resource, action));
     }
 
     @Override
@@ -528,19 +575,25 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         if (inGrid(mx, my) && menu.isClientConnected() && menu.isClientPowered()) {
             int button = event.button();
             if (button != 0 && button != 1) return true;
-            if (!menu.getCarried().isEmpty()) {
-                sendAction(ItemResource.EMPTY, button == 0 ? GridActionPayload.INSERT_CARRIED : GridActionPayload.INSERT_ONE);
-            } else {
-                ViewEntry v = entryAt(mx, my);
-                if (v != null && v.craftable() && (v.entry().amount() == 0 || event.hasControlDown())) {
-                    minecraft.setScreen(new CraftAmountScreen(this, menu, v.entry().resource()));
+            ItemStack carried = menu.getCarried();
+            ViewEntry v = entryAt(mx, my);
+            if (!carried.isEmpty()) {
+                // With a bucket or tank: left-click a fluid to fill it, right-click anywhere to empty it.
+                if (button == 0 && v != null && v.fluid() != null && Fluids.isContainer(carried)) {
+                    sendFluidAction(v.fluid(), FluidActionPayload.FILL);
+                } else if (button == 1 && !Fluids.contained(carried).isEmpty()) {
+                    sendFluidAction(FluidResource.EMPTY, FluidActionPayload.EMPTY);
+                } else {
+                    sendAction(ItemResource.EMPTY, button == 0 ? GridActionPayload.INSERT_CARRIED : GridActionPayload.INSERT_ONE);
+                }
+            } else if (v != null && v.item() != null) {
+                if (v.craftable() && (v.amount() == 0 || event.hasControlDown())) {
+                    minecraft.setScreen(new CraftAmountScreen(this, menu, v.item()));
                     return true;
                 }
-                if (v != null) {
-                    int action = event.hasShiftDown() ? GridActionPayload.MOVE_TO_INVENTORY
-                            : button == 0 ? GridActionPayload.PICKUP_STACK : GridActionPayload.PICKUP_HALF;
-                    sendAction(v.entry().resource(), action);
-                }
+                int action = event.hasShiftDown() ? GridActionPayload.MOVE_TO_INVENTORY
+                        : button == 0 ? GridActionPayload.PICKUP_STACK : GridActionPayload.PICKUP_HALF;
+                sendAction(v.item(), action);
             }
             return true;
         }

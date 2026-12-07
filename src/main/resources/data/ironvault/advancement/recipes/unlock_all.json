@@ -30,6 +30,12 @@
   ],
   "rewards": {
     "recipes": [
+      "ironvault:fluid_disk_housing",
+      "ironvault:copper_fluid_disk",
+      "ironvault:iron_fluid_disk",
+      "ironvault:gold_fluid_disk",
+      "ironvault:diamond_fluid_disk",
+      "ironvault:netherite_fluid_disk",
       "ironvault:vault_chest",
       "ironvault:copper_storage_chip",
       "ironvault:copper_storage_disk",

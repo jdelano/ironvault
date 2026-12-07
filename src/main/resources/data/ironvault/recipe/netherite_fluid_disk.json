@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "ironvault:fluid_disk_housing",
+    "ironvault:netherite_storage_chip"
+  ],
+  "result": {
+    "id": "ironvault:netherite_fluid_disk"
+  }
+}

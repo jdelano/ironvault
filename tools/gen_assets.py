@@ -162,15 +162,33 @@ def tex_circuit():
     save(img, "item", "vault_circuit")
 
 
-def tex_disk(name, body, dark, light):
+FLUID_LABEL = "#2E62C9"
+FLUID_DROP = "#A8DCFF"
+
+
+def fluid_drop(img, x, y):
+    """A 4x5 droplet whose top-left column is x, with its tip on row y."""
+    rows = [(1, 2), (1, 2), (0, 3), (0, 3), (1, 2)]
+    for dy, (a, b) in enumerate(rows):
+        for dx in range(a, b + 1):
+            img.putpixel((x + dx, y + dy), rgb(FLUID_DROP))
+    img.putpixel((x + 1, y + 2), rgb("#FFFFFF"))
+
+
+def tex_disk(name, body, dark, light, fluid=False):
     img = new()
     d = ImageDraw.Draw(img)
     d.rectangle([2, 2, 13, 13], fill=rgb(body), outline=rgb(dark))
     d.line([3, 3, 12, 3], fill=rgb(light))
     d.rectangle([5, 2, 10, 6], fill=rgb("#B9BCC2"), outline=rgb("#6A6D73"))
     d.rectangle([8, 3, 9, 5], fill=rgb("#3B3D43"))
-    d.rectangle([4, 8, 11, 12], fill=rgb("#F4F1E6"), outline=rgb(dark))
-    d.line([5, 10, 10, 10], fill=rgb("#9A9A9A"))
+    if fluid:
+        # Fluid disks: a blue label with a droplet
+        d.rectangle([4, 7, 11, 13], fill=rgb(FLUID_LABEL), outline=rgb(dark))
+        fluid_drop(img, 6, 8)
+    else:
+        d.rectangle([4, 8, 11, 12], fill=rgb("#F4F1E6"), outline=rgb(dark))
+        d.line([5, 10, 10, 10], fill=rgb("#9A9A9A"))
     save(img, "item", name)
 
 
@@ -265,6 +283,17 @@ def tex_housing():
     d.rectangle([5, 2, 10, 6], fill=rgb("#B9BCC2"), outline=rgb("#6A6D73"))
     d.rectangle([5, 8, 10, 12], outline=rgb("#6A6D73"))
     save(img, "item", "disk_housing")
+
+
+def tex_fluid_housing():
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.rectangle([2, 2, 13, 13], outline=rgb("#5C5E64"), fill=rgb("#3B3D43"))
+    d.line([3, 3, 12, 3], fill=rgb("#A3A6AD"))
+    d.rectangle([5, 2, 10, 6], fill=rgb("#B9BCC2"), outline=rgb("#6A6D73"))
+    d.rectangle([4, 7, 11, 13], outline=rgb(FLUID_LABEL))
+    fluid_drop(img, 6, 8)
+    save(img, "item", "fluid_disk_housing")
 
 
 def tex_chip(name, body, light):
@@ -383,6 +412,16 @@ def tex_patterns():
         save(img, "item", name)
 
 
+DISK_COLORS = {
+    "copper": ("#D88A55", "#8E4A25", "#F4C29A"),
+    "iron": ("#C9CBD0", "#5C5E64", "#EDEEF0"),
+    "gold": ("#F2C94C", "#8A6420", "#FFF0A8"),
+    "diamond": ("#4EE6D6", "#1C7F78", "#B8FFF6"),
+    "netherite": ("#4A3F42", "#1E1A1B", "#7A6A6E"),
+}
+TIERS = list(DISK_COLORS)
+
+
 def textures():
     tex_machine_side()
     tex_machine_top()
@@ -409,6 +448,9 @@ def textures():
     tex_chip("copper_storage_chip", "#C8743F", "#F0B07A")
     tex_disk("copper_storage_disk", "#D88A55", "#8E4A25", "#F4C29A")
     tex_housing()
+    tex_fluid_housing()
+    for tier, colors in DISK_COLORS.items():
+        tex_disk(f"{tier}_fluid_disk", *colors, fluid=True)
     tex_chip("iron_storage_chip", "#C9CBD0", "#EDEEF0")
     tex_chip("gold_storage_chip", "#F2C94C", "#FFF0A8")
     tex_chip("diamond_storage_chip", "#4EE6D6", "#B8FFF6")
@@ -672,8 +714,10 @@ def models():
     power_models()
     for item in ["disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
                  "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "wireless_crafting_terminal",
-                 "facade", "blank_pattern", "encoded_pattern"]:
+                 "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing"]:
         flat_item(item)
+    for tier in TIERS:
+        flat_item(f"{tier}_fluid_disk")
 
 
 # --------------------------------------------------------------------------- data
@@ -757,6 +801,11 @@ def recipes():
     shaped("netherite_storage_chip", ["DND", "XCX", "DXD"], {"D": D, "N": N, "C": C, "X": m("diamond_storage_chip")}, category="misc")
     for tier in ("copper", "iron", "gold", "diamond", "netherite"):
         shapeless(f"{tier}_storage_disk", [m("disk_housing"), m(f"{tier}_storage_chip")], category="misc")
+    # Fluid disks: the same chips in a housing built around a bucket.
+    shaped("fluid_disk_housing", ["CPC", "CBC", "CCC"], {"C": Cu, "P": "#c:glass_panes", "B": "minecraft:bucket"}, category="misc")
+    for tier in TIERS:
+        shapeless(f"{tier}_fluid_disk", [m("fluid_disk_housing"), m(f"{tier}_storage_chip")], category="misc")
+    RECIPES.extend(["fluid_disk_housing"] + [f"{tier}_fluid_disk" for tier in TIERS])
     RECIPES.extend(["vault_chest", "copper_storage_chip", "copper_storage_disk", "disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip"])
     shaped("wireless_terminal", [" E ", "GTG", " G "], {"E": "minecraft:ender_pearl", "G": G, "T": m("terminal")})
     Cu = "minecraft:copper_ingot"
@@ -928,6 +977,12 @@ def build_lang():
         "item.ironvault.wireless_terminal": "Wireless Terminal",
         "item.ironvault.wireless_crafting_terminal": "Wireless Crafting Terminal",
         "item.ironvault.disk_housing": "Disk Housing",
+        "item.ironvault.fluid_disk_housing": "Fluid Disk Housing",
+        "item.ironvault.copper_fluid_disk": "Copper Fluid Disk",
+        "item.ironvault.iron_fluid_disk": "Iron Fluid Disk",
+        "item.ironvault.gold_fluid_disk": "Gold Fluid Disk",
+        "item.ironvault.diamond_fluid_disk": "Diamond Fluid Disk",
+        "item.ironvault.netherite_fluid_disk": "Netherite Fluid Disk",
         "item.ironvault.iron_storage_chip": "Iron Storage Chip",
         "item.ironvault.gold_storage_chip": "Gold Storage Chip",
         "item.ironvault.diamond_storage_chip": "Diamond Storage Chip",
@@ -939,12 +994,14 @@ def build_lang():
         "tooltip.ironvault.wireless.range": "Range: %s blocks",
         "tooltip.ironvault.wireless.range_unlimited": "Range: unlimited, any dimension",
         "message.ironvault.disk.not_empty": "Empty the disk before taking it apart",
-        "gui.ironvault.drive.total": "Total: %s / %s items (%s%%)",
+        "gui.ironvault.drive.total": "Used: %s / %s (%s%%)",
         "gui.ironvault.drive.no_disks": "Insert Storage Disks",
 
         "tooltip.ironvault.hold_shift": "Hold Shift for info",
         "tooltip.ironvault.disk.items": "Items: %s / %s",
         "tooltip.ironvault.disk.types": "Types: %s / %s",
+        "tooltip.ironvault.disk.buckets": "Buckets: %s / %s",
+        "tooltip.ironvault.disk.fluid_types": "Fluids: %s / %s",
         "tooltip.ironvault.wireless.unlinked": "Not linked: sneak-use on any network block",
         "tooltip.ironvault.wireless.linked": "Linked to %s, %s, %s",
 
@@ -955,6 +1012,7 @@ def build_lang():
 
         "gui.ironvault.search": "Search...",
         "gui.ironvault.stored": "Stored: %s",
+        "gui.ironvault.fluid.fill": "Click with a bucket to fill it",
         "gui.ironvault.no_network": "No network connected",
         "gui.ironvault.empty": "Network storage is empty",
         "gui.ironvault.no_results": "No matching items",
@@ -1018,10 +1076,12 @@ def build_lang():
     }
     info = {
         "vault_circuit": ["Crafting component used by every Ironvault device."],
-        "terminal": ["Shows every item in the network.",
+        "terminal": ["Shows every item and fluid in the network.",
                      "Click to take, right-click for half,",
                      "shift-click to send to your inventory.",
-                     "Click with an item to store it."],
+                     "Click with an item to store it.",
+                     "Buckets: click a fluid to fill,",
+                     "right-click to empty into storage."],
         "crafting_terminal": ["A Terminal with a crafting grid. After each",
                               "craft the grid refills from storage, so",
                               "shift-clicking the result crafts in bulk."],
@@ -1032,14 +1092,17 @@ def build_lang():
                        "or use it on the side of a cable."],
         "storage_bus": ["A Chest Link with settings: a filter,",
                         "a priority (higher fills first) and",
-                        "insert/extract modes. Sneak-use on a chest."],
-        "importer": ["Pulls items from the inventory it faces into",
+                        "insert/extract modes. Sneak-use on a chest.",
+                        "On a tank it stores fluids; a bucket in",
+                        "the filter lists that fluid."],
+        "importer": ["Pulls items and fluids from the block it faces into",
                      "the network. Sneak-use on a chest or machine,",
                      "or use it on the side of a cable.",
                      "Speed and Stack Upgrades make it faster."],
         "exporter": ["Pushes the items in its filter from the network",
                      "into the inventory it faces. Sneak-use on",
-                     "a furnace or machine, or on the side of a cable."],
+                     "a furnace or machine, or on the side of a cable.",
+                     "A bucket in the filter exports its fluid to a tank."],
         "facade": ["Covers one side of a cable or part.",
                    "Four Cables around any full block make 4.",
                    "Break it to take it off; parts behind keep working."],
@@ -1076,7 +1139,20 @@ def build_lang():
                                        "Sneak-use on a network block to link it."],
         "disk_housing": ["Combine with a Storage Chip to make a disk.",
                          "Sneak-use an empty disk to get both back."],
-        "copper_storage_chip": ["Combine with a Disk Housing: 1,024 items."],
+        "fluid_disk_housing": ["Combine with a Storage Chip to make a",
+                               "Fluid Disk: one bucket per item the chip holds.",
+                               "Sneak-use an empty disk to get both back."],
+        "copper_fluid_disk": ["Stores 1,024 buckets of up to 8 fluids.", "Put it in a Vault Chest or Disk Drive.",
+                              "Sneak-use while empty to take it apart."],
+        "iron_fluid_disk": ["Stores 4,096 buckets of up to 16 fluids.", "Put it in a Disk Drive.",
+                            "Sneak-use while empty to take it apart."],
+        "gold_fluid_disk": ["Stores 16,384 buckets of up to 16 fluids.", "Put it in a Disk Drive.",
+                            "Sneak-use while empty to take it apart."],
+        "diamond_fluid_disk": ["Stores 65,536 buckets of up to 32 fluids.", "Put it in a Disk Drive.",
+                               "Sneak-use while empty to take it apart."],
+        "netherite_fluid_disk": ["Stores 262,144 buckets of up to 64 fluids.", "Put it in a Disk Drive.",
+                                 "Sneak-use while empty to take it apart."],
+        "copper_storage_chip": ["Combine with a Disk Housing: 1,024 items,", "or a Fluid Disk Housing: 1,024 buckets."],
         "copper_storage_disk": ["Stores 1,024 items of up to 32 types.", "Put it in a Vault Chest or Disk Drive.",
                                 "Sneak-use while empty to take it apart."],
         "autocrafter": ["Holds 9 Encoded Patterns. Items they make",
@@ -1087,10 +1163,10 @@ def build_lang():
                         "Holds one Storage Disk of any tier and",
                         "needs no power on its own. Connect it to",
                         "a network later and its disk joins in."],
-        "iron_storage_chip": ["Combine with a Disk Housing: 4,096 items."],
-        "gold_storage_chip": ["Combine with a Disk Housing: 16,384 items."],
-        "diamond_storage_chip": ["Combine with a Disk Housing: 65,536 items."],
-        "netherite_storage_chip": ["Combine with a Disk Housing: 262,144 items."],
+        "iron_storage_chip": ["Combine with a Disk Housing: 4,096 items,", "or a Fluid Disk Housing: 4,096 buckets."],
+        "gold_storage_chip": ["Combine with a Disk Housing: 16,384 items,", "or a Fluid Disk Housing: 16,384 buckets."],
+        "diamond_storage_chip": ["Combine with a Disk Housing: 65,536 items,", "or a Fluid Disk Housing: 65,536 buckets."],
+        "netherite_storage_chip": ["Combine with a Disk Housing: 262,144 items,", "or a Fluid Disk Housing: 262,144 buckets."],
         "range_upgrade": ["+64 blocks wireless range each, up to 4.",
                           "Goes in a Wireless Antenna (or a",
                           "wireless terminal for a personal bonus)."],

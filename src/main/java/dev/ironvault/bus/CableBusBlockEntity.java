@@ -132,6 +132,11 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
     }
 
     @Override
+    public void provideFluidStorages(Consumer<dev.ironvault.network.FluidStorage> consumer) {
+        for (Part part : parts.values()) part.provideFluidStorages(consumer);
+    }
+
+    @Override
     public int energyUpkeep() {
         int total = 0;
         for (Part part : parts.values()) total += part.energyUpkeep();

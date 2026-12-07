@@ -1,6 +1,6 @@
 # Ironvault
 
-**Channel-free item storage and autocrafting for Minecraft 26.1.2 (NeoForge).**
+**Channel-free item and fluid storage and autocrafting for Minecraft 26.1.2 (NeoForge).**
 
 Ironvault is a full storage, management and retrieval system in the spirit of Applied Energistics 2, minus the parts that make AE2 hard to get into:
 
@@ -8,6 +8,7 @@ Ironvault is a full storage, management and retrieval system in the spirit of Ap
 - **No channels.** Every connected cable and device is one network. Connect as many devices as you like.
 - **Simple power.** A copper Solar Panel or Coal Generator feeding a Power Cell runs a starter network, and other mods' FE generators work too. Networks whose devices cost nothing to run need no power at all. Power can be turned off in the config.
 - **AE2-style parts.** Importers, Exporters, Chest Links and Storage Buses are thin plates on a cable bus: sneak-use one on a chest and it takes no extra block space. Facades cover cables with any block's look.
+- **Fluids too.** Fluid Disks store fluids alongside your items. Fill and empty buckets right in the Terminal, and Importers, Exporters and Storage Buses work on tanks.
 - **Autocrafting.** Encode patterns, put them in an Autocrafter, and request items from any Terminal. Sub-ingredients are crafted automatically, and you see a preview of what a craft will use first.
 - **It teaches itself.** Hold Shift over any Ironvault item for a short how-to, and follow the *Ironvault* advancement tab for a guided path. Every recipe shows up in your recipe book once you pick up copper or iron.
 - **JEI support (optional).** Use JEI's "+" button to fill the Crafting Terminal from storage, R/U on items in a Terminal, drag items into filters, and an optional search sync.
@@ -56,9 +57,9 @@ The Cable is a *cable bus*: a cable core plus up to one part and one facade on e
 | Part | What it does |
 |---|---|
 | **Chest Link** | Adds the inventory it faces (any block with an item handler) to the network. |
-| **Storage Bus** | A Chest Link with settings: a filter (allow or block listed items), a priority (higher fills first), and an access mode (In & Out, In Only, Out Only). |
-| **Importer** | Pulls items from the inventory it faces into the network, 16 every half second. With an empty filter it imports everything. |
-| **Exporter** | Pushes the items in its filter from the network into the inventory it faces, which is good for feeding furnaces and machines. |
+| **Storage Bus** | A Chest Link with settings: a filter (allow or block listed items), a priority (higher fills first), and an access mode (In & Out, In Only, Out Only). On a tank it stores fluids as well; a bucket in the filter lists its fluid. |
+| **Importer** | Pulls items from the inventory it faces into the network, 16 every half second. With an empty filter it imports everything. Facing a tank or cauldron, it pulls fluids too (2 buckets per transfer). |
+| **Exporter** | Pushes the items in its filter from the network into the inventory it faces, which is good for feeding furnaces and machines. A bucket in the filter exports that fluid into a tank. |
 | **Facade** | Covers one side with any full block's look (any full block + Cable = 4 facades). Parts behind a facade keep working. |
 
 Importers and Exporters take **Speed** and **Stack** upgrade cards in a side panel.
@@ -68,10 +69,11 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 | | What it does |
 |---|---|
 | **Vault Chest** | One-block storage with a built-in terminal and one disk slot (any tier). No power needed on its own; connect it to a network and its disk joins in. |
-| **Terminal** | Shows everything in the network. Left-click takes a stack, right-click takes half, shift-click sends a stack to your inventory. Click with an item to store it, or shift-click items in your inventory. Search by name, or `@modid` to filter by mod (right-click the box to clear it). Sort by count, name or mod. **JEI: On/Off** syncs the search box with JEI. Craftable items show even when none are stored. |
+| **Terminal** | Shows everything in the network. Left-click takes a stack, right-click takes half, shift-click sends a stack to your inventory. Click with an item to store it, or shift-click items in your inventory. Search by name, or `@modid` to filter by mod (right-click the box to clear it). Sort by count, name or mod. **JEI: On/Off** syncs the search box with JEI. Craftable items show even when none are stored. Fluids show with their amount (in buckets): click one with a bucket to fill it, or right-click anywhere with a filled bucket to empty it into storage. |
 | **Crafting Terminal** | A Terminal with a 3×3 grid that refills from storage, so one shift-click on the result crafts as many as your storage allows. ✕ returns the grid to storage. Also encodes patterns (see below). |
 | **Disk Drive** | Holds 8 Storage Disks, with a fill bar and a green/amber/red light per disk plus a drive total. New item types go to disks before linked chests. |
 | **Storage Disks** | Copper 1,024 items / 32 types · Iron 4,096 / 64 · Gold 16,384 / 64 · Diamond 65,536 / 128 · Netherite 262,144 / 256. Made from a Disk Housing plus a Storage Chip. Sneak-use an empty disk to get both back. |
+| **Fluid Disks** | Store fluids: one bucket per item the same chip holds, so Copper 1,024 buckets / 8 fluids · Iron 4,096 / 16 · Gold 16,384 / 16 · Diamond 65,536 / 32 · Netherite 262,144 / 64. Made from a Fluid Disk Housing plus a Storage Chip. They go in the same Disk Drive and Vault Chest slots as item disks. |
 | **Wireless Antenna** | Wireless terminals work within 64 blocks of an Antenna on their network. Range Upgrades add 64 each (up to 4); a Dimensional Upgrade removes the limit. |
 | **Wireless Terminal** / **Wireless Crafting Terminal** | Sneak-use on any network block to link it, then use it near an Antenna. Cards in its side panel add personal range. |
 | **Autocrafter** | Holds 9 encoded patterns and crafts them on request. More Autocrafters run more jobs at once (8 queued each). |
@@ -126,6 +128,8 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Diamond Storage Chip | `DRD` / `XCX` / `DXD`: diamond, redstone, circuit, **3 Gold Chips** |
 | Netherite Storage Chip | `DND` / `XCX` / `DXD`: diamond, netherite ingot, circuit, **3 Diamond Chips** |
 | Storage Disk (any tier) | Disk Housing + Storage Chip (shapeless) |
+| Fluid Disk Housing | `CPC` / `CBC` / `CCC`: copper ingot, glass pane, bucket |
+| Fluid Disk (any tier) | Fluid Disk Housing + Storage Chip (shapeless) |
 | Wireless Antenna | ` E ` / `ICI` / `IGI`: ender pearl, iron, circuit, gold |
 | Wireless Terminal | ` E ` / `GTG` / ` G `: ender pearl, gold, Terminal |
 | Wireless Crafting Terminal | Wireless Terminal + crafting table + circuit (shapeless) |
@@ -144,7 +148,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 
 ## How disk contents are stored
 
-A disk item carries only an ID and a small usage summary. Its contents live in the world's save data (`data/ironvault/disks.dat`), so item stacks stay tiny however full a disk is. Each disk tier also limits how many item types it holds (as AE2 does), which keeps the save file bounded. NeoForge writes the file atomically, so a crash mid-save can't corrupt it. A disk copied in creative shares its contents with the original and is only counted once. Disks only work in the world they were filled in.
+A disk item carries only an ID and a small usage summary. Its contents live in the world's save data (`data/ironvault/disks.dat`, and `fluid_disks.dat` for Fluid Disks), so item stacks stay tiny however full a disk is. Each disk tier also limits how many item types it holds (as AE2 does), which keeps the save file bounded. NeoForge writes the file atomically, so a crash mid-save can't corrupt it. A disk copied in creative shares its contents with the original and is only counted once. Disks only work in the world they were filled in.
 
 ## Upgrading from 0.2
 
@@ -176,7 +180,7 @@ The mod jar is written to `build/libs/`. Useful tasks:
 
 ## Not in this version
 
-Processing patterns (autocrafting through furnaces and other machines), fluid storage, and EMI/REI integration.
+Processing patterns (autocrafting through furnaces and other machines), fluid autocrafting, and EMI/REI integration.
 
 ## License
 

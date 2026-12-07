@@ -1,8 +1,11 @@
 package dev.ironvault.bus;
 
 import dev.ironvault.menu.StorageBusMenu;
+import dev.ironvault.network.FluidHandlerStorage;
+import dev.ironvault.network.FluidStorage;
 import dev.ironvault.network.HandlerStorage;
 import dev.ironvault.network.ItemStorage;
+import dev.ironvault.storage.Fluids;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.Direction;
@@ -18,6 +21,7 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
@@ -152,6 +156,53 @@ public class StorageBusPart extends Part implements MenuProvider {
 
             @Override
             public boolean contains(ItemResource resource) {
+                return access != Access.INSERT_ONLY && inner.contains(resource);
+            }
+
+            @Override
+            public int priority() {
+                return priority;
+            }
+        });
+    }
+
+    /** Fluids go by the fluid inside each filter item (a lava bucket lists lava). An empty filter accepts every fluid. */
+    private boolean accepts(FluidResource resource) {
+        if (filter.isEmpty()) return true;
+        boolean listed = false;
+        for (int i = 0; i < FILTER_SLOTS; i++) {
+            if (Fluids.filterMatches(filter.getItem(i), resource)) {
+                listed = true;
+                break;
+            }
+        }
+        return whitelist == listed;
+    }
+
+    /** A tank (or any block with a fluid handler) behind the bus is network fluid storage too. */
+    @Override
+    public void provideFluidStorages(Consumer<FluidStorage> consumer) {
+        if (fluidTarget() == null) return;
+        FluidHandlerStorage inner = new FluidHandlerStorage(this::fluidTarget, priority);
+        consumer.accept(new FluidStorage() {
+            @Override
+            public void collect(Map<FluidResource, Long> out) {
+                if (access != Access.INSERT_ONLY) inner.collect(out);
+            }
+
+            @Override
+            public long insert(FluidResource resource, long amount, boolean simulate) {
+                if (access == Access.EXTRACT_ONLY || !accepts(resource)) return 0;
+                return inner.insert(resource, amount, simulate);
+            }
+
+            @Override
+            public long extract(FluidResource resource, long amount, boolean simulate) {
+                return access == Access.INSERT_ONLY ? 0 : inner.extract(resource, amount, simulate);
+            }
+
+            @Override
+            public boolean contains(FluidResource resource) {
                 return access != Access.INSERT_ONLY && inner.contains(resource);
             }
 

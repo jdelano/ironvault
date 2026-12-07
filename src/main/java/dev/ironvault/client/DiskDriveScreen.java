@@ -3,9 +3,7 @@ package dev.ironvault.client;
 import dev.ironvault.block.entity.DiskDriveBlockEntity;
 import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.menu.DiskDriveMenu;
-import dev.ironvault.setup.ModComponents;
 import java.util.List;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -35,9 +33,9 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
         return stack.getItem() instanceof StorageDiskItem disk ? disk.tier().capacity() : 0;
     }
 
+    /** Used space in item units: a bucket on a fluid disk counts as one item, matching its capacity. */
     private static long used(ItemStack stack) {
-        ModComponents.DiskUsage usage = stack.get(ModComponents.DISK_USAGE.get());
-        return usage == null ? 0 : usage.used();
+        return stack.getItem() instanceof StorageDiskItem disk ? disk.usedUnits(stack) : 0;
     }
 
     @Override
@@ -116,14 +114,10 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
             if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
             if (!isHovering(slot.x + BAR_OFFSET - 1, slot.y + 4, BAR_W + 2, BAR_H + 2, mouseX, mouseY)
                     && !isHovering(slot.x - 7, slot.y + 4, 5, 7, mouseX, mouseY)) continue;
-            ModComponents.DiskUsage usage = stack.get(ModComponents.DISK_USAGE.get());
-            long used = usage == null ? 0 : usage.used();
-            int types = usage == null ? 0 : usage.types();
-            g.setComponentTooltipForNextFrame(font, List.of(
-                    stack.getHoverName(),
-                    Component.translatable("tooltip.ironvault.disk.items", String.format("%,d", used), String.format("%,d", disk.tier().capacity())).withStyle(ChatFormatting.GRAY),
-                    Component.translatable("tooltip.ironvault.disk.types", types, disk.tier().maxTypes()).withStyle(ChatFormatting.GRAY)
-            ), mouseX, mouseY);
+            List<Component> lines = new java.util.ArrayList<>();
+            lines.add(stack.getHoverName());
+            disk.usageLines(stack, lines::add);
+            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
         }
     }
 }

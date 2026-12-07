@@ -5,6 +5,7 @@ import dev.ironvault.bus.CableItem;
 import dev.ironvault.bus.FacadeItem;
 import dev.ironvault.bus.PartItem;
 import dev.ironvault.bus.PartType;
+import dev.ironvault.item.FluidDiskItem;
 import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.item.UpgradeItem;
 import dev.ironvault.item.WirelessTerminalItem;
@@ -58,6 +59,19 @@ public final class ModItems {
             p -> new StorageDiskItem(p, DiskTier.DIAMOND, DIAMOND_CHIP), p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
     public static final DeferredItem<StorageDiskItem> NETHERITE_DISK = ITEMS.registerItem("netherite_storage_disk",
             p -> new StorageDiskItem(p, DiskTier.NETHERITE, NETHERITE_CHIP), p -> p.stacksTo(1).rarity(Rarity.RARE).fireResistant());
+
+    // Fluid disks: a Fluid Disk Housing (made with a bucket) and the same storage chips
+    public static final DeferredItem<Item> FLUID_DISK_HOUSING = ITEMS.registerSimpleItem("fluid_disk_housing");
+    public static final DeferredItem<FluidDiskItem> COPPER_FLUID_DISK = ITEMS.registerItem("copper_fluid_disk",
+            p -> new FluidDiskItem(p, DiskTier.COPPER, COPPER_CHIP), p -> p.stacksTo(1));
+    public static final DeferredItem<FluidDiskItem> IRON_FLUID_DISK = ITEMS.registerItem("iron_fluid_disk",
+            p -> new FluidDiskItem(p, DiskTier.IRON, IRON_CHIP), p -> p.stacksTo(1));
+    public static final DeferredItem<FluidDiskItem> GOLD_FLUID_DISK = ITEMS.registerItem("gold_fluid_disk",
+            p -> new FluidDiskItem(p, DiskTier.GOLD, GOLD_CHIP), p -> p.stacksTo(1));
+    public static final DeferredItem<FluidDiskItem> DIAMOND_FLUID_DISK = ITEMS.registerItem("diamond_fluid_disk",
+            p -> new FluidDiskItem(p, DiskTier.DIAMOND, DIAMOND_CHIP), p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
+    public static final DeferredItem<FluidDiskItem> NETHERITE_FLUID_DISK = ITEMS.registerItem("netherite_fluid_disk",
+            p -> new FluidDiskItem(p, DiskTier.NETHERITE, NETHERITE_CHIP), p -> p.stacksTo(1).rarity(Rarity.RARE).fireResistant());
 
     public static final DeferredItem<WirelessTerminalItem> WIRELESS_TERMINAL = ITEMS.registerItem("wireless_terminal",
             p -> new WirelessTerminalItem(p, false), p -> p.stacksTo(1));

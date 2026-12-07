@@ -1,5 +1,6 @@
 package dev.ironvault.bus;
 
+import dev.ironvault.network.FluidStorage;
 import dev.ironvault.network.ItemStorage;
 import dev.ironvault.network.NetworkBlock;
 import dev.ironvault.network.NetworkManager;
@@ -18,17 +19,19 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Something mounted on one side of a cable bus: a Chest Link, Storage Bus, Importer or Exporter.
- * A part works with the inventory on the side it is mounted on.
+ * A part works with the inventory (and, where it makes sense, the fluid tank) on the side it is mounted on.
  */
 public abstract class Part {
     protected final CableBusBlockEntity host;
     protected final Direction side;
     private @Nullable BlockCapabilityCache<ResourceHandler<ItemResource>, @Nullable Direction> cache;
+    private @Nullable BlockCapabilityCache<ResourceHandler<FluidResource>, @Nullable Direction> fluidCache;
 
     protected Part(CableBusBlockEntity host, Direction side) {
         this.host = host;
@@ -57,6 +60,14 @@ public abstract class Part {
         return cache.getCapability();
     }
 
+    /** The fluid handler of the block this part faces (a tank, a cauldron), or null if there is none. */
+    public @Nullable ResourceHandler<FluidResource> fluidTarget() {
+        if (!(host.getLevel() instanceof ServerLevel level) || host.isRemoved()) return null;
+        if (level.getBlockState(targetPos()).getBlock() instanceof NetworkBlock) return null;
+        if (fluidCache == null) fluidCache = BlockCapabilityCache.create(Capabilities.Fluid.BLOCK, level, targetPos(), side.getOpposite());
+        return fluidCache.getCapability();
+    }
+
     public @Nullable StorageNetwork network() {
         Level level = host.getLevel();
         return level == null ? null : NetworkManager.get(level, host.getBlockPos());
@@ -70,6 +81,9 @@ public abstract class Part {
     }
 
     public void provideStorages(Consumer<ItemStorage> consumer) {
+    }
+
+    public void provideFluidStorages(Consumer<FluidStorage> consumer) {
     }
 
     /** Right-click with an empty hand. Return true if handled. */

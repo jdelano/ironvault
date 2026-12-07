@@ -25,6 +25,7 @@ import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -32,9 +33,12 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
 
 /**
  * In-world tests for the storage network. Run with {@code ./gradlew runGameTestServer}
@@ -64,6 +68,9 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("autocraft_chests_from_logs", () -> IronvaultGameTests::autocraftChestsFromLogs);
         TEST_FUNCTIONS.register("autocraft_reports_missing", () -> IronvaultGameTests::autocraftReportsMissing);
         TEST_FUNCTIONS.register("autocraft_job_survives_reload", () -> IronvaultGameTests::autocraftJobSurvivesReload);
+        TEST_FUNCTIONS.register("fluid_disk_storage", () -> IronvaultGameTests::fluidDiskStorage);
+        TEST_FUNCTIONS.register("fluid_import_export", () -> IronvaultGameTests::fluidImportExport);
+        TEST_FUNCTIONS.register("bucket_fill_and_empty", () -> IronvaultGameTests::bucketFillAndEmpty);
     }
 
     private IronvaultGameTests() {
@@ -566,6 +573,90 @@ public final class IronvaultGameTests {
         h.assertTrue(bricks.is(ModItems.FACADE.get()) && bricks.getCount() == 4, "4 cables around stone bricks = 4 facades");
         h.assertTrue(dev.ironvault.bus.FacadeItem.stateOf(bricks).is(Blocks.STONE_BRICKS), "facade remembers its block");
         h.assertTrue(craft.apply(Items.TORCH).isEmpty(), "torches cannot become facades");
+        h.succeed();
+    }
+
+    /** Water as a fluid resource (made on use: components are not bound while this class loads). */
+    private static net.neoforged.neoforge.transfer.fluid.FluidResource water() {
+        return net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.WATER);
+    }
+
+    /** Fluid disks hold a bucket per item of the tier's capacity, take no items, and keep their contents. */
+    private static void fluidDiskStorage(GameTestHelper h) {
+        BlockPos drivePos = new BlockPos(0, 1, 0);
+        h.setBlock(drivePos, ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.CABLE.get());
+        powered(h, new BlockPos(1, 1, 1));
+        DiskDriveBlockEntity drive = h.getBlockEntity(drivePos, DiskDriveBlockEntity.class);
+        drive.getDisks().setItem(0, new ItemStack(ModItems.IRON_FLUID_DISK.get()));
+
+        StorageNetwork net = network(h, new BlockPos(1, 1, 0));
+        h.assertValueEqual(net.insert(ItemResource.of(Items.COBBLESTONE), 10, false), 0L, "a fluid disk takes no items");
+        h.assertValueEqual(net.insertFluid(water(), 5_000_000, false), 4_096_000L, "iron fluid disk capacity in mB");
+        h.assertValueEqual(net.extractFluid(water(), 96_000, false), 96_000L, "extracted");
+        h.assertValueEqual(net.countFluid(water()), 4_000_000L, "remaining");
+
+        ItemStack disk = drive.getDisks().removeItemNoUpdate(0);
+        h.assertValueEqual(net.countFluid(water()), 0L, "removed disk is offline");
+        drive.getDisks().setItem(5, disk);
+        h.assertValueEqual(net.countFluid(water()), 4_000_000L, "contents survive moving the disk");
+
+        drive.getDisks().setItem(1, new ItemStack(ModItems.IRON_DISK.get()));
+        h.assertValueEqual(net.insert(ItemResource.of(Items.COBBLESTONE), 10, false), 10L, "items go to the item disk");
+        h.assertValueEqual(net.fluidSnapshot().size(), 1, "only fluids in the fluid snapshot");
+        h.succeed();
+    }
+
+    /** An Importer drains a water cauldron onto a fluid disk; an Exporter with a water bucket in its filter fills an empty one. */
+    private static void fluidImportExport(GameTestHelper h) {
+        BlockPos full = new BlockPos(0, 1, 0);
+        BlockPos empty = new BlockPos(2, 1, 2);
+        h.setBlock(full, Blocks.WATER_CAULDRON.defaultBlockState().setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
+        part(h, new BlockPos(1, 1, 0), Direction.WEST, PartType.IMPORTER);
+        h.setBlock(new BlockPos(2, 1, 0), ModBlocks.CABLE.get());
+        h.setBlock(new BlockPos(3, 1, 0), ModBlocks.DISK_DRIVE.get());
+        TransferPart exporter = (TransferPart) part(h, new BlockPos(2, 1, 1), Direction.SOUTH, PartType.EXPORTER);
+        h.setBlock(empty, Blocks.CAULDRON);
+        powered(h, new BlockPos(3, 1, 1));
+        h.getBlockEntity(new BlockPos(3, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.COPPER_FLUID_DISK.get()));
+        h.startSequence()
+                .thenWaitUntil(() -> {
+                    h.assertBlockPresent(Blocks.CAULDRON, full);
+                    h.assertValueEqual(network(h, new BlockPos(2, 1, 0)).countFluid(water()), 1_000L, "water stored on the disk");
+                })
+                // Only now list water in the Exporter, so the import is checked first
+                .thenExecute(() -> exporter.setFilter(0, new ItemStack(Items.WATER_BUCKET)))
+                .thenWaitUntil(() -> {
+                    h.assertBlockPresent(Blocks.WATER_CAULDRON, empty);
+                    h.assertValueEqual(network(h, new BlockPos(2, 1, 0)).countFluid(water()), 0L, "water exported");
+                })
+                .thenSucceed();
+    }
+
+    /** A bucket fills from network fluid storage and empties back into it (the Terminal's fluid clicks). */
+    private static void bucketFillAndEmpty(GameTestHelper h) {
+        BlockPos pos = new BlockPos(0, 1, 0);
+        h.setBlock(pos, ModBlocks.VAULT_CHEST.get());
+        dev.ironvault.block.entity.VaultChestBlockEntity chest = h.getBlockEntity(pos, dev.ironvault.block.entity.VaultChestBlockEntity.class);
+        chest.getDisk().setItem(0, new ItemStack(ModItems.COPPER_FLUID_DISK.get()));
+        StorageNetwork net = network(h, pos);
+        net.insertFluid(water(), 1_500, false);
+
+        SimpleContainer hand = new SimpleContainer(1);
+        hand.setItem(0, new ItemStack(Items.BUCKET));
+        var slot = ItemAccess.forHandlerIndex(
+                VanillaContainerWrapper.of(hand), 0);
+        var bucket = slot.getCapability(Capabilities.Fluid.ITEM);
+        h.assertTrue(bucket != null, "a bucket is a fluid container");
+        h.assertValueEqual(dev.ironvault.menu.GridMenu.fill(net, bucket, water()), 1_000L, "filled one bucket");
+        h.assertTrue(hand.getItem(0).is(Items.WATER_BUCKET), "the bucket now holds water");
+        h.assertValueEqual(net.countFluid(water()), 500L, "500 mB left");
+        h.assertValueEqual(dev.ironvault.menu.GridMenu.fill(net, bucket, water()), 0L, "a full bucket takes no more");
+
+        var filled = slot.getCapability(Capabilities.Fluid.ITEM);
+        h.assertValueEqual(dev.ironvault.menu.GridMenu.empty(net, filled), 1_000L, "emptied the bucket");
+        h.assertTrue(hand.getItem(0).is(Items.BUCKET), "the bucket is empty again");
+        h.assertValueEqual(net.countFluid(water()), 1_500L, "water back in storage");
         h.succeed();
     }
 }

@@ -11,13 +11,14 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /** Server to client: the full contents of the network an open terminal is attached to. */
-public record GridContentsPayload(int containerId, boolean connected, boolean powered, List<GridEntry> entries, List<ItemResource> craftables) implements CustomPacketPayload {
+public record GridContentsPayload(int containerId, boolean connected, boolean powered, List<GridEntry> entries, List<FluidEntry> fluids, List<ItemResource> craftables) implements CustomPacketPayload {
     public static final Type<GridContentsPayload> TYPE = new Type<>(Ironvault.id("grid_contents"));
     public static final StreamCodec<RegistryFriendlyByteBuf, GridContentsPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, GridContentsPayload::containerId,
             ByteBufCodecs.BOOL, GridContentsPayload::connected,
             ByteBufCodecs.BOOL, GridContentsPayload::powered,
             GridEntry.STREAM_CODEC.apply(ByteBufCodecs.list()), GridContentsPayload::entries,
+            FluidEntry.STREAM_CODEC.apply(ByteBufCodecs.list()), GridContentsPayload::fluids,
             ItemResource.STREAM_CODEC.apply(ByteBufCodecs.list()), GridContentsPayload::craftables,
             GridContentsPayload::new);
 
@@ -28,7 +29,7 @@ public record GridContentsPayload(int containerId, boolean connected, boolean po
 
     public static void handle(GridContentsPayload payload, IPayloadContext context) {
         if (context.player().containerMenu instanceof GridMenu menu && menu.containerId == payload.containerId()) {
-            menu.setClientEntries(payload.connected(), payload.powered(), payload.entries(), payload.craftables());
+            menu.setClientEntries(payload.connected(), payload.powered(), payload.entries(), payload.fluids(), payload.craftables());
         }
     }
 }

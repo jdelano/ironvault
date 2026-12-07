@@ -3,15 +3,18 @@ package dev.ironvault.block.entity;
 import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.menu.GridHost;
 import dev.ironvault.menu.VaultChestMenu;
+import dev.ironvault.network.FluidStorage;
 import dev.ironvault.network.ItemStorage;
 import dev.ironvault.network.NetworkManager;
 import dev.ironvault.network.StorageNetwork;
 import dev.ironvault.network.StorageProvider;
 import dev.ironvault.setup.ModBlockEntities;
 import dev.ironvault.setup.ModComponents;
-import dev.ironvault.storage.DiskInventory;
 import dev.ironvault.storage.DiskSavedData;
 import dev.ironvault.storage.DiskStorage;
+import dev.ironvault.storage.FluidDiskSavedData;
+import dev.ironvault.storage.FluidDiskStorage;
+import dev.ironvault.storage.ResourceInventory;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -69,14 +72,27 @@ public class VaultChestBlockEntity extends BlockEntity implements MenuProvider, 
     public void provideStorages(Consumer<ItemStorage> consumer) {
         if (!(level instanceof ServerLevel serverLevel)) return;
         ItemStack stack = disk.getItem(0);
-        if (!(stack.getItem() instanceof StorageDiskItem item)) return;
+        if (!(stack.getItem() instanceof StorageDiskItem item) || item.isFluid()) return;
+        consumer.accept(new DiskStorage(DiskSavedData.get(serverLevel.getServer()).getOrCreate(ensureId(stack)), item.tier(), () -> usageDirty = true));
+    }
+
+    /** A Vault Chest holding a fluid disk stores fluids instead. */
+    @Override
+    public void provideFluidStorages(Consumer<FluidStorage> consumer) {
+        if (!(level instanceof ServerLevel serverLevel)) return;
+        ItemStack stack = disk.getItem(0);
+        if (!(stack.getItem() instanceof StorageDiskItem item) || !item.isFluid()) return;
+        consumer.accept(new FluidDiskStorage(FluidDiskSavedData.get(serverLevel.getServer()).getOrCreate(ensureId(stack)), item.tier(), () -> usageDirty = true));
+    }
+
+    private UUID ensureId(ItemStack stack) {
         UUID id = stack.get(ModComponents.DISK_ID.get());
         if (id == null) {
             id = UUID.randomUUID();
             stack.set(ModComponents.DISK_ID.get(), id);
             setChanged();
         }
-        consumer.accept(new DiskStorage(DiskSavedData.get(serverLevel.getServer()).getOrCreate(id), item.tier(), () -> usageDirty = true));
+        return id;
     }
 
     public void serverTick() {
@@ -84,8 +100,9 @@ public class VaultChestBlockEntity extends BlockEntity implements MenuProvider, 
         usageDirty = false;
         ItemStack stack = disk.getItem(0);
         UUID id = stack.get(ModComponents.DISK_ID.get());
-        if (!(stack.getItem() instanceof StorageDiskItem) || id == null) return;
-        DiskInventory inv = DiskSavedData.get(serverLevel.getServer()).getOrCreate(id);
+        if (!(stack.getItem() instanceof StorageDiskItem item) || id == null) return;
+        ResourceInventory<?> inv = item.isFluid() ? FluidDiskSavedData.get(serverLevel.getServer()).getOrCreate(id)
+                : DiskSavedData.get(serverLevel.getServer()).getOrCreate(id);
         ModComponents.DiskUsage usage = new ModComponents.DiskUsage(inv.total(), inv.types());
         if (!usage.equals(stack.get(ModComponents.DISK_USAGE.get()))) {
             stack.set(ModComponents.DISK_USAGE.get(), usage);

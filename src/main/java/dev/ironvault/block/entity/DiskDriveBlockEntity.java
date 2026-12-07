@@ -2,14 +2,17 @@ package dev.ironvault.block.entity;
 
 import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.menu.DiskDriveMenu;
+import dev.ironvault.network.FluidStorage;
 import dev.ironvault.network.ItemStorage;
 import dev.ironvault.network.PowerConsumer;
 import dev.ironvault.network.StorageProvider;
 import dev.ironvault.setup.ModBlockEntities;
 import dev.ironvault.setup.ModComponents;
-import dev.ironvault.storage.DiskInventory;
 import dev.ironvault.storage.DiskSavedData;
 import dev.ironvault.storage.DiskStorage;
+import dev.ironvault.storage.FluidDiskSavedData;
+import dev.ironvault.storage.FluidDiskStorage;
+import dev.ironvault.storage.ResourceInventory;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -80,8 +83,19 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         DiskSavedData data = DiskSavedData.get(serverLevel.getServer());
         for (int i = 0; i < SLOTS; i++) {
             ItemStack stack = disks.getItem(i);
-            if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
+            if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.isFluid()) continue;
             consumer.accept(new DiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true));
+        }
+    }
+
+    @Override
+    public void provideFluidStorages(Consumer<FluidStorage> consumer) {
+        if (!(level instanceof ServerLevel serverLevel)) return;
+        FluidDiskSavedData data = FluidDiskSavedData.get(serverLevel.getServer());
+        for (int i = 0; i < SLOTS; i++) {
+            ItemStack stack = disks.getItem(i);
+            if (!(stack.getItem() instanceof StorageDiskItem disk) || !disk.isFluid()) continue;
+            consumer.accept(new FluidDiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true));
         }
     }
 
@@ -99,11 +113,11 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
     public void serverTick() {
         if (!usageDirty || !(level instanceof ServerLevel serverLevel) || serverLevel.getGameTime() % 20 != 0) return;
         usageDirty = false;
-        DiskSavedData data = DiskSavedData.get(serverLevel.getServer());
         for (int i = 0; i < SLOTS; i++) {
             ItemStack stack = disks.getItem(i);
-            if (!(stack.getItem() instanceof StorageDiskItem)) continue;
-            DiskInventory inv = data.getOrCreate(ensureId(stack));
+            if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
+            ResourceInventory<?> inv = disk.isFluid() ? FluidDiskSavedData.get(serverLevel.getServer()).getOrCreate(ensureId(stack))
+                    : DiskSavedData.get(serverLevel.getServer()).getOrCreate(ensureId(stack));
             ModComponents.DiskUsage usage = new ModComponents.DiskUsage(inv.total(), inv.types());
             if (!usage.equals(stack.get(ModComponents.DISK_USAGE.get()))) {
                 stack.set(ModComponents.DISK_USAGE.get(), usage);

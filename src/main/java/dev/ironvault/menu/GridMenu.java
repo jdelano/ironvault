@@ -1,6 +1,9 @@
 package dev.ironvault.menu;
 
+import dev.ironvault.item.UpgradeItem;
 import dev.ironvault.network.StorageNetwork;
+import dev.ironvault.packet.FluidActionPayload;
+import dev.ironvault.packet.FluidEntry;
 import dev.ironvault.packet.GridActionPayload;
 import dev.ironvault.packet.GridContentsPayload;
 import dev.ironvault.packet.GridEntry;
@@ -9,7 +12,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import dev.ironvault.item.UpgradeItem;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -20,8 +22,13 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -40,6 +47,7 @@ public class GridMenu extends AbstractContainerMenu {
 
     // Server side
     private @Nullable Map<ItemResource, Long> lastSent;
+    private @Nullable Map<FluidResource, Long> lastFluids;
     private boolean lastConnected;
     private boolean lastPowered;
     private java.util.Set<ItemResource> lastCraftables = java.util.Set.of();
@@ -48,6 +56,7 @@ public class GridMenu extends AbstractContainerMenu {
 
     // Client side
     private List<GridEntry> clientEntries = new ArrayList<>();
+    private List<FluidEntry> clientFluids = new ArrayList<>();
     private boolean clientConnected = true;
     private boolean clientPowered = true;
     private java.util.Set<ItemResource> clientCraftables = java.util.Set.of();
@@ -164,6 +173,10 @@ public class GridMenu extends AbstractContainerMenu {
         return clientEntries;
     }
 
+    public List<FluidEntry> getClientFluids() {
+        return clientFluids;
+    }
+
     public boolean isClientConnected() {
         return clientConnected;
     }
@@ -182,11 +195,12 @@ public class GridMenu extends AbstractContainerMenu {
         return clientCraftables;
     }
 
-    public void setClientEntries(boolean connected, boolean powered, List<GridEntry> entries, List<ItemResource> craftables) {
+    public void setClientEntries(boolean connected, boolean powered, List<GridEntry> entries, List<FluidEntry> fluids, List<ItemResource> craftables) {
         this.clientCraftables = new java.util.HashSet<>(craftables);
         this.clientConnected = connected;
         this.clientPowered = powered;
         this.clientEntries = entries;
+        this.clientFluids = fluids;
         this.clientVersion++;
     }
 
@@ -201,18 +215,83 @@ public class GridMenu extends AbstractContainerMenu {
         forceSync = false;
         StorageNetwork network = host.getNetwork();
         Map<ItemResource, Long> snapshot = network == null ? Map.of() : network.snapshot();
+        Map<FluidResource, Long> fluids = network == null ? Map.of() : network.fluidSnapshot();
         boolean connected = network != null;
         boolean powered = network != null && network.isPowered();
         java.util.Set<ItemResource> craftables = network == null ? java.util.Set.of() : network.patterns().keySet();
         if (connected == lastConnected && powered == lastPowered && Objects.equals(snapshot, lastSent)
-                && craftables.equals(lastCraftables)) return;
+                && Objects.equals(fluids, lastFluids) && craftables.equals(lastCraftables)) return;
         lastCraftables = new java.util.HashSet<>(craftables);
         lastSent = snapshot;
+        lastFluids = fluids;
         lastConnected = connected;
         lastPowered = powered;
         List<GridEntry> entries = new ArrayList<>(snapshot.size());
         snapshot.forEach((res, amount) -> entries.add(new GridEntry(res, amount)));
-        PacketDistributor.sendToPlayer(player, new GridContentsPayload(containerId, connected, powered, entries, new ArrayList<>(craftables)));
+        List<FluidEntry> fluidEntries = new ArrayList<>(fluids.size());
+        fluids.forEach((res, amount) -> fluidEntries.add(new FluidEntry(res, amount)));
+        PacketDistributor.sendToPlayer(player, new GridContentsPayload(containerId, connected, powered, entries, fluidEntries,
+                new ArrayList<>(craftables)));
+    }
+
+    /** Fills the fluid container on the cursor from the network, or empties it into the network. */
+    public void handleFluidAction(ServerPlayer player, FluidResource resource, int action) {
+        StorageNetwork network = network();
+        if (network == null || getCarried().isEmpty()) return;
+        ResourceHandler<FluidResource> handler = ItemAccess.forPlayerCursor(player, this).getCapability(Capabilities.Fluid.ITEM);
+        if (handler == null) return;
+        boolean moved = switch (action) {
+            case FluidActionPayload.FILL -> !resource.isEmpty() && fill(network, handler, resource) > 0;
+            case FluidActionPayload.EMPTY -> empty(network, handler) > 0;
+            default -> false;
+        };
+        if (!moved) return;
+        player.level().playSound(null, player.blockPosition(), action == FluidActionPayload.FILL
+                ? net.minecraft.sounds.SoundEvents.BUCKET_FILL : net.minecraft.sounds.SoundEvents.BUCKET_EMPTY,
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.5f, 1f);
+        markDirty();
+        broadcastChanges();
+    }
+
+    /** Moves as much of {@code resource} as the container takes from the network into it; returns the amount moved. */
+    public static long fill(StorageNetwork network, ResourceHandler<FluidResource> container, FluidResource resource) {
+        long available = network.extractFluid(resource, Integer.MAX_VALUE, true);
+        if (available <= 0) return 0;
+        int fits;
+        try (Transaction tx = Transaction.openRoot()) {
+            fits = container.insert(resource, (int) available, tx);
+        }
+        if (fits <= 0) return 0;
+        long taken = network.extractFluid(resource, fits, false);
+        int filled;
+        try (Transaction tx = Transaction.openRoot()) {
+            filled = container.insert(resource, (int) taken, tx);
+            tx.commit();
+        }
+        if (filled < taken) network.insertFluid(resource, taken - filled, false);
+        return filled;
+    }
+
+    /** Moves the first fluid in the container into the network, as much as fits; returns the amount moved. */
+    public static long empty(StorageNetwork network, ResourceHandler<FluidResource> container) {
+        for (int i = 0; i < container.size(); i++) {
+            FluidResource fluid = container.getResource(i);
+            if (fluid.isEmpty()) continue;
+            int drainable;
+            try (Transaction tx = Transaction.openRoot()) {
+                drainable = container.extract(fluid, Integer.MAX_VALUE, tx);
+            }
+            if (drainable <= 0) continue;
+            long accepted = network.insertFluid(fluid, drainable, true);
+            if (accepted <= 0) continue;
+            int drained;
+            try (Transaction tx = Transaction.openRoot()) {
+                drained = container.extract(fluid, (int) accepted, tx);
+                tx.commit();
+            }
+            if (drained > 0) return network.insertFluid(fluid, drained, false);
+        }
+        return 0;
     }
 
     public void handleAction(ServerPlayer player, ItemResource resource, int action) {

@@ -1,21 +1,29 @@
 package dev.ironvault.storage;
 
-/** Storage disk tiers. Capacity is counted in items; each disk also holds a limited number of item types. */
+/**
+ * Storage disk tiers. Item disks count capacity in items and hold a limited number of item types.
+ * Fluid disks of the same tier hold one bucket for every item an item disk holds, and fewer types.
+ */
 public enum DiskTier {
-    COPPER("copper", 1_024, 32),
-    IRON("iron", 4_096, 64),
-    GOLD("gold", 16_384, 64),
-    DIAMOND("diamond", 65_536, 128),
-    NETHERITE("netherite", 262_144, 256);
+    COPPER("copper", 1_024, 32, 8),
+    IRON("iron", 4_096, 64, 16),
+    GOLD("gold", 16_384, 64, 16),
+    DIAMOND("diamond", 65_536, 128, 32),
+    NETHERITE("netherite", 262_144, 256, 64);
+
+    /** Millibuckets in a bucket. */
+    public static final long BUCKET = 1_000;
 
     private final String name;
     private final long capacity;
     private final int maxTypes;
+    private final int fluidTypes;
 
-    DiskTier(String name, long capacity, int maxTypes) {
+    DiskTier(String name, long capacity, int maxTypes, int fluidTypes) {
         this.name = name;
         this.capacity = capacity;
         this.maxTypes = maxTypes;
+        this.fluidTypes = fluidTypes;
     }
 
     public String getSerializedName() {
@@ -28,5 +36,14 @@ public enum DiskTier {
 
     public int maxTypes() {
         return maxTypes;
+    }
+
+    /** Fluid disk capacity in millibuckets. */
+    public long fluidCapacity() {
+        return capacity * BUCKET;
+    }
+
+    public int fluidTypes() {
+        return fluidTypes;
     }
 }
