@@ -77,7 +77,7 @@ public class CraftingStatusScreen extends IronvaultScreen<CraftingStatusMenu> {
         scroller.draw(g);
         List<JobView> jobs = jobs();
         if (jobs.isEmpty()) {
-            GuiUtil.centeredText(g, font, Component.translatable("gui.ironvault.status.none"), x + listW / 2, y + listH / 2 - 4,
+            GuiUtil.centeredWrapped(g, font, Component.translatable("gui.ironvault.status.none"), x + listW / 2, y + listH / 2, listW - 8,
                     GuiUtil.hint());
             return;
         }

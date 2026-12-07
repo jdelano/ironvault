@@ -31,6 +31,9 @@ public final class ModBlocks {
             dev.ironvault.block.AntennaBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredBlock<dev.ironvault.crafting.AutocrafterBlock> AUTOCRAFTER = BLOCKS.registerBlock("autocrafter",
             dev.ironvault.crafting.AutocrafterBlock::new, ModBlocks::machine);
+    /** Faster, runs independent steps side by side, and has far more memory (see AutocrafterBlockEntity). */
+    public static final DeferredBlock<dev.ironvault.crafting.AutocrafterBlock> ADVANCED_AUTOCRAFTER = BLOCKS.registerBlock("advanced_autocrafter",
+            dev.ironvault.crafting.AutocrafterBlock::new, p -> machine(p).explosionResistance(1200f));
     public static final DeferredBlock<TerminalBlock> TERMINAL = BLOCKS.registerBlock("terminal",
             p -> new TerminalBlock(p, TerminalKind.BASIC), p -> machine(p).lightLevel(s -> 6));
     public static final DeferredBlock<TerminalBlock> CRAFTING_TERMINAL = BLOCKS.registerBlock("crafting_terminal",

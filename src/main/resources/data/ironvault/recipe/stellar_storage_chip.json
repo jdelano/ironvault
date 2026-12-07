@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": "minecraft:end_crystal",
+    "S": "minecraft:nether_star",
+    "C": "ironvault:vault_circuit",
+    "X": "ironvault:netherite_storage_chip"
+  },
+  "pattern": [
+    "EXE",
+    "XSX",
+    "ECE"
+  ],
+  "result": {
+    "id": "ironvault:stellar_storage_chip"
+  }
+}

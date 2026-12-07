@@ -9,7 +9,9 @@ public enum DiskTier {
     IRON("iron", 4_096, 64, 16),
     GOLD("gold", 16_384, 64, 16),
     DIAMOND("diamond", 65_536, 128, 32),
-    NETHERITE("netherite", 262_144, 256, 64);
+    NETHERITE("netherite", 262_144, 256, 64),
+    /** End game: a million items. The chip takes a Nether Star, End Crystals and three Netherite chips. */
+    STELLAR("stellar", 1_048_576, 512, 128);
 
     /** Millibuckets in a bucket. */
     public static final long BUCKET = 1_000;

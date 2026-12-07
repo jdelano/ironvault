@@ -265,6 +265,58 @@
           {
             "model": "ironvault:block/drive/disk_netherite_fluid_7"
           }
+        ],
+        "stellar": [
+          {
+            "model": "ironvault:block/drive/disk_stellar_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_7"
+          }
+        ],
+        "stellar_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_7"
+          }
         ]
       },
       "lights": {
@@ -692,6 +744,74 @@
           },
           {
             "model": "ironvault:block/drive/disk_netherite_fluid_7",
+            "y": 90
+          }
+        ],
+        "stellar": [
+          {
+            "model": "ironvault:block/drive/disk_stellar_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_7",
+            "y": 90
+          }
+        ],
+        "stellar_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_7",
             "y": 90
           }
         ]
@@ -1147,6 +1267,74 @@
             "model": "ironvault:block/drive/disk_netherite_fluid_7",
             "y": 180
           }
+        ],
+        "stellar": [
+          {
+            "model": "ironvault:block/drive/disk_stellar_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_7",
+            "y": 180
+          }
+        ],
+        "stellar_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_7",
+            "y": 180
+          }
         ]
       },
       "lights": {
@@ -1598,6 +1786,74 @@
           },
           {
             "model": "ironvault:block/drive/disk_netherite_fluid_7",
+            "y": 270
+          }
+        ],
+        "stellar": [
+          {
+            "model": "ironvault:block/drive/disk_stellar_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_7",
+            "y": 270
+          }
+        ],
+        "stellar_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_7",
             "y": 270
           }
         ]

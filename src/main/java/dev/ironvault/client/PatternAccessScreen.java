@@ -75,8 +75,8 @@ public class PatternAccessScreen extends IronvaultScreen<PatternAccessMenu> {
         GuiUtil.slots(g, menu, leftPos, topPos);
         List<PatternHolder> holders = menu.holders();
         if (holders.isEmpty()) {
-            GuiUtil.centeredText(g, font, Component.translatable("gui.ironvault.access.none"), x + (SCROLL_X - LIST_X) / 2,
-                    y + listH / 2 - 4, GuiUtil.hint());
+            GuiUtil.centeredWrapped(g, font, Component.translatable("gui.ironvault.access.none"), x + (SCROLL_X - LIST_X) / 2,
+                    y + listH / 2, SCROLL_X - LIST_X - 8, GuiUtil.hint());
         }
     }
 

@@ -508,6 +508,16 @@ public final class GuiUtil {
         g.text(font, text, cx - font.width(text) / 2, y, color, !system7());
     }
 
+    /** Centred text wrapped to {@code width}, its lines centred around {@code cy}. */
+    public static void centeredWrapped(GuiGraphicsExtractor g, Font font, Component text, int cx, int cy, int width, int color) {
+        List<net.minecraft.util.FormattedCharSequence> lines = font.split(text, width);
+        int y = cy - lines.size() * font.lineHeight / 2;
+        for (net.minecraft.util.FormattedCharSequence line : lines) {
+            g.text(font, line, cx - font.width(line) / 2, y, color, !system7());
+            y += font.lineHeight;
+        }
+    }
+
     /** Large item counts in a compact form: 999, 1.2k, 15k, 3.4M. */
     public static String formatCount(long n) {
         if (n < 1_000) return Long.toString(n);

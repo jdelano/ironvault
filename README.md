@@ -4,11 +4,12 @@
 
 Ironvault is a full storage, management and retrieval system in the spirit of Applied Energistics 2, minus the parts that make AE2 hard to get into:
 
-- **Useful on day one.** A **Vault Chest** (planks plus a Copper Storage Chip) is searchable storage in one block, with no power and no redstone. Grow into a full network later.
+- **Useful on day one.** A **Vault Chest** (planks plus a Copper Storage Chip) is searchable storage in one block, with no power and no redstone. Link several with **Cable** (just copper) and they share one inventory. Grow into a full network later.
 - **No channels.** Every connected cable and device is one network. Connect as many devices as you like.
 - **Simple power.** A copper Solar Panel or Coal Generator feeding a Power Cell runs a starter network, and other mods' FE generators work too. Networks whose devices cost nothing to run need no power at all. Power can be turned off in the config.
 - **AE2-style parts.** Importers, Exporters, Chest Links and Storage Buses are thin plates on a cable bus: sneak-use one on a chest and it takes no extra block space. Facades cover cables with any block's look.
-- **Fluids too.** Fluid Disks store fluids alongside your items. Fill and empty buckets right in the Terminal, and Importers, Exporters and Storage Buses work on tanks.
+- **Fluids too.** Fluid Disks store fluids alongside your items. Fill and empty buckets right in the Terminal, and Importers, Exporters and Storage Buses work on tanks. Processing patterns can take and make fluids.
+- **End game.** Stellar Disks hold over a million items each, and the Advanced Autocrafter works on several steps of a job at once.
 - **Autocrafting.** Encode patterns in a Pattern Encoding Terminal (no ingredients needed), put crafting patterns in an Autocrafter and processing patterns in a Pattern Provider next to a furnace or any mod's machine, then request items from any Terminal. Sub-ingredients are crafted or processed automatically, and you see a preview of what a craft will use first. Watch and cancel jobs in a Crafting Status Terminal, manage every pattern from a Pattern Access Terminal, or combine the crafting terminals into one tabbed Universal Terminal.
 - **A 90s desktop look.** Devices wear a platinum case with CRT screens, drive slots and copper cable ports, to match the System 7 windows.
 - **It teaches itself.** Hold Shift over any Ironvault item for a short how-to, and follow the *Ironvault* advancement tab for a guided path. Every recipe shows up in your recipe book once you pick up copper or iron.
@@ -81,11 +82,12 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 | **Pattern Access Terminal** | The pattern slots of every Autocrafter and Pattern Provider on the network, a row each, so you can add, swap or take out patterns without walking to them. Providers are named after the machine they feed. Shift-click a pattern from your inventory to put it in the first holder that takes it. |
 | **Universal Terminal** | The Crafting, Pattern Encoding, Pattern Access and Crafting Status Terminals in one. Switch modes with the tabs on the left of its window; it opens on the tab you used last. |
 | **Disk Drive** | Holds 8 Storage or Fluid Disks, with a fill bar and a green/amber/red light per disk plus a drive total. Its front shows every inserted disk in its tier's colours, with the same fill light. New item types go to disks before linked chests. |
-| **Storage Disks** | Copper 1,024 items / 32 types · Iron 4,096 / 64 · Gold 16,384 / 64 · Diamond 65,536 / 128 · Netherite 262,144 / 256. Made from a Disk Housing plus a Storage Chip. Sneak-use an empty disk to get both back. |
-| **Fluid Disks** | Store fluids: one bucket per item the same chip holds, so Copper 1,024 buckets / 8 fluids · Iron 4,096 / 16 · Gold 16,384 / 16 · Diamond 65,536 / 32 · Netherite 262,144 / 64. Made from a Fluid Disk Housing plus a Storage Chip. They go in the same Disk Drive and Vault Chest slots as item disks. |
+| **Storage Disks** | Copper 1,024 items / 32 types · Iron 4,096 / 64 · Gold 16,384 / 64 · Diamond 65,536 / 128 · Netherite 262,144 / 256 · Stellar 1,048,576 / 512. Made from a Disk Housing plus a Storage Chip. Sneak-use an empty disk to get both back. |
+| **Fluid Disks** | Store fluids: one bucket per item the same chip holds, so Copper 1,024 buckets / 8 fluids · Iron 4,096 / 16 · Gold 16,384 / 16 · Diamond 65,536 / 32 · Netherite 262,144 / 64 · Stellar 1,048,576 / 128. Made from a Fluid Disk Housing plus a Storage Chip. They go in the same Disk Drive and Vault Chest slots as item disks. |
 | **Wireless Antenna** | Wireless terminals work within 64 blocks of an Antenna on their network. Range Upgrades add 64 each (up to 4); a Dimensional Upgrade removes the limit. |
 | **Wireless Terminal** / **Wireless Crafting Terminal** | Sneak-use on any network block to link it, then use it near an Antenna. Cards in its side panel add personal range. |
-| **Autocrafter** | Holds 9 crafting patterns and crafts them on request. It also runs jobs that use processing patterns. More Autocrafters run more jobs at once (8 queued each). Its **crafting memory** holds the parts a job makes along the way; up to 4 empty item disks in its disk slots add their space to it. |
+| **Autocrafter** | Holds 9 crafting patterns and crafts them on request. It also runs jobs that use processing patterns. More Autocrafters run more jobs at once (8 queued each). Its **crafting memory** holds the parts a job makes along the way; up to 4 empty item or fluid disks in its disk slots add their space to it. |
+| **Advanced Autocrafter** | An end-game Autocrafter: four times as fast (about 40 crafts a second), works on up to 4 steps of a job at once (while one step waits for a machine, steps that already have their ingredients carry on), 8,192 items and 256 buckets of built-in memory, and 32 queued jobs. Uses 8 FE/t idle and 32 FE/t while crafting. |
 | **Pattern Provider** | Holds 9 processing patterns. When a job needs one, it pushes a batch of inputs into a machine next to it (only if the machine takes all of them) and takes the awaited outputs back out of it. It uses whichever faces of the machine suit, whatever side it is on: a furnace, smoker or blast furnace gets what it cooks in the top and fuel in the side, and gives up its results from the bottom. Other machines get inputs through the face the provider touches, and through their other faces only what that face refuses. Machines, hoppers and Importers can also send outputs back into it. Craft it on its own for a Slim Pattern Provider. |
 | **Slim Pattern Provider** | A Pattern Provider that mounts on a cable as a thin plate facing one machine, so a cable and a provider share one block. Craft it on its own to get the block back. |
 | **Power Cell, Solar Panel, Coal Generator** | See [Power](#power). |
@@ -93,15 +95,15 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 ## Autocrafting
 
 1. Craft **Blank Patterns** (paper + a Vault Circuit) and a **Pattern Encoding Terminal**.
-2. Put blanks in the terminal's top-right slot. Set up a recipe in the grid by clicking items in, dragging them from JEI, or pressing JEI's "+" on any recipe, then press **✓**. Nothing is used up except the blank.
+2. Put blanks in the terminal's top-right slot. Set up a recipe in the grid by clicking items in, dragging them from JEI, or pressing JEI's "+" on any recipe, then press **✓**. Nothing is used up except the blank. In processing mode a slot can hold a fluid instead: click it with a bucket (or any tank item) for 1 bucket of its fluid, click again to add another, scroll to change the amount (by a bucket, or 100 mB with Shift), or drag a fluid from JEI. Right-click with the bucket to put the bucket item itself.
 3. Put **crafting** patterns in an **Autocrafter**. Put **processing** patterns in a **Pattern Provider** placed against the machine, or in a **Slim Pattern Provider** on a cable facing it. A provider works a furnace from any side and brings the results back itself. To keep the furnace burning, put fuel in the pattern (for example 8 Cobblestone + 1 Coal → 8 Stone) or fuel it yourself.
 4. In any Terminal the item now shows as craftable. Click it when none are stored (or Ctrl-click any time), choose an amount, check the preview (what it will craft, what it uses, anything missing), and press **Start**.
 
-Ingredients are reserved from storage when a job starts, intermediate items are made as needed (requesting chests from logs makes the planks first; requesting iron blocks from ore smelts the ingots first), and the results go back into storage. A job needs an Autocrafter on the network to run, even if all its steps are processing. A processing step waits for its main output to come back: any of that item entering the network goes to the waiting job first. Jobs survive a world reload. A **Crafting Status Terminal** (or the Universal Terminal's status tab) shows every job on the network with its progress and what it waits for, and cancels any of them; the Autocrafter's own screen shows its current job and has a **Cancel** button too. Cancelling returns everything to storage.
+Ingredients are reserved from storage when a job starts, intermediate items are made as needed (requesting chests from logs makes the planks first; requesting iron blocks from ore smelts the ingots first), and each finished item goes into storage as soon as it's made. Fluids work the same way: a Pattern Provider pours a pattern's fluids into the machine's tank (or a cauldron) and drains fluid outputs back out. A job needs an Autocrafter on the network to run, even if all its steps are processing. A processing step waits for its main output to come back: any of that item entering the network goes to the waiting job first. Jobs survive a world reload. A **Crafting Status Terminal** (or the Universal Terminal's status tab) shows every job on the network with its progress and what it waits for, and cancels any of them; the Autocrafter's own screen shows its current job and has a **Cancel** button too. Cancelling returns everything to storage.
 
 ### Crafting memory
 
-Each Autocrafter keeps the intermediate items a job crafts (the planks on the way to chests) in its own **crafting memory** until a later step uses them. Results and raw ingredients never go there. On its own the memory holds 512 items of up to 16 kinds. Put up to 4 **empty item Storage Disks** in the slots under the memory to add each disk's space; fluid disks and disks with items on them don't fit.
+Each Autocrafter keeps the intermediate items a job crafts (the planks on the way to chests) in its own **crafting memory** until a later step uses them. Results and raw ingredients never go there. On its own the memory holds 512 items of up to 16 kinds, and 16 buckets of up to 4 fluids for fluid patterns (an Advanced Autocrafter: 8,192 items of 64 kinds and 256 buckets of 16 fluids). Put up to 4 **empty Storage Disks or Fluid Disks** in the slots under the memory to add each disk's space; disks with something on them don't fit.
 
 - The preview shows how much memory a job needs at its peak. A job goes to the least busy Autocrafter with enough memory; if none has enough, the preview says so and shows the largest memory on the network.
 - The memory is read-only: click an item to take a stack (right-click for half, Shift-click straight to your inventory), but nothing can be put in. A job that loses items it was holding waits for more of them to reach the network.
@@ -110,7 +112,7 @@ Each Autocrafter keeps the intermediate items a job crafts (the planks on the wa
 
 ### How big a job can be
 
-The planner works on the recipe graph, not a tree: each distinct item is planned once, however many recipes use it, so a step list has one step per item. It takes a few milliseconds for jobs with over a thousand distinct items (the game tests plan a 20-layer graph of 801 craftable items and check the result). Recipe loops such as ingots ↔ blocks are skipped. What limits a big job in practice is crafting memory and time: an Autocrafter runs about 10 crafts a second.
+The planner works on the recipe graph, not a tree: each distinct item is planned once, however many recipes use it, so a step list has one step per item. It takes a few milliseconds for jobs with over a thousand distinct items (the game tests plan a 20-layer graph of 801 craftable items and check the result). Recipe loops such as ingots ↔ blocks are skipped. What limits a big job in practice is crafting memory and time: an Autocrafter runs about 10 crafts a second, one step at a time. An **Advanced Autocrafter** runs about 40 a second and works on up to 4 steps at once, so a step waiting on a slow furnace doesn't hold up the parts of the job that don't depend on it.
 
 ![Requesting a craft](docs/images/craft_request.png)
 
@@ -151,6 +153,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Gold Storage Chip | `GRG` / `XCX` / `GXG`: gold, redstone, circuit, **3 Iron Chips** |
 | Diamond Storage Chip | `DRD` / `XCX` / `DXD`: diamond, redstone, circuit, **3 Gold Chips** |
 | Netherite Storage Chip | `DND` / `XCX` / `DXD`: diamond, netherite ingot, circuit, **3 Diamond Chips** |
+| Stellar Storage Chip | `EXE` / `XSX` / `ECE`: end crystal, Nether Star, circuit, **3 Netherite Chips** |
 | Storage Disk (any tier) | Disk Housing + Storage Chip (shapeless) |
 | Fluid Disk Housing | `CPC` / `CBC` / `CCC`: copper ingot, glass pane, bucket |
 | Fluid Disk (any tier) | Fluid Disk Housing + Storage Chip (shapeless) |
@@ -158,6 +161,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Wireless Terminal | ` E ` / `GTG` / ` G `: ender pearl, gold, Terminal |
 | Wireless Crafting Terminal | Wireless Terminal + crafting table + circuit (shapeless) |
 | Autocrafter | `ICI` / `RTR` / `ICI`: iron, circuit, redstone, crafting table |
+| Advanced Autocrafter | `NEN` / `ASA` / `NCN`: netherite ingot, end crystal, 2 Autocrafters, Nether Star, circuit |
 | Pattern Encoding Terminal | Terminal + Blank Pattern + circuit (shapeless) |
 | Crafting Status Terminal | Terminal + circuit + clock (shapeless) |
 | Pattern Access Terminal | Terminal + Blank Pattern + ender pearl (shapeless) |
@@ -181,6 +185,10 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 ## How disk contents are stored
 
 A disk item carries only an ID and a small usage summary. Its contents live in the world's save data (`data/ironvault/disks.dat`, and `fluid_disks.dat` for Fluid Disks), so item stacks stay tiny however full a disk is. Each disk tier also limits how many item types it holds (as AE2 does), which keeps the save file bounded. NeoForge writes the file atomically, so a crash mid-save can't corrupt it. A disk copied in creative shares its contents with the original and is only counted once. Disks only work in the world they were filled in.
+
+## Upgrading from 0.4
+
+Worlds load as they are, and patterns and running jobs carry on. One recipe changed: **Cable** is now three copper ingots in a row (makes 8) and needs no redstone, so early Vault Chests can be linked; cable you already have is unchanged. Results of a job now reach storage as each one is made instead of all at the end.
 
 ## Upgrading from 0.3
 
@@ -208,7 +216,7 @@ The mod jar is written to `build/libs/`. Useful tasks:
 
 - `network/`: a network is found by flood-filling from any block that implements `NetworkBlock`. Results are cached per level and cleared whenever a network block is placed or removed. Storage is gathered fresh on each operation. Each network charges its total upkeep to its Power Cells once per tick (`StorageNetwork.updatePower`).
 - `bus/`: the cable bus block entity holds the core, parts and facades. `CableBusModel` (client) draws them from model data, and facades are clipped from the covered block's own model.
-- `crafting/`: patterns, the `CraftingPlan` (a depth-first pass picks one pattern per item, then demand is pushed through the items in topological order, so each item becomes one step), the Autocrafter's `CraftingMemory` (its built-in inventory plus its disks), persistent `CraftingJob`s, the Autocrafter, the Pattern Provider (its `PatternProviderLogic` is shared with the slim cable part, and picks the machine faces it pushes into and pulls from) and the encoder state kept by Pattern Encoding Terminals. A processing step pushes inputs through a provider and records what it awaits; `StorageNetwork.insert` hands awaited items to the job before storage.
+- `crafting/`: patterns (items and fluids alike: plans, jobs and memory are keyed by NeoForge `Resource`, see `Resources`), the `CraftingPlan` (a depth-first pass picks one pattern per item, then demand is pushed through the items in topological order, so each item becomes one step), the Autocrafter's `CraftingMemory` (its built-in inventory plus its disks), persistent `CraftingJob`s, the Autocrafter, the Pattern Provider (its `PatternProviderLogic` is shared with the slim cable part, and picks the machine faces it pushes into and pulls from) and the encoder state kept by Pattern Encoding Terminals. A processing step pushes inputs through a provider and records what it awaits; `StorageNetwork.insert` and `insertFluid` hand awaited items and fluid to the job before storage. `CraftingJob.tick` runs the current step and, on an Advanced Autocrafter, later steps whose ingredients are already in hand (steps that make an item always come before the steps that use it, so this can't deadlock). The encoder grid holds fluids as a hidden marker item (`GhostFluid`).
 - `storage/`: disk contents in world saved data, keyed by a UUID on the disk item.
 - `menu/` and `packet/`: the Terminal grid isn't made of real slots. The server sends contents when they change, and the client sends click and craft-request actions back. `TerminalKind` maps each terminal to its menu; a Universal Terminal remembers its tab and reopens as another kind's menu when a tab is clicked (`TerminalHost.switchTab`). The Crafting Status menu sends its job list when it changes, and the Pattern Access menu holds real slots for every holder, showing a few rows at a time.
 - `power/`: Power Cell, generators and the FE helpers.
@@ -216,7 +224,7 @@ The mod jar is written to `build/libs/`. Useful tasks:
 
 ## Not in this version
 
-Fluids in patterns (fluid inputs or outputs for processing), byproducts that a planner can rely on, splitting one big job across several Autocrafters, and EMI/REI integration.
+Byproducts that a planner can rely on, splitting one big job across several Autocrafters (an Advanced Autocrafter runs a job's independent steps side by side, but each job stays on one Autocrafter), and EMI/REI integration.
 
 ## License
 

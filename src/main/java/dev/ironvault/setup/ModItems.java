@@ -26,6 +26,8 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> VAULT_CHEST = ITEMS.registerSimpleBlockItem("vault_chest", ModBlocks.VAULT_CHEST);
     public static final DeferredItem<BlockItem> ANTENNA = ITEMS.registerSimpleBlockItem("wireless_antenna", ModBlocks.ANTENNA);
     public static final DeferredItem<BlockItem> AUTOCRAFTER = ITEMS.registerSimpleBlockItem("autocrafter", ModBlocks.AUTOCRAFTER);
+    public static final DeferredItem<BlockItem> ADVANCED_AUTOCRAFTER = ITEMS.registerSimpleBlockItem("advanced_autocrafter",
+            ModBlocks.ADVANCED_AUTOCRAFTER, p -> p.rarity(Rarity.EPIC).fireResistant());
     public static final DeferredItem<TerminalItem> TERMINAL = ITEMS.registerItem("terminal",
             p -> new TerminalItem(ModBlocks.TERMINAL.get(), p, PartType.TERMINAL), p -> p.useBlockDescriptionPrefix());
     public static final DeferredItem<TerminalItem> CRAFTING_TERMINAL = ITEMS.registerItem("crafting_terminal",
@@ -64,6 +66,7 @@ public final class ModItems {
     public static final DeferredItem<Item> GOLD_CHIP = ITEMS.registerSimpleItem("gold_storage_chip");
     public static final DeferredItem<Item> DIAMOND_CHIP = ITEMS.registerSimpleItem("diamond_storage_chip", p -> p.rarity(Rarity.UNCOMMON));
     public static final DeferredItem<Item> NETHERITE_CHIP = ITEMS.registerSimpleItem("netherite_storage_chip", p -> p.rarity(Rarity.RARE).fireResistant());
+    public static final DeferredItem<Item> STELLAR_CHIP = ITEMS.registerSimpleItem("stellar_storage_chip", p -> p.rarity(Rarity.EPIC).fireResistant());
 
     public static final DeferredItem<StorageDiskItem> COPPER_DISK = ITEMS.registerItem("copper_storage_disk",
             p -> new StorageDiskItem(p, DiskTier.COPPER, COPPER_CHIP), p -> p.stacksTo(1));
@@ -75,6 +78,8 @@ public final class ModItems {
             p -> new StorageDiskItem(p, DiskTier.DIAMOND, DIAMOND_CHIP), p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
     public static final DeferredItem<StorageDiskItem> NETHERITE_DISK = ITEMS.registerItem("netherite_storage_disk",
             p -> new StorageDiskItem(p, DiskTier.NETHERITE, NETHERITE_CHIP), p -> p.stacksTo(1).rarity(Rarity.RARE).fireResistant());
+    public static final DeferredItem<StorageDiskItem> STELLAR_DISK = ITEMS.registerItem("stellar_storage_disk",
+            p -> new StorageDiskItem(p, DiskTier.STELLAR, STELLAR_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
 
     // Fluid disks: a Fluid Disk Housing (made with a bucket) and the same storage chips
     public static final DeferredItem<Item> FLUID_DISK_HOUSING = ITEMS.registerSimpleItem("fluid_disk_housing");
@@ -88,6 +93,8 @@ public final class ModItems {
             p -> new FluidDiskItem(p, DiskTier.DIAMOND, DIAMOND_CHIP), p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
     public static final DeferredItem<FluidDiskItem> NETHERITE_FLUID_DISK = ITEMS.registerItem("netherite_fluid_disk",
             p -> new FluidDiskItem(p, DiskTier.NETHERITE, NETHERITE_CHIP), p -> p.stacksTo(1).rarity(Rarity.RARE).fireResistant());
+    public static final DeferredItem<FluidDiskItem> STELLAR_FLUID_DISK = ITEMS.registerItem("stellar_fluid_disk",
+            p -> new FluidDiskItem(p, DiskTier.STELLAR, STELLAR_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
 
     public static final DeferredItem<WirelessTerminalItem> WIRELESS_TERMINAL = ITEMS.registerItem("wireless_terminal",
             p -> new WirelessTerminalItem(p, false), p -> p.stacksTo(1));

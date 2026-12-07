@@ -92,6 +92,8 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("fluid_pattern_chain", () -> IronvaultGameTests::fluidPatternChain);
         TEST_FUNCTIONS.register("encoder_fluid_slots", () -> IronvaultGameTests::encoderFluidSlots);
         TEST_FUNCTIONS.register("results_reach_storage_as_made", () -> IronvaultGameTests::resultsReachStorageAsMade);
+        TEST_FUNCTIONS.register("advanced_autocrafter_runs_steps_side_by_side", () -> IronvaultGameTests::advancedAutocrafterParallel);
+        TEST_FUNCTIONS.register("stellar_disk_holds_a_million", () -> IronvaultGameTests::stellarDisk);
     }
 
     private IronvaultGameTests() {
@@ -110,7 +112,7 @@ public final class IronvaultGameTests {
                 case "autocraft_chests_from_logs", "autocraft_job_survives_reload", "processing_pattern_via_provider",
                      "slim_pattern_provider_part", "crafting_status_lists_and_cancels" -> 200;
                 case "crafting_memory_disks" -> 1000;
-                case "fluid_pattern_chain", "results_reach_storage_as_made" -> 300;
+                case "fluid_pattern_chain", "results_reach_storage_as_made", "advanced_autocrafter_runs_steps_side_by_side" -> 300;
                 default -> 20;
             };
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(env, Identifier.withDefaultNamespace("empty"),
@@ -1502,5 +1504,95 @@ public final class IronvaultGameTests {
                     h.assertValueEqual(crafter.queueSize(), 0, "job finished");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * The Advanced Autocrafter works on independent steps side by side. A diamond (a made-up "machine"
+     * recipe) needs stone bricks, crafted from stone that a furnace-like machine makes, and planks. While the
+     * stone is in the machine, the bricks step waits, but the planks get crafted anyway; an ordinary
+     * Autocrafter would wait for the bricks first.
+     */
+    private static void advancedAutocrafterParallel(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.ADVANCED_AUTOCRAFTER.get());
+        powered(h, new BlockPos(2, 1, 0));
+        h.setBlock(new BlockPos(0, 1, 1), ModBlocks.PATTERN_PROVIDER.get());
+        h.setBlock(new BlockPos(0, 1, 2), Blocks.CHEST);
+        h.setBlock(new BlockPos(2, 1, 1), ModBlocks.PATTERN_PROVIDER.get());
+        h.setBlock(new BlockPos(2, 1, 2), Blocks.CHEST);
+        h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        h.assertTrue(crafter.isAdvanced() && crafter.lanes() == 4, "advanced: 4 lanes");
+        h.assertValueEqual(crafter.memory().capacity(), dev.ironvault.crafting.AutocrafterBlockEntity.ADVANCED_CAPACITY, "bigger built-in memory");
+        var smelter = h.getBlockEntity(new BlockPos(0, 1, 1), dev.ironvault.crafting.PatternProviderBlockEntity.class);
+        var press = h.getBlockEntity(new BlockPos(2, 1, 1), dev.ironvault.crafting.PatternProviderBlockEntity.class);
+        ChestBlockEntity pressChest = h.getBlockEntity(new BlockPos(2, 1, 2), ChestBlockEntity.class);
+        smelter.logic().patterns().setItem(0, encoded(dev.ironvault.crafting.PatternData.processing(
+                java.util.List.of(new ItemStack(Items.COBBLESTONE)), java.util.List.of(new ItemStack(Items.STONE)))));
+        press.logic().patterns().setItem(0, encoded(dev.ironvault.crafting.PatternData.processing(
+                java.util.List.of(new ItemStack(Items.STONE_BRICKS, 4), new ItemStack(Items.OAK_PLANKS, 4)),
+                java.util.List.of(new ItemStack(Items.DIAMOND)))));
+        Item S = Items.STONE, A = Items.AIR;
+        crafter.getPatterns().setItem(0, pattern(Items.STONE_BRICKS, 4, S, S, A, S, S, A, A, A, A));
+        crafter.getPatterns().setItem(1, pattern(Items.OAK_PLANKS, 4, Items.OAK_LOG, A, A, A, A, A, A, A, A));
+
+        StorageNetwork storage = network(h, new BlockPos(0, 1, 0));
+        storage.insert(ItemResource.of(Items.COBBLESTONE), 4, false);
+        storage.insert(ItemResource.of(Items.OAK_LOG), 1, false);
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.DIAMOND), 1, storage.resourceSnapshot(), storage.patterns());
+        h.assertTrue(plan.isPossible(), "plan possible");
+        int bricks = -1, planks = -1;
+        for (int i = 0; i < plan.steps.size(); i++) {
+            var out = plan.steps.get(i).pattern().mainOutput();
+            if (out.equals(ItemResource.of(Items.STONE_BRICKS))) bricks = i;
+            if (out.equals(ItemResource.of(Items.OAK_PLANKS))) planks = i;
+        }
+        h.assertTrue(bricks >= 0 && planks > bricks, "the planks step comes after the bricks step (" + bricks + ", " + planks + ")");
+        crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, storage, null));
+        ChestBlockEntity furnace = h.getBlockEntity(new BlockPos(0, 1, 2), ChestBlockEntity.class);
+
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(count(furnace, Items.COBBLESTONE), 4, "cobblestone in the machine"))
+                .thenWaitUntil(() -> h.assertValueEqual(crafter.memory().amount(ItemResource.of(Items.OAK_PLANKS)), 4L,
+                        "planks crafted while the bricks wait for stone"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(crafter.memory().amount(ItemResource.of(Items.STONE_BRICKS)), 0L, "no bricks yet");
+                    furnace.clearContent();
+                    try (var tx = Transaction.openRoot()) {
+                        smelter.logic().itemHandler().insert(ItemResource.of(Items.STONE), 4, tx);
+                        tx.commit();
+                    }
+                })
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(count(pressChest, Items.STONE_BRICKS), 4, "bricks pressed");
+                    h.assertValueEqual(count(pressChest, Items.OAK_PLANKS), 4, "with the planks");
+                })
+                .thenExecute(() -> {
+                    pressChest.clearContent();
+                    try (var tx = Transaction.openRoot()) {
+                        press.logic().itemHandler().insert(ItemResource.of(Items.DIAMOND), 1, tx);
+                        tx.commit();
+                    }
+                })
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.DIAMOND)), 1L, "diamond made");
+                    h.assertValueEqual(crafter.queueSize(), 0, "job finished");
+                })
+                .thenExecute(() -> h.assertTrue(crafter.memory().isEmpty(), "memory empty"))
+                .thenSucceed();
+    }
+
+    /** The Stellar disk tier: 1,048,576 items of up to 512 kinds, or as many buckets of 128 fluids. */
+    private static void stellarDisk(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.CABLE.get());
+        powered(h, new BlockPos(1, 1, 1));
+        var disks = h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks();
+        disks.setItem(0, new ItemStack(ModItems.STELLAR_DISK.get()));
+        disks.setItem(1, new ItemStack(ModItems.STELLAR_FLUID_DISK.get()));
+        StorageNetwork storage = network(h, new BlockPos(1, 1, 0));
+        h.assertValueEqual(storage.insert(ItemResource.of(Items.COBBLESTONE), 2_000_000, false), 1_048_576L, "a million items");
+        h.assertValueEqual(storage.insertFluid(water(), 2_000_000_000L, false), 1_048_576_000L, "a million buckets");
+        h.succeed();
     }
 }

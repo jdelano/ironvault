@@ -232,54 +232,91 @@ public class CraftingJob {
         if (stored < amount) buffer.merge(res, amount - stored, Long::sum);
     }
 
+    /** What one attempt at a craft (or processing batch) came to. */
+    private enum Attempt { DONE, NO_INPUT, NO_MACHINE }
+
     /** Performs up to {@code crafts} crafts (or processing batches) of the current step. */
     public void tick(ServerLevel level, StorageNetwork network, int crafts, CraftingMemory memory) {
+        tick(level, network, crafts, 1, memory);
+    }
+
+    /**
+     * Performs up to {@code crafts} crafts of the current step and, with more than one lane, up to
+     * {@code crafts} crafts each of as many as {@code lanes - 1} later steps whose ingredients are already in
+     * hand (in the buffer or memory; nothing is taken from storage for them). A later step never blocks: it
+     * just waits its turn. Steps that make an item always come before the steps that use it, so running
+     * later steps early only uses their own share and can't hold up the current one.
+     */
+    public void tick(ServerLevel level, StorageNetwork network, int crafts, int lanes, CraftingMemory memory) {
         for (int n = 0; n < crafts && !stepsDone(); n++) {
-            StepState step = steps.get(stepIndex);
-            Map<Resource, Long> need = step.pattern().ingredients();
-            // Top up the buffer from storage if something went missing (e.g. after a reload).
-            for (Map.Entry<Resource, Long> e : need.entrySet()) {
-                long short_ = e.getValue() - buffer.getOrDefault(e.getKey(), 0L) - memory.amount(e.getKey());
-                if (short_ > 0) buffer.merge(e.getKey(), network.extractAny(e.getKey(), short_, false), Long::sum);
-                if (buffer.getOrDefault(e.getKey(), 0L) + memory.amount(e.getKey()) < e.getValue()) {
-                    status = STATUS_WAITING_INPUT;
-                    return;
-                }
-            }
-            if (step.pattern().processing()) {
-                PatternProviderLogic provider = null;
-                for (PatternProviderLogic p : network.patternProviders()) {
-                    if (p.hasPattern(step.pattern()) && p.push(step.pattern())) {
-                        provider = p;
-                        break;
-                    }
-                }
-                if (provider == null) {
-                    status = STATUS_NO_MACHINE;
-                    return;
-                }
-                need.forEach((res, count) -> consume(res, count, memory));
-                awaiting.merge(step.pattern().mainOutput(), step.pattern().mainAmount(), Long::sum);
-            } else {
-                Optional<RecipeHolder<CraftingRecipe>> recipe = step.pattern().findRecipe(level);
-                if (recipe.isEmpty()) {
-                    status = STATUS_WAITING_INPUT;
-                    return;
-                }
-                CraftingInput input = step.pattern().craftingInput();
-                ItemStack result = recipe.get().value().assemble(input);
-                NonNullList<ItemStack> remainders = recipe.get().value().getRemainingItems(input);
-                need.forEach((res, count) -> consume(res, count, memory));
-                if (!result.isEmpty()) keep(ItemResource.of(result), result.getCount(), memory, network);
-                for (ItemStack r : remainders) {
-                    if (!r.isEmpty()) buffer.merge(ItemResource.of(r), (long) r.getCount(), Long::sum);
-                }
+            Attempt result = attempt(level, network, stepIndex, memory, true);
+            if (result != Attempt.DONE) {
+                status = result == Attempt.NO_MACHINE ? STATUS_NO_MACHINE : STATUS_WAITING_INPUT;
+                break;
             }
             status = STATUS_RUNNING;
-            int done = step.done() + 1;
-            steps.set(stepIndex, new StepState(step.pattern(), step.crafts(), done));
-            if (done >= step.crafts()) stepIndex++;
+            advance();
         }
+        int busy = 1;
+        for (int i = stepIndex + 1; i < steps.size() && busy < lanes; i++) {
+            int done = 0;
+            while (done < crafts && !finished(i) && attempt(level, network, i, memory, false) == Attempt.DONE) done++;
+            if (done > 0) busy++;
+        }
+        advance();
+    }
+
+    private boolean finished(int index) {
+        StepState step = steps.get(index);
+        return step.done() >= step.crafts();
+    }
+
+    /** Moves past steps that are finished (later ones may have finished early, in another lane). */
+    private void advance() {
+        while (stepIndex < steps.size() && finished(stepIndex)) stepIndex++;
+    }
+
+    /**
+     * One craft or processing batch of step {@code index}. With {@code topUp}, missing ingredients are taken
+     * from storage (e.g. after a reload lost track of them); without, the step only runs on what's in hand.
+     */
+    private Attempt attempt(ServerLevel level, StorageNetwork network, int index, CraftingMemory memory, boolean topUp) {
+        StepState step = steps.get(index);
+        Map<Resource, Long> need = step.pattern().ingredients();
+        for (Map.Entry<Resource, Long> e : need.entrySet()) {
+            long have = buffer.getOrDefault(e.getKey(), 0L) + memory.amount(e.getKey());
+            if (topUp && have < e.getValue()) {
+                long got = network.extractAny(e.getKey(), e.getValue() - have, false);
+                if (got > 0) buffer.merge(e.getKey(), got, Long::sum);
+                have += got;
+            }
+            if (have < e.getValue()) return Attempt.NO_INPUT;
+        }
+        if (step.pattern().processing()) {
+            PatternProviderLogic provider = null;
+            for (PatternProviderLogic p : network.patternProviders()) {
+                if (p.hasPattern(step.pattern()) && p.push(step.pattern())) {
+                    provider = p;
+                    break;
+                }
+            }
+            if (provider == null) return Attempt.NO_MACHINE;
+            need.forEach((res, count) -> consume(res, count, memory));
+            awaiting.merge(step.pattern().mainOutput(), step.pattern().mainAmount(), Long::sum);
+        } else {
+            Optional<RecipeHolder<CraftingRecipe>> recipe = step.pattern().findRecipe(level);
+            if (recipe.isEmpty()) return Attempt.NO_INPUT;
+            CraftingInput input = step.pattern().craftingInput();
+            ItemStack result = recipe.get().value().assemble(input);
+            NonNullList<ItemStack> remainders = recipe.get().value().getRemainingItems(input);
+            need.forEach((res, count) -> consume(res, count, memory));
+            if (!result.isEmpty()) keep(ItemResource.of(result), result.getCount(), memory, network);
+            for (ItemStack r : remainders) {
+                if (!r.isEmpty()) buffer.merge(ItemResource.of(r), (long) r.getCount(), Long::sum);
+            }
+        }
+        steps.set(index, new StepState(step.pattern(), step.crafts(), step.done() + 1));
+        return Attempt.DONE;
     }
 
     /** Moves everything in the buffer, and what is left in memory, into storage. Returns true once both are empty. */

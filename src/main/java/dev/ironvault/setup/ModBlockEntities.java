@@ -26,7 +26,8 @@ public final class ModBlockEntities {
     public static final Supplier<BlockEntityType<dev.ironvault.block.entity.AntennaBlockEntity>> ANTENNA = BLOCK_ENTITIES.register("wireless_antenna",
             () -> new BlockEntityType<>(dev.ironvault.block.entity.AntennaBlockEntity::new, ModBlocks.ANTENNA.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.crafting.AutocrafterBlockEntity>> AUTOCRAFTER = BLOCK_ENTITIES.register("autocrafter",
-            () -> new BlockEntityType<>(dev.ironvault.crafting.AutocrafterBlockEntity::new, ModBlocks.AUTOCRAFTER.get()));
+            () -> new BlockEntityType<>(dev.ironvault.crafting.AutocrafterBlockEntity::new, ModBlocks.AUTOCRAFTER.get(),
+                    ModBlocks.ADVANCED_AUTOCRAFTER.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.crafting.PatternProviderBlockEntity>> PATTERN_PROVIDER = BLOCK_ENTITIES.register("pattern_provider",
             () -> new BlockEntityType<>(dev.ironvault.crafting.PatternProviderBlockEntity::new, ModBlocks.PATTERN_PROVIDER.get()));
     public static final Supplier<BlockEntityType<DiskDriveBlockEntity>> DISK_DRIVE = BLOCK_ENTITIES.register("disk_drive",

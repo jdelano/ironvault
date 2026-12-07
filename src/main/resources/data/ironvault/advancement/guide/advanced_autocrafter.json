@@ -1,0 +1,31 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:advanced_autocrafter"
+    },
+    "title": {
+      "translate": "advancements.ironvault.advanced_autocrafter.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.advanced_autocrafter.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:advanced_autocrafter"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0"
+    ]
+  ],
+  "parent": "ironvault:guide/autocrafting"
+}

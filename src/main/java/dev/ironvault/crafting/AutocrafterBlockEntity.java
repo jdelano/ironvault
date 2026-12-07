@@ -57,6 +57,18 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private static final int INTERVAL = 4;
     private static final int CRAFTS_PER_OPERATION = 2;
 
+    /**
+     * The Advanced Autocrafter: four times the speed, works on up to four independent steps of a job at
+     * once (while one waits for a machine, others carry on), 16 times the built-in memory and a longer queue.
+     */
+    public static final int ADVANCED_CRAFTS = 8;
+    public static final int ADVANCED_LANES = 4;
+    public static final int ADVANCED_QUEUE = 32;
+    public static final long ADVANCED_CAPACITY = 8_192;
+    public static final int ADVANCED_TYPES = 64;
+    public static final long ADVANCED_FLUID = 256_000;
+    public static final int ADVANCED_FLUID_TYPES = 16;
+
     private final SimpleContainer patterns = new SimpleContainer(PATTERN_SLOTS) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
@@ -178,10 +190,31 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     // ------------------------------------------------------------------ crafting memory
 
     /** The built-in memory and every disk in the memory slots (disks only count on the server). */
+    public boolean isAdvanced() {
+        return getBlockState().is(dev.ironvault.setup.ModBlocks.ADVANCED_AUTOCRAFTER.get());
+    }
+
+    /** Crafts (or batches) per step each operation (every {@value #INTERVAL} ticks). */
+    public int craftsPerOperation() {
+        return isAdvanced() ? ADVANCED_CRAFTS : CRAFTS_PER_OPERATION;
+    }
+
+    /** How many steps of a job it works on at once. */
+    public int lanes() {
+        return isAdvanced() ? ADVANCED_LANES : 1;
+    }
+
+    public int maxQueue() {
+        return isAdvanced() ? ADVANCED_QUEUE : MAX_QUEUE;
+    }
+
     public CraftingMemory memory() {
         List<CraftingMemory.Part> parts = new ArrayList<>(2 + DISK_SLOTS);
-        parts.add(new CraftingMemory.Part(builtin, BUILTIN_CAPACITY, BUILTIN_TYPES, false));
-        parts.add(new CraftingMemory.Part(builtinFluid, BUILTIN_FLUID, BUILTIN_FLUID_TYPES, true));
+        boolean advanced = isAdvanced();
+        parts.add(new CraftingMemory.Part(builtin, advanced ? ADVANCED_CAPACITY : BUILTIN_CAPACITY,
+                advanced ? ADVANCED_TYPES : BUILTIN_TYPES, false));
+        parts.add(new CraftingMemory.Part(builtinFluid, advanced ? ADVANCED_FLUID : BUILTIN_FLUID,
+                advanced ? ADVANCED_FLUID_TYPES : BUILTIN_FLUID_TYPES, true));
         if (level instanceof ServerLevel serverLevel) {
             DiskSavedData items = DiskSavedData.get(serverLevel.getServer());
             FluidDiskSavedData fluids = FluidDiskSavedData.get(serverLevel.getServer());
@@ -285,7 +318,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     public boolean canAcceptJob() {
-        return jobs.size() < MAX_QUEUE;
+        return jobs.size() < maxQueue();
     }
 
     public void addJob(CraftingJob job) {
@@ -293,9 +326,10 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         setChanged();
     }
 
-    /** 2 FE/t idle, 4 FE/t while crafting. */
+    /** 2 FE/t idle, 4 FE/t while crafting; the Advanced Autocrafter 8 and 32. */
     @Override
     public int energyUpkeep() {
+        if (isAdvanced()) return jobs.isEmpty() ? 8 : 32;
         return jobs.isEmpty() ? 2 : 4;
     }
 
@@ -320,7 +354,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         }
         CraftingMemory memory = memory();
         if (!job.stepsDone()) {
-            job.tick(serverLevel, network, CRAFTS_PER_OPERATION, memory);
+            job.tick(serverLevel, network, craftsPerOperation(), lanes(), memory);
         } else if (job.isAwaiting()) {
             job.setWaitingForResults();
         } else if (job.flush(network, memory)) {
