@@ -14,5 +14,7 @@ public final class ModCapabilities {
         event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlockEntities.SOLAR_PANEL.get(), (be, side) -> be.getEnergyHandler());
         // Lets hoppers and pipes feed fuel into the Coal Generator.
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.COAL_GENERATOR.get(), (be, side) -> VanillaContainerWrapper.of(be.getFuel()));
+        // Machines and hoppers hand finished items back through the Pattern Provider.
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.PATTERN_PROVIDER.get(), (be, side) -> be.getItemHandler());
     }
 }

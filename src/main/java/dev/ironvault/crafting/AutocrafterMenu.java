@@ -30,7 +30,7 @@ public class AutocrafterMenu extends AbstractContainerMenu {
             addSlot(new Slot(patterns, i, PATTERN_X + (i % 3) * 18, PATTERN_Y + (i / 3) * 18) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
-                    return PatternItem.data(stack) != null;
+                    return AutocrafterBlockEntity.accepts(stack);
                 }
 
                 @Override
@@ -106,7 +106,7 @@ public class AutocrafterMenu extends AbstractContainerMenu {
         int playerStart = AutocrafterBlockEntity.PATTERN_SLOTS + 1;
         if (slotIndex < AutocrafterBlockEntity.PATTERN_SLOTS) {
             moveItemStackTo(stack, playerStart, playerStart + 36, true);
-        } else if (PatternItem.data(stack) != null) {
+        } else if (AutocrafterBlockEntity.accepts(stack)) {
             moveItemStackTo(stack, 0, AutocrafterBlockEntity.PATTERN_SLOTS, false);
         } else {
             return ItemStack.EMPTY;

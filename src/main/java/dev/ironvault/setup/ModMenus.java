@@ -20,6 +20,8 @@ public final class ModMenus {
             () -> IMenuTypeExtension.create(GridMenu::client));
     public static final Supplier<MenuType<CraftingTerminalMenu>> CRAFTING_TERMINAL = MENUS.register("crafting_terminal",
             () -> IMenuTypeExtension.create(CraftingTerminalMenu::client));
+    public static final Supplier<MenuType<dev.ironvault.menu.PatternTerminalMenu>> PATTERN_TERMINAL = MENUS.register("pattern_terminal",
+            () -> IMenuTypeExtension.create(dev.ironvault.menu.PatternTerminalMenu::client));
     public static final Supplier<MenuType<DiskDriveMenu>> DISK_DRIVE = MENUS.register("disk_drive",
             () -> IMenuTypeExtension.create((id, inv, buf) -> DiskDriveMenu.client(id, inv)));
     public static final Supplier<MenuType<TransferMenu>> TRANSFER = MENUS.register("transfer",
@@ -39,6 +41,9 @@ public final class ModMenus {
 
     public static final Supplier<MenuType<dev.ironvault.crafting.AutocrafterMenu>> AUTOCRAFTER = MENUS.register("autocrafter",
             () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.crafting.AutocrafterMenu.client(id, inv)));
+
+    public static final Supplier<MenuType<dev.ironvault.crafting.PatternProviderMenu>> PATTERN_PROVIDER = MENUS.register("pattern_provider",
+            () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.crafting.PatternProviderMenu.client(id, inv)));
 
     private ModMenus() {
     }

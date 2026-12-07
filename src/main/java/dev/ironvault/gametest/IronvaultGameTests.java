@@ -39,6 +39,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 /**
  * In-world tests for the storage network. Run with {@code ./gradlew runGameTestServer}
@@ -72,6 +73,8 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("fluid_import_export", () -> IronvaultGameTests::fluidImportExport);
         TEST_FUNCTIONS.register("bucket_fill_and_empty", () -> IronvaultGameTests::bucketFillAndEmpty);
         TEST_FUNCTIONS.register("terminal_part_on_cable", () -> IronvaultGameTests::terminalPartOnCable);
+        TEST_FUNCTIONS.register("pattern_terminal_encodes", () -> IronvaultGameTests::patternTerminalEncodes);
+        TEST_FUNCTIONS.register("processing_pattern_via_provider", () -> IronvaultGameTests::processingPatternViaProvider);
     }
 
     private IronvaultGameTests() {
@@ -86,7 +89,7 @@ public final class IronvaultGameTests {
                 case "upkeep_drains_power_cell" -> 100;
                 case "stack_upgrades_speed_up_importer" -> 40;
                 case "importer_placed_on_cable_faces_chest" -> 100;
-                case "autocraft_chests_from_logs", "autocraft_job_survives_reload" -> 200;
+                case "autocraft_chests_from_logs", "autocraft_job_survives_reload", "processing_pattern_via_provider" -> 200;
                 default -> 20;
             };
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(env, Identifier.withDefaultNamespace("empty"),
@@ -679,5 +682,126 @@ public final class IronvaultGameTests {
         h.assertTrue(part.drops().stream().anyMatch(st -> st.is(ModItems.CRAFTING_TERMINAL.get())), "drops the Crafting Terminal item");
         h.assertTrue(part.energyUpkeep() == 2, "same upkeep as the block");
         h.succeed();
+    }
+
+    /**
+     * The Pattern Encoding Terminal: ghost clicks never take the player's items; a crafting grid encodes
+     * onto a Blank Pattern; processing mode keeps amounts and rewrites the pattern in place; the terminal
+     * keeps its grid through a save; and patterns saved before processing existed still load.
+     */
+    @SuppressWarnings("removal")
+    private static void patternTerminalEncodes(GameTestHelper h) {
+        BlockPos pos = new BlockPos(0, 1, 0);
+        h.setBlock(pos, ModBlocks.PATTERN_TERMINAL.get());
+        dev.ironvault.block.entity.TerminalBlockEntity terminal = h.getBlockEntity(pos, dev.ironvault.block.entity.TerminalBlockEntity.class);
+        dev.ironvault.crafting.PatternEncoder encoder = terminal.encoder();
+        h.assertTrue(encoder != null, "the Pattern Encoding Terminal has an encoder");
+        net.minecraft.world.entity.player.Player player = h.makeMockServerPlayerInLevel();
+        var menu = new dev.ironvault.menu.PatternTerminalMenu(1, player.getInventory(), terminal, encoder);
+
+        // Click a log into the grid: the slot shows one log, the player keeps all 5
+        menu.setCarried(new ItemStack(Items.OAK_LOG, 5));
+        menu.clicked(dev.ironvault.menu.PatternTerminalMenu.INPUT_START, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        h.assertValueEqual(menu.getCarried().getCount(), 5, "the carried logs are not used");
+        h.assertValueEqual(encoder.inputs.getItem(0).getCount(), 1, "crafting mode uses one per slot");
+        h.assertTrue(encoder.outputs.getItem(0).is(Items.OAK_PLANKS) && encoder.outputs.getItem(0).getCount() == 4, "result shows 4 planks");
+        menu.setCarried(ItemStack.EMPTY);
+
+        // Encode onto a Blank Pattern
+        encoder.patterns.setItem(dev.ironvault.crafting.PatternEncoder.BLANK, new ItemStack(ModItems.BLANK_PATTERN.get(), 2));
+        h.assertTrue(menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_ENCODE), "encode pressed");
+        ItemStack encoded = encoder.patterns.getItem(dev.ironvault.crafting.PatternEncoder.ENCODED);
+        dev.ironvault.crafting.PatternData data = dev.ironvault.crafting.PatternItem.data(encoded);
+        h.assertTrue(data != null && !data.processing() && data.output().is(Items.OAK_PLANKS), "a crafting pattern for planks");
+        h.assertValueEqual(encoder.patterns.getItem(dev.ironvault.crafting.PatternEncoder.BLANK).getCount(), 1, "one blank used");
+
+        // Processing: 2 cobblestone -> 1 stone plus 1 gravel; encoding rewrites the pattern without a new blank
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_PROCESSING);
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_CLEAR);
+        menu.setGhost(dev.ironvault.menu.PatternTerminalMenu.INPUT_START, new ItemStack(Items.COBBLESTONE, 2));
+        menu.setGhost(dev.ironvault.menu.PatternTerminalMenu.OUTPUT_START, new ItemStack(Items.STONE));
+        menu.setGhost(dev.ironvault.menu.PatternTerminalMenu.OUTPUT_START + 1, new ItemStack(Items.GRAVEL));
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_ENCODE);
+        data = dev.ironvault.crafting.PatternItem.data(encoder.patterns.getItem(dev.ironvault.crafting.PatternEncoder.ENCODED));
+        h.assertTrue(data != null && data.processing(), "rewritten as a processing pattern");
+        h.assertValueEqual(data.inputCounts().get(ItemResource.of(Items.COBBLESTONE)), 2, "amounts are kept");
+        h.assertTrue(data.output().is(Items.STONE) && data.byproducts().size() == 1, "stone, plus gravel as a byproduct");
+        h.assertValueEqual(encoder.patterns.getItem(dev.ironvault.crafting.PatternEncoder.BLANK).getCount(), 1, "no blank used to rewrite");
+
+        // The grid and patterns survive a save
+        var registries = h.getLevel().registryAccess();
+        net.minecraft.nbt.CompoundTag saved = terminal.saveWithoutMetadata(registries);
+        h.setBlock(pos, Blocks.AIR);
+        h.setBlock(pos, ModBlocks.PATTERN_TERMINAL.get());
+        dev.ironvault.block.entity.TerminalBlockEntity restored = h.getBlockEntity(pos, dev.ironvault.block.entity.TerminalBlockEntity.class);
+        restored.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, saved));
+        h.assertTrue(restored.encoder().isProcessing(), "mode restored");
+        h.assertValueEqual(restored.encoder().inputs.getItem(0).getCount(), 2, "ghost amounts restored");
+        h.assertTrue(restored.encoder().drops().size() == 2, "drops the blank and encoded patterns, not the ghost items");
+
+        // A pattern written by 0.3 (no "processing" field) still reads as a crafting pattern
+        var ops = registries.createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
+        com.google.gson.JsonObject old = com.google.gson.JsonParser.parseString(
+                "{\"inputs\":[{\"id\":\"minecraft:oak_log\"}],\"output\":{\"id\":\"minecraft:oak_planks\",\"count\":4}}").getAsJsonObject();
+        dev.ironvault.crafting.PatternData legacy = dev.ironvault.crafting.PatternData.CODEC.parse(ops, old).getOrThrow();
+        h.assertTrue(!legacy.processing() && legacy.outputCount() == 4 && legacy.inputs().size() == 9, "0.3 pattern loads");
+        h.succeed();
+    }
+
+    /**
+     * A processing step: the Pattern Provider pushes cobblestone into the "machine" (a chest) next to it,
+     * and the job waits. Stone coming back (pulled from the chest by the provider, or pushed into the
+     * provider) completes it, and the crafting step that needs the stone runs after.
+     */
+    private static void processingPatternViaProvider(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        powered(h, new BlockPos(2, 1, 0));
+        h.setBlock(new BlockPos(0, 1, 1), ModBlocks.PATTERN_PROVIDER.get());
+        h.setBlock(new BlockPos(0, 1, 2), Blocks.CHEST);
+        h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        var provider = h.getBlockEntity(new BlockPos(0, 1, 1), dev.ironvault.crafting.PatternProviderBlockEntity.class);
+        ChestBlockEntity chest = h.getBlockEntity(new BlockPos(0, 1, 2), ChestBlockEntity.class);
+
+        ItemStack smelt = new ItemStack(ModItems.ENCODED_PATTERN.get());
+        smelt.set(dev.ironvault.setup.ModComponents.PATTERN.get(), dev.ironvault.crafting.PatternData.processing(
+                java.util.List.of(new ItemStack(Items.COBBLESTONE)), java.util.List.of(new ItemStack(Items.STONE))));
+        provider.getPatterns().setItem(0, smelt);
+        h.assertTrue(!crafter.getPatterns().canPlaceItem(0, smelt), "Autocrafters refuse processing patterns");
+        Item S = Items.STONE, A = Items.AIR;
+        crafter.getPatterns().setItem(0, pattern(Items.STONE_BRICKS, 4, S, S, A, S, S, A, A, A, A));
+
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        net.insert(ItemResource.of(Items.COBBLESTONE), 4, false);
+        h.assertTrue(net.patterns().containsKey(ItemResource.of(Items.STONE)), "stone is craftable through the provider");
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.STONE_BRICKS), 4, net.snapshot(), net.patterns());
+        h.assertTrue(plan.isPossible(), "plan: 4 cobblestone -> 4 stone -> 4 stone bricks");
+        crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, net, null));
+
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(count(chest, Items.COBBLESTONE), 4, "the provider pushed 4 batches into the machine"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).awaitedOutputs().get(ItemResource.of(Items.STONE)), 4L, "the job waits for 4 stone");
+                    // "Process": the machine holds 3 stone the provider can pull, and pushes 1 back itself
+                    chest.clearContent();
+                    chest.setItem(0, new ItemStack(Items.STONE, 3));
+                    try (var tx = Transaction.openRoot()) {
+                        provider.getItemHandler().insert(ItemResource.of(Items.STONE), 1, tx);
+                        tx.commit();
+                    }
+                })
+                .thenWaitUntil(() -> {
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(n.count(ItemResource.of(Items.STONE_BRICKS)), 4L, "stone bricks crafted from the processed stone");
+                    h.assertValueEqual(crafter.queueSize(), 0, "job finished");
+                })
+                .thenExecute(() -> {
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(n.count(ItemResource.of(Items.STONE)), 0L, "every stone went into the bricks");
+                    h.assertValueEqual(n.count(ItemResource.of(Items.COBBLESTONE)), 0L, "every cobblestone was processed");
+                    h.assertValueEqual(count(chest, Items.STONE), 0, "the provider emptied the machine");
+                })
+                .thenSucceed();
     }
 }

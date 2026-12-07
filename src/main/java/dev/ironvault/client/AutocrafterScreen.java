@@ -55,9 +55,12 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             Component status = switch (menu.status()) {
                 case CraftingJob.STATUS_WAITING_INPUT -> Component.translatable("gui.ironvault.autocrafter.waiting");
                 case CraftingJob.STATUS_OUTPUT_BLOCKED -> Component.translatable("gui.ironvault.autocrafter.blocked");
+                case CraftingJob.STATUS_NO_MACHINE -> Component.translatable("gui.ironvault.autocrafter.no_machine");
+                case CraftingJob.STATUS_WAITING_RESULTS -> Component.translatable("gui.ironvault.autocrafter.waiting_results");
                 default -> Component.translatable("gui.ironvault.autocrafter.step", Math.min(menu.step() + 1, menu.stepCount()), menu.stepCount());
             };
-            g.text(font, status, 72, 34, menu.status() == CraftingJob.STATUS_RUNNING ? GuiUtil.hint() : 0xFFC03020, false);
+            boolean fine = menu.status() == CraftingJob.STATUS_RUNNING || menu.status() == CraftingJob.STATUS_WAITING_RESULTS;
+            g.text(font, status, 72, 34, fine ? GuiUtil.hint() : 0xFFC03020, false);
             if (menu.queueSize() > 1) g.text(font, Component.translatable("gui.ironvault.autocrafter.queued", menu.queueSize() - 1), 70, 74, GuiUtil.hint(), false);
         } else {
             g.text(font, Component.translatable("gui.ironvault.autocrafter.idle"), 72, 22, GuiUtil.hint(), false);

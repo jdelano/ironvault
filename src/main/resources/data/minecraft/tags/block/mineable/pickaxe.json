@@ -6,6 +6,8 @@
     "ironvault:autocrafter",
     "ironvault:terminal",
     "ironvault:crafting_terminal",
+    "ironvault:pattern_terminal",
+    "ironvault:pattern_provider",
     "ironvault:disk_drive",
     "ironvault:power_cell",
     "ironvault:coal_generator",

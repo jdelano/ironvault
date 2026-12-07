@@ -4,6 +4,7 @@ import dev.ironvault.Ironvault;
 import dev.ironvault.block.DiskDriveBlock;
 import dev.ironvault.bus.CableBusBlock;
 import dev.ironvault.block.TerminalBlock;
+import dev.ironvault.menu.TerminalKind;
 import dev.ironvault.power.CoalGeneratorBlock;
 import dev.ironvault.power.PowerCellBlock;
 import dev.ironvault.power.SolarPanelBlock;
@@ -31,9 +32,14 @@ public final class ModBlocks {
     public static final DeferredBlock<dev.ironvault.crafting.AutocrafterBlock> AUTOCRAFTER = BLOCKS.registerBlock("autocrafter",
             dev.ironvault.crafting.AutocrafterBlock::new, ModBlocks::machine);
     public static final DeferredBlock<TerminalBlock> TERMINAL = BLOCKS.registerBlock("terminal",
-            p -> new TerminalBlock(p, false), p -> machine(p).lightLevel(s -> 6));
+            p -> new TerminalBlock(p, TerminalKind.BASIC), p -> machine(p).lightLevel(s -> 6));
     public static final DeferredBlock<TerminalBlock> CRAFTING_TERMINAL = BLOCKS.registerBlock("crafting_terminal",
-            p -> new TerminalBlock(p, true), p -> machine(p).lightLevel(s -> 6));
+            p -> new TerminalBlock(p, TerminalKind.CRAFTING), p -> machine(p).lightLevel(s -> 6));
+    public static final DeferredBlock<TerminalBlock> PATTERN_TERMINAL = BLOCKS.registerBlock("pattern_terminal",
+            p -> new TerminalBlock(p, TerminalKind.PATTERN), p -> machine(p).lightLevel(s -> 6));
+    /** Holds processing patterns and feeds their inputs to the machine next to it. */
+    public static final DeferredBlock<dev.ironvault.crafting.PatternProviderBlock> PATTERN_PROVIDER = BLOCKS.registerBlock("pattern_provider",
+            dev.ironvault.crafting.PatternProviderBlock::new, ModBlocks::machine);
     public static final DeferredBlock<DiskDriveBlock> DISK_DRIVE = BLOCKS.registerBlock("disk_drive", DiskDriveBlock::new, ModBlocks::machine);
 
     public static final DeferredBlock<PowerCellBlock> POWER_CELL = BLOCKS.registerBlock("power_cell", PowerCellBlock::new, ModBlocks::machine);

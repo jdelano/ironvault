@@ -1,0 +1,327 @@
+package dev.ironvault.menu;
+
+import dev.ironvault.crafting.PatternData;
+import dev.ironvault.crafting.PatternEncoder;
+import dev.ironvault.crafting.PatternItem;
+import dev.ironvault.setup.ModItems;
+import dev.ironvault.setup.ModMenus;
+import java.util.List;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.DataSlot;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Pattern Encoding Terminal: a terminal with a ghost grid for writing patterns. The grid only records
+ * which items (and, for processing, how many) a pattern uses; nothing is taken from the player.
+ * <ul>
+ *     <li>Crafting mode: a 3x3 grid; the result comes from the recipe.</li>
+ *     <li>Processing mode: up to 9 inputs and 3 outputs with amounts, for a machine to process.</li>
+ * </ul>
+ * The check button writes the grid onto a Blank Pattern (or rewrites the pattern in the output slot).
+ */
+public class PatternTerminalMenu extends GridMenu {
+    public static final int SECTION_H = 54;
+    /** Positions within the section, relative to {@link TerminalLayout#sectionX()} and {@link TerminalLayout#sectionY()}. */
+    public static final int MODE_X = 0;
+    public static final int GRID_X = 20;
+    public static final int ARROW_X = 78;
+    public static final int OUT_X = 112;
+    public static final int PATTERN_X = 144;
+    public static final int BLANK_Y = 0;
+    public static final int ENCODED_Y = 36;
+
+    public static final int BUTTON_ENCODE = 0;
+    public static final int BUTTON_CRAFTING = 1;
+    public static final int BUTTON_PROCESSING = 2;
+    public static final int BUTTON_CLEAR = 3;
+
+    public static final int INPUT_START = 0;
+    public static final int OUTPUT_START = INPUT_START + PatternData.INPUTS;
+    public static final int BLANK_SLOT = OUTPUT_START + PatternData.OUTPUTS;
+    public static final int ENCODED_SLOT = BLANK_SLOT + 1;
+
+    private final PatternEncoder encoder;
+
+    public static PatternTerminalMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
+        buf.readBoolean();
+        return new PatternTerminalMenu(id, inventory, null, new PatternEncoder(() -> { }));
+    }
+
+    public PatternTerminalMenu(int id, Inventory inventory, @Nullable GridHost host, PatternEncoder encoder) {
+        super(ModMenus.PATTERN_TERMINAL.get(), id, inventory, host);
+        this.encoder = encoder;
+        for (int i = 0; i < PatternData.INPUTS; i++) addSlot(new GhostSlot(encoder.inputs, i, false));
+        for (int i = 0; i < PatternData.OUTPUTS; i++) addSlot(new GhostSlot(encoder.outputs, i, true));
+        addSlot(new PatternSlot(PatternEncoder.BLANK, BLANK_Y));
+        addSlot(new PatternSlot(PatternEncoder.ENCODED, ENCODED_Y));
+        addPlayerSlots();
+        // Keeps the client's mode in step with the server's
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return encoder.isProcessing() ? 1 : 0;
+            }
+
+            @Override
+            public void set(int value) {
+                encoder.setProcessing(value != 0);
+            }
+        });
+        applyLayout(defaultLayout());
+        refresh();
+    }
+
+    public PatternEncoder encoder() {
+        return encoder;
+    }
+
+    public boolean isProcessing() {
+        return encoder.isProcessing();
+    }
+
+    @Override
+    public int sectionHeight() {
+        return SECTION_H;
+    }
+
+    @Override
+    public void applyLayout(TerminalLayout layout) {
+        super.applyLayout(layout);
+        int sx = layout.sectionX();
+        int sy = layout.sectionY();
+        for (int i = 0; i < PatternData.INPUTS; i++) {
+            Slot s = slots.get(INPUT_START + i);
+            s.x = sx + GRID_X + (i % 3) * 18;
+            s.y = sy + (i / 3) * 18;
+        }
+        // A crafting result sits in the middle row; processing outputs fill the column
+        boolean proc = isProcessing();
+        for (int i = 0; i < PatternData.OUTPUTS; i++) {
+            Slot s = slots.get(OUTPUT_START + i);
+            s.x = sx + OUT_X;
+            s.y = sy + (proc ? i * 18 : 18);
+        }
+        slots.get(BLANK_SLOT).x = sx + PATTERN_X;
+        slots.get(BLANK_SLOT).y = sy + BLANK_Y;
+        slots.get(ENCODED_SLOT).x = sx + PATTERN_X;
+        slots.get(ENCODED_SLOT).y = sy + ENCODED_Y;
+    }
+
+    /** Recomputes the crafting result on the server. */
+    private void refresh() {
+        if (playerInventory.player.level() instanceof ServerLevel level) encoder.refresh(level);
+    }
+
+    public static boolean isGhost(int slot) {
+        return slot >= INPUT_START && slot < BLANK_SLOT;
+    }
+
+    /** Whether a ghost slot can be set by hand: inputs always, outputs only in processing mode. */
+    public boolean isEditableGhost(int slot) {
+        return slot >= INPUT_START && slot < OUTPUT_START || slot >= OUTPUT_START && slot < BLANK_SLOT && isProcessing();
+    }
+
+    /** Sets a ghost slot (from a JEI drag or the scroll wheel). Amounts beyond 1 only stick in processing mode. */
+    public void setGhost(int slot, ItemStack stack) {
+        if (!isEditableGhost(slot)) return;
+        int max = isProcessing() ? PatternEncoder.MAX_AMOUNT : 1;
+        ItemStack value = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(Math.clamp(stack.getCount(), 1, max));
+        slots.get(slot).set(value);
+        refresh();
+    }
+
+    /** Fills the whole grid from a JEI recipe. */
+    public void setRecipe(boolean processingMode, List<ItemStack> inputs, List<ItemStack> outputs) {
+        encoder.setProcessing(processingMode);
+        encoder.clear();
+        int max = processingMode ? PatternEncoder.MAX_AMOUNT : 1;
+        for (int i = 0; i < Math.min(inputs.size(), PatternData.INPUTS); i++) {
+            ItemStack s = inputs.get(i);
+            encoder.inputs.setItem(i, s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(Math.clamp(s.getCount(), 1, max)));
+        }
+        if (processingMode) {
+            for (int i = 0; i < Math.min(outputs.size(), PatternData.OUTPUTS); i++) {
+                ItemStack s = outputs.get(i);
+                encoder.outputs.setItem(i, s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(Math.clamp(s.getCount(), 1, max)));
+            }
+        }
+        refresh();
+        broadcastChanges();
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        switch (id) {
+            case BUTTON_ENCODE -> {
+                if (player.level() instanceof ServerLevel level && encoder.encode(level)) {
+                    level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN,
+                            net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.2f);
+                }
+            }
+            case BUTTON_CRAFTING, BUTTON_PROCESSING -> {
+                encoder.setProcessing(id == BUTTON_PROCESSING);
+                refresh();
+            }
+            case BUTTON_CLEAR -> encoder.clear();
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Ghost slots: left-click with an item sets the slot to it (the whole stack in processing mode),
+     * right-click sets one or adds one, an empty hand clears (right-click takes one off in processing mode).
+     */
+    @Override
+    public void clicked(int slotIndex, int button, ContainerInput input, Player player) {
+        if (!isGhost(slotIndex)) {
+            super.clicked(slotIndex, button, input, player);
+            return;
+        }
+        if (!isEditableGhost(slotIndex)) return;
+        Slot slot = slots.get(slotIndex);
+        ItemStack current = slot.getItem();
+        ItemStack carried = getCarried();
+        boolean proc = isProcessing();
+        ItemStack next = current;
+        if (input == ContainerInput.QUICK_MOVE || input == ContainerInput.THROW) {
+            next = ItemStack.EMPTY;
+        } else if (input == ContainerInput.PICKUP) {
+            if (carried.isEmpty()) {
+                next = button == 1 && proc && current.getCount() > 1 ? current.copyWithCount(current.getCount() - 1) : ItemStack.EMPTY;
+            } else if (button == 0) {
+                next = carried.copyWithCount(proc ? carried.getCount() : 1);
+            } else {
+                next = proc && ItemStack.isSameItemSameComponents(current, carried)
+                        ? current.copyWithCount(Math.min(PatternEncoder.MAX_AMOUNT, current.getCount() + 1))
+                        : carried.copyWithCount(1);
+            }
+        } else {
+            return;
+        }
+        slot.set(next);
+        refresh();
+    }
+
+    @Override
+    public boolean canDragTo(Slot slot) {
+        return !isGhost(slot.index) && super.canDragTo(slot);
+    }
+
+    @Override
+    public boolean canTakeItemForPickAll(ItemStack carried, Slot target) {
+        return !isGhost(target.index) && super.canTakeItemForPickAll(carried, target);
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int slotIndex) {
+        if (isGhost(slotIndex)) return ItemStack.EMPTY;
+        if (slotIndex == BLANK_SLOT || slotIndex == ENCODED_SLOT) {
+            Slot slot = slots.get(slotIndex);
+            moveItemStackTo(slot.getItem(), playerSlotStart(), playerSlotStart() + 36, true);
+            slot.setChanged();
+            return ItemStack.EMPTY;
+        }
+        // Blank Patterns from the inventory go into the blank slot rather than the network
+        if (slotIndex >= playerSlotStart() && slotIndex < playerSlotStart() + 36
+                && slots.get(slotIndex).getItem().is(ModItems.BLANK_PATTERN.get())) {
+            Slot slot = slots.get(slotIndex);
+            moveItemStackTo(slot.getItem(), BLANK_SLOT, BLANK_SLOT + 1, false);
+            slot.setChanged();
+            return ItemStack.EMPTY;
+        }
+        return super.quickMoveStack(player, slotIndex);
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return super.stillValid(player);
+    }
+
+    @Override
+    public void removed(Player player) {
+        super.removed(player);
+        // Without a host (should not happen) the patterns would vanish: give them back.
+        if (host == null && player instanceof ServerPlayer) {
+            for (ItemStack s : encoder.drops()) player.getInventory().placeItemBackInInventory(s);
+            encoder.patterns.clearContent();
+        }
+    }
+
+    /** A ghost slot: shows an item, never holds a real one. Outputs 2 and 3 only show in processing mode. */
+    private class GhostSlot extends Slot {
+        private final boolean output;
+
+        GhostSlot(Container container, int index, boolean output) {
+            super(container, index, 0, 0);
+            this.output = output;
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return false;
+        }
+
+        @Override
+        public boolean mayPickup(Player player) {
+            return false;
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return PatternEncoder.MAX_AMOUNT;
+        }
+
+        @Override
+        public int getMaxStackSize(ItemStack stack) {
+            return PatternEncoder.MAX_AMOUNT;
+        }
+
+        @Override
+        public boolean isActive() {
+            return !output || getContainerSlot() == 0 || isProcessing();
+        }
+
+        @Override
+        public boolean isFake() {
+            return true;
+        }
+    }
+
+    /** Blank Pattern in, encoded pattern out. Putting an encoded pattern in loads it into the grid. */
+    private class PatternSlot extends Slot {
+        PatternSlot(int index, int y) {
+            super(encoder.patterns, index, 0, y);
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return container.canPlaceItem(getContainerSlot(), stack);
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return getContainerSlot() == PatternEncoder.ENCODED ? 1 : 64;
+        }
+
+        @Override
+        public void setByPlayer(ItemStack stack, ItemStack previous) {
+            super.setByPlayer(stack, previous);
+            PatternData data = PatternItem.data(stack);
+            if (getContainerSlot() == PatternEncoder.ENCODED && data != null && !ItemStack.matches(stack, previous)) {
+                encoder.load(data);
+                refresh();
+            }
+        }
+    }
+}

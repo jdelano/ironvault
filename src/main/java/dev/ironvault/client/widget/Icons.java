@@ -105,4 +105,25 @@ public final class Icons {
             ".##.##...",
             "..###....",
             "...#....."};
+    /** Crafting pattern mode: a 3x3 grid. */
+    public static final String[] MODE_CRAFTING = {
+            "##.##.##",
+            "##.##.##",
+            "........",
+            "##.##.##",
+            "##.##.##",
+            "........",
+            "##.##.##",
+            "##.##.##"};
+    /** Processing pattern mode: a flame. */
+    public static final String[] MODE_PROCESSING = {
+            "...#...",
+            "...##..",
+            "..###..",
+            ".####.#",
+            ".######",
+            "#######",
+            "###.###",
+            "##...##",
+            ".#...#."};
 }

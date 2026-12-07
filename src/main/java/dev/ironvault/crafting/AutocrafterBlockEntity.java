@@ -37,7 +37,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private final SimpleContainer patterns = new SimpleContainer(PATTERN_SLOTS) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return PatternItem.data(stack) != null;
+            return accepts(stack);
         }
 
         @Override
@@ -86,6 +86,12 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         super(ModBlockEntities.AUTOCRAFTER.get(), pos, state);
     }
 
+    /** Only crafting patterns: processing patterns belong in a Pattern Provider. */
+    public static boolean accepts(ItemStack stack) {
+        PatternData data = PatternItem.data(stack);
+        return data != null && !data.processing();
+    }
+
     public SimpleContainer getPatterns() {
         return patterns;
     }
@@ -94,9 +100,25 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         List<PatternData> list = new ArrayList<>();
         for (int i = 0; i < PATTERN_SLOTS; i++) {
             PatternData data = PatternItem.data(patterns.getItem(i));
-            if (data != null) list.add(data);
+            if (data != null && !data.processing()) list.add(data);
         }
         return list;
+    }
+
+    /** Jobs in this Autocrafter, current first. */
+    public java.util.Collection<CraftingJob> jobs() {
+        return jobs;
+    }
+
+    /** Offers an item entering the network to the jobs here that are waiting for it; returns how many they took. */
+    public long credit(net.neoforged.neoforge.transfer.item.ItemResource resource, long amount, boolean simulate) {
+        long taken = 0;
+        for (CraftingJob job : jobs) {
+            if (taken >= amount) break;
+            taken += job.credit(resource, amount - taken, simulate);
+        }
+        if (taken > 0 && !simulate) setChanged();
+        return taken;
     }
 
     public int queueSize() {
@@ -124,8 +146,10 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         if (job == null || !(level instanceof ServerLevel serverLevel) || serverLevel.getGameTime() % INTERVAL != 0) return;
         StorageNetwork network = NetworkManager.get(serverLevel, worldPosition);
         if (network == null || !network.isPowered()) return;
-        if (!job.isFinished()) {
+        if (!job.stepsDone()) {
             job.tick(serverLevel, network, CRAFTS_PER_OPERATION);
+        } else if (job.isAwaiting()) {
+            job.setWaitingForResults();
         } else if (job.flush(network)) {
             jobs.poll();
             notifyRequester(serverLevel, job, Component.translatable("message.ironvault.craft.done", job.amount, job.target.getHoverName()));

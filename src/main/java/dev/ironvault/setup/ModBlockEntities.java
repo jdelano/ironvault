@@ -16,7 +16,8 @@ public final class ModBlockEntities {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Ironvault.MODID);
 
     public static final Supplier<BlockEntityType<TerminalBlockEntity>> TERMINAL = BLOCK_ENTITIES.register("terminal",
-            () -> new BlockEntityType<>(TerminalBlockEntity::new, ModBlocks.TERMINAL.get(), ModBlocks.CRAFTING_TERMINAL.get()));
+            () -> new BlockEntityType<>(TerminalBlockEntity::new, ModBlocks.TERMINAL.get(), ModBlocks.CRAFTING_TERMINAL.get(),
+                    ModBlocks.PATTERN_TERMINAL.get()));
     public static final Supplier<BlockEntityType<CableBusBlockEntity>> CABLE_BUS = BLOCK_ENTITIES.register("cable_bus",
             () -> new BlockEntityType<>(CableBusBlockEntity::new, ModBlocks.CABLE.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.block.entity.VaultChestBlockEntity>> VAULT_CHEST = BLOCK_ENTITIES.register("vault_chest",
@@ -25,6 +26,8 @@ public final class ModBlockEntities {
             () -> new BlockEntityType<>(dev.ironvault.block.entity.AntennaBlockEntity::new, ModBlocks.ANTENNA.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.crafting.AutocrafterBlockEntity>> AUTOCRAFTER = BLOCK_ENTITIES.register("autocrafter",
             () -> new BlockEntityType<>(dev.ironvault.crafting.AutocrafterBlockEntity::new, ModBlocks.AUTOCRAFTER.get()));
+    public static final Supplier<BlockEntityType<dev.ironvault.crafting.PatternProviderBlockEntity>> PATTERN_PROVIDER = BLOCK_ENTITIES.register("pattern_provider",
+            () -> new BlockEntityType<>(dev.ironvault.crafting.PatternProviderBlockEntity::new, ModBlocks.PATTERN_PROVIDER.get()));
     public static final Supplier<BlockEntityType<DiskDriveBlockEntity>> DISK_DRIVE = BLOCK_ENTITIES.register("disk_drive",
             () -> new BlockEntityType<>(DiskDriveBlockEntity::new, ModBlocks.DISK_DRIVE.get()));
 

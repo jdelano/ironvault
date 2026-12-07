@@ -1,35 +1,48 @@
 package dev.ironvault.bus;
 
-import dev.ironvault.menu.CraftingTerminalMenu;
+import dev.ironvault.crafting.PatternEncoder;
 import dev.ironvault.menu.GridHost;
-import dev.ironvault.menu.GridMenu;
+import dev.ironvault.menu.TerminalKind;
 import dev.ironvault.network.StorageNetwork;
+import java.util.List;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-/** A Terminal or Crafting Terminal mounted on a cable: the same screen as the block, in a thin panel. */
+/** A terminal mounted on a cable: the same screen as the block, in a thin panel. */
 public class TerminalPart extends Part implements MenuProvider, GridHost {
-    private final boolean crafting;
+    /** Collision boxes, facing north: the screen plate and a stem to the cable. */
+    static final double[][] BOXES = {{2, 2, 0, 14, 14, 2}, {4, 4, 2, 12, 12, 5}};
 
-    public TerminalPart(CableBusBlockEntity host, Direction side, boolean crafting) {
+    private final TerminalKind kind;
+    private final @Nullable PatternEncoder encoder;
+
+    public TerminalPart(CableBusBlockEntity host, Direction side, TerminalKind kind) {
         super(host, side);
-        this.crafting = crafting;
+        this.kind = kind;
+        this.encoder = kind == TerminalKind.PATTERN ? new PatternEncoder(this::setChanged) : null;
     }
 
     @Override
     public PartType type() {
-        return crafting ? PartType.CRAFTING_TERMINAL : PartType.TERMINAL;
+        return switch (kind) {
+            case BASIC -> PartType.TERMINAL;
+            case CRAFTING -> PartType.CRAFTING_TERMINAL;
+            case PATTERN -> PartType.PATTERN_TERMINAL;
+        };
     }
 
-    /** Same upkeep as the block: 1 FE/t, or 2 for a Crafting Terminal. */
+    /** Same upkeep as the block. */
     @Override
     public int energyUpkeep() {
-        return crafting ? 2 : 1;
+        return kind.upkeep();
     }
 
     @Override
@@ -40,12 +53,12 @@ public class TerminalPart extends Part implements MenuProvider, GridHost {
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable(crafting ? "block.ironvault.crafting_terminal" : "block.ironvault.terminal");
+        return Component.translatable("block.ironvault." + type().id());
     }
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return crafting ? new CraftingTerminalMenu(id, inventory, this, null) : new GridMenu(id, inventory, this, null);
+        return kind.createMenu(id, inventory, this, encoder);
     }
 
     @Override
@@ -56,5 +69,22 @@ public class TerminalPart extends Part implements MenuProvider, GridHost {
     @Override
     public boolean isStillValid(Player player) {
         return stillValid(player);
+    }
+
+    @Override
+    public List<ItemStack> drops() {
+        List<ItemStack> list = super.drops();
+        if (encoder != null) list.addAll(encoder.drops());
+        return list;
+    }
+
+    @Override
+    public void save(ValueOutput output) {
+        if (encoder != null) encoder.save(output.child("encoder"));
+    }
+
+    @Override
+    public void load(ValueInput input) {
+        if (encoder != null) encoder.load(input.childOrEmpty("encoder"));
     }
 }

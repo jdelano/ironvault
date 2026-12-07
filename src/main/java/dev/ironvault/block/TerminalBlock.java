@@ -1,9 +1,9 @@
 package dev.ironvault.block;
 
-import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.ironvault.block.entity.TerminalBlockEntity;
+import dev.ironvault.menu.TerminalKind;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
@@ -22,24 +22,24 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
-/** Terminal and Crafting Terminal: view and take everything stored on the network. */
+/** Terminal, Crafting Terminal and Pattern Encoding Terminal: view and take everything stored on the network. */
 public class TerminalBlock extends NetworkEntityBlock {
     public static final MapCodec<TerminalBlock> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             propertiesCodec(),
-            Codec.BOOL.fieldOf("crafting").forGetter(TerminalBlock::isCrafting)
+            TerminalKind.CODEC.fieldOf("kind").forGetter(TerminalBlock::kind)
     ).apply(i, TerminalBlock::new));
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
-    private final boolean crafting;
+    private final TerminalKind kind;
 
-    public TerminalBlock(Properties properties, boolean crafting) {
+    public TerminalBlock(Properties properties, TerminalKind kind) {
         super(properties);
-        this.crafting = crafting;
+        this.kind = kind;
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
     }
 
-    public boolean isCrafting() {
-        return crafting;
+    public TerminalKind kind() {
+        return kind;
     }
 
     @Override

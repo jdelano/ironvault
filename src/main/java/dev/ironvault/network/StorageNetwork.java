@@ -161,7 +161,18 @@ public class StorageNetwork {
         return list;
     }
 
-    /** Every pattern on the network, by the item it makes. Empty while unpowered. */
+    public List<dev.ironvault.crafting.PatternProviderBlockEntity> patternProviders() {
+        List<dev.ironvault.crafting.PatternProviderBlockEntity> list = new ArrayList<>();
+        for (BlockPos pos : members) {
+            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof dev.ironvault.crafting.PatternProviderBlockEntity p) list.add(p);
+        }
+        return list;
+    }
+
+    /**
+     * Every pattern on the network, by the item it makes: crafting patterns in Autocrafters, then processing
+     * patterns in Pattern Providers. Empty while unpowered.
+     */
     public Map<ItemResource, List<dev.ironvault.crafting.PatternData>> patterns() {
         Map<ItemResource, List<dev.ironvault.crafting.PatternData>> map = new HashMap<>();
         if (!isPowered()) return map;
@@ -170,7 +181,32 @@ public class StorageNetwork {
                 map.computeIfAbsent(p.outputResource(), k -> new ArrayList<>()).add(p);
             }
         }
+        for (dev.ironvault.crafting.PatternProviderBlockEntity provider : patternProviders()) {
+            for (dev.ironvault.crafting.PatternData p : provider.patternList()) {
+                List<dev.ironvault.crafting.PatternData> list = map.computeIfAbsent(p.outputResource(), k -> new ArrayList<>());
+                if (!list.contains(p)) list.add(p);
+            }
+        }
         return map;
+    }
+
+    /** Totals of what running jobs are waiting for machines to return. */
+    public Map<ItemResource, Long> awaitedOutputs() {
+        Map<ItemResource, Long> map = new HashMap<>();
+        for (dev.ironvault.crafting.AutocrafterBlockEntity a : autocrafters()) {
+            for (dev.ironvault.crafting.CraftingJob job : a.jobs()) job.awaitingView().forEach((r, n) -> map.merge(r, n, Long::sum));
+        }
+        return map;
+    }
+
+    /** Gives items entering the network to jobs waiting for them first; returns how many they took. */
+    private long creditJobs(ItemResource resource, long amount, boolean simulate) {
+        long taken = 0;
+        for (dev.ironvault.crafting.AutocrafterBlockEntity a : autocrafters()) {
+            if (taken >= amount) break;
+            taken += a.credit(resource, amount - taken, simulate);
+        }
+        return taken;
     }
 
     /** Totals of every item in the network. */
@@ -193,10 +229,13 @@ public class StorageNetwork {
 
     /**
      * Inserts items, preferring storages that already hold the same item so like items stay together.
+     * Crafting jobs waiting for a processing output take it before storage does.
      * @return how many were accepted.
      */
     public long insert(ItemResource resource, long amount, boolean simulate) {
-        return insert(storages(), resource, amount, simulate);
+        if (resource.isEmpty() || amount <= 0) return 0;
+        long credited = creditJobs(resource, amount, simulate);
+        return credited + insert(storages(), resource, amount - credited, simulate);
     }
 
     /** @return how many were removed. Lowest-priority storages are drained first. */

@@ -50,6 +50,8 @@
       "ironvault:wireless_antenna",
       "ironvault:autocrafter",
       "ironvault:blank_pattern",
+      "ironvault:pattern_terminal",
+      "ironvault:pattern_provider",
       "ironvault:wireless_crafting_terminal",
       "ironvault:range_upgrade",
       "ironvault:dimensional_upgrade",

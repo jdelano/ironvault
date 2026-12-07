@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "ironvault:vault_circuit",
+    "P": "ironvault:blank_pattern",
+    "H": "minecraft:hopper"
+  },
+  "pattern": [
+    "ICI",
+    "PHP",
+    "ICI"
+  ],
+  "result": {
+    "id": "ironvault:pattern_provider"
+  }
+}

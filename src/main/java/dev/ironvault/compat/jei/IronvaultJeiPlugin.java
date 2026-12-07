@@ -15,6 +15,7 @@ import net.minecraft.resources.Identifier;
  * Optional JEI support, loaded only when JEI is installed:
  * <ul>
  *     <li>JEI's "+" button fills the Crafting Terminal grid from the network.</li>
+ *     <li>JEI's "+" button and drags fill the Pattern Encoding Terminal's grid, from any recipe category.</li>
  *     <li>R/U recipe lookup works on items in a Terminal's grid.</li>
  *     <li>Items can be dragged from JEI into Importer/Exporter filters.</li>
  *     <li>JEI's item list keeps clear of the Terminal's sort buttons.</li>
@@ -30,6 +31,8 @@ public class IronvaultJeiPlugin implements IModPlugin {
     @Override
     public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
         registration.addRecipeTransferHandler(new CraftingTerminalTransferHandler(registration.getTransferHelper()), RecipeTypes.CRAFTING);
+        registration.addRecipeTransferHandler(new PatternTransferHandlers.Crafting(registration.getTransferHelper()), RecipeTypes.CRAFTING);
+        registration.addUniversalRecipeTransferHandler(new PatternTransferHandlers.Processing(registration.getTransferHelper()));
     }
 
     @Override
@@ -55,13 +58,15 @@ public class IronvaultJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipeCatalysts(mezz.jei.api.registration.IRecipeCatalystRegistration registration) {
-        registration.addCraftingStation(RecipeTypes.CRAFTING, ModItems.CRAFTING_TERMINAL.get(), ModItems.WIRELESS_CRAFTING_TERMINAL.get());
+        registration.addCraftingStation(RecipeTypes.CRAFTING, ModItems.CRAFTING_TERMINAL.get(), ModItems.WIRELESS_CRAFTING_TERMINAL.get(),
+                ModItems.PATTERN_TERMINAL.get());
     }
 
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
         registration.addGenericGuiContainerHandler(GridScreen.class, new GridScreenHandler());
         registration.addGhostIngredientHandler(TransferScreen.class, new FilterGhostHandler());
+        registration.addGhostIngredientHandler(dev.ironvault.client.PatternTerminalScreen.class, new PatternGhostHandler());
         registration.addGhostIngredientHandler(dev.ironvault.client.StorageBusScreen.class, new StorageBusGhostHandler());
         registration.addGuiContainerHandler(TransferScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<TransferScreen>() {
             @Override

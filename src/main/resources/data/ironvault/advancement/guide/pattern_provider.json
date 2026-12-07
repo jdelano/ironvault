@@ -1,0 +1,31 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:pattern_provider"
+    },
+    "title": {
+      "translate": "advancements.ironvault.pattern_provider.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.pattern_provider.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:pattern_provider"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0"
+    ]
+  ],
+  "parent": "ironvault:guide/autocrafting"
+}

@@ -30,6 +30,9 @@ public final class ModItems {
             p -> new TerminalItem(ModBlocks.TERMINAL.get(), p, PartType.TERMINAL), p -> p.useBlockDescriptionPrefix());
     public static final DeferredItem<TerminalItem> CRAFTING_TERMINAL = ITEMS.registerItem("crafting_terminal",
             p -> new TerminalItem(ModBlocks.CRAFTING_TERMINAL.get(), p, PartType.CRAFTING_TERMINAL), p -> p.useBlockDescriptionPrefix());
+    public static final DeferredItem<TerminalItem> PATTERN_TERMINAL = ITEMS.registerItem("pattern_terminal",
+            p -> new TerminalItem(ModBlocks.PATTERN_TERMINAL.get(), p, PartType.PATTERN_TERMINAL), p -> p.useBlockDescriptionPrefix());
+    public static final DeferredItem<BlockItem> PATTERN_PROVIDER = ITEMS.registerSimpleBlockItem("pattern_provider", ModBlocks.PATTERN_PROVIDER);
     public static final DeferredItem<BlockItem> DISK_DRIVE = ITEMS.registerSimpleBlockItem("disk_drive", ModBlocks.DISK_DRIVE);
     // Cable bus parts: use on a cable, or sneak-use on the face of a chest or machine.
     public static final DeferredItem<PartItem> CHEST_LINK = ITEMS.registerItem("chest_link", p -> new PartItem(p, PartType.CHEST_LINK));

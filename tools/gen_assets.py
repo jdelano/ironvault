@@ -102,6 +102,35 @@ def tex_crafting_terminal_front():
     save(img, "block", "crafting_terminal_front")
 
 
+def tex_pattern_terminal_front():
+    img = new()
+    d = frame(img)
+    screen(d, 3, 3, 12, 12)
+    # A pattern sheet with its grid, and a check mark in the corner
+    d.rectangle([4, 4, 9, 10], fill=rgb("#E8E2CF"))
+    for y in (5, 8):
+        for x in (5, 7):
+            d.rectangle([x, y, x, y + 1], fill=rgb("#4FD1E8"))
+    d.point([(9, 9), (10, 10), (11, 9)], fill=rgb("#3FD14A"))
+    d.point([(11, 8)], fill=rgb("#3FD14A"))
+    save(img, "block", "pattern_terminal_front")
+
+
+def tex_pattern_provider():
+    img = new()
+    d = frame(img)
+    # A pattern in the middle, with amber ports on every edge (it feeds machines on any side)
+    d.rectangle([4, 4, 11, 11], fill=rgb("#2A2C31"))
+    d.rectangle([5, 5, 10, 10], fill=rgb("#E8E2CF"))
+    for y in (6, 8):
+        for x in (6, 8):
+            d.rectangle([x, y, x + 1, y], fill=rgb("#4FD1E8"))
+    for a, b in ((7, 1), (7, 13)):
+        d.rectangle([a, b, a + 1, b + 1], fill=rgb("#D9A43A"))
+        d.rectangle([b, a, b + 1, a + 1], fill=rgb("#D9A43A"))
+    save(img, "block", "pattern_provider")
+
+
 # Disk Drive bays: 2 columns x 4 rows on the front, each 5 px wide (4 px disk + 1 px light) and 2 px tall.
 # Pixel x of each column's left edge and pixel y of each row's top edge, in front-texture space.
 DRIVE_COLS = [2, 9]
@@ -457,6 +486,8 @@ def textures():
     tex_machine_top()
     tex_terminal_front()
     tex_crafting_terminal_front()
+    tex_pattern_terminal_front()
+    tex_pattern_provider()
     tex_disk_drive_front()
     tex_drive_disks()
     tex_port("chest_link_front", "#D9A43A", "#5B3A1E")
@@ -676,7 +707,8 @@ def part_model(part, boxes):
 
 
 # Terminals mounted on a cable: a screen panel facing out (north in the model) and a stem to the core.
-TERMINAL_PARTS = {"terminal": "terminal_front", "crafting_terminal": "crafting_terminal_front"}
+TERMINAL_PARTS = {"terminal": "terminal_front", "crafting_terminal": "crafting_terminal_front",
+                  "pattern_terminal": "pattern_terminal_front"}
 TERMINAL_PART_BOXES = [([2, 2, 0], [14, 14, 2]), ([4, 4, 2], [12, 12, 5])]
 
 
@@ -831,6 +863,11 @@ def models():
     write_json(os.path.join(ASSETS, "blockstates", "wireless_antenna.json"), {"variants": {"": {"model": m("block/wireless_antenna")}}})
     block_item("wireless_antenna")
     horizontal_block("crafting_terminal", "crafting_terminal_front")
+    horizontal_block("pattern_terminal", "pattern_terminal_front")
+    write_json(os.path.join(ASSETS, "models", "block", "pattern_provider.json"), {
+        "parent": "minecraft:block/cube_all", "textures": {"all": m("block/pattern_provider")}})
+    write_json(os.path.join(ASSETS, "blockstates", "pattern_provider.json"), {"variants": {"": {"model": m("block/pattern_provider")}}})
+    block_item("pattern_provider")
     disk_drive()
     cable()
     for item in ["vault_circuit", "copper_storage_disk", "copper_storage_chip", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
@@ -849,7 +886,8 @@ def models():
 # --------------------------------------------------------------------------- data
 
 # Blocks that drop themselves (the cable bus drops its pieces from code instead).
-BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "terminal", "crafting_terminal", "disk_drive", "power_cell", "coal_generator", "solar_panel"]
+BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "terminal", "crafting_terminal", "pattern_terminal", "pattern_provider",
+          "disk_drive", "power_cell", "coal_generator", "solar_panel"]
 MINEABLE = BLOCKS + ["cable"]
 
 
@@ -943,7 +981,9 @@ def recipes():
     RECIPES.extend(["wireless_antenna"])
     shaped("autocrafter", ["ICI", "RTR", "ICI"], {"I": I, "C": C, "R": R, "T": "minecraft:crafting_table"})
     shaped("blank_pattern", [" P ", "PCP", " P "], {"P": "minecraft:paper", "C": C}, count=4, category="misc")
-    RECIPES.extend(["autocrafter", "blank_pattern"])
+    shapeless("pattern_terminal", [m("terminal"), m("blank_pattern"), C])
+    shaped("pattern_provider", ["ICI", "PHP", "ICI"], {"I": I, "C": C, "P": m("blank_pattern"), "H": "minecraft:hopper"})
+    RECIPES.extend(["autocrafter", "blank_pattern", "pattern_terminal", "pattern_provider"])
     shapeless("wireless_crafting_terminal", [m("wireless_terminal"), "minecraft:crafting_table", C])
     shaped("range_upgrade", [" E ", "GCG", " R "], {"E": "minecraft:ender_pearl", "G": G, "C": C, "R": R}, category="misc")
     shaped("dimensional_upgrade", ["EDE", "DXD", "EDE"],
@@ -995,8 +1035,12 @@ GUIDE = [
      "Bigger on the Inside", "Craft a Diamond or Netherite Storage Disk."),
     ("automation", "terminal", "importer", [m("importer"), m("exporter")], "Hands Off",
      "Craft an Importer or Exporter to move items between the network and machines automatically."),
-    ("autocrafting", "crafting_terminal", "autocrafter", [m("autocrafter")], "Let It Craft Itself",
-     "Encode a pattern in a Crafting Terminal, put it in an Autocrafter, then request items from any Terminal."),
+    ("pattern_terminal", "crafting_terminal", "pattern_terminal", [m("pattern_terminal")], "Write It Down",
+     "Craft a Pattern Encoding Terminal and encode a recipe onto a Blank Pattern. No ingredients needed."),
+    ("autocrafting", "pattern_terminal", "autocrafter", [m("autocrafter")], "Let It Craft Itself",
+     "Put a crafting pattern in an Autocrafter, then request its result from any Terminal."),
+    ("pattern_provider", "autocrafting", "pattern_provider", [m("pattern_provider")], "Machine Learning",
+     "Put a processing pattern in a Pattern Provider next to a furnace or machine. Jobs feed it for you."),
     ("wireless", "terminal", "wireless_terminal", [m("wireless_terminal")], "Pocket Vault",
      "Craft a Wireless Terminal and a Wireless Antenna. Sneak-use the terminal on the network to bind it."),
 ]
@@ -1033,6 +1077,8 @@ def build_lang():
         "block.ironvault.cable": "Cable",
         "block.ironvault.terminal": "Terminal",
         "block.ironvault.crafting_terminal": "Crafting Terminal",
+        "block.ironvault.pattern_terminal": "Pattern Encoding Terminal",
+        "block.ironvault.pattern_provider": "Pattern Provider",
         "block.ironvault.disk_drive": "Disk Drive",
         "item.ironvault.chest_link": "Chest Link",
         "item.ironvault.storage_bus": "Storage Bus",
@@ -1152,6 +1198,30 @@ def build_lang():
         "gui.ironvault.search.clear": "Clear search",
         "gui.ironvault.storage": "Storage",
         "gui.ironvault.section.crafting": "Crafting",
+        "gui.ironvault.section.crafting_pattern": "Crafting Pattern",
+        "gui.ironvault.section.processing": "Processing Pattern",
+        "gui.ironvault.pattern.mode.crafting": "Crafting pattern",
+        "gui.ironvault.pattern.mode.crafting.tooltip": "A 3x3 recipe, made by an Autocrafter",
+        "gui.ironvault.pattern.mode.processing": "Processing pattern",
+        "gui.ironvault.pattern.mode.processing.tooltip": "Inputs and outputs with amounts, made by a machine next to a Pattern Provider",
+        "gui.ironvault.pattern.encode": "Encode",
+        "gui.ironvault.pattern.encode.tooltip": "Writes the grid onto a Blank Pattern, or rewrites the pattern below",
+        "gui.ironvault.pattern.amount_hint": "Scroll or right-click to change the amount (shift: 8)",
+        "gui.ironvault.pattern.clear_hint": "Click with an empty hand to clear",
+        "gui.ironvault.pattern.result_hint": "The recipe's result",
+        "gui.ironvault.pattern.ghost_slot": "Pattern slot",
+        "gui.ironvault.pattern.ghost_slot.tooltip": "Click with an item, drag from JEI or use JEI's + button. Your items stay with you.",
+        "gui.ironvault.pattern.blank_slot": "Blank Patterns",
+        "gui.ironvault.pattern.blank_slot.tooltip": "Encoding uses one",
+        "gui.ironvault.pattern.encoded_slot": "Encoded pattern",
+        "gui.ironvault.pattern.encoded_slot.tooltip": "Put a pattern here to load it into the grid and edit it",
+        "jei.ironvault.pattern.no_items": "This recipe has no item inputs or outputs",
+        "jei.ironvault.pattern.too_many_inputs": "More than %s different inputs",
+        "tooltip.ironvault.pattern.crafting": "Crafting pattern",
+        "tooltip.ironvault.pattern.processing": "Processing pattern",
+        "tooltip.ironvault.pattern.byproduct": "Also %s x %s",
+        "gui.ironvault.autocrafter.no_machine": "No free machine",
+        "gui.ironvault.autocrafter.waiting_results": "Waiting for machines",
         "gui.ironvault.height": "Height: %s",
         "gui.ironvault.height.small": "Small",
         "gui.ironvault.height.medium": "Medium",
@@ -1283,10 +1353,21 @@ def build_lang():
         "copper_storage_chip": ["Combine with a Disk Housing: 1,024 items,", "or a Fluid Disk Housing: 1,024 buckets."],
         "copper_storage_disk": ["Stores 1,024 items of up to 32 types.", "Put it in a Vault Chest or Disk Drive.",
                                 "Sneak-use while empty to take it apart."],
-        "autocrafter": ["Holds 9 Encoded Patterns. Items they make",
+        "autocrafter": ["Holds 9 crafting patterns. Items they make",
                         "show up in every Terminal: click to request.",
-                        "Sub-ingredients are crafted automatically."],
-        "blank_pattern": ["Encode a recipe onto it in a Crafting Terminal."],
+                        "Sub-ingredients are crafted automatically,",
+                        "and it runs the jobs for Pattern Providers too."],
+        "blank_pattern": ["Encode a recipe onto it in a",
+                          "Pattern Encoding Terminal."],
+        "pattern_terminal": ["A Terminal with a pattern grid. Set slots by",
+                             "clicking with items, dragging from JEI or JEI's +;",
+                             "nothing is used up. Crafting mode for Autocrafters,",
+                             "processing mode (with amounts) for machines.",
+                             "Use it on a cable to mount it as a thin panel."],
+        "pattern_provider": ["Holds 9 processing patterns. A job's inputs are",
+                             "pushed into a machine next to it; outputs return",
+                             "through the provider, an Importer or a hopper.",
+                             "Needs an Autocrafter on the network to run jobs."],
         "vault_chest": ["One-block storage with a built-in terminal.",
                         "Holds one Storage Disk of any tier and",
                         "needs no power on its own. Connect it to",

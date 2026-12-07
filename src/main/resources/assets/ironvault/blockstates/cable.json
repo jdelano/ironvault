@@ -195,6 +195,31 @@
             "model": "ironvault:block/part_crafting_terminal",
             "x": 90
           }
+        },
+        "pattern_terminal": {
+          "north": {
+            "model": "ironvault:block/part_pattern_terminal"
+          },
+          "south": {
+            "model": "ironvault:block/part_pattern_terminal",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_pattern_terminal",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_pattern_terminal",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_pattern_terminal",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_pattern_terminal",
+            "x": 90
+          }
         }
       }
     }
