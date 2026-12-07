@@ -3,6 +3,7 @@
 Built mod jars for testing. Install into a NeoForge 26.1.2 `mods` folder.
 JEI is optional: Ironvault works with or without it (JEI 29.54+ for 26.1.2).
 
+- `ironvault-0.5.0-beta.2.jar` (newest test build of the 0.5 work in progress): everything in beta.1, plus crafting memory for Autocrafters (empty item disks add space; read-only, intermediates only), a planner that handles very large recipe trees in milliseconds, and a redesigned Autocrafter screen
 - `ironvault-0.5.0-beta.1.jar` (test build of the 0.5 work in progress): Crafting Status, Pattern Access and Universal Terminals, Slim Pattern Provider, Pattern Providers run furnaces from any side, facades frame terminals and only go on cables, Vault Chest recipe uses a Copper Storage Chip, and a platinum 90s-Mac look for every device
 - `ironvault-0.4.0.jar`: Pattern Encoding Terminal, Pattern Provider and processing patterns (furnaces and other mods' machines), Fluid Disks, System 7 look, resizable terminals, terminals on cables
 - `ironvault-0.3.0.jar`: Vault Chest + copper tier, cable bus parts and facades, Storage Bus, Wireless Antenna, autocrafting, JEI search sync
