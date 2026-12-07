@@ -99,6 +99,8 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("advanced_wireless_crosses_dimensions", () -> IronvaultGameTests::advancedWirelessCrossesDimensions);
         TEST_FUNCTIONS.register("ferrite_smelts_and_crafts", () -> IronvaultGameTests::ferriteSmeltsAndCrafts);
         TEST_FUNCTIONS.register("ferrite_generates_in_overworld", () -> IronvaultGameTests::ferriteGeneratesInOverworld);
+        TEST_FUNCTIONS.register("basic_wireless_stays_in_its_dimension", () -> IronvaultGameTests::basicWirelessStaysInItsDimension);
+        TEST_FUNCTIONS.register("advanced_wireless_loads_chunks", () -> IronvaultGameTests::advancedWirelessLoadsChunks);
     }
 
     private IronvaultGameTests() {
@@ -118,6 +120,7 @@ public final class IronvaultGameTests {
                      "slim_pattern_provider_part", "crafting_status_lists_and_cancels" -> 200;
                 case "crafting_memory_disks" -> 1000;
                 case "fluid_pattern_chain", "results_reach_storage_as_made", "advanced_autocrafter_runs_steps_side_by_side" -> 300;
+                case "advanced_wireless_loads_chunks" -> 1200;
                 default -> 20;
             };
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(env, Identifier.withDefaultNamespace("empty"),
@@ -1670,6 +1673,113 @@ public final class IronvaultGameTests {
     }
 
     /** Advanced Hub to Advanced Client works across dimensions; a basic client in another dimension does not join. */
+    /**
+     * A Wireless Hub or Client that is not advanced never links across dimensions, even when the other end
+     * sits at the same coordinates and well within range: basic hub with a basic or Advanced Client, and an
+     * Advanced Hub with a basic client.
+     */
+    private static void basicWirelessStaysInItsDimension(GameTestHelper h) {
+        net.minecraft.server.level.ServerLevel nether = h.getLevel().getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        h.assertTrue(nether != null, "the test server has a Nether");
+        BlockPos hubAt = new BlockPos(0, 1, 0);
+        powered(h, new BlockPos(0, 1, 1));
+        // The same x and z in the Nether: with four Range Upgrades (320 blocks) it would be in reach if dimensions were ignored.
+        BlockPos abs = h.absolutePos(hubAt);
+        BlockPos far = new BlockPos(abs.getX(), 100, abs.getZ());
+        int cx = far.getX() >> 4;
+        int cz = far.getZ() >> 4;
+        nether.setChunkForced(cx, cz, true);
+        try {
+            for (boolean advancedHub : new boolean[] {false, true}) {
+                var hub = hub(h, hubAt, advancedHub);
+                for (int i = 0; i < dev.ironvault.item.UpgradeItem.SLOTS; i++) hub.getUpgrades().setItem(i, new ItemStack(ModItems.RANGE_UPGRADE.get()));
+                h.assertTrue(hub.range() * hub.range() >= abs.distSqr(far), "in range, if distance alone counted");
+                for (boolean advancedClient : new boolean[] {false, true}) {
+                    if (advancedHub && advancedClient) continue;
+                    nether.setBlock(far, (advancedClient ? ModBlocks.ADVANCED_WIRELESS_CLIENT.get() : ModBlocks.WIRELESS_CLIENT.get()).defaultBlockState(), 3);
+                    var client = (dev.ironvault.wireless.WirelessClientBlockEntity) nether.getBlockEntity(far);
+                    client.setHub(hub.globalPos());
+                    String pair = (advancedHub ? "Advanced Hub" : "Hub") + " with " + (advancedClient ? "Advanced Client" : "Client");
+                    h.assertTrue(hub.lists(client.globalPos()), pair + ": the hub lists the client");
+                    h.assertFalse(hub.reaches(client), pair + ": does not reach another dimension");
+                    h.assertValueEqual(client.status(), dev.ironvault.wireless.WirelessClientBlockEntity.Status.OTHER_DIMENSION, pair);
+                    StorageNetwork remote = NetworkManager.get(nether, far);
+                    h.assertTrue(remote != network(h, hubAt) && !network(h, hubAt).contains(nether, far), pair + ": networks stay apart");
+                    nether.setBlock(far, Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        } finally {
+            nether.setBlock(far, Blocks.AIR.defaultBlockState(), 3);
+            nether.setChunkForced(cx, cz, false);
+        }
+        h.succeed();
+    }
+
+    /** Whether a block-owned chunk-loading ticket (the kind Advanced Wireless devices use) holds this chunk. */
+    private static boolean blockTicketAt(net.minecraft.server.level.ServerLevel level, int chunkX, int chunkZ) {
+        var storage = level.getDataStorage().computeIfAbsent(net.minecraft.world.level.TicketStorage.TYPE);
+        return storage.getTickets(net.minecraft.world.level.ChunkPos.pack(chunkX, chunkZ)).stream()
+                .anyMatch(t -> t.getType() == net.neoforged.neoforge.common.NeoForgeMod.BLOCK_TICKET.value());
+    }
+
+    /**
+     * A linked Advanced Client keeps its own chunk and the chunks its cabled network reaches loaded (here a
+     * cable run into the next chunk, ending at a chest one chunk further on); the Advanced Hub keeps its own.
+     * Unlinking lets the chunks go, and so does breaking the device. The client sits in chunks of its own,
+     * away from the test area, so the counts are exact.
+     */
+    private static void advancedWirelessLoadsChunks(GameTestHelper h) {
+        net.minecraft.server.level.ServerLevel level = h.getLevel();
+        BlockPos hubAt = new BlockPos(0, 1, 0);
+        var hub = hub(h, hubAt, true);
+        powered(h, new BlockPos(0, 1, 1));
+        int baseX = -40 * 16;
+        BlockPos far = new BlockPos(baseX + 8, 100, 8);
+        for (int c = -40; c <= -37; c++) level.setChunkForced(c, 0, true);
+        try {
+            level.setBlock(far, ModBlocks.ADVANCED_WIRELESS_CLIENT.get().defaultBlockState(), 3);
+            for (int x = baseX + 9; x < baseX + 32; x++) level.setBlock(new BlockPos(x, 100, 8), ModBlocks.CABLE.get().defaultBlockState(), 3);
+            level.setBlock(new BlockPos(baseX + 32, 100, 8), Blocks.CHEST.defaultBlockState(), 3);
+            var client = (dev.ironvault.wireless.WirelessClientBlockEntity) level.getBlockEntity(far);
+            client.setHub(hub.globalPos());
+            int hubChunkX = h.absolutePos(hubAt).getX() >> 4;
+            int hubChunkZ = h.absolutePos(hubAt).getZ() >> 4;
+            // Newly forced chunks start ticking once their neighbours have generated.
+            h.startSequence()
+                    .thenWaitUntil(() -> h.assertTrue(level.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.pack(far)), "client's chunk ticking"))
+                    .thenWaitUntil(() -> h.assertValueEqual(client.chunkLoader().count(), 3, "client: its chunk, the cable's, and the chest's"))
+                    .thenExecute(() -> {
+                        h.assertValueEqual(client.status(), dev.ironvault.wireless.WirelessClientBlockEntity.Status.CONNECTED, "linked");
+                        for (int c = -40; c <= -38; c++) h.assertTrue(blockTicketAt(level, c, 0), "chunk " + c + ",0 held");
+                        h.assertFalse(blockTicketAt(level, -37, 0), "nothing of the network in chunk -37,0");
+                        h.assertTrue(hub.chunkLoader().count() >= 1 && blockTicketAt(level, hubChunkX, hubChunkZ), "hub holds its own chunk");
+                        client.setHub(null);
+                    })
+                    .thenWaitUntil(() -> h.assertValueEqual(client.chunkLoader().count(), 0, "unlinked: nothing held"))
+                    .thenWaitUntil(() -> h.assertValueEqual(hub.chunkLoader().count(), 0, "hub without clients: nothing held"))
+                    .thenExecute(() -> {
+                        for (int c = -40; c <= -38; c++) h.assertFalse(blockTicketAt(level, c, 0), "chunk " + c + ",0 released");
+                        // Link again, then break the client: its chunks go with it.
+                        client.setHub(hub.globalPos());
+                    })
+                    .thenWaitUntil(() -> h.assertValueEqual(client.chunkLoader().count(), 3, "linked again"))
+                    .thenExecute(() -> {
+                        level.setBlock(far, Blocks.AIR.defaultBlockState(), 3);
+                        for (int c = -40; c <= -38; c++) h.assertFalse(blockTicketAt(level, c, 0), "broken: chunk " + c + ",0 released");
+                        cleanUpChunkTest(level, baseX);
+                    })
+                    .thenSucceed();
+        } catch (RuntimeException e) {
+            cleanUpChunkTest(level, baseX);
+            throw e;
+        }
+    }
+
+    private static void cleanUpChunkTest(net.minecraft.server.level.ServerLevel level, int baseX) {
+        for (int x = baseX + 8; x <= baseX + 32; x++) level.setBlock(new BlockPos(x, 100, 8), Blocks.AIR.defaultBlockState(), 3);
+        for (int c = -40; c <= -37; c++) level.setChunkForced(c, 0, false);
+    }
+
     private static void advancedWirelessCrossesDimensions(GameTestHelper h) {
         var server = h.getLevel().getServer();
         net.minecraft.server.level.ServerLevel nether = server.getLevel(net.minecraft.world.level.Level.NETHER);
@@ -1725,6 +1835,17 @@ public final class IronvaultGameTests {
         var input = CraftingInput.of(3, 3, grid);
         var circuit = recipes.getRecipeFor(RecipeType.CRAFTING, input, level);
         h.assertTrue(circuit.isPresent() && circuit.get().value().assemble(input).is(ModItems.VAULT_CIRCUIT.get()), "Vault Circuit from ferrite");
+        // Cable: copper, Ferrite Ingot, copper in a row makes 8; three copper ingots no longer do.
+        var cableRow = CraftingInput.of(3, 1, java.util.List.of(new ItemStack(Items.COPPER_INGOT), new ItemStack(ModItems.FERRITE_INGOT.get()),
+                new ItemStack(Items.COPPER_INGOT)));
+        var cable = recipes.getRecipeFor(RecipeType.CRAFTING, cableRow, level);
+        h.assertTrue(cable.isPresent(), "Cable from copper and ferrite");
+        ItemStack cables = cable.get().value().assemble(cableRow);
+        h.assertTrue(cables.is(ModItems.CABLE.get()) && cables.getCount() == 8, "makes 8 Cables");
+        var copperRow = CraftingInput.of(3, 1, java.util.List.of(new ItemStack(Items.COPPER_INGOT), new ItemStack(Items.COPPER_INGOT),
+                new ItemStack(Items.COPPER_INGOT)));
+        h.assertFalse(recipes.getRecipeFor(RecipeType.CRAFTING, copperRow, level).map(r -> r.value().assemble(copperRow).is(ModItems.CABLE.get()))
+                .orElse(false), "three copper ingots make no Cable");
         h.succeed();
     }
 

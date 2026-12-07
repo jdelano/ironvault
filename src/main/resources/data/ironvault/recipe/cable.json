@@ -2,10 +2,11 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "C": "minecraft:copper_ingot"
+    "C": "minecraft:copper_ingot",
+    "F": "#c:ingots/ferrite"
   },
   "pattern": [
-    "CCC"
+    "CFC"
   ],
   "result": {
     "id": "ironvault:cable",

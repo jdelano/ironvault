@@ -1159,6 +1159,14 @@ FERRITE_MID = "#4B515B"
 FERRITE_SHEEN = "#6E7C92"
 FERRITE_HI = "#9AA5B4"
 FERRITE_RUST = "#6B4A3C"
+# Multiplied over the game's iron ingot and nugget for Ferrite's; white in those textures becomes this.
+FERRITE_TINT = "#8A95A6"
+
+
+def argb(h):
+    """An opaque colour as the signed 32-bit ARGB int item model tints take."""
+    v = 0xFF000000 | int(h.lstrip("#"), 16)
+    return v - (1 << 32)
 FERRITE_ORES = ["ferrite_ore", "deepslate_ferrite_ore"]
 FERRITE_BLOCKS = FERRITE_ORES + ["raw_ferrite_block", "ferrite_block"]
 
@@ -1175,23 +1183,8 @@ def tex_ferrite():
                                  FERRITE_SHEEN if i == 1 else FERRITE_MID))
     save(img, "block", "ferrite_ore_overlay")
 
-    # Ingot: a dark bar seen from above at an angle.
-    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.polygon([(2, 9), (9, 4), (14, 7), (7, 12)], fill=rgb("#666E7B"), outline=rgb("#25282D"))
-    d.polygon([(2, 9), (7, 12), (7, 14), (2, 11)], fill=rgb("#41464F"), outline=rgb("#25282D"))
-    d.polygon([(7, 12), (14, 7), (14, 9), (7, 14)], fill=rgb("#52596A"), outline=rgb("#25282D"))
-    d.line([(4, 8), (9, 5)], fill=rgb(FERRITE_HI))
-    d.line([(9, 5), (12, 7)], fill=rgb("#7F8999"))
-    save(img, "item", "ferrite_ingot")
-
-    # Nugget: a small rounded lump.
-    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.polygon([(5, 8), (8, 6), (11, 8), (10, 11), (6, 11)], fill=rgb(FERRITE_MID), outline=rgb("#25282D"))
-    img.putpixel((7, 7), rgb(FERRITE_HI))
-    img.putpixel((8, 8), rgb(FERRITE_SHEEN))
-    save(img, "item", "ferrite_nugget")
+    # The ingot and nugget have no textures of their own: their models tint the game's iron ingot and
+    # nugget (see ferrite_models), so they keep the vanilla shapes, and follow any resource pack.
 
     # Raw ferrite: a rough chunk with a little rust.
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
@@ -1255,8 +1248,14 @@ def ferrite_models():
     for b in FERRITE_BLOCKS:
         write_json(os.path.join(ASSETS, "blockstates", b + ".json"), {"variants": {"": {"model": m("block/" + b)}}})
         block_item(b)
-    for item in ("raw_ferrite", "ferrite_ingot", "ferrite_nugget"):
-        flat_item(item)
+    flat_item("raw_ferrite")
+    # Ingot and nugget: the vanilla iron ones, tinted Ferrite's blue-grey (the tint multiplies the texture).
+    for item, base in (("ferrite_ingot", "minecraft:item/iron_ingot"), ("ferrite_nugget", "minecraft:item/iron_nugget")):
+        write_json(os.path.join(ASSETS, "models", "item", item + ".json"),
+                   {"parent": "minecraft:item/generated", "textures": {"layer0": base}})
+        write_json(os.path.join(ASSETS, "items", item + ".json"), {"model": {
+            "type": "minecraft:model", "model": m("item/" + item),
+            "tints": [{"type": "minecraft:constant", "value": argb(FERRITE_TINT)}]}})
 
 
 def ferrite_data():
@@ -1310,6 +1309,19 @@ def ferrite_data():
                 "group": "ferrite_ingot", "ingredient": tag_name, "result": {"id": m("ferrite_ingot")},
             })
     shaped("ferrite_block", ["###", "###", "###"], {"#": "#c:ingots/ferrite"}, category="building")
+
+    # Mystical Agriculture (optional): its Ferrite Essence crafts into ingots, the way its Iron
+    # Essence does. The crop itself comes from compat/mysticalagriculture/IronvaultMysticalPlugin.
+    # Only the mod_loaded condition is used: NeoForge reads every condition in the list, so a
+    # Mystical Agriculture condition type would log an error when that mod is not installed.
+    write_json(os.path.join(DATA, "recipe", "compat", "mysticalagriculture", "ferrite_ingot.json"), {
+        "type": "minecraft:crafting_shaped",
+        "neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": "mysticalagriculture"}],
+        "category": "misc",
+        "key": {"E": "mysticalagriculture:ferrite_essence"},
+        "pattern": ["EEE", "E E", "EEE"],
+        "result": {"id": m("ferrite_ingot"), "count": 4},
+    })
     shapeless("ferrite_ingot_from_block", [m("ferrite_block")], count=9, category="misc", result_id="ferrite_ingot")
     write_json(os.path.join(DATA, "recipe", "ferrite_ingot_from_nuggets.json"), {
         "type": "minecraft:crafting_shaped", "category": "misc", "group": "ferrite_ingot",
@@ -1409,7 +1421,8 @@ def recipes():
     # Ferrite from any mod (the c:ingots/ferrite tag) works.
     shaped("vault_circuit", [" R ", "IFI", " R "], {"R": R, "I": I, "F": "#c:ingots/ferrite"}, count=2, category="misc")
     # Copper only, so Vault Chests can be linked before the player has found redstone.
-    shaped("cable", ["CCC"], {"C": "minecraft:copper_ingot"}, count=8)
+    # Copper either side of a Ferrite Ingot (any mod's, via c:ingots/ferrite).
+    shaped("cable", ["CFC"], {"C": "minecraft:copper_ingot", "F": "#c:ingots/ferrite"}, count=8)
     shaped("terminal", ["IGI", "ICI", "IRI"], {"I": I, "G": "#c:glass_panes", "C": C, "R": R})
     shapeless("crafting_terminal", [m("terminal"), "minecraft:crafting_table", C])
     shaped("disk_drive", ["III", "CHC", "III"], {"I": I, "C": C, "H": "#c:chests"})
@@ -1520,7 +1533,7 @@ GUIDE = [
     ("circuit", "power_cell", "vault_circuit", [m("vault_circuit")], "The Brains",
      "Craft Vault Circuits from iron, gold and redstone. Every Ironvault device uses one."),
     ("cable", "vault_chest", "cable", [m("cable")], "Wired Up",
-     "Craft Cable from three copper ingots and link your Vault Chests: each one shows them all. No channels, no limits."),
+     "Craft Cable from copper and a Ferrite Ingot and link your Vault Chests: each one shows them all. No channels, no limits."),
     ("chest_link", "circuit", "chest_link", [m("chest_link")], "Chests, Assemble!",
      "Craft a Chest Link and place it against a chest. That chest is now network storage."),
     ("terminal", "chest_link", "terminal", [m("terminal")], "Everything at a Glance",
@@ -1632,6 +1645,7 @@ def build_lang():
         "item.ironvault.raw_ferrite": "Raw Ferrite",
         "item.ironvault.ferrite_ingot": "Ferrite Ingot",
         "item.ironvault.ferrite_nugget": "Ferrite Nugget",
+        "crop.ironvault.ferrite": "Ferrite",
         "tag.item.c.ores.ferrite": "Ferrite Ores",
         "tag.item.c.raw_materials.ferrite": "Raw Ferrite",
         "tag.item.c.ingots.ferrite": "Ferrite Ingots",
@@ -1696,6 +1710,8 @@ def build_lang():
         "status.ironvault.wireless.out_of_range": "Out of range",
         "status.ironvault.wireless.connected": "Connected",
         "message.ironvault.wireless_client.status": "Hub at %s: %s",
+        "message.ironvault.wireless_client.status_chunks": "Hub at %s: %s (keeping %s chunks loaded)",
+        "message.ironvault.wireless_client.status_chunk": "Hub at %s: %s (keeping 1 chunk loaded)",
         "message.ironvault.wireless_client.linked": "Linked to the hub at %s",
         "message.ironvault.wireless_client.unlinked": "Wireless Client unlinked",
         "tooltip.ironvault.wireless_client.unlinked": "Not linked: sneak-use on a Wireless Hub",
@@ -1707,6 +1723,10 @@ def build_lang():
         "gui.ironvault.wireless_hub.range": "Range: %s blocks",
         "gui.ironvault.wireless_hub.range_advanced": "Range: %s; Advanced Clients: any",
         "gui.ironvault.wireless_hub.clients": "%s connected, %s of %s places used",
+        "gui.ironvault.wireless_hub.same_dimension": "Clients in this dimension only",
+        "gui.ironvault.wireless_hub.chunks": "Keeping %s chunks loaded",
+        "gui.ironvault.wireless_hub.chunks.one": "Keeping 1 chunk loaded",
+        "gui.ironvault.wireless_hub.no_chunks": "Loads chunks once a client links",
         "gui.ironvault.wireless_hub.near": "%s, %s, %s (%s blocks)",
         "gui.ironvault.wireless_hub.upgrades": "Upgrade slot",
         "gui.ironvault.wireless_hub.upgrades.tooltip": "Range Upgrade: +64 blocks. Link Upgrade: +8 clients.",

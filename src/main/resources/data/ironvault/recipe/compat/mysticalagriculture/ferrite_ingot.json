@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mysticalagriculture"
+    }
+  ],
+  "category": "misc",
+  "key": {
+    "E": "mysticalagriculture:ferrite_essence"
+  },
+  "pattern": [
+    "EEE",
+    "E E",
+    "EEE"
+  ],
+  "result": {
+    "id": "ironvault:ferrite_ingot",
+    "count": 4
+  }
+}

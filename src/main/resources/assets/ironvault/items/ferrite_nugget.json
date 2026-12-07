@@ -1,6 +1,12 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "ironvault:item/ferrite_nugget"
+    "model": "ironvault:item/ferrite_nugget",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -7694938
+      }
+    ]
   }
 }

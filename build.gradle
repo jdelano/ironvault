@@ -36,6 +36,14 @@ repositories {
             includeGroup "net.mezzdev.config"
         }
     }
+    // Mystical Agriculture (and its library, Cucumber): optional Ferrite crop
+    maven {
+        name = "CurseMaven"
+        url = "https://cursemaven.com"
+        content {
+            includeGroup "curse.maven"
+        }
+    }
 }
 
 base {
@@ -127,6 +135,14 @@ dependencies {
     compileOnly "mezz.jei:jei-${jei_mc_version}-common-api:${jei_version}"
     compileOnly "mezz.jei:jei-${jei_mc_version}-neoforge-api:${jei_version}"
     localRuntime "mezz.jei:jei-${jei_mc_version}-neoforge:${jei_version}"
+
+    // Mystical Agriculture: compile against its plugin API. Add -PwithMysticalAgriculture to run it in
+    // the dev client too (it stays out of game tests: its packets can't go to the tests' mock players).
+    compileOnly "curse.maven:mystical-agriculture-246640:${mystical_agriculture_file}"
+    if (project.hasProperty("withMysticalAgriculture")) {
+        localRuntime "curse.maven:mystical-agriculture-246640:${mystical_agriculture_file}"
+        localRuntime "curse.maven:cucumber-272335:${cucumber_file}"
+    }
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"

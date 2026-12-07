@@ -1,6 +1,12 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "ironvault:item/ferrite_ingot"
+    "model": "ironvault:item/ferrite_ingot",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -7694938
+      }
+    ]
   }
 }

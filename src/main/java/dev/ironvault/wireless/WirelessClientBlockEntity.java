@@ -20,7 +20,11 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-/** A remote network's end of a wireless link: joins its network to a Wireless Hub's, as if by cable. */
+/**
+ * A remote network's end of a wireless link: joins its network to a Wireless Hub's, as if by cable. A Wireless
+ * Client only joins a hub in its own dimension; an Advanced Client joins an Advanced Hub anywhere, and keeps
+ * its network's chunks loaded while it is linked.
+ */
 public class WirelessClientBlockEntity extends BlockEntity implements PowerConsumer, NetworkLink {
     private static final int CHECK_INTERVAL = 20;
 
@@ -42,6 +46,8 @@ public class WirelessClientBlockEntity extends BlockEntity implements PowerConsu
     }
 
     private @Nullable GlobalPos hub;
+    /** Advanced Client only: keeps the chunks of this end of the network loaded. */
+    private final WirelessChunkLoader chunkLoader = new WirelessChunkLoader();
 
     public WirelessClientBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.WIRELESS_CLIENT.get(), pos, state);
@@ -49,6 +55,10 @@ public class WirelessClientBlockEntity extends BlockEntity implements PowerConsu
 
     public boolean isAdvanced() {
         return getBlockState().is(ModBlocks.ADVANCED_WIRELESS_CLIENT.get());
+    }
+
+    public WirelessChunkLoader chunkLoader() {
+        return chunkLoader;
     }
 
     public @Nullable GlobalPos hub() {
@@ -66,6 +76,7 @@ public class WirelessClientBlockEntity extends BlockEntity implements PowerConsu
         if (old != null) old.removeClient(globalPos());
         hub = newHub;
         setChanged();
+        chunkLoader.markDirty();
         if (level != null) NetworkManager.invalidate(level);
         register();
     }
@@ -86,6 +97,7 @@ public class WirelessClientBlockEntity extends BlockEntity implements PowerConsu
         if (h.takeRevoked(self)) {
             hub = null;
             setChanged();
+            chunkLoader.markDirty();
             NetworkManager.invalidate(level);
         } else if (!h.lists(self)) {
             h.addClient(self);
@@ -110,6 +122,13 @@ public class WirelessClientBlockEntity extends BlockEntity implements PowerConsu
         Status status = status();
         Component state = Component.translatable(status.key()).withStyle(status.color);
         if (hub == null) return state;
+        if (chunkLoader.count() == 1) {
+            return Component.translatable("message.ironvault.wireless_client.status_chunk", WirelessClientItem.where(hub), state);
+        }
+        if (chunkLoader.count() > 1) {
+            return Component.translatable("message.ironvault.wireless_client.status_chunks", WirelessClientItem.where(hub), state,
+                    chunkLoader.count());
+        }
         return Component.translatable("message.ironvault.wireless_client.status", WirelessClientItem.where(hub), state);
     }
 
@@ -121,6 +140,7 @@ public class WirelessClientBlockEntity extends BlockEntity implements PowerConsu
 
     void serverTick() {
         if (hub != null && level.getGameTime() % CHECK_INTERVAL == 0) register();
+        if (chunkLoader.tick((ServerLevel) level, worldPosition, isAdvanced() && hub != null)) setChanged();
     }
 
     /** Basic: 2 FE/t; Advanced: 8 FE/t. */
@@ -146,6 +166,7 @@ public class WirelessClientBlockEntity extends BlockEntity implements PowerConsu
         super.preRemoveSideEffects(pos, state);
         WirelessHubBlockEntity h = hubEntity();
         if (h != null) h.removeClient(globalPos());
+        if (level instanceof ServerLevel serverLevel) chunkLoader.release(serverLevel, pos);
     }
 
     // The link travels with the block item, so a client can be picked up and put down elsewhere.
@@ -171,11 +192,13 @@ public class WirelessClientBlockEntity extends BlockEntity implements PowerConsu
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         if (hub != null) output.store("hub", GlobalPos.CODEC, hub);
+        chunkLoader.save(output);
     }
 
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         hub = input.read("hub", GlobalPos.CODEC).orElse(null);
+        chunkLoader.load(input);
     }
 }

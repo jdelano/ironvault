@@ -27,8 +27,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The main network's end of a wireless link. Wireless Clients linked to it join its network as if a cable
- * ran between them. It serves 8 clients, 8 more per Link Upgrade; Range Upgrades reach further. An Advanced
- * Hub reaches Advanced Clients at any distance, in any dimension.
+ * ran between them. It serves 8 clients, 8 more per Link Upgrade; Range Upgrades reach further. A hub and
+ * client join only in the same dimension, unless both are advanced: an Advanced Hub reaches Advanced Clients
+ * at any distance, in any dimension, and keeps its network's chunks loaded while it has clients.
  */
 public class WirelessHubBlockEntity extends BlockEntity implements PowerConsumer, NetworkLink {
     public static final int BASE_RANGE = 64;
@@ -62,6 +63,8 @@ public class WirelessHubBlockEntity extends BlockEntity implements PowerConsumer
     private final List<GlobalPos> clients = new ArrayList<>();
     /** Clients unlinked from this hub's screen while their area was not loaded; they drop the link when they load. */
     private final List<GlobalPos> revoked = new ArrayList<>();
+    /** Advanced Hub only: keeps the chunks of this end of the network loaded. */
+    private final WirelessChunkLoader chunkLoader = new WirelessChunkLoader();
 
     public WirelessHubBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.WIRELESS_HUB.get(), pos, state);
@@ -69,6 +72,15 @@ public class WirelessHubBlockEntity extends BlockEntity implements PowerConsumer
 
     public boolean isAdvanced() {
         return getBlockState().is(ModBlocks.ADVANCED_WIRELESS_HUB.get());
+    }
+
+    public WirelessChunkLoader chunkLoader() {
+        return chunkLoader;
+    }
+
+    /** Whether the hub keeps chunks loaded now: an Advanced Hub with at least one client. */
+    private boolean loadsChunks() {
+        return isAdvanced() && !clients.isEmpty();
     }
 
     public Container getUpgrades() {
@@ -142,6 +154,7 @@ public class WirelessHubBlockEntity extends BlockEntity implements PowerConsumer
 
     private void changed() {
         setChanged();
+        chunkLoader.markDirty();
         if (level != null) NetworkManager.invalidate(level);
     }
 
@@ -171,6 +184,7 @@ public class WirelessHubBlockEntity extends BlockEntity implements PowerConsumer
     }
 
     void serverTick() {
+        if (chunkLoader.tick((ServerLevel) level, worldPosition, loadsChunks())) setChanged();
         if (level.getGameTime() % PRUNE_INTERVAL != 0) return;
         // Forget clients that are loaded but no longer there (broken, or linked elsewhere).
         GlobalPos self = globalPos();
@@ -208,6 +222,7 @@ public class WirelessHubBlockEntity extends BlockEntity implements PowerConsumer
         ContainerHelper.saveAllItems(output, upgrades.getItems());
         output.store("clients", GlobalPos.CODEC.listOf(), clients);
         if (!revoked.isEmpty()) output.store("revoked", GlobalPos.CODEC.listOf(), revoked);
+        chunkLoader.save(output);
     }
 
     @Override
@@ -219,12 +234,14 @@ public class WirelessHubBlockEntity extends BlockEntity implements PowerConsumer
         clients.addAll(input.read("clients", GlobalPos.CODEC.listOf()).orElse(List.of()));
         revoked.clear();
         revoked.addAll(input.read("revoked", GlobalPos.CODEC.listOf()).orElse(List.of()));
+        chunkLoader.load(input);
     }
 
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
         if (level != null) Containers.dropContents(level, pos, upgrades);
+        if (level instanceof ServerLevel serverLevel) chunkLoader.release(serverLevel, pos);
     }
 
     public boolean stillValid(Player player) {

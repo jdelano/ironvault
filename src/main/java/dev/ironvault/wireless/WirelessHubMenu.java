@@ -25,27 +25,33 @@ public class WirelessHubMenu extends AbstractContainerMenu {
     public static final int UPGRADE_X = (WIDTH - 4 * 18) / 2 + 1;
     public static final int UPGRADE_Y = 22;
     public static final int INVENTORY_X = (WIDTH - 9 * 18) / 2 + 1;
-    public static final int INVENTORY_Y = 142;
+    public static final int INVENTORY_Y = 152;
 
-    /** One linked client: where it is, whether it is an Advanced Client, and whether its area is loaded. */
-    public record Entry(GlobalPos pos, boolean advanced, boolean loaded) {
+    /**
+     * One linked client: where it is, whether it is an Advanced Client, whether its area is loaded, and how
+     * many chunks it keeps loaded.
+     */
+    public record Entry(GlobalPos pos, boolean advanced, boolean loaded, int chunks) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> STREAM_CODEC = StreamCodec.composite(
-                GlobalPos.STREAM_CODEC, Entry::pos, ByteBufCodecs.BOOL, Entry::advanced, ByteBufCodecs.BOOL, Entry::loaded, Entry::new);
+                GlobalPos.STREAM_CODEC, Entry::pos, ByteBufCodecs.BOOL, Entry::advanced, ByteBufCodecs.BOOL, Entry::loaded,
+                ByteBufCodecs.VAR_INT, Entry::chunks, Entry::new);
     }
 
     private final Container upgrades;
     private final @Nullable WirelessHubBlockEntity hub;
     private final GlobalPos hubPos;
     private final boolean advanced;
+    private final int chunks;
     private final List<Entry> entries;
 
     public WirelessHubMenu(int id, Inventory inventory, Container upgrades, @Nullable WirelessHubBlockEntity hub, GlobalPos hubPos,
-                           boolean advanced, List<Entry> entries) {
+                           boolean advanced, int chunks, List<Entry> entries) {
         super(ModMenus.WIRELESS_HUB.get(), id);
         this.upgrades = upgrades;
         this.hub = hub;
         this.hubPos = hubPos;
         this.advanced = advanced;
+        this.chunks = chunks;
         this.entries = new ArrayList<>(entries);
         for (int i = 0; i < UpgradeItem.SLOTS; i++) {
             addSlot(new UpgradeSlot(upgrades, i, UPGRADE_X + i * 18, UPGRADE_Y, UpgradeItem.Type::forHub));
@@ -57,7 +63,7 @@ public class WirelessHubMenu extends AbstractContainerMenu {
         List<Entry> list = new ArrayList<>();
         for (GlobalPos pos : hub.clients()) {
             WirelessClientBlockEntity client = hub.clientAt(pos);
-            list.add(new Entry(pos, client != null && client.isAdvanced(), client != null));
+            list.add(new Entry(pos, client != null && client.isAdvanced(), client != null, client != null ? client.chunkLoader().count() : 0));
         }
         return list;
     }
@@ -65,14 +71,16 @@ public class WirelessHubMenu extends AbstractContainerMenu {
     public static void write(RegistryFriendlyByteBuf buf, WirelessHubBlockEntity hub, List<Entry> entries) {
         GlobalPos.STREAM_CODEC.encode(buf, hub.globalPos());
         buf.writeBoolean(hub.isAdvanced());
+        buf.writeVarInt(hub.chunkLoader().count());
         Entry.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buf, entries);
     }
 
     public static WirelessHubMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
         GlobalPos pos = GlobalPos.STREAM_CODEC.decode(buf);
         boolean advanced = buf.readBoolean();
+        int chunks = buf.readVarInt();
         List<Entry> entries = Entry.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf);
-        return new WirelessHubMenu(id, inventory, new SimpleContainer(UpgradeItem.SLOTS), null, pos, advanced, entries);
+        return new WirelessHubMenu(id, inventory, new SimpleContainer(UpgradeItem.SLOTS), null, pos, advanced, chunks, entries);
     }
 
     public Container upgrades() {
@@ -85,6 +93,11 @@ public class WirelessHubMenu extends AbstractContainerMenu {
 
     public boolean advanced() {
         return advanced;
+    }
+
+    /** How many chunks the hub kept loaded when the screen opened. */
+    public int chunks() {
+        return chunks;
     }
 
     public List<Entry> entries() {

@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
 /** A Wireless Hub: upgrade slots, its range and places, and the clients linked to it. */
 public class WirelessHubScreen extends IronvaultScreen<WirelessHubMenu> {
     private static final int LIST_X = 8;
-    private static final int LIST_Y = 64;
+    private static final int LIST_Y = 74;
     private static final int ROW_H = 20;
     private static final int ROWS = 3;
     private static final int SCROLL_W = 12;
@@ -124,6 +124,11 @@ public class WirelessHubScreen extends IronvaultScreen<WirelessHubMenu> {
         for (int i = 0; i < entries().size(); i++) if (statusColor(i, entries().get(i)) == OK) connected++;
         Component places = Component.translatable("gui.ironvault.wireless_hub.clients", connected, Math.min(entries().size(), capacity), capacity);
         GuiUtil.centeredText(g, font, places, imageWidth / 2, 53, GuiUtil.hint());
+        // Basic hubs never cross dimensions; Advanced Hubs keep their network's chunks loaded.
+        Component extra = !menu.advanced() ? Component.translatable("gui.ironvault.wireless_hub.same_dimension")
+                : menu.chunks() > 0 ? dev.ironvault.wireless.WirelessChunkLoader.describe(menu.chunks())
+                : Component.translatable("gui.ironvault.wireless_hub.no_chunks");
+        GuiUtil.centeredText(g, font, extra, imageWidth / 2, 63, GuiUtil.hint());
     }
 
     private int rowAt(double mx, double my) {
@@ -156,9 +161,12 @@ public class WirelessHubScreen extends IronvaultScreen<WirelessHubMenu> {
         List<Component> lines = onUnlink(mouseX, mouseY, index)
                 ? List.of(Component.translatable("gui.ironvault.wireless_hub.unlink"),
                 Component.translatable("gui.ironvault.wireless_hub.unlink.tooltip").withStyle(ChatFormatting.GRAY))
-                : List.of(Component.translatable(entry.advanced() ? "block.ironvault.advanced_wireless_client" : "block.ironvault.wireless_client"),
+                : new java.util.ArrayList<>(List.of(Component.translatable(entry.advanced() ? "block.ironvault.advanced_wireless_client" : "block.ironvault.wireless_client"),
                 WirelessClientItem.where(entry.pos()).copy().withStyle(ChatFormatting.GRAY),
-                status(index, entry).copy().withStyle(ChatFormatting.GRAY));
+                status(index, entry).copy().withStyle(ChatFormatting.GRAY)));
+        if (!onUnlink(mouseX, mouseY, index) && entry.chunks() > 0) {
+            lines.add(dev.ironvault.wireless.WirelessChunkLoader.describe(entry.chunks()).copy().withStyle(ChatFormatting.GRAY));
+        }
         g.setTooltipForNextFrame(font, lines, java.util.Optional.empty(), mouseX, mouseY);
     }
 

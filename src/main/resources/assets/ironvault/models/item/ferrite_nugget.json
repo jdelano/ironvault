@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "ironvault:item/ferrite_nugget"
+    "layer0": "minecraft:item/iron_nugget"
   }
 }

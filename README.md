@@ -4,14 +4,14 @@
 
 Ironvault is a full storage, management and retrieval system in the spirit of Applied Energistics 2, minus the parts that make AE2 hard to get into:
 
-- **Useful on day one.** A **Vault Chest** (planks, two Cables and a Copper Storage Chip) is searchable storage in one block, with no power and no redstone. Link several with **Cable** (just copper) and they share one inventory. Grow into a full network later.
+- **Useful on day one.** A **Vault Chest** (planks, two Cables and a Copper Storage Chip) is searchable storage in one block, with no power and no redstone. Link several with **Cable** (copper and a Ferrite Ingot) and they share one inventory. Grow into a full network later.
 - **No channels.** Every connected cable and device is one network. Connect as many devices as you like.
 - **Simple power.** A copper Solar Panel or Coal Generator feeding a Power Cell runs a starter network, and other mods' FE generators work too. Networks whose devices cost nothing to run need no power at all. Power can be turned off in the config.
 - **AE2-style parts.** Importers, Exporters, Chest Links and Storage Buses are thin plates on a cable bus: sneak-use one on a chest and it takes no extra block space. Facades cover cables with any block's look.
 - **Fluids too.** Fluid Disks store fluids alongside your items. Fill and empty buckets right in the Terminal, and Importers, Exporters and Storage Buses work on tanks. Processing patterns can take and make fluids.
-- **Wireless links.** A **Wireless Hub** on your main network and **Wireless Clients** on outposts join them into one network, exactly as if a cable ran between them. Advanced versions link across any distance and between dimensions.
+- **Wireless links.** A **Wireless Hub** on your main network and **Wireless Clients** on outposts join them into one network, exactly as if a cable ran between them. Basic versions stay in their own dimension; Advanced versions link across any distance and between dimensions, and keep both ends' chunks loaded.
 - **End game.** Stellar Disks hold over a million items each, and the Advanced Autocrafter works on several steps of a job at once.
-- **Ferrite.** A new ore, about as common as iron, smelted into the Ferrite Ingots that Vault Circuits need. It uses the shared `c:` tags, so ferrite from another mod works in Ironvault recipes and Ironvault's works in theirs.
+- **Ferrite.** A new ore, about as common as iron, smelted into the Ferrite Ingots that Vault Circuits need. It uses the shared `c:` tags, so ferrite from another mod works in Ironvault recipes and Ironvault's works in theirs. With **Mystical Agriculture** installed, you can grow it too.
 - **Autocrafting.** Encode patterns in a Pattern Encoding Terminal (no ingredients needed), put crafting patterns in an Autocrafter and processing patterns in a Pattern Provider next to a furnace or any mod's machine, then request items from any Terminal. Sub-ingredients are crafted or processed automatically, and you see a preview of what a craft will use first. Watch and cancel jobs in a Crafting Status Terminal, manage every pattern from a Pattern Access Terminal, or combine the crafting terminals into one tabbed Universal Terminal.
 - **A 90s desktop look.** Devices wear a platinum case with CRT screens, drive slots and copper cable ports, to match the System 7 windows.
 - **It teaches itself.** Hold Shift over any Ironvault item for a short how-to, and follow the *Ironvault* advancement tab for a guided path. Every recipe shows up in your recipe book once you pick up copper or iron.
@@ -21,12 +21,12 @@ Ironvault is a full storage, management and retrieval system in the spirit of Ap
 
 ## Getting started
 
-**Day one:** craft a **Vault Chest**: planks with a glass pane on top, a **Copper Storage Chip** (copper and glass) in the middle and a **Cable** on each side of it. It comes with a Copper Storage Disk installed. Right-click it for a searchable terminal. Swap in a bigger disk any time. Link several Vault Chests with **Cable** (three copper ingots in a row, no redstone) and each one's screen shows them all. That needs no power, so it works before you've found any redstone, and the same cables join a full network later.
+**Day one:** craft a **Vault Chest**: planks with a glass pane on top, a **Copper Storage Chip** (copper and glass) in the middle and a **Cable** on each side of it. It comes with a Copper Storage Disk installed. Right-click it for a searchable terminal. Swap in a bigger disk any time. Link several Vault Chests with **Cable** (a Ferrite Ingot between two copper ingots, no redstone) and each one's screen shows them all. That needs no power, so it works before you've found any redstone, and the same cables join a full network later.
 
 **A real network:**
 1. **Power:** a **Solar Panel** or **Coal Generator** (copper, no redstone) next to a **Power Cell**.
 2. **Vault Circuits** (iron, a Ferrite Ingot, redstone): every network device uses one. **Ferrite Ore** turns up about as often as iron, from the surface down into the deepslate; mine it with a stone pickaxe or better and smelt the raw ferrite.
-3. **Cable** (three copper ingots) connected to the Power Cell.
+3. **Cable** (copper and ferrite) connected to the Power Cell.
 4. **Chest Link:** sneak-use it on a chest you already own. That chest is now network storage.
 5. **Terminal:** connect it and open it to see everything in one searchable, sortable view.
 
@@ -53,7 +53,7 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 - **Coal Generator:** 20 FE/tick from any furnace fuel. Hoppers can feed it.
 - **Free networks:** a network whose devices cost nothing (for example a lone Vault Chest) runs without a Power Cell.
 - **Out of power:** the network goes offline. Terminals show "No power" and Importers/Exporters stop, but nothing is lost. It restarts once the cells hold a second's worth of upkeep.
-- **Config:** `config/ironvault-common.toml` has `requirePower` (default `true`) and both generators' output.
+- **Config:** `config/ironvault-common.toml` has `requirePower` (default `true`), both generators' output, and `advancedWirelessChunks` (default `9`; `0` turns off chunk loading).
 - **Client config:** `config/ironvault-client.toml` has `theme` (`SYSTEM7`, the classic Mac OS look, or `VANILLA`), the Terminal size (`terminalWidth`, `terminalHeight`) and `jeiSearchSync`.
 
 ## Cable bus, parts and facades
@@ -91,10 +91,11 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 | **Fluid Disks** | Store fluids: one bucket per item the same chip holds, so Copper 1,024 buckets / 8 fluids · Iron 4,096 / 16 · Gold 16,384 / 16 · Diamond 65,536 / 32 · Netherite 262,144 / 64 · Stellar 1,048,576 / 128. Made from a Fluid Disk Housing plus a Storage Chip. They go in the same Disk Drive and Vault Chest slots as item disks. |
 | **Wireless Antenna** | Wireless terminals work within 64 blocks of an Antenna on their network. Range Upgrades add 64 each (up to 4); a Dimensional Upgrade removes the limit. |
 | **Wireless Terminal** / **Wireless Crafting Terminal** | Sneak-use on any network block to link it, then use it near an Antenna. Cards in its side panel add personal range. |
-| **Wireless Hub** | Goes on your main network. Wireless Clients linked to it join their networks to it as if a cable ran between them: one network, sharing storage, power, patterns and Antennas. It serves 8 clients (Link Upgrades add 8 each) within 64 blocks (Range Upgrades add 64 each). Its screen lists its clients with where they are and whether they're connected; ✕ unlinks one. |
-| **Wireless Client** | Goes on a remote network. Sneak-use it on a Wireless Hub to link it (the item remembers the hub), then place it. Right-click it to see its link; sneak-use it with an empty hand to unlink it. Broken, it keeps its link, so you can move it. Clients past the hub's places wait until one frees up. |
-| **Advanced Wireless Hub** / **Advanced Wireless Client** | Linked to each other, they reach any distance, in any dimension. An Advanced Hub also serves basic clients within its range, and an Advanced Client works with a basic hub within range. Both ends' areas must be loaded (a chunk loader keeps a far outpost connected). |
+| **Wireless Hub** | Goes on your main network. Wireless Clients linked to it join their networks to it as if a cable ran between them: one network, sharing storage, power, patterns and Antennas. It serves 8 clients (Link Upgrades add 8 each) within 64 blocks (Range Upgrades add 64 each), in its own dimension only. Its screen lists its clients with where they are and whether they're connected; ✕ unlinks one. |
+| **Wireless Client** | Goes on a remote network. Sneak-use it on a Wireless Hub to link it (the item remembers the hub), then place it. Right-click it to see its link; sneak-use it with an empty hand to unlink it. Broken, it keeps its link, so you can move it. Clients past the hub's places wait until one frees up. A basic client never links across dimensions, whatever the hub. Both ends' areas must be loaded. |
+| **Advanced Wireless Hub** / **Advanced Wireless Client** | Linked to each other, they reach any distance, in any dimension. An Advanced Hub also serves basic clients within its range in its own dimension, and an Advanced Client works with a basic hub the same way. **Chunk loading:** while linked (a hub with at least one client, a client with a hub), each keeps its own chunk loaded, then the chunks of the network cabled to it and the machines and storage that network touches, nearest first, up to 9 chunks each (`advancedWirelessChunks` in the config). The chunks run as if you were there, so a far outpost and its farms keep working while you're away, even after a restart. The hub's screen and the client's status show how many chunks each keeps loaded. Unlinking or breaking one lets its chunks go. |
 | **Ferrite Ore** / **Deepslate Ferrite Ore** | Drops Raw Ferrite (Fortune works; Silk Touch keeps the ore). Smelt or blast it, or the ore, into a **Ferrite Ingot**. Nuggets, ingots and raw ferrite pack into blocks. |
+| **Ferrite Seeds** / **Ferrite Essence** (with Mystical Agriculture) | A tier 3 resource crop, added through Mystical Agriculture's plugin API (Ironvault doesn't need the mod). Craft the seeds the way Mystical Agriculture's own are made, from any Ferrite Ingot (`c:ingots/ferrite`); 8 Ferrite Essence in a ring make 4 Ferrite Ingots. |
 | **Autocrafter** | Holds 9 crafting patterns and crafts them on request. It also runs jobs that use processing patterns. More Autocrafters run more jobs at once (8 queued each). Its **crafting memory** holds the parts a job makes along the way; up to 4 empty item or fluid disks in its disk slots add their space to it. |
 | **Advanced Autocrafter** | An end-game Autocrafter: four times as fast (about 40 crafts a second), works on up to 4 steps of a job at once (while one step waits for a machine, steps that already have their ingredients carry on), 8,192 items and 256 buckets of built-in memory, and 32 queued jobs. Uses 8 FE/t idle and 32 FE/t while crafting. |
 | **Pattern Provider** | Holds 9 processing patterns. When a job needs one, it pushes a batch of inputs into a machine next to it (only if the machine takes all of them) and takes the awaited outputs back out of it. It uses whichever faces of the machine suit, whatever side it is on: a furnace, smoker or blast furnace gets what it cooks in the top and fuel in the side, and gives up its results from the bottom. Other machines get inputs through the face the provider touches, and through their other faces only what that face refuses. Machines, hoppers and Importers can also send outputs back into it. Craft it on its own for a Slim Pattern Provider. |
@@ -150,9 +151,9 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Solar Panel | `GGG` / `CCC`: glass, copper ingot |
 | Coal Generator | `CCC` / `CFC` / `SSS`: copper ingot, furnace, cobblestone |
 | Power Cell | `ICI` / `CBC` / `ICI`: iron, copper ingot, block of copper |
-| Ferrite Ingot | smelt or blast Ferrite Ore or Raw Ferrite |
+| Ferrite Ingot | smelt or blast Ferrite Ore or Raw Ferrite; or (with Mystical Agriculture) `EEE` / `E E` / `EEE`: Ferrite Essence, makes 4 |
 | Vault Circuit ×2 | ` R ` / `IFI` / ` R `: iron ingot, Ferrite Ingot, redstone |
-| Cable ×8 | `CCC`: three copper ingots in a row |
+| Cable ×8 | `CFC`: copper ingot, Ferrite Ingot, copper ingot in a row |
 | Terminal | `IGI` / `ICI` / `IRI`: iron, glass pane, circuit, redstone |
 | Crafting Terminal | Terminal + crafting table + circuit (shapeless) |
 | Disk Drive | `III` / `CHC` / `III`: iron, circuit, chest |
@@ -204,7 +205,7 @@ A disk item carries only an ID and a small usage summary. Its contents live in t
 
 ## Upgrading from 0.4
 
-Worlds load as they are, and patterns and running jobs carry on. Ferrite Ore only appears in chunks generated after you update. Three recipes changed: **Cable** is now three copper ingots in a row (makes 8) and needs no redstone, so early Vault Chests can be linked; the **Vault Chest** takes two Cables beside its chip (`PGP` / `CDC` / `PPP`); and the **Vault Circuit** takes a Ferrite Ingot where it took gold. Results of a job now reach storage as each one is made instead of all at the end.
+Worlds load as they are, and patterns and running jobs carry on. Ferrite Ore only appears in chunks generated after you update. Advanced Wireless Hubs and Clients start keeping their chunks loaded as soon as the world loads. Three recipes changed: **Cable** is now a Ferrite Ingot between two copper ingots (makes 8) and needs no redstone, so early Vault Chests can be linked; the **Vault Chest** takes two Cables beside its chip (`PGP` / `CDC` / `PPP`); and the **Vault Circuit** takes a Ferrite Ingot where it took gold. Results of a job now reach storage as each one is made instead of all at the end.
 
 ## Upgrading from 0.3
 
@@ -224,7 +225,7 @@ Requires **JDK 25**.
 
 The mod jar is written to `build/libs/`. Useful tasks:
 
-- `./gradlew runClient`: launch a development client (JEI included)
+- `./gradlew runClient`: launch a development client (JEI included; add `-PwithMysticalAgriculture` to include Mystical Agriculture too)
 - `./gradlew runGameTestServer`: run the automated in-world tests (`src/main/java/dev/ironvault/gametest`)
 - `python3 tools/gen_assets.py`: regenerate textures, models, recipes, loot tables, advancements and the English lang file (needs Pillow)
 
@@ -236,12 +237,13 @@ The mod jar is written to `build/libs/`. Useful tasks:
 - `storage/`: disk contents in world saved data, keyed by a UUID on the disk item.
 - `menu/` and `packet/`: the Terminal grid isn't made of real slots. The server sends contents when they change, and the client sends click and craft-request actions back. `TerminalKind` maps each terminal to its menu; a Universal Terminal remembers its tab and reopens as another kind's menu when a tab is clicked (`TerminalHost.switchTab`). The Crafting Status menu sends its job list when it changes, and the Pattern Access menu holds real slots for every holder, showing a few rows at a time.
 - `power/`: Power Cell, generators and the FE helpers.
-- `wireless/`: the Wireless Hub (its list of clients, in the order they linked, and its upgrades) and Client (the hub it links to). A link is live while both ends are loaded, the hub lists the client within its places, and they're in range or both advanced.
+- `wireless/`: the Wireless Hub (its list of clients, in the order they linked, and its upgrades) and Client (the hub it links to). A link is live while both ends are loaded, the hub lists the client within its places, and they're in the same dimension and in range, or both advanced. `WirelessChunkLoader` holds an advanced device's chunks with a NeoForge `TicketController` owned by the block's position; the device saves which chunks it holds, and a validation callback drops tickets whose owner is gone when the world loads.
+- `compat/mysticalagriculture/`: the Ferrite crop, registered through Mystical Agriculture's plugin API (`@MysticalAgriculturePlugin`). It is only loaded when that mod is installed; the essence recipe has a `neoforge:mod_loaded` condition.
 - `compat/jei/`: optional JEI plugin, loaded only when JEI is installed.
 
 ## Not in this version
 
-Chunk loading (a wireless link needs both ends loaded), byproducts that a planner can rely on, splitting one big job across several Autocrafters (an Advanced Autocrafter runs a job's independent steps side by side, but each job stays on one Autocrafter), and EMI/REI integration.
+Byproducts that a planner can rely on, splitting one big job across several Autocrafters (an Advanced Autocrafter runs a job's independent steps side by side, but each job stays on one Autocrafter), and EMI/REI integration.
 
 ## License
 

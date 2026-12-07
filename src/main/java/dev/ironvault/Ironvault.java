@@ -41,6 +41,7 @@ public class Ironvault {
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         modBus.addListener(ModPayloads::register);
         modBus.addListener(ModCapabilities::register);
+        modBus.addListener(dev.ironvault.wireless.WirelessChunkLoader::register);
         modBus.addListener(IronvaultGameTests::registerTests);
 
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> NetworkManager.clearAll());

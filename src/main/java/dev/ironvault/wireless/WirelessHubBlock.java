@@ -46,7 +46,7 @@ public class WirelessHubBlock extends NetworkEntityBlock {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof WirelessHubBlockEntity hub) {
             var entries = WirelessHubMenu.entries(hub);
             player.openMenu(new SimpleMenuProvider((id, inv, p) -> new WirelessHubMenu(id, inv, hub.getUpgrades(), hub, hub.globalPos(),
-                    hub.isAdvanced(), entries), hub.getDisplayName()), buf -> WirelessHubMenu.write(buf, hub, entries));
+                    hub.isAdvanced(), hub.chunkLoader().count(), entries), hub.getDisplayName()), buf -> WirelessHubMenu.write(buf, hub, entries));
         }
         return InteractionResult.SUCCESS;
     }
