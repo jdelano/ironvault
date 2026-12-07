@@ -1,0 +1,31 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:wireless_terminal"
+    },
+    "title": {
+      "translate": "advancements.ironvault.wireless.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.wireless.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:wireless_terminal"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0"
+    ]
+  ],
+  "parent": "ironvault:guide/terminal"
+}

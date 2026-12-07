@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "ironvault:cable",
+    "ironvault:vault_circuit",
+    "#c:chests"
+  ],
+  "result": {
+    "id": "ironvault:chest_link"
+  }
+}

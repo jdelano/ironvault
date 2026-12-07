@@ -1,0 +1,48 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_iron": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:iron_ingot"
+          }
+        ]
+      }
+    },
+    "has_copper": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:copper_ingot"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_iron",
+      "has_copper"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "ironvault:vault_circuit",
+      "ironvault:cable",
+      "ironvault:terminal",
+      "ironvault:crafting_terminal",
+      "ironvault:disk_drive",
+      "ironvault:chest_link",
+      "ironvault:importer",
+      "ironvault:exporter",
+      "ironvault:iron_storage_disk",
+      "ironvault:gold_storage_disk",
+      "ironvault:diamond_storage_disk",
+      "ironvault:netherite_storage_disk",
+      "ironvault:wireless_terminal"
+    ]
+  }
+}

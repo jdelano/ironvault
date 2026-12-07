@@ -1,0 +1,54 @@
+package dev.ironvault.client;
+
+import dev.ironvault.Ironvault;
+import dev.ironvault.menu.CraftingTerminalMenu;
+import dev.ironvault.menu.GridMenu;
+import dev.ironvault.setup.ModMenus;
+import net.minecraft.world.entity.player.Inventory;
+import java.util.List;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+
+@Mod(value = Ironvault.MODID, dist = Dist.CLIENT)
+public class IronvaultClient {
+    public IronvaultClient(IEventBus modBus) {
+        modBus.addListener(IronvaultClient::registerScreens);
+        NeoForge.EVENT_BUS.addListener(IronvaultClient::onTooltip);
+    }
+
+    private static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(ModMenus.TERMINAL.get(), (GridMenu m, Inventory inv, Component title) -> new GridScreen<>(m, inv, title));
+        event.register(ModMenus.CRAFTING_TERMINAL.get(), (CraftingTerminalMenu m, Inventory inv, Component title) -> new GridScreen<>(m, inv, title));
+        event.register(ModMenus.DISK_DRIVE.get(), DiskDriveScreen::new);
+        event.register(ModMenus.TRANSFER.get(), TransferScreen::new);
+    }
+
+    /**
+     * Every Ironvault item explains itself: hold Shift for a short how-to.
+     * Lines come from lang keys {@code tooltip.ironvault.<item>.0}, {@code .1}, ...
+     */
+    private static void onTooltip(ItemTooltipEvent event) {
+        Identifier id = BuiltInRegistries.ITEM.getKey(event.getItemStack().getItem());
+        if (!Ironvault.MODID.equals(id.getNamespace())) return;
+        String base = "tooltip.ironvault." + id.getPath() + ".";
+        if (!I18n.exists(base + "0")) return;
+        List<Component> tooltip = event.getToolTip();
+        if (Minecraft.getInstance().hasShiftDown()) {
+            for (int i = 0; I18n.exists(base + i); i++) {
+                tooltip.add(Component.translatable(base + i).withStyle(ChatFormatting.GRAY));
+            }
+        } else {
+            tooltip.add(Component.translatable("tooltip.ironvault.hold_shift").withStyle(ChatFormatting.DARK_GRAY));
+        }
+    }
+}

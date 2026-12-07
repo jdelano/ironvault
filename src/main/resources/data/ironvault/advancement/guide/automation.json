@@ -1,0 +1,42 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:importer"
+    },
+    "title": {
+      "translate": "advancements.ironvault.automation.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.automation.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:importer"
+          }
+        ]
+      }
+    },
+    "has_1": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:exporter"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0",
+      "has_1"
+    ]
+  ],
+  "parent": "ironvault:guide/terminal"
+}

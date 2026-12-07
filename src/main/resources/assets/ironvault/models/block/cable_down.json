@@ -1,0 +1,41 @@
+{
+  "textures": {
+    "particle": "ironvault:block/cable",
+    "cable": "ironvault:block/cable"
+  },
+  "elements": [
+    {
+      "from": [
+        5,
+        0,
+        5
+      ],
+      "to": [
+        11,
+        5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cable"
+        },
+        "south": {
+          "texture": "#cable"
+        },
+        "east": {
+          "texture": "#cable"
+        },
+        "west": {
+          "texture": "#cable"
+        },
+        "up": {
+          "texture": "#cable"
+        },
+        "down": {
+          "texture": "#cable",
+          "cullface": "down"
+        }
+      }
+    }
+  ]
+}

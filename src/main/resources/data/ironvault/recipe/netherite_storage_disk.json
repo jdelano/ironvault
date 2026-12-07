@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "minecraft:diamond",
+    "N": "minecraft:netherite_ingot",
+    "R": "minecraft:redstone",
+    "C": "ironvault:vault_circuit"
+  },
+  "pattern": [
+    "DND",
+    "RCR",
+    "DDD"
+  ],
+  "result": {
+    "id": "ironvault:netherite_storage_disk"
+  }
+}

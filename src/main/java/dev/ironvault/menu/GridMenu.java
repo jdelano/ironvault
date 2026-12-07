@@ -1,0 +1,180 @@
+package dev.ironvault.menu;
+
+import dev.ironvault.network.StorageNetwork;
+import dev.ironvault.packet.GridActionPayload;
+import dev.ironvault.packet.GridContentsPayload;
+import dev.ironvault.packet.GridEntry;
+import dev.ironvault.setup.ModMenus;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The Terminal menu. The item grid is not made of real slots: the server sends the list of
+ * network contents and the client sends back click actions ({@link GridActionPayload}).
+ */
+public class GridMenu extends AbstractContainerMenu {
+    public static final int GRID_X = 8;
+    public static final int GRID_Y = 18;
+    public static final int COLUMNS = 9;
+    public static final int TERMINAL_ROWS = 6;
+    private static final int SYNC_INTERVAL = 10;
+
+    protected final Inventory playerInventory;
+    protected final @Nullable GridHost host;
+    private final int rows;
+    private int playerSlotStart;
+
+    // Server side
+    private @Nullable Map<ItemResource, Long> lastSent;
+    private boolean lastConnected;
+    private int syncTimer;
+    private boolean forceSync = true;
+
+    // Client side
+    private List<GridEntry> clientEntries = new ArrayList<>();
+    private boolean clientConnected = true;
+    private int clientVersion;
+
+    public GridMenu(int id, Inventory inventory, @Nullable GridHost host) {
+        this(ModMenus.TERMINAL.get(), id, inventory, host, TERMINAL_ROWS);
+        addPlayerSlots(GRID_Y + TERMINAL_ROWS * 18 + 14);
+    }
+
+    protected GridMenu(MenuType<?> type, int id, Inventory inventory, @Nullable GridHost host, int rows) {
+        super(type, id);
+        this.playerInventory = inventory;
+        this.host = host;
+        this.rows = rows;
+    }
+
+    protected void addPlayerSlots(int top) {
+        playerSlotStart = slots.size();
+        addStandardInventorySlots(playerInventory, 8, top);
+    }
+
+    public int rows() {
+        return rows;
+    }
+
+    public int playerSlotStart() {
+        return playerSlotStart;
+    }
+
+    protected @Nullable StorageNetwork network() {
+        return host == null ? null : host.getNetwork();
+    }
+
+    protected void markDirty() {
+        forceSync = true;
+    }
+
+    // ---------------------------------------------------------------- client
+
+    public List<GridEntry> getClientEntries() {
+        return clientEntries;
+    }
+
+    public boolean isClientConnected() {
+        return clientConnected;
+    }
+
+    /** Bumped every time new contents arrive, so the screen knows to re-sort. */
+    public int getClientVersion() {
+        return clientVersion;
+    }
+
+    public void setClientEntries(boolean connected, List<GridEntry> entries) {
+        this.clientConnected = connected;
+        this.clientEntries = entries;
+        this.clientVersion++;
+    }
+
+    // ---------------------------------------------------------------- server
+
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        if (host == null || !(playerInventory.player instanceof ServerPlayer player)) return;
+        if (!forceSync && ++syncTimer < SYNC_INTERVAL) return;
+        syncTimer = 0;
+        forceSync = false;
+        StorageNetwork network = host.getNetwork();
+        Map<ItemResource, Long> snapshot = network == null ? Map.of() : network.snapshot();
+        boolean connected = network != null;
+        if (connected == lastConnected && Objects.equals(snapshot, lastSent)) return;
+        lastSent = snapshot;
+        lastConnected = connected;
+        List<GridEntry> entries = new ArrayList<>(snapshot.size());
+        snapshot.forEach((res, amount) -> entries.add(new GridEntry(res, amount)));
+        PacketDistributor.sendToPlayer(player, new GridContentsPayload(containerId, connected, entries));
+    }
+
+    public void handleAction(ServerPlayer player, ItemResource resource, int action) {
+        StorageNetwork network = network();
+        if (network == null) return;
+        ItemStack carried = getCarried();
+        switch (action) {
+            case GridActionPayload.PICKUP_STACK, GridActionPayload.PICKUP_HALF -> {
+                if (resource.isEmpty()) return;
+                if (carried.isEmpty()) {
+                    int max = resource.getMaxStackSize();
+                    if (action == GridActionPayload.PICKUP_HALF) {
+                        long available = network.extract(resource, max, true);
+                        max = (int) Math.max(1, (available + 1) / 2);
+                    }
+                    setCarried(network.extractStack(resource, max));
+                } else if (resource.matches(carried) && carried.getCount() < carried.getMaxStackSize()) {
+                    int want = action == GridActionPayload.PICKUP_HALF ? 1 : carried.getMaxStackSize() - carried.getCount();
+                    carried.grow((int) network.extract(resource, want, false));
+                } else {
+                    setCarried(network.insertStack(carried));
+                }
+            }
+            case GridActionPayload.MOVE_TO_INVENTORY -> {
+                if (resource.isEmpty()) return;
+                ItemStack stack = network.extractStack(resource, resource.getMaxStackSize());
+                if (stack.isEmpty()) return;
+                moveItemStackTo(stack, playerSlotStart, playerSlotStart + 36, true);
+                if (!stack.isEmpty()) network.insertStack(stack);
+            }
+            case GridActionPayload.INSERT_CARRIED -> setCarried(network.insertStack(carried));
+            case GridActionPayload.INSERT_ONE -> {
+                if (!carried.isEmpty() && network.insert(ItemResource.of(carried), 1, false) == 1) carried.shrink(1);
+            }
+            default -> {
+                return;
+            }
+        }
+        markDirty();
+        broadcastChanges();
+    }
+
+    /** Shift-clicking an inventory item sends it into the network. */
+    @Override
+    public ItemStack quickMoveStack(Player player, int slotIndex) {
+        if (slotIndex < playerSlotStart || slotIndex >= slots.size()) return ItemStack.EMPTY;
+        Slot slot = slots.get(slotIndex);
+        StorageNetwork network = network();
+        if (network == null || !slot.hasItem()) return ItemStack.EMPTY;
+        slot.set(network.insertStack(slot.getItem()));
+        markDirty();
+        return ItemStack.EMPTY;
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return host == null || host.isStillValid(player);
+    }
+}

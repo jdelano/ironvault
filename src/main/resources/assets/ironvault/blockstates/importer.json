@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "ironvault:block/importer"
+    },
+    "facing=down": {
+      "model": "ironvault:block/importer",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "ironvault:block/importer",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "ironvault:block/importer",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east": {
+      "model": "ironvault:block/importer",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west": {
+      "model": "ironvault:block/importer",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

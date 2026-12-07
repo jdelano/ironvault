@@ -1,0 +1,33 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:terminal"
+    },
+    "title": {
+      "translate": "advancements.ironvault.root.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.root.description"
+    },
+    "background": "minecraft:gui/advancements/backgrounds/stone",
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:iron_ingot"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0"
+    ]
+  ]
+}

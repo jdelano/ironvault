@@ -1,0 +1,31 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:crafting_terminal"
+    },
+    "title": {
+      "translate": "advancements.ironvault.crafting_terminal.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.crafting_terminal.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:crafting_terminal"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0"
+    ]
+  ],
+  "parent": "ironvault:guide/terminal"
+}

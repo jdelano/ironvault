@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": "minecraft:redstone",
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:gold_ingot"
+  },
+  "pattern": [
+    " R ",
+    "IGI",
+    " R "
+  ],
+  "result": {
+    "id": "ironvault:vault_circuit",
+    "count": 2
+  }
+}

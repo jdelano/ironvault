@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "minecraft:diamond",
+    "R": "minecraft:redstone",
+    "C": "ironvault:vault_circuit"
+  },
+  "pattern": [
+    "DRD",
+    "DCD",
+    "DDD"
+  ],
+  "result": {
+    "id": "ironvault:diamond_storage_disk"
+  }
+}

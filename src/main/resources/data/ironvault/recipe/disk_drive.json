@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "ironvault:vault_circuit",
+    "H": "#c:chests"
+  },
+  "pattern": [
+    "III",
+    "CHC",
+    "III"
+  ],
+  "result": {
+    "id": "ironvault:disk_drive"
+  }
+}

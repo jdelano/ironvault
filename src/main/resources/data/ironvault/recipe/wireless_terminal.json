@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "E": "minecraft:ender_pearl",
+    "G": "minecraft:gold_ingot",
+    "T": "ironvault:terminal"
+  },
+  "pattern": [
+    " E ",
+    "GTG",
+    " G "
+  ],
+  "result": {
+    "id": "ironvault:wireless_terminal"
+  }
+}

@@ -1,0 +1,550 @@
+#!/usr/bin/env python3
+"""Generates Ironvault's textures, models, blockstates, recipes, loot tables, tags,
+advancements and English lang file into src/main/resources.
+
+Run from the repository root:  python3 tools/gen_assets.py
+Requires Pillow (pip install pillow).
+"""
+import json
+import os
+from PIL import Image, ImageDraw
+
+MOD = "ironvault"
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources")
+ASSETS = os.path.join(ROOT, "assets", MOD)
+DATA = os.path.join(ROOT, "data", MOD)
+
+
+def write_json(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(obj, f, indent=2)
+        f.write("\n")
+
+
+def rgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+
+
+# --------------------------------------------------------------------------- textures
+
+def new(color=None):
+    return Image.new("RGBA", (16, 16), rgb(color) if color else (0, 0, 0, 0))
+
+
+def save(img, kind, name):
+    path = os.path.join(ASSETS, "textures", kind, name + ".png")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path)
+
+
+def frame(img, body="#7A7C82", edge="#3B3D43", light="#A3A6AD", accent="#D9A43A"):
+    """Riveted iron casing shared by all machines."""
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, 15, 15], fill=rgb(body))
+    # subtle brushed noise
+    for y in range(16):
+        for x in range(16):
+            if (x * 7 + y * 13) % 11 == 0:
+                img.putpixel((x, y), rgb("#72747A"))
+    d.rectangle([0, 0, 15, 15], outline=rgb(edge))
+    d.line([1, 1, 14, 1], fill=rgb(light))
+    d.line([1, 1, 1, 14], fill=rgb(light))
+    d.line([2, 14, 14, 14], fill=rgb("#5C5E64"))
+    d.line([14, 2, 14, 14], fill=rgb("#5C5E64"))
+    for (x, y) in [(2, 2), (13, 2), (2, 13), (13, 13)]:
+        img.putpixel((x, y), rgb(accent))
+    return d
+
+
+def tex_machine_side():
+    img = new()
+    d = frame(img)
+    d.line([4, 7, 11, 7], fill=rgb("#5C5E64"))
+    d.line([4, 8, 11, 8], fill=rgb("#A3A6AD"))
+    save(img, "block", "machine_side")
+
+
+def tex_machine_top():
+    img = new()
+    d = frame(img)
+    d.polygon([(8, 4), (11, 7), (11, 8), (8, 11), (7, 11), (4, 8), (4, 7), (7, 4)], fill=rgb("#D9A43A"), outline=rgb("#8A6420"))
+    d.rectangle([7, 7, 8, 8], fill=rgb("#F5D27A"))
+    save(img, "block", "machine_top")
+
+
+def screen(d, x0, y0, x1, y1):
+    d.rectangle([x0, y0, x1, y1], fill=rgb("#0E1A24"), outline=rgb("#2A2C31"))
+
+
+def tex_terminal_front():
+    img = new()
+    d = frame(img)
+    screen(d, 3, 3, 12, 12)
+    cols = ["#4FD1E8", "#7BE07B", "#F0C850", "#E87A5D"]
+    i = 0
+    for y in range(4, 12, 3):
+        for x in range(4, 12, 3):
+            d.rectangle([x, y, x + 1, y + 1], fill=rgb(cols[i % 4]))
+            i += 1
+    save(img, "block", "terminal_front")
+
+
+def tex_crafting_terminal_front():
+    img = new()
+    d = frame(img)
+    screen(d, 3, 3, 12, 12)
+    for y in range(4, 12, 3):
+        for x in range(4, 12, 3):
+            d.rectangle([x, y, x + 1, y + 1], fill=rgb("#E89A4A"))
+    d.rectangle([7, 7, 8, 8], fill=rgb("#FFE08A"))
+    save(img, "block", "crafting_terminal_front")
+
+
+def tex_disk_drive_front():
+    img = new()
+    d = frame(img)
+    colors = ["#D8D8D8", "#F2C94C", "#4EE6D6", "#5A4848"]
+    for row in range(4):
+        y = 3 + row * 3
+        for col in range(2):
+            x = 3 + col * 6
+            d.rectangle([x, y, x + 4, y + 1], fill=rgb("#1C1D21"))
+            d.line([x + 1, y, x + 3, y], fill=rgb(colors[(row + col) % 4]))
+    save(img, "block", "disk_drive_front")
+
+
+def tex_port(name, ring, center, arrow=None):
+    img = new()
+    d = frame(img)
+    d.ellipse([3, 3, 12, 12], fill=rgb(ring), outline=rgb("#3B3D43"))
+    d.ellipse([5, 5, 10, 10], fill=rgb(center))
+    if arrow == "in":
+        d.polygon([(6, 6), (9, 6), (9, 7), (7, 9), (6, 9)], fill=rgb("#B8F5B0"))
+        d.polygon([(7, 6), (9, 6), (9, 8)], fill=rgb("#B8F5B0"))
+    elif arrow == "out":
+        d.polygon([(9, 9), (6, 9), (6, 8), (8, 6), (9, 6)], fill=rgb("#FFD2A8"))
+    save(img, "block", name)
+
+
+def tex_cable():
+    img = new("#C8743F")
+    d = ImageDraw.Draw(img)
+    for y in range(16):
+        if y % 4 == 0:
+            d.line([0, y, 15, y], fill=rgb("#8E4A25"))
+        elif y % 4 == 1:
+            d.line([0, y, 15, y], fill=rgb("#E89A63"))
+    d.rectangle([6, 0, 9, 15], fill=rgb("#B5502E"))
+    d.line([7, 0, 7, 15], fill=rgb("#F0B07A"))
+    save(img, "block", "cable")
+    core = new("#3B3D43")
+    dc = ImageDraw.Draw(core)
+    dc.rectangle([1, 1, 14, 14], fill=rgb("#7A7C82"))
+    dc.rectangle([5, 5, 10, 10], fill=rgb("#C8743F"))
+    dc.rectangle([6, 6, 9, 9], fill=rgb("#F0B07A"))
+    save(core, "block", "cable_core")
+
+
+def tex_circuit():
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.rectangle([2, 3, 13, 12], fill=rgb("#2F7D3A"), outline=rgb("#1C4D24"))
+    d.line([3, 6, 12, 6], fill=rgb("#E8C04A"))
+    d.line([3, 9, 12, 9], fill=rgb("#E8C04A"))
+    d.line([6, 4, 6, 11], fill=rgb("#E8C04A"))
+    d.rectangle([8, 5, 11, 10], fill=rgb("#26282C"))
+    img.putpixel((9, 7), rgb("#E04040"))
+    for x in (3, 5, 10, 12):
+        img.putpixel((x, 2), rgb("#C0C0C0"))
+        img.putpixel((x, 13), rgb("#C0C0C0"))
+    save(img, "item", "vault_circuit")
+
+
+def tex_disk(name, body, dark, light):
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.rectangle([2, 2, 13, 13], fill=rgb(body), outline=rgb(dark))
+    d.line([3, 3, 12, 3], fill=rgb(light))
+    d.rectangle([5, 2, 10, 6], fill=rgb("#B9BCC2"), outline=rgb("#6A6D73"))
+    d.rectangle([8, 3, 9, 5], fill=rgb("#3B3D43"))
+    d.rectangle([4, 8, 11, 12], fill=rgb("#F4F1E6"), outline=rgb(dark))
+    d.line([5, 10, 10, 10], fill=rgb("#9A9A9A"))
+    save(img, "item", name)
+
+
+def tex_wireless():
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.line([11, 1, 11, 4], fill=rgb("#D9A43A"))
+    img.putpixel((11, 0), rgb("#F5D27A"))
+    d.rectangle([4, 4, 12, 15], fill=rgb("#4A4C52"), outline=rgb("#26282C"))
+    d.rectangle([5, 5, 11, 10], fill=rgb("#0E1A24"))
+    for (x, y, c) in [(6, 6, "#4FD1E8"), (8, 6, "#7BE07B"), (10, 6, "#F0C850"), (6, 8, "#E87A5D"), (8, 8, "#4FD1E8")]:
+        img.putpixel((x, y), rgb(c))
+    for x in (6, 8, 10):
+        img.putpixel((x, 12), rgb("#A3A6AD"))
+        img.putpixel((x, 14), rgb("#A3A6AD"))
+    save(img, "item", "wireless_terminal")
+
+
+def textures():
+    tex_machine_side()
+    tex_machine_top()
+    tex_terminal_front()
+    tex_crafting_terminal_front()
+    tex_disk_drive_front()
+    tex_port("chest_link_front", "#D9A43A", "#5B3A1E")
+    tex_port("importer_front", "#3E8E4A", "#1C2E20", "in")
+    tex_port("exporter_front", "#C2622E", "#3A2014", "out")
+    tex_port("machine_back", "#7A7C82", "#C8743F")
+    tex_cable()
+    tex_circuit()
+    tex_disk("iron_storage_disk", "#C9CBD0", "#5C5E64", "#EDEEF0")
+    tex_disk("gold_storage_disk", "#F2C94C", "#8A6420", "#FFF0A8")
+    tex_disk("diamond_storage_disk", "#4EE6D6", "#1C7F78", "#B8FFF6")
+    tex_disk("netherite_storage_disk", "#4A3F42", "#1E1A1B", "#7A6A6E")
+    tex_wireless()
+
+
+# --------------------------------------------------------------------------- models & blockstates
+
+def m(path):
+    return f"{MOD}:{path}"
+
+
+HORIZONTAL = {"north": 0, "east": 90, "south": 180, "west": 270}
+
+
+def horizontal_block(name, front):
+    write_json(os.path.join(ASSETS, "models", "block", name + ".json"), {
+        "parent": "minecraft:block/orientable",
+        "textures": {"front": m("block/" + front), "side": m("block/machine_side"), "top": m("block/machine_top")},
+    })
+    write_json(os.path.join(ASSETS, "blockstates", name + ".json"), {
+        "variants": {f"facing={f}": ({"model": m("block/" + name), "y": y} if y else {"model": m("block/" + name)})
+                     for f, y in HORIZONTAL.items()}
+    })
+    block_item(name)
+
+
+# The model's "top" texture is the front; rotations as for the vanilla barrel.
+FACING_ROT = {
+    "up": {}, "down": {"x": 180}, "north": {"x": 90}, "south": {"x": 90, "y": 180},
+    "east": {"x": 90, "y": 90}, "west": {"x": 90, "y": 270},
+}
+
+
+def facing_block(name, front):
+    write_json(os.path.join(ASSETS, "models", "block", name + ".json"), {
+        "parent": "minecraft:block/cube_bottom_top",
+        "textures": {"top": m("block/" + front), "side": m("block/machine_side"), "bottom": m("block/machine_back")},
+    })
+    write_json(os.path.join(ASSETS, "blockstates", name + ".json"), {
+        "variants": {f"facing={f}": dict({"model": m("block/" + name)}, **r) for f, r in FACING_ROT.items()}
+    })
+    block_item(name)
+
+
+def block_item(name, model=None):
+    write_json(os.path.join(ASSETS, "items", name + ".json"),
+               {"model": {"type": "minecraft:model", "model": model or m("block/" + name)}})
+
+
+def flat_item(name):
+    write_json(os.path.join(ASSETS, "models", "item", name + ".json"),
+               {"parent": "minecraft:item/generated", "textures": {"layer0": m("item/" + name)}})
+    write_json(os.path.join(ASSETS, "items", name + ".json"),
+               {"model": {"type": "minecraft:model", "model": m("item/" + name)}})
+
+
+CABLE_ARMS = {
+    "north": ([5, 5, 0], [11, 11, 5]),
+    "south": ([5, 5, 11], [11, 11, 16]),
+    "west": ([0, 5, 5], [5, 11, 11]),
+    "east": ([11, 5, 5], [16, 11, 11]),
+    "down": ([5, 0, 5], [11, 5, 11]),
+    "up": ([5, 11, 5], [11, 16, 11]),
+}
+
+
+def cube_element(frm, to, texture, cull=None):
+    faces = {}
+    for face in ["north", "south", "east", "west", "up", "down"]:
+        f = {"texture": texture}
+        if cull and face == cull:
+            f["cullface"] = cull
+        faces[face] = f
+    return {"from": frm, "to": to, "faces": faces}
+
+
+def cable():
+    base = os.path.join(ASSETS, "models", "block")
+    write_json(os.path.join(base, "cable_core.json"), {
+        "textures": {"particle": m("block/cable"), "core": m("block/cable_core")},
+        "elements": [cube_element([5, 5, 5], [11, 11, 11], "#core")],
+    })
+    for d, (frm, to) in CABLE_ARMS.items():
+        write_json(os.path.join(base, f"cable_{d}.json"), {
+            "textures": {"particle": m("block/cable"), "cable": m("block/cable")},
+            "elements": [cube_element(frm, to, "#cable", d)],
+        })
+    parts = [{"apply": {"model": m("block/cable_core")}}]
+    for d in CABLE_ARMS:
+        parts.append({"when": {d: "true"}, "apply": {"model": m(f"block/cable_{d}")}})
+    write_json(os.path.join(ASSETS, "blockstates", "cable.json"), {"multipart": parts})
+    write_json(os.path.join(ASSETS, "models", "item", "cable.json"), {
+        "parent": "minecraft:block/block",
+        "textures": {"particle": m("block/cable"), "core": m("block/cable_core"), "cable": m("block/cable")},
+        "elements": [
+            cube_element([5, 5, 5], [11, 11, 11], "#core"),
+            cube_element([0, 5, 5], [5, 11, 11], "#cable"),
+            cube_element([11, 5, 5], [16, 11, 11], "#cable"),
+        ],
+    })
+    block_item("cable", m("item/cable"))
+
+
+def models():
+    horizontal_block("terminal", "terminal_front")
+    horizontal_block("crafting_terminal", "crafting_terminal_front")
+    horizontal_block("disk_drive", "disk_drive_front")
+    facing_block("chest_link", "chest_link_front")
+    facing_block("importer", "importer_front")
+    facing_block("exporter", "exporter_front")
+    cable()
+    for item in ["vault_circuit", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
+                 "netherite_storage_disk", "wireless_terminal"]:
+        flat_item(item)
+
+
+# --------------------------------------------------------------------------- data
+
+BLOCKS = ["cable", "terminal", "crafting_terminal", "disk_drive", "chest_link", "importer", "exporter"]
+
+
+def loot_tables():
+    for b in BLOCKS:
+        write_json(os.path.join(DATA, "loot_table", "blocks", b + ".json"), {
+            "type": "minecraft:block",
+            "pools": [{
+                "bonus_rolls": 0.0,
+                "conditions": [{"condition": "minecraft:survives_explosion"}],
+                "entries": [{"type": "minecraft:item", "name": m(b)}],
+                "rolls": 1.0,
+            }],
+            "random_sequence": m("blocks/" + b),
+        })
+
+
+def tags():
+    path = os.path.join(ROOT, "data", "minecraft", "tags", "block", "mineable", "pickaxe.json")
+    write_json(path, {"replace": False, "values": [m(b) for b in BLOCKS]})
+
+
+def shaped(name, pattern, key, count=1, category="redstone"):
+    result = {"id": m(name)}
+    if count > 1:
+        result["count"] = count
+    write_json(os.path.join(DATA, "recipe", name + ".json"), {
+        "type": "minecraft:crafting_shaped", "category": category,
+        "key": key, "pattern": pattern, "result": result,
+    })
+
+
+def shapeless(name, ingredients, count=1, category="redstone"):
+    result = {"id": m(name)}
+    if count > 1:
+        result["count"] = count
+    write_json(os.path.join(DATA, "recipe", name + ".json"), {
+        "type": "minecraft:crafting_shapeless", "category": category,
+        "ingredients": ingredients, "result": result,
+    })
+
+
+RECIPES = []
+
+
+def recipes():
+    I, G, R = "minecraft:iron_ingot", "minecraft:gold_ingot", "minecraft:redstone"
+    C = m("vault_circuit")
+    shaped("vault_circuit", [" R ", "IGI", " R "], {"R": R, "I": I, "G": G}, count=2, category="misc")
+    shaped("cable", ["CRC"], {"C": "minecraft:copper_ingot", "R": R}, count=8)
+    shaped("terminal", ["IGI", "ICI", "IRI"], {"I": I, "G": "#c:glass_panes", "C": C, "R": R})
+    shapeless("crafting_terminal", [m("terminal"), "minecraft:crafting_table", C])
+    shaped("disk_drive", ["III", "CHC", "III"], {"I": I, "C": C, "H": "#c:chests"})
+    shapeless("chest_link", [m("cable"), C, "#c:chests"])
+    shapeless("importer", [m("cable"), C, "minecraft:hopper"])
+    shapeless("exporter", [m("cable"), C, "minecraft:dropper"])
+    shaped("iron_storage_disk", ["IRI", "ICI", "III"], {"I": I, "R": R, "C": C}, category="misc")
+    shaped("gold_storage_disk", ["GRG", "GCG", "GGG"], {"G": G, "R": R, "C": C}, category="misc")
+    shaped("diamond_storage_disk", ["DRD", "DCD", "DDD"], {"D": "minecraft:diamond", "R": R, "C": C}, category="misc")
+    shaped("netherite_storage_disk", ["DND", "RCR", "DDD"],
+           {"D": "minecraft:diamond", "N": "minecraft:netherite_ingot", "R": R, "C": C}, category="misc")
+    shaped("wireless_terminal", [" E ", "GTG", " G "], {"E": "minecraft:ender_pearl", "G": G, "T": m("terminal")})
+    RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "chest_link", "importer",
+                    "exporter", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
+                    "netherite_storage_disk", "wireless_terminal"])
+    # Unlock every recipe in the recipe book as soon as the player has iron or copper.
+    write_json(os.path.join(DATA, "advancement", "recipes", "unlock_all.json"), {
+        "parent": "minecraft:recipes/root",
+        "criteria": {
+            "has_iron": {"trigger": "minecraft:inventory_changed",
+                         "conditions": {"items": [{"items": "minecraft:iron_ingot"}]}},
+            "has_copper": {"trigger": "minecraft:inventory_changed",
+                           "conditions": {"items": [{"items": "minecraft:copper_ingot"}]}},
+        },
+        "requirements": [["has_iron", "has_copper"]],
+        "rewards": {"recipes": [m(r) for r in RECIPES]},
+    })
+
+
+GUIDE = [
+    # id, parent, icon, criterion item(s), title, description
+    ("root", None, "terminal", ["minecraft:iron_ingot"], "Ironvault",
+     "Grab some iron, gold, copper and redstone: that is all a basic storage network needs."),
+    ("circuit", "root", "vault_circuit", [m("vault_circuit")], "The Brains",
+     "Craft Vault Circuits from iron, gold and redstone. Every Ironvault device uses one."),
+    ("cable", "circuit", "cable", [m("cable")], "Wired Up",
+     "Craft Cable from copper and redstone. Touching blocks connect too: no channels, no limits."),
+    ("chest_link", "cable", "chest_link", [m("chest_link")], "Chests, Assemble!",
+     "Craft a Chest Link and place it against a chest. That chest is now network storage."),
+    ("terminal", "chest_link", "terminal", [m("terminal")], "Everything at a Glance",
+     "Craft a Terminal and connect it. Search, sort, and take any item from every linked chest."),
+    ("crafting_terminal", "terminal", "crafting_terminal", [m("crafting_terminal")], "Craft from the Cloud",
+     "Upgrade to a Crafting Terminal. Its grid refills from storage, so shift-click to craft in bulk."),
+    ("disk_drive", "terminal", "disk_drive", [m("disk_drive")], "Dense Storage",
+     "Craft a Disk Drive and some Storage Disks to hold thousands of items in one block."),
+    ("diamond_disk", "disk_drive", "diamond_storage_disk", [m("diamond_storage_disk"), m("netherite_storage_disk")],
+     "Bigger on the Inside", "Craft a Diamond or Netherite Storage Disk."),
+    ("automation", "terminal", "importer", [m("importer"), m("exporter")], "Hands Off",
+     "Craft an Importer or Exporter to move items between the network and machines automatically."),
+    ("wireless", "terminal", "wireless_terminal", [m("wireless_terminal")], "Pocket Vault",
+     "Craft a Wireless Terminal. Sneak-use it on any network block to bind it, then use it anywhere nearby."),
+]
+
+
+def advancements(lang):
+    for adv_id, parent, icon, items, title, desc in GUIDE:
+        key = f"advancements.{MOD}.{adv_id}"
+        lang[key + ".title"] = title
+        lang[key + ".description"] = desc
+        display = {
+            "icon": {"id": m(icon)},
+            "title": {"translate": key + ".title"},
+            "description": {"translate": key + ".description"},
+        }
+        if parent is None:
+            display["background"] = "minecraft:gui/advancements/backgrounds/stone"
+            display["show_toast"] = False
+            display["announce_to_chat"] = False
+        criteria = {f"has_{i}": {"trigger": "minecraft:inventory_changed",
+                                 "conditions": {"items": [{"items": item}]}}
+                    for i, item in enumerate(items)}
+        adv = {"display": display, "criteria": criteria, "requirements": [list(criteria.keys())]}
+        if parent:
+            adv["parent"] = m("guide/" + parent)
+        write_json(os.path.join(DATA, "advancement", "guide", adv_id + ".json"), adv)
+
+
+# --------------------------------------------------------------------------- lang
+
+def build_lang():
+    lang = {
+        "itemGroup.ironvault": "Ironvault",
+        "block.ironvault.cable": "Cable",
+        "block.ironvault.terminal": "Terminal",
+        "block.ironvault.crafting_terminal": "Crafting Terminal",
+        "block.ironvault.disk_drive": "Disk Drive",
+        "block.ironvault.chest_link": "Chest Link",
+        "block.ironvault.importer": "Importer",
+        "block.ironvault.exporter": "Exporter",
+        "item.ironvault.vault_circuit": "Vault Circuit",
+        "item.ironvault.iron_storage_disk": "Iron Storage Disk",
+        "item.ironvault.gold_storage_disk": "Gold Storage Disk",
+        "item.ironvault.diamond_storage_disk": "Diamond Storage Disk",
+        "item.ironvault.netherite_storage_disk": "Netherite Storage Disk",
+        "item.ironvault.wireless_terminal": "Wireless Terminal",
+
+        "tooltip.ironvault.hold_shift": "Hold Shift for info",
+        "tooltip.ironvault.disk.items": "Items: %s / %s",
+        "tooltip.ironvault.disk.types": "Types: %s / %s",
+        "tooltip.ironvault.wireless.unlinked": "Not linked: sneak-use on any network block",
+        "tooltip.ironvault.wireless.linked": "Linked to %s, %s, %s",
+
+        "message.ironvault.wireless.linked": "Wireless Terminal linked to this network",
+        "message.ironvault.wireless.unlinked": "Sneak-use on any network block to link this terminal first",
+        "message.ironvault.wireless.out_of_range": "Out of range of the linked network",
+        "message.ironvault.wireless.no_network": "The linked network is gone or not loaded",
+
+        "gui.ironvault.search": "Search...",
+        "gui.ironvault.stored": "Stored: %s",
+        "gui.ironvault.no_network": "No network connected",
+        "gui.ironvault.empty": "Network storage is empty",
+        "gui.ironvault.no_results": "No matching items",
+        "gui.ironvault.sort.count": "Count",
+        "gui.ironvault.sort.name": "Name",
+        "gui.ironvault.sort.mod": "Mod",
+        "gui.ironvault.sort.descending": "↓ Desc",
+        "gui.ironvault.sort.ascending": "↑ Asc",
+        "gui.ironvault.sort.tooltip": "Sort order. Search with @name to filter by mod; right-click the search box to clear it.",
+        "gui.ironvault.clear_grid": "Return the crafting grid to storage",
+        "gui.ironvault.mode.whitelist": "Only listed items",
+        "gui.ironvault.mode.blacklist": "All but listed",
+        "gui.ironvault.mode.tooltip": "With an empty filter in 'All except listed' mode, the Importer takes everything.",
+        "gui.ironvault.clear_filter": "Clear",
+        "gui.ironvault.importer.hint": "Click with an item to filter it",
+        "gui.ironvault.exporter.hint": "Only filtered items are exported",
+    }
+    info = {
+        "vault_circuit": ["Crafting component used by every Ironvault device."],
+        "cable": ["Connects network devices. Devices that touch",
+                  "each other connect without cable, too.",
+                  "No channels: connect as many devices as you like."],
+        "terminal": ["Shows every item in the network.",
+                     "Click to take, right-click for half,",
+                     "shift-click to send to your inventory.",
+                     "Click with an item to store it."],
+        "crafting_terminal": ["A Terminal with a crafting grid. After each",
+                              "craft the grid refills from storage, so",
+                              "shift-clicking the result crafts in bulk."],
+        "disk_drive": ["Holds up to 8 Storage Disks.",
+                       "Disks are filled before linked chests."],
+        "chest_link": ["Place against any chest, barrel or modded",
+                       "inventory to add it to the network.",
+                       "The easiest way to start: link the chests you have."],
+        "importer": ["Pulls items from the inventory it faces into",
+                     "the network: 16 items every half second.",
+                     "Imports everything unless you set a filter."],
+        "exporter": ["Pushes the items in its filter from the network",
+                     "into the inventory it faces: great for",
+                     "feeding furnaces and other machines."],
+        "iron_storage_disk": ["Stores 4,096 items of up to 64 types.", "Put it in a Disk Drive."],
+        "gold_storage_disk": ["Stores 16,384 items of up to 64 types.", "Put it in a Disk Drive."],
+        "diamond_storage_disk": ["Stores 65,536 items of up to 128 types.", "Put it in a Disk Drive."],
+        "netherite_storage_disk": ["Stores 262,144 items of up to 256 types.", "Put it in a Disk Drive."],
+        "wireless_terminal": ["Sneak-use on any network block to link it.",
+                              "Then use it anywhere within 128 blocks",
+                              "in the same dimension."],
+    }
+    for item, lines in info.items():
+        for i, line in enumerate(lines):
+            lang[f"tooltip.ironvault.{item}.{i}"] = line
+    return lang
+
+
+def main():
+    textures()
+    models()
+    loot_tables()
+    tags()
+    recipes()
+    lang = build_lang()
+    advancements(lang)
+    write_json(os.path.join(ASSETS, "lang", "en_us.json"), lang)
+    print("Generated Ironvault assets in", os.path.normpath(ROOT))
+
+
+if __name__ == "__main__":
+    main()

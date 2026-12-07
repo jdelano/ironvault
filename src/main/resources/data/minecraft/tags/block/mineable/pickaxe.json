@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "ironvault:cable",
+    "ironvault:terminal",
+    "ironvault:crafting_terminal",
+    "ironvault:disk_drive",
+    "ironvault:chest_link",
+    "ironvault:importer",
+    "ironvault:exporter"
+  ]
+}

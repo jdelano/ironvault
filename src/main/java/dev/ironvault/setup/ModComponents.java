@@ -1,0 +1,43 @@
+package dev.ironvault.setup;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.ironvault.Ironvault;
+import io.netty.buffer.ByteBuf;
+import java.util.UUID;
+import java.util.function.Supplier;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+public final class ModComponents {
+    public static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Ironvault.MODID);
+
+    /** Fill level shown in a disk's tooltip. Refreshed by the drive holding it. */
+    public record DiskUsage(long used, int types) {
+        public static final Codec<DiskUsage> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.LONG.fieldOf("used").forGetter(DiskUsage::used),
+                Codec.INT.fieldOf("types").forGetter(DiskUsage::types)
+        ).apply(i, DiskUsage::new));
+        public static final StreamCodec<ByteBuf, DiskUsage> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, DiskUsage::used, ByteBufCodecs.VAR_INT, DiskUsage::types, DiskUsage::new);
+    }
+
+    /** Key into {@link dev.ironvault.storage.DiskSavedData}. */
+    public static final Supplier<DataComponentType<UUID>> DISK_ID = COMPONENTS.registerComponentType("disk_id",
+            b -> b.persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC));
+
+    public static final Supplier<DataComponentType<DiskUsage>> DISK_USAGE = COMPONENTS.registerComponentType("disk_usage",
+            b -> b.persistent(DiskUsage.CODEC).networkSynchronized(DiskUsage.STREAM_CODEC));
+
+    /** The network block a Wireless Terminal is bound to. */
+    public static final Supplier<DataComponentType<GlobalPos>> WIRELESS_LINK = COMPONENTS.registerComponentType("wireless_link",
+            b -> b.persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC));
+
+    private ModComponents() {
+    }
+}

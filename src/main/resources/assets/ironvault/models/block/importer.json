@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "ironvault:block/importer_front",
+    "side": "ironvault:block/machine_side",
+    "bottom": "ironvault:block/machine_back"
+  }
+}
