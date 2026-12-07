@@ -30,9 +30,11 @@ import org.jspecify.annotations.Nullable;
 public class CraftingTerminalMenu extends GridMenu {
     /** Height of the crafting section under the item grid. */
     public static final int SECTION_H = 54;
-    /** Positions within the crafting section, before centring (see {@link TerminalLayout#dx()}). */
-    public static final int CRAFT_X = 26;
-    public static final int RESULT_X = 120;
+    /** Positions within the crafting section, relative to {@link TerminalLayout#sectionX()} and {@link TerminalLayout#sectionY()}. */
+    public static final int CRAFT_X = 23;
+    public static final int CLEAR_X = CRAFT_X + 56;
+    public static final int ARROW_X = CRAFT_X + 67;
+    public static final int RESULT_X = CRAFT_X + 110;
     public static final int RESULT_DY = 18;
     public static final int RESULT_SLOT = 0;
 
@@ -48,11 +50,12 @@ public class CraftingTerminalMenu extends GridMenu {
     public CraftingTerminalMenu(int id, Inventory inventory, @Nullable GridHost host, @Nullable Container upgrades) {
         super(ModMenus.CRAFTING_TERMINAL.get(), id, inventory, host);
         this.player = inventory.player;
+        int sx = defaultLayout().sectionX();
         int sy = defaultLayout().sectionY();
-        addSlot(new RefillResultSlot(player, craftSlots, resultSlots, 0, RESULT_X, sy + RESULT_DY));
+        addSlot(new RefillResultSlot(player, craftSlots, resultSlots, 0, sx + RESULT_X, sy + RESULT_DY));
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) {
-                addSlot(new Slot(craftSlots, col + row * 3, CRAFT_X + col * 18, sy + row * 18));
+                addSlot(new Slot(craftSlots, col + row * 3, sx + CRAFT_X + col * 18, sy + row * 18));
             }
         }
         addPlayerSlots();
@@ -68,11 +71,11 @@ public class CraftingTerminalMenu extends GridMenu {
     public void applyLayout(TerminalLayout layout) {
         super.applyLayout(layout);
         Slot result = slots.get(RESULT_SLOT);
-        result.x = layout.dx() + RESULT_X;
+        result.x = layout.sectionX() + RESULT_X;
         result.y = layout.sectionY() + RESULT_DY;
         for (int i = 0; i < 9; i++) {
             Slot s = slots.get(1 + i);
-            s.x = layout.dx() + CRAFT_X + (i % 3) * 18;
+            s.x = layout.sectionX() + CRAFT_X + (i % 3) * 18;
             s.y = layout.sectionY() + (i / 3) * 18;
         }
     }

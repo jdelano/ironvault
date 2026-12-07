@@ -1,19 +1,27 @@
 package dev.ironvault.client;
 
+import java.util.Locale;
+import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.TranslatableEnum;
 
 /** Client-only settings in config/ironvault-client.toml (also editable from the Mods screen). */
 public final class ClientConfig {
     /** How every Ironvault window is drawn. */
-    public enum Theme {
+    public enum Theme implements TranslatableEnum {
         /** Classic Mac OS look: pinstriped title bar, close box, light body, 1 px black outlines. */
         SYSTEM7,
         /** The standard Minecraft container look. */
-        VANILLA
+        VANILLA;
+
+        @Override
+        public Component getTranslatedName() {
+            return Component.translatable("ironvault.configuration.theme." + name().toLowerCase(Locale.ROOT));
+        }
     }
 
     /** Terminal height: a number of item rows, or as tall as the game window allows. */
-    public enum TerminalHeight {
+    public enum TerminalHeight implements TranslatableEnum {
         SMALL(4), MEDIUM(6), TALL(9), AUTO(-1);
 
         public final int rows;
@@ -25,10 +33,15 @@ public final class ClientConfig {
         public TerminalHeight next() {
             return values()[(ordinal() + 1) % values().length];
         }
+
+        @Override
+        public Component getTranslatedName() {
+            return Component.translatable("gui.ironvault.height." + name().toLowerCase(Locale.ROOT));
+        }
     }
 
     /** Terminal width in item columns. */
-    public enum TerminalWidth {
+    public enum TerminalWidth implements TranslatableEnum {
         NARROW(9), MEDIUM(12), WIDE(15);
 
         public final int columns;
@@ -39,6 +52,11 @@ public final class ClientConfig {
 
         public TerminalWidth next() {
             return values()[(ordinal() + 1) % values().length];
+        }
+
+        @Override
+        public Component getTranslatedName() {
+            return Component.translatable("gui.ironvault.width.columns", columns);
         }
     }
 

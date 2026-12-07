@@ -8,8 +8,12 @@ import dev.ironvault.packet.GridActionPayload;
 import dev.ironvault.packet.GridEntry;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -27,9 +31,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Screen for every terminal (Terminal, Crafting and Pattern Encoding Terminals, wireless terminals,
- * Vault Chest). From the top: title, a row with the search box and a toolbar (sort, direction, JEI
- * sync, height, width), the item grid with its scrollbar, an optional section added by subclasses,
- * and the player's inventory. Height and width follow the client config and can change live.
+ * Vault Chest). A column of tool buttons (sort, direction, JEI sync, height, width) runs down the
+ * left. To its right: the "Storage" label with the search box, the item grid with its scrollbar,
+ * an optional section added by subclasses, and the player's inventory. Height and width follow the
+ * client config and change live; the zoom box and the grow box change them too.
  */
 public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     private enum SortMode {
@@ -53,94 +58,106 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     private static SortMode sortMode = SortMode.COUNT;
     private static boolean descending = true;
     private static String lastSearch = "";
+    /** Size to go back to when the zoom box is clicked again. */
+    private static ClientConfig.@Nullable TerminalWidth unzoomedWidth;
+    private static ClientConfig.@Nullable TerminalHeight unzoomedHeight;
 
-    private static final int TOOL = 12;
-    private static final int TOOL_STEP = 14;
+    /** Ticks before a held scroll arrow starts repeating. */
+    private static final int REPEAT_DELAY = 6;
 
     protected TerminalLayout layout;
     private EditBox search;
     private IconButton clearSearch;
+    private int searchFieldX;
     private int searchFieldW;
     private @Nullable String lastSyncedText;
     private List<ViewEntry> view = List.of();
     private int viewVersion = -1;
     private int scrollRow;
-    private boolean draggingScroll;
+
+    /** Scrollbar interaction: dragging the thumb (with the grab offset), or holding an arrow (-1 up, 1 down). */
+    private boolean draggingThumb;
+    private int thumbGrab;
+    private int heldArrow;
+    private int heldTicks;
+
+    /** Grow box drag and the size it would snap to. */
+    private boolean growing;
+    private ClientConfig.TerminalWidth growWidth = ClientConfig.TerminalWidth.NARROW;
+    private ClientConfig.TerminalHeight growHeight = ClientConfig.TerminalHeight.MEDIUM;
 
     public GridScreen(T menu, Inventory inventory, Component title) {
         super(menu, inventory, title, menu.defaultLayout().width(), menu.defaultLayout().height());
         this.layout = menu.defaultLayout();
     }
 
-    /** The layout for the player's chosen height and width, shrunk to fit the game window. */
-    protected TerminalLayout computeLayout() {
-        int columns = ClientConfig.terminalWidth().columns;
+    /** The layout for a height and width choice, shrunk to fit the game window. */
+    protected TerminalLayout computeLayout(ClientConfig.TerminalWidth widthChoice, ClientConfig.TerminalHeight heightChoice) {
+        int columns = widthChoice.columns;
         int sideRoom = menu.hasSidePanel() ? 30 : 0;
         while (columns > 9 && TerminalLayout.widthFor(columns) + 2 * sideRoom + 8 > width) columns -= 3;
         int section = menu.sectionHeight();
         int fixed = TerminalLayout.of(columns, 0, section).height();
         int maxRows = Mth.clamp((height - 8 - fixed) / 18, TerminalLayout.MIN_ROWS, TerminalLayout.MAX_ROWS);
-        ClientConfig.TerminalHeight choice = ClientConfig.terminalHeight();
-        int rows = choice == ClientConfig.TerminalHeight.AUTO ? maxRows
-                : Mth.clamp(choice.rows - (section > 0 ? 2 : 0), TerminalLayout.MIN_ROWS, maxRows);
+        int rows = heightChoice == ClientConfig.TerminalHeight.AUTO ? maxRows
+                : Mth.clamp(heightChoice.rows - (section > 0 ? 2 : 0), TerminalLayout.MIN_ROWS, maxRows);
         return TerminalLayout.of(columns, rows, section);
     }
 
     @Override
     protected void init() {
-        layout = computeLayout();
+        layout = computeLayout(ClientConfig.terminalWidth(), ClientConfig.terminalHeight());
         imageWidth = layout.width();
         imageHeight = layout.height();
-        inventoryLabelX = layout.dx() + 8;
-        inventoryLabelY = layout.invY() - 11;
+        inventoryLabelX = layout.sectionX() - 1;
+        inventoryLabelY = layout.invLabelY();
         menu.applyLayout(layout);
         super.init();
+        growing = false;
+        draggingThumb = false;
+        heldArrow = 0;
 
-        // Toolbar, right-aligned with the scrollbar: [sort][direction][JEI sync][height][width]
-        int right = leftPos + layout.scrollX() + TerminalLayout.SCROLL_W;
-        int y = topPos + TerminalLayout.SEARCH_Y;
-        int x = right - TOOL;
-        addRenderableWidget(IconButton.of(x, y, Icons.WIDTH, () -> Component.translatable("gui.ironvault.width",
-                ClientConfig.terminalWidth().columns), b -> {
-            ClientConfig.setTerminalWidth(ClientConfig.terminalWidth().next());
-            rebuildWidgets();
-        }));
-        x -= TOOL_STEP;
-        addRenderableWidget(IconButton.of(x, y, Icons.HEIGHT, () -> Component.translatable("gui.ironvault.height",
-                Component.translatable("gui.ironvault.height." + ClientConfig.terminalHeight().name().toLowerCase(Locale.ROOT))), b -> {
-            ClientConfig.setTerminalHeight(ClientConfig.terminalHeight().next());
-            rebuildWidgets();
-        }));
-        if (SearchSync.available()) {
-            x -= TOOL_STEP;
-            addRenderableWidget(new IconButton(x, y, TOOL, TOOL, () -> Icons.SYNC, null, ClientConfig::jeiSync,
-                    () -> Component.translatable(ClientConfig.jeiSync() ? "gui.ironvault.jei_sync.on" : "gui.ironvault.jei_sync.off")
-                            .append("\n").append(Component.translatable("gui.ironvault.jei_sync.tooltip").withStyle(ChatFormatting.GRAY)), b -> {
-                ClientConfig.setJeiSync(!ClientConfig.jeiSync());
-                if (ClientConfig.jeiSync()) {
-                    lastSyncedText = search.getValue();
-                    SearchSync.set(search.getValue());
-                }
-            }));
-        }
-        x -= TOOL_STEP;
-        addRenderableWidget(new IconButton(x, y, TOOL, TOOL, () -> descending ? Icons.DESCENDING : Icons.ASCENDING, null, () -> false,
-                () -> Component.translatable(descending ? "gui.ironvault.sort.descending" : "gui.ironvault.sort.ascending"), b -> {
-            descending = !descending;
-            rebuildView();
-        }));
-        x -= TOOL_STEP;
-        addRenderableWidget(new IconButton(x, y, TOOL, TOOL, () -> sortMode.icon, null, () -> false,
-                () -> Component.translatable("gui.ironvault.sort.by",
-                        Component.translatable("gui.ironvault.sort." + sortMode.name().toLowerCase(Locale.ROOT))), b -> {
+        // Tool column: [sort][direction][JEI sync][height][width]
+        int tx = leftPos + TerminalLayout.TOOL_X;
+        int[] ty = {topPos + TerminalLayout.GRID_Y - 1};
+        tool(tx, ty, () -> sortMode.icon, () -> false, () -> Component.translatable("gui.ironvault.sort.by",
+                Component.translatable("gui.ironvault.sort." + sortMode.name().toLowerCase(Locale.ROOT)))
+                .append("\n").append(Component.translatable("gui.ironvault.sort.tooltip").withStyle(ChatFormatting.GRAY)), () -> {
             sortMode = sortMode.next();
             rebuildView();
-        }));
+        });
+        tool(tx, ty, () -> descending ? Icons.DESCENDING : Icons.ASCENDING, () -> false,
+                () -> Component.translatable(descending ? "gui.ironvault.sort.descending" : "gui.ironvault.sort.ascending"), () -> {
+                    descending = !descending;
+                    rebuildView();
+                });
+        if (SearchSync.available()) {
+            tool(tx, ty, () -> Icons.SYNC, ClientConfig::jeiSync,
+                    () -> Component.translatable(ClientConfig.jeiSync() ? "gui.ironvault.jei_sync.on" : "gui.ironvault.jei_sync.off")
+                            .append("\n").append(Component.translatable("gui.ironvault.jei_sync.tooltip").withStyle(ChatFormatting.GRAY)), () -> {
+                        ClientConfig.setJeiSync(!ClientConfig.jeiSync());
+                        if (ClientConfig.jeiSync()) {
+                            lastSyncedText = search.getValue();
+                            SearchSync.set(search.getValue());
+                        }
+                    });
+        }
+        tool(tx, ty, () -> Icons.HEIGHT, () -> false, () -> Component.translatable("gui.ironvault.height",
+                ClientConfig.terminalHeight().getTranslatedName()), () -> {
+            ClientConfig.setTerminalHeight(ClientConfig.terminalHeight().next());
+            rebuildWidgets();
+        });
+        tool(tx, ty, () -> Icons.WIDTH, () -> false, () -> Component.translatable("gui.ironvault.width",
+                ClientConfig.terminalWidth().getTranslatedName()), () -> {
+            ClientConfig.setTerminalWidth(ClientConfig.terminalWidth().next());
+            rebuildWidgets();
+        });
 
-        // Search box, filling the rest of the row, with a clear button at its right end
-        int fieldX = leftPos + TerminalLayout.GRID_X;
-        searchFieldW = x - 3 - fieldX;
-        search = new EditBox(font, fieldX + 3, y + 2, searchFieldW - 14, 9, Component.translatable("gui.ironvault.search"));
+        // "Storage" label, then the search box to the right edge of the scrollbar, with a clear button inside
+        int y = topPos + TerminalLayout.SEARCH_Y;
+        searchFieldX = leftPos + TerminalLayout.GRID_X - 1 + font.width(storageLabel()) + 6;
+        searchFieldW = leftPos + layout.contentRight() - searchFieldX;
+        search = new EditBox(font, searchFieldX + 3, y + 2, searchFieldW - 16, 9, Component.translatable("gui.ironvault.search"));
         search.setBordered(false);
         search.setMaxLength(64);
         search.setTextColor(GuiUtil.fieldText());
@@ -161,13 +178,11 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             lastSyncedText = search.getValue();
         }
         addRenderableWidget(search);
-        clearSearch = IconButton.of(fieldX + searchFieldW - 11, y + 1, Icons.CLEAR,
+        clearSearch = new IconButton(searchFieldX + searchFieldW - 12, y + 1, 10, 10, () -> Icons.CLEAR, null, () -> false,
                 () -> Component.translatable("gui.ironvault.search.clear"), b -> {
-                    search.setValue("");
-                    setFocused(search);
-                }).frameless();
-        clearSearch.setWidth(10);
-        clearSearch.setHeight(10);
+            search.setValue("");
+            setFocused(search);
+        }).frameless();
         clearSearch.visible = !search.getValue().isEmpty();
         addRenderableWidget(clearSearch);
 
@@ -175,23 +190,85 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         rebuildView();
     }
 
-    /** Adds widgets for the section between grid and inventory. Positions: leftPos + layout.dx(), topPos + layout.sectionY(). */
+    /** Adds the next button of the tool column at (x, y[0]) and moves y[0] down. */
+    private void tool(int x, int[] y, Supplier<String[]> icon, BooleanSupplier on, Supplier<Component> tooltip, Runnable action) {
+        addRenderableWidget(IconButton.tool(x, y[0], icon, on, tooltip, b -> action.run()));
+        y[0] += TerminalLayout.TOOL_STEP;
+    }
+
+    protected Component storageLabel() {
+        return Component.translatable("gui.ironvault.storage");
+    }
+
+    /** Label above the section panel, if the screen has a section. */
+    protected @Nullable Component sectionLabel() {
+        return null;
+    }
+
+    /** Adds widgets for the section. Its contents start at leftPos + layout.sectionX(), topPos + layout.sectionY(). */
     protected void initSection() {
     }
 
-    /** Draws the section's background (slot frames are already drawn). */
+    /** Draws the section's background over its panel (slot frames are already drawn). */
     protected void extractSection(GuiGraphicsExtractor g, int mouseX, int mouseY) {
     }
 
-    /** Pulls changes made in JEI's search bar into the terminal while sync is on. */
     @Override
     protected void containerTick() {
         super.containerTick();
+        if (heldArrow != 0 && ++heldTicks > REPEAT_DELAY) scrollRow = Mth.clamp(scrollRow + heldArrow, 0, maxScroll());
+        // Pull changes made in JEI's search bar into the terminal while sync is on
         if (!ClientConfig.jeiSync() || !SearchSync.available()) return;
         String jei = SearchSync.get();
         if (jei != null && !jei.equals(lastSyncedText) && !jei.equals(search.getValue())) {
             lastSyncedText = jei;
             search.setValue(jei);
+        }
+    }
+
+    // ------------------------------------------------------------------ zoom and grow
+
+    @Override
+    protected boolean hasZoomBox() {
+        return true;
+    }
+
+    /** Toggles between the largest window that fits and the size chosen before. */
+    @Override
+    protected void zoom() {
+        TerminalLayout max = computeLayout(ClientConfig.TerminalWidth.WIDE, ClientConfig.TerminalHeight.AUTO);
+        boolean zoomed = layout.columns() == max.columns() && layout.rows() == max.rows();
+        if (zoomed) {
+            ClientConfig.setTerminalWidth(unzoomedWidth != null ? unzoomedWidth : ClientConfig.TerminalWidth.NARROW);
+            ClientConfig.setTerminalHeight(unzoomedHeight != null ? unzoomedHeight : ClientConfig.TerminalHeight.MEDIUM);
+        } else {
+            unzoomedWidth = ClientConfig.terminalWidth();
+            unzoomedHeight = ClientConfig.terminalHeight();
+            ClientConfig.setTerminalWidth(ClientConfig.TerminalWidth.WIDE);
+            ClientConfig.setTerminalHeight(ClientConfig.TerminalHeight.AUTO);
+        }
+        rebuildWidgets();
+    }
+
+    /** Snaps the grow box drag to the nearest width and height options. */
+    private void updateGrow(double mouseX, double mouseY) {
+        double wantW = mouseX - leftPos + GuiUtil.GROW_SIZE / 2.0;
+        double wantH = mouseY - topPos + GuiUtil.GROW_SIZE / 2.0;
+        double best = Double.MAX_VALUE;
+        for (ClientConfig.TerminalWidth w : ClientConfig.TerminalWidth.values()) {
+            double d = Math.abs(computeLayout(w, growHeight).width() - wantW);
+            if (d < best) {
+                best = d;
+                growWidth = w;
+            }
+        }
+        best = Double.MAX_VALUE;
+        for (ClientConfig.TerminalHeight h : ClientConfig.TerminalHeight.values()) {
+            double d = Math.abs(computeLayout(growWidth, h).height() - wantH);
+            if (d < best) {
+                best = d;
+                growHeight = h;
+            }
         }
     }
 
@@ -203,9 +280,9 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         boolean byMod = query.startsWith("@");
         if (byMod) query = query.substring(1);
         List<ViewEntry> list = new ArrayList<>();
-        java.util.Set<ItemResource> craftables = menu.getClientCraftables();
+        Set<ItemResource> craftables = menu.getClientCraftables();
         List<GridEntry> all = new ArrayList<>(menu.getClientEntries());
-        java.util.Set<ItemResource> stored = new java.util.HashSet<>();
+        Set<ItemResource> stored = new HashSet<>();
         for (GridEntry e : all) stored.add(e.resource());
         for (ItemResource c : craftables) if (!stored.contains(c)) all.add(new GridEntry(c, 0));
         for (GridEntry e : all) {
@@ -257,10 +334,24 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         return x >= 0 && y >= 0 && x < layout.gridWidth() && y < layout.rows() * 18;
     }
 
+    // Scrollbar geometry (absolute): it runs alongside the grid's outline.
+    private int scrollTop() {
+        return topPos + TerminalLayout.GRID_Y - 1;
+    }
+
+    private int scrollHeight() {
+        return layout.rows() * 18;
+    }
+
     private boolean inScrollbar(double mouseX, double mouseY) {
         double x = mouseX - leftPos - layout.scrollX();
-        double y = mouseY - topPos - TerminalLayout.GRID_Y;
-        return x >= 0 && x < TerminalLayout.SCROLL_W && y >= 0 && y < layout.rows() * 18;
+        double y = mouseY - scrollTop();
+        return x >= 0 && x < TerminalLayout.SCROLL_W && y >= 0 && y < scrollHeight();
+    }
+
+    private int thumbY() {
+        int max = maxScroll();
+        return GuiUtil.scrollThumbY(scrollTop(), TerminalLayout.SCROLL_W, scrollHeight(), max == 0 ? 0 : (float) scrollRow / max);
     }
 
     // ------------------------------------------------------- JEI integration
@@ -307,11 +398,12 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(g, mouseX, mouseY, partialTick);
         if (viewVersion != menu.getClientVersion()) rebuildView();
+        boolean s7 = GuiUtil.system7();
         int x = leftPos;
         int y = topPos;
         if (menu.hasSidePanel()) GuiUtil.panel(g, x + PANEL_X, y + PANEL_Y, PANEL_W, panelHeight());
         extractWindow(g);
-        GuiUtil.textField(g, x + TerminalLayout.GRID_X, y + TerminalLayout.SEARCH_Y, searchFieldW, TerminalLayout.SEARCH_H);
+        GuiUtil.textField(g, searchFieldX, y + TerminalLayout.SEARCH_Y, searchFieldW, TerminalLayout.SEARCH_H);
         clearSearch.visible = !search.getValue().isEmpty();
 
         // Item grid
@@ -319,71 +411,85 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         int gy = y + TerminalLayout.GRID_Y;
         int columns = layout.columns();
         int rows = layout.rows();
-        for (int r = 0; r < rows; r++) {
-            for (int c = 0; c < columns; c++) GuiUtil.slot(g, gx + c * 18 - 1, gy + r * 18 - 1);
-        }
+        GuiUtil.cellGrid(g, gx, gy, columns, rows);
+        boolean working = menu.isClientConnected() && menu.isClientPowered();
         int hovered = gridIndexAt(mouseX, mouseY);
-        for (int r = 0; r < rows; r++) {
-            for (int c = 0; c < columns; c++) {
-                int index = (r + scrollRow) * columns + c;
-                if (index >= view.size()) break;
-                ViewEntry v = view.get(index);
-                int ix = gx + c * 18;
-                int iy = gy + r * 18;
-                g.fakeItem(v.stack(), ix, iy);
-                g.itemDecorations(font, v.stack(), ix, iy, "");
-                GuiUtil.smallCount(g, font, v.entry().amount() == 0 ? I18nText.CRAFT : GuiUtil.formatCount(v.entry().amount()), ix, iy);
-                if (v.craftable()) g.fill(ix, iy, ix + 2, iy + 2, 0xFF3FD14A);
-                if (index == hovered) g.fill(ix, iy, ix + 16, iy + 16, 0x80FFFFFF);
+        if (working || !s7) {
+            for (int r = 0; r < rows; r++) {
+                for (int c = 0; c < columns; c++) {
+                    int index = (r + scrollRow) * columns + c;
+                    if (index >= view.size()) break;
+                    ViewEntry v = view.get(index);
+                    int ix = gx + c * 18;
+                    int iy = gy + r * 18;
+                    g.fakeItem(v.stack(), ix, iy);
+                    g.itemDecorations(font, v.stack(), ix, iy, "");
+                    GuiUtil.smallCount(g, font, v.entry().amount() == 0 ? I18nText.CRAFT : GuiUtil.formatCount(v.entry().amount()), ix, iy);
+                    if (v.craftable()) g.fill(ix, iy, ix + 2, iy + 2, 0xFF3FD14A);
+                    if (index == hovered) g.fill(ix, iy, ix + 16, iy + 16, 0x80FFFFFF);
+                }
             }
         }
-        int cx = gx + columns * 9;
-        int cy = gy + rows * 9;
-        if (!menu.isClientConnected()) {
-            g.fill(gx, gy, gx + columns * 18 - 2, gy + rows * 18 - 2, 0xA0000000);
-            g.centeredText(font, Component.translatable("gui.ironvault.no_network"), cx, cy - 4, 0xFFFF5555);
-        } else if (!menu.isClientPowered()) {
-            g.fill(gx, gy, gx + columns * 18 - 2, gy + rows * 18 - 2, 0xA0000000);
-            g.centeredText(font, Component.translatable("gui.ironvault.no_power"), cx, cy - 10, 0xFFFF5555);
-            g.centeredText(font, Component.translatable("gui.ironvault.no_power.hint"), cx, cy + 2, 0xFFE0E0E0);
-        } else if (view.isEmpty()) {
-            Component msg = lastSearch.isBlank() ? Component.translatable("gui.ironvault.empty") : Component.translatable("gui.ironvault.no_results");
-            int mw = font.width(msg) / 2 + 4;
-            g.fill(cx - mw, cy - 7, cx + mw, cy + 7, 0xC0303030);
-            g.centeredText(font, msg, cx, cy - 4, 0xFFE0E0E0);
-        }
+        extractGridMessage(g, gx, gy, columns, rows);
 
-        extractScrollbar(g, x + layout.scrollX(), gy, rows * 18);
+        int max = maxScroll();
+        GuiUtil.scrollbar(g, x + layout.scrollX(), scrollTop(), TerminalLayout.SCROLL_W, scrollHeight(),
+                max == 0 ? -1 : (float) scrollRow / max, heldArrow);
+
+        if (layout.hasSection()) GuiUtil.sunken(g, x + layout.panelX(), y + layout.panelY(), layout.panelWidth(), layout.panelHeight());
         GuiUtil.slots(g, menu, x, y);
         extractSection(g, mouseX, mouseY);
+        GuiUtil.growBox(g, x, y, imageWidth, imageHeight);
     }
 
-    private void extractScrollbar(GuiGraphicsExtractor g, int sx, int top, int trackH) {
-        int w = TerminalLayout.SCROLL_W;
-        int thumbH = 15;
-        int max = maxScroll();
-        int thumbY = top + (max == 0 ? 0 : (trackH - thumbH - 1) * scrollRow / max);
-        if (GuiUtil.system7()) {
-            // Classic Mac scroll bar: grey track, white thumb (hidden when there is nothing to scroll).
-            g.outline(sx, top - 1, w, trackH + 1, 0xFF000000);
-            g.fill(sx + 1, top, sx + w - 1, top + trackH - 1, max == 0 ? 0xFFFFFFFF : 0xFFBBBBBB);
-            if (max > 0) {
-                g.outline(sx, thumbY - 1, w, thumbH + 1, 0xFF000000);
-                g.fill(sx + 1, thumbY, sx + w - 1, thumbY + thumbH - 1, 0xFFFFFFFF);
-                for (int i = 0; i < 3; i++) g.fill(sx + 3, thumbY + 5 + i * 2, sx + w - 3, thumbY + 6 + i * 2, 0xFF000000);
+    /** "No network", "No power", "Empty" or "No results", centred over the grid. */
+    private void extractGridMessage(GuiGraphicsExtractor g, int gx, int gy, int columns, int rows) {
+        int cx = gx + columns * 9 - 1;
+        int cy = gy + rows * 9 - 1;
+        boolean s7 = GuiUtil.system7();
+        if (!menu.isClientConnected() || !menu.isClientPowered()) {
+            boolean power = menu.isClientConnected();
+            if (!s7) g.fill(gx, gy, gx + columns * 18 - 2, gy + rows * 18 - 2, 0xA0000000);
+            Component msg = Component.translatable(power ? "gui.ironvault.no_power" : "gui.ironvault.no_network");
+            GuiUtil.centeredText(g, font, msg, cx, power ? cy - 10 : cy - 4, GuiUtil.alert());
+            if (power) {
+                GuiUtil.centeredText(g, font, Component.translatable("gui.ironvault.no_power.hint"), cx, cy + 2, s7 ? 0xFF000000 : 0xFFE0E0E0);
             }
-            return;
+        } else if (view.isEmpty()) {
+            Component msg = lastSearch.isBlank() ? Component.translatable("gui.ironvault.empty") : Component.translatable("gui.ironvault.no_results");
+            if (!s7) {
+                int mw = font.width(msg) / 2 + 4;
+                g.fill(cx - mw, cy - 7, cx + mw, cy + 7, 0xC0303030);
+            }
+            GuiUtil.centeredText(g, font, msg, cx, cy - 4, s7 ? 0xFF000000 : 0xFFE0E0E0);
         }
-        GuiUtil.inset(g, sx, top - 1, w, trackH + 1);
-        int thumbColor = max == 0 ? 0xFFA0A0A0 : 0xFFE0E0E0;
-        g.fill(sx + 1, thumbY, sx + w - 1, thumbY + thumbH, 0xFF555555);
-        g.fill(sx + 1, thumbY, sx + w - 2, thumbY + thumbH - 1, thumbColor);
+    }
+
+    @Override
+    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        super.extractLabels(g, mouseX, mouseY);
+        g.text(font, storageLabel(), TerminalLayout.GRID_X - 1, TerminalLayout.SEARCH_Y + 2, GuiUtil.label(), false);
+        Component section = sectionLabel();
+        if (section != null && layout.hasSection()) {
+            g.text(font, section, layout.panelX(), layout.panelY() - 10, GuiUtil.label(), false);
+        }
+    }
+
+    /** Draws the dotted outline of the new size on top of everything while the grow box is dragged. */
+    @Override
+    public void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        super.extractContents(g, mouseX, mouseY, a);
+        if (growing) {
+            TerminalLayout target = computeLayout(growWidth, growHeight);
+            GuiUtil.dottedOutline(g, leftPos, topPos, target.width(), target.height());
+        }
     }
 
     @Override
     protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractTooltip(g, mouseX, mouseY);
-        if (!menu.getCarried().isEmpty()) return;
+        if (!menu.getCarried().isEmpty() || growing) return;
+        if (!menu.isClientConnected() || !menu.isClientPowered()) return;
         ViewEntry v = entryAt(mouseX, mouseY);
         if (v == null) return;
         List<Component> lines = new ArrayList<>(getTooltipFromItem(minecraft, v.stack()));
@@ -405,13 +511,18 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x();
         double my = event.y();
+        if (event.button() == 0 && GuiUtil.onGrowBox(mx, my, leftPos, topPos, imageWidth, imageHeight)) {
+            growing = true;
+            growWidth = ClientConfig.terminalWidth();
+            growHeight = ClientConfig.terminalHeight();
+            return true;
+        }
         if (search.isMouseOver(mx, my) && event.button() == 1) {
             search.setValue("");
             return true;
         }
         if (inScrollbar(mx, my)) {
-            draggingScroll = true;
-            scrollTo(my);
+            if (event.button() == 0) clickScrollbar(my);
             return true;
         }
         if (inGrid(mx, my) && menu.isClientConnected() && menu.isClientPowered()) {
@@ -436,10 +547,42 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         return super.mouseClicked(event, doubleClick);
     }
 
+    /** Arrow boxes scroll one row (repeating while held), the track pages, the thumb drags. */
+    private void clickScrollbar(double my) {
+        int w = TerminalLayout.SCROLL_W;
+        int top = scrollTop();
+        int bottom = top + scrollHeight();
+        int max = maxScroll();
+        if (my < top + w || my >= bottom - w) {
+            heldArrow = my < top + w ? -1 : 1;
+            heldTicks = 0;
+            scrollRow = Mth.clamp(scrollRow + heldArrow, 0, max);
+            return;
+        }
+        if (max == 0) return;
+        int thumb = thumbY();
+        if (my < thumb) {
+            scrollRow = Math.max(0, scrollRow - layout.rows());
+        } else if (my >= thumb + w) {
+            scrollRow = Math.min(max, scrollRow + layout.rows());
+        } else {
+            draggingThumb = true;
+            thumbGrab = (int) my - thumb;
+        }
+    }
+
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (draggingScroll) {
-            scrollTo(event.y());
+        if (growing) {
+            updateGrow(event.x(), event.y());
+            return true;
+        }
+        if (draggingThumb) {
+            int w = TerminalLayout.SCROLL_W;
+            int min = GuiUtil.scrollThumbY(scrollTop(), w, scrollHeight(), 0);
+            int maxY = GuiUtil.scrollThumbY(scrollTop(), w, scrollHeight(), 1);
+            double rel = maxY == min ? 0 : (event.y() - thumbGrab - min) / (maxY - min);
+            scrollRow = Mth.clamp((int) Math.round(rel * maxScroll()), 0, maxScroll());
             return true;
         }
         return super.mouseDragged(event, dx, dy);
@@ -447,13 +590,18 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        draggingScroll = false;
+        draggingThumb = false;
+        heldArrow = 0;
+        if (growing) {
+            growing = false;
+            if (growWidth != ClientConfig.terminalWidth() || growHeight != ClientConfig.terminalHeight()) {
+                ClientConfig.setTerminalWidth(growWidth);
+                ClientConfig.setTerminalHeight(growHeight);
+                rebuildWidgets();
+            }
+            return true;
+        }
         return super.mouseReleased(event);
-    }
-
-    private void scrollTo(double mouseY) {
-        double rel = (mouseY - topPos - TerminalLayout.GRID_Y - 7) / (layout.rows() * 18 - 15.0);
-        scrollRow = Mth.clamp((int) Math.round(rel * maxScroll()), 0, maxScroll());
     }
 
     @Override

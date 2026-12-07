@@ -121,7 +121,7 @@ public class GridMenu extends AbstractContainerMenu {
     /** Adds the player's inventory at the default layout's position (screens move it with {@link #applyLayout}). */
     protected void addPlayerSlots() {
         playerSlotStart = slots.size();
-        addStandardInventorySlots(playerInventory, 8, defaultLayout().invY());
+        addStandardInventorySlots(playerInventory, defaultLayout().sectionX(), defaultLayout().invY());
     }
 
     /** Height of the section between the item grid and the inventory (crafting grid, encoder), or 0 for none. */
@@ -138,7 +138,7 @@ public class GridMenu extends AbstractContainerMenu {
      * positions, so the two sides may disagree about them without harm.
      */
     public void applyLayout(TerminalLayout layout) {
-        int x = layout.dx() + 8;
+        int x = layout.sectionX();
         for (int i = 0; i < 36; i++) {
             Slot s = slots.get(playerSlotStart + i);
             s.x = x + (i % 9) * 18;

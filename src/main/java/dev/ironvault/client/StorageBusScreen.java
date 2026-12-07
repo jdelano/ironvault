@@ -65,7 +65,7 @@ public class StorageBusScreen extends IronvaultScreen<StorageBusMenu> {
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractLabels(g, mouseX, mouseY);
         g.text(font, Component.translatable("gui.ironvault.priority"), 8, 39, GuiUtil.label(), false);
-        g.centeredText(font, Component.literal(Integer.toString(menu.priority())), 120, 39, GuiUtil.fieldText());
+        GuiUtil.centeredText(g, font, Component.literal(Integer.toString(menu.priority())), 120, 39, GuiUtil.fieldText());
         g.text(font, Component.translatable("gui.ironvault.storage_bus.hint"), 8, 78, GuiUtil.hint(), false);
     }
 }

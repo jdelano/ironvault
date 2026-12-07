@@ -37,6 +37,11 @@ public class IconButton extends Button {
         return new IconButton(x, y, 12, 12, () -> icon, null, () -> false, tooltip, onPress);
     }
 
+    /** An 18x18 terminal toolbar button. */
+    public static IconButton tool(int x, int y, Supplier<String[]> icon, BooleanSupplier on, Supplier<Component> tooltip, Button.OnPress onPress) {
+        return new IconButton(x, y, 18, 18, icon, null, on, tooltip, onPress);
+    }
+
     /** Draws only the icon (darker on hover), e.g. for the clear button inside a text field. */
     public IconButton frameless() {
         this.frameless = true;
@@ -63,10 +68,12 @@ public class IconButton extends Button {
             return;
         }
         int color = GuiUtil.toolFace(g, getX(), getY(), getWidth(), getHeight(), active, isHoveredOrFocused(), pressed, on.getAsBoolean());
+        // The face looks pushed in while pressed: move the icon with it
+        int shift = pressed && GuiUtil.system7() ? 1 : 0;
         if (item != null) {
-            g.item(item.get(), getX() + (getWidth() - 16) / 2, getY() + (getHeight() - 16) / 2);
+            g.item(item.get(), getX() + (getWidth() - 16) / 2 + shift, getY() + (getHeight() - 16) / 2 + shift);
         } else {
-            GuiUtil.icon(g, icon.get(), getX(), getY(), getWidth(), getHeight(), color);
+            GuiUtil.icon(g, icon.get(), getX() + shift, getY() + shift, getWidth(), getHeight(), color);
         }
     }
 }

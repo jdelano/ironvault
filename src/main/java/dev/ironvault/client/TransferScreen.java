@@ -80,7 +80,13 @@ public class TransferScreen extends IronvaultScreen<TransferMenu> {
                 case dev.ironvault.bus.TransferPart.STATUS_NO_NETWORK -> "gui.ironvault.status.no_network";
                 default -> "gui.ironvault.status.no_power";
             };
-            g.text(font, Component.translatable(key), 8, TransferMenu.FILTER_Y + 20, 0xFFC03020, false);
+            // Long messages are cut to the window; hover for the whole text
+            Component text = Component.translatable(key);
+            int ty = TransferMenu.FILTER_Y + 20;
+            boolean cut = GuiUtil.fittedText(g, font, text, 8, ty, imageWidth - 16, GuiUtil.alert());
+            if (cut && mouseX >= leftPos + 8 && mouseX < leftPos + imageWidth - 8 && mouseY >= topPos + ty - 1 && mouseY < topPos + ty + 9) {
+                g.setTooltipForNextFrame(font, text, mouseX, mouseY);
+            }
         }
     }
 }

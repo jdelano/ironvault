@@ -9,16 +9,27 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 
 /**
  * Base for Ironvault container screens: draws the themed window (System 7 title bar or vanilla
- * panel) with the title, makes the System 7 close box work, and draws the inventory label.
+ * panel) with the title, makes the System 7 close and zoom boxes work, and draws the inventory label.
  */
 public abstract class IronvaultScreen<T extends AbstractContainerMenu> extends AbstractContainerScreen<T> {
     protected IronvaultScreen(T menu, Inventory inventory, Component title, int width, int height) {
         super(menu, inventory, title, width, height);
+        // One pixel lower than vanilla, so the label clears the slot blocks above it
+        inventoryLabelY = height - 93;
     }
 
-    /** Draws the main window and the frames behind its slots. */
+    /** Draws the main window. */
     protected void extractWindow(GuiGraphicsExtractor g) {
-        GuiUtil.window(g, font, leftPos, topPos, imageWidth, imageHeight, title);
+        GuiUtil.window(g, font, leftPos, topPos, imageWidth, imageHeight, title, hasZoomBox());
+    }
+
+    /** Whether the title bar has a zoom box (see {@link #zoom()}). */
+    protected boolean hasZoomBox() {
+        return false;
+    }
+
+    /** Called when the zoom box is clicked. */
+    protected void zoom() {
     }
 
     @Override
@@ -31,6 +42,10 @@ public abstract class IronvaultScreen<T extends AbstractContainerMenu> extends A
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == 0 && GuiUtil.onCloseBox(event.x(), event.y(), leftPos, topPos)) {
             onClose();
+            return true;
+        }
+        if (event.button() == 0 && hasZoomBox() && GuiUtil.onZoomBox(event.x(), event.y(), leftPos, topPos, imageWidth)) {
+            zoom();
             return true;
         }
         return super.mouseClicked(event, doubleClick);

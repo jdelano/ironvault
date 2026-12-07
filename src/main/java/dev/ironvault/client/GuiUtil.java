@@ -1,5 +1,10 @@
 package dev.ironvault.client;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -8,8 +13,9 @@ import net.minecraft.world.inventory.Slot;
 
 /**
  * Draws every Ironvault window with plain fills (the mod ships no GUI textures), in one of two themes:
- * a classic System 7 look (pinstriped title bar, close box, light body, 1 px black outlines) or the
- * standard Minecraft container look. Pick one in the client config.
+ * a classic System 7 look (pinstriped title bar with close and zoom boxes, light grey body, black
+ * outlines, slot blocks with white gutters) or the standard Minecraft container look. Pick one in
+ * the client config.
  */
 public final class GuiUtil {
     /** Vanilla panel grey. */
@@ -20,18 +26,23 @@ public final class GuiUtil {
     // System 7 palette
     private static final int BLACK = 0xFF000000;
     private static final int WHITE = 0xFFFFFFFF;
-    private static final int S7_BODY = 0xFFEEEEEE;
+    private static final int S7_BODY = 0xFFDDDDDD;
     private static final int S7_STRIPE = 0xFF222222;
-    private static final int S7_SLOT = 0xFFD6D6D6;
-    private static final int S7_SLOT_DARK = 0xFF808080;
+    private static final int S7_CELL = 0xFFAAAAAA;
+    private static final int S7_SUNKEN = 0xFFCDCDCD;
+    private static final int S7_SHADE = 0xFF888888;
+    private static final int S7_FACE = 0xFFCCCCCC;
     private static final int S7_DISABLED = 0xFF9A9A9A;
+    private static final int S7_ALERT = 0xFFAA0000;
 
     /** Height of the System 7 title bar, including its top outline and bottom rule. */
     public static final int TITLE_BAR = 16;
-    /** Close box position and size, relative to the window. */
+    /** Close and zoom box position and size, relative to the window (the zoom box is mirrored on the right). */
     public static final int CLOSE_X = 8;
     public static final int CLOSE_Y = 3;
     public static final int CLOSE_SIZE = 11;
+    /** Size of the grow box in a window's bottom-right corner. */
+    public static final int GROW_SIZE = 13;
 
     private GuiUtil() {
     }
@@ -48,6 +59,11 @@ public final class GuiUtil {
     /** Colour for secondary text (hints, status lines). */
     public static int hint() {
         return system7() ? 0xFF555555 : 0xFF606060;
+    }
+
+    /** Colour for warnings such as "No power". */
+    public static int alert() {
+        return system7() ? S7_ALERT : 0xFFFF5555;
     }
 
     /** Background of bars and gauges. */
@@ -72,11 +88,15 @@ public final class GuiUtil {
         g.fill(x + 2, y + 2, x + w - 2, y + h - 2, PANEL);
     }
 
-    /**
-     * A window with its title. System 7: pinstriped title bar with a close box and a centred title.
-     * Vanilla: a plain panel with the title at the top left.
-     */
     public static void window(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, Component title) {
+        window(g, font, x, y, w, h, title, false);
+    }
+
+    /**
+     * A window with its title. System 7: pinstriped title bar with a close box, a bold centred title
+     * and optionally a zoom box. Vanilla: a plain panel with the title at the top left.
+     */
+    public static void window(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, Component title, boolean zoom) {
         panel(g, x, y, w, h);
         if (!system7()) {
             g.text(font, title, x + 8, y + 6, LABEL, false);
@@ -86,16 +106,34 @@ public final class GuiUtil {
         g.fill(x + 1, y + TITLE_BAR - 1, x + w - 1, y + TITLE_BAR, BLACK);
         for (int row = 3; row <= 13; row += 2) g.fill(x + 2, y + row, x + w - 2, y + row + 1, S7_STRIPE);
 
-        // Close box, with a white gap around it
+        // Close box with a cross, on a white gap
         int cx = x + CLOSE_X;
         int cy = y + CLOSE_Y;
         g.fill(cx - 1, y + 2, cx + CLOSE_SIZE + 1, y + TITLE_BAR - 2, WHITE);
         g.outline(cx, cy, CLOSE_SIZE, CLOSE_SIZE, BLACK);
+        for (int i = 0; i < 5; i++) {
+            g.fill(cx + 3 + i, cy + 3 + i, cx + 4 + i, cy + 4 + i, BLACK);
+            g.fill(cx + 7 - i, cy + 3 + i, cx + 8 - i, cy + 4 + i, BLACK);
+        }
 
-        // Centred title on a white gap, shortened to fit between the close box and the right edge
+        // Zoom box: a box with a smaller box in its top-left corner
+        if (zoom) {
+            int zx = x + w - CLOSE_X - CLOSE_SIZE;
+            g.fill(zx - 1, y + 2, zx + CLOSE_SIZE + 1, y + TITLE_BAR - 2, WHITE);
+            g.outline(zx, cy, CLOSE_SIZE, CLOSE_SIZE, BLACK);
+            g.outline(zx, cy, 7, 7, BLACK);
+        }
+
+        // Bold centred title on a white gap, shortened to fit between the boxes
         int room = w - 2 * (CLOSE_X + CLOSE_SIZE + 8);
-        String text = title.getString();
-        if (font.width(text) > room) text = font.plainSubstrByWidth(text, Math.max(0, room - font.width("..."))) + "...";
+        Component text = title.copy().withStyle(ChatFormatting.BOLD);
+        if (font.width(text) > room) {
+            String s = title.getString();
+            while (!s.isEmpty() && font.width(Component.literal(s + "...").withStyle(ChatFormatting.BOLD)) > room) {
+                s = s.substring(0, s.length() - 1);
+            }
+            text = Component.literal(s + "...").withStyle(ChatFormatting.BOLD);
+        }
         int tw = font.width(text);
         int tx = x + (w - tw) / 2;
         g.fill(tx - 5, y + 2, tx + tw + 4, y + TITLE_BAR - 2, WHITE);
@@ -107,19 +145,106 @@ public final class GuiUtil {
         return system7() && mx >= x + CLOSE_X && mx < x + CLOSE_X + CLOSE_SIZE && my >= y + CLOSE_Y && my < y + CLOSE_Y + CLOSE_SIZE;
     }
 
+    /** Whether (mx, my) is on a System 7 window's zoom box. */
+    public static boolean onZoomBox(double mx, double my, int x, int y, int w) {
+        int zx = x + w - CLOSE_X - CLOSE_SIZE;
+        return system7() && mx >= zx && mx < zx + CLOSE_SIZE && my >= y + CLOSE_Y && my < y + CLOSE_Y + CLOSE_SIZE;
+    }
+
+    /** Grow box in the bottom-right corner of a window at (x, y) of size (w, h). */
+    public static void growBox(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        int gx = x + w - GROW_SIZE;
+        int gy = y + h - GROW_SIZE;
+        if (system7()) {
+            g.outline(gx, gy, GROW_SIZE, GROW_SIZE, BLACK);
+            g.fill(gx + 1, gy + 1, gx + GROW_SIZE - 1, gy + GROW_SIZE - 1, S7_BODY);
+            g.outline(gx + 3, gy + 3, 5, 5, BLACK);
+            g.fill(gx + 4, gy + 4, gx + 7, gy + 7, WHITE);
+            g.outline(gx + 5, gy + 5, 6, 6, BLACK);
+            g.fill(gx + 6, gy + 6, gx + 10, gy + 10, WHITE);
+            return;
+        }
+        // Diagonal grip lines
+        for (int i = 0; i < 3; i++) {
+            int o = 4 + i * 3;
+            for (int p = 0; p < GROW_SIZE - o - 2; p++) {
+                g.fill(gx + o + p, gy + GROW_SIZE - 3 - p, gx + o + p + 1, gy + GROW_SIZE - 2 - p, 0xFF555555);
+                g.fill(gx + o + p + 1, gy + GROW_SIZE - 3 - p, gx + o + p + 2, gy + GROW_SIZE - 2 - p, 0xFFFFFFFF);
+            }
+        }
+    }
+
+    public static boolean onGrowBox(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x + w - GROW_SIZE && mx < x + w && my >= y + h - GROW_SIZE && my < y + h;
+    }
+
+    /** A 1 px dotted rectangle, e.g. the outline shown while resizing a window. */
+    public static void dottedOutline(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        int c = system7() ? BLACK : 0xFFFFFFFF;
+        for (int i = 0; i < w; i += 2) {
+            g.fill(x + i, y, x + i + 1, y + 1, c);
+            g.fill(x + i, y + h - 1, x + i + 1, y + h, c);
+        }
+        for (int i = 0; i < h; i += 2) {
+            g.fill(x, y + i, x + 1, y + i + 1, c);
+            g.fill(x + w - 1, y + i, x + w, y + i + 1, c);
+        }
+    }
+
+    /** A sunken area holding a section of controls (the crafting grid, the pattern encoder). */
+    public static void sunken(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        boolean s7 = system7();
+        g.fill(x, y, x + w, y + h, s7 ? S7_SHADE : 0xFF373737);
+        g.fill(x + 1, y + 1, x + w, y + h, WHITE);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, s7 ? S7_SUNKEN : 0xFFB4B4B4);
+    }
+
     // ------------------------------------------------------------------ slots and wells
 
-    /** An 18x18 slot frame whose item area starts at (x+1, y+1). */
+    /** A single slot frame whose item area starts at (x+1, y+1). */
     public static void slot(GuiGraphicsExtractor g, int x, int y) {
+        if (system7()) {
+            g.fill(x, y, x + 18, y + 18, BLACK);
+            g.fill(x + 1, y + 1, x + 17, y + 17, S7_CELL);
+            return;
+        }
         inset(g, x, y, 18, 18);
     }
 
-    /** A recessed area: slot frames, gauges, list boxes. */
+    /**
+     * A block of item cells whose first item area is at (x, y). System 7: grey cells with white
+     * gutters inside one black outline. Vanilla: a slot frame per cell.
+     */
+    public static void cellGrid(GuiGraphicsExtractor g, int x, int y, int columns, int rows) {
+        if (!system7()) {
+            for (int r = 0; r < rows; r++) {
+                for (int c = 0; c < columns; c++) inset(g, x + c * 18 - 1, y + r * 18 - 1, 18, 18);
+            }
+            return;
+        }
+        g.fill(x - 1, y - 1, x + columns * 18 - 1, y + rows * 18 - 1, BLACK);
+        g.fill(x, y, x + columns * 18 - 2, y + rows * 18 - 2, WHITE);
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < columns; c++) g.fill(x + c * 18, y + r * 18, x + c * 18 + 16, y + r * 18 + 16, S7_CELL);
+        }
+    }
+
+    /** A large cell (a crafting result) around a 16x16 item area at (x, y). */
+    public static void bigCell(GuiGraphicsExtractor g, int x, int y) {
+        if (system7()) {
+            g.fill(x - 5, y - 5, x + 21, y + 21, BLACK);
+            g.fill(x - 4, y - 4, x + 20, y + 20, WHITE);
+            g.fill(x - 3, y - 3, x + 19, y + 19, S7_CELL);
+            return;
+        }
+        inset(g, x - 5, y - 5, 26, 26);
+    }
+
+    /** A recessed area: gauges, list boxes. System 7 draws a plain black frame, like a Mac progress bar. */
     public static void inset(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         if (system7()) {
-            g.fill(x, y, x + w, y + h, S7_SLOT_DARK);
-            g.fill(x + 1, y + 1, x + w, y + h, WHITE);
-            g.fill(x + 1, y + 1, x + w - 1, y + h - 1, S7_SLOT);
+            g.outline(x, y, w, h, BLACK);
+            g.fill(x + 1, y + 1, x + w - 1, y + h - 1, S7_CELL);
             return;
         }
         g.fill(x, y, x + w, y + h, 0xFF373737);
@@ -154,12 +279,129 @@ public final class GuiUtil {
         return system7() ? BLACK : 0xFFFFFFFF;
     }
 
-    /** Draws a frame behind every active slot of a menu. Coordinates are absolute. */
+    /**
+     * Draws the frames behind every active slot of a menu. Coordinates are absolute. In System 7,
+     * slots 18 px apart join into one block (an inventory, a crafting grid) with white gutters.
+     */
     public static void slots(GuiGraphicsExtractor g, AbstractContainerMenu menu, int left, int top) {
-        for (Slot s : menu.slots) {
-            if (s.isActive()) slot(g, left + s.x - 1, top + s.y - 1);
+        List<Slot> active = new ArrayList<>();
+        for (Slot s : menu.slots) if (s.isActive()) active.add(s);
+        if (!system7()) {
+            for (Slot s : active) slot(g, left + s.x - 1, top + s.y - 1);
+            return;
+        }
+        Set<Long> at = new HashSet<>();
+        for (Slot s : active) at.add(key(s.x, s.y));
+        for (Slot s : active) {
+            int x = left + s.x;
+            int y = top + s.y;
+            g.fill(x - 1, y - 1, x + 17, y + 17, BLACK);
+        }
+        for (Slot s : active) {
+            int x = left + s.x;
+            int y = top + s.y;
+            boolean right = at.contains(key(s.x + 18, s.y));
+            boolean down = at.contains(key(s.x, s.y + 18));
+            if (right) g.fill(x + 16, y, x + 18, y + 16, WHITE);
+            if (down) g.fill(x, y + 16, x + 16, y + 18, WHITE);
+            if (right && down && at.contains(key(s.x + 18, s.y + 18))) g.fill(x + 16, y + 16, x + 18, y + 18, WHITE);
+        }
+        for (Slot s : active) {
+            int x = left + s.x;
+            int y = top + s.y;
+            g.fill(x, y, x + 16, y + 16, S7_CELL);
         }
     }
+
+    private static long key(int x, int y) {
+        return ((long) x << 32) ^ (y & 0xFFFFFFFFL);
+    }
+
+    // ------------------------------------------------------------------ scroll bars
+
+    /** Top edge of a scroll thumb at {@code pos} (0..1) in a {@link #scrollbar} at y with height h. */
+    public static int scrollThumbY(int y, int w, int h, float pos) {
+        int min = y + w - 1;
+        int max = y + h - 2 * w + 1;
+        return min + Math.round(Math.max(0, max - min) * pos);
+    }
+
+    /**
+     * A scroll bar of width w with arrow boxes at both ends (each a w x w square).
+     *
+     * @param pos     thumb position from 0 to 1, or negative when there is nothing to scroll
+     * @param pressed -1 while the up arrow is held, 1 for the down arrow, else 0
+     */
+    public static void scrollbar(GuiGraphicsExtractor g, int x, int y, int w, int h, float pos, int pressed) {
+        boolean scrollable = pos >= 0;
+        boolean s7 = system7();
+        int trackTop = y + w;
+        int trackBottom = y + h - w;
+        if (s7) {
+            g.outline(x, y, w, h, BLACK);
+            g.fill(x, y + w - 1, x + w, y + w, BLACK);
+            g.fill(x, y + h - w, x + w, y + h - w + 1, BLACK);
+            g.fill(x + 1, trackTop, x + w - 1, trackBottom, WHITE);
+            if (scrollable) {
+                for (int py = 0; py < trackBottom - trackTop; py += 2) {
+                    for (int px = (py / 2) % 2; px < w - 2; px += 2) {
+                        g.fill(x + 1 + px, trackTop + py, x + 2 + px, trackTop + py + 1, BLACK);
+                    }
+                }
+            }
+        } else {
+            inset(g, x, y + w, w, h - 2 * w);
+        }
+        arrowBox(g, x, y, w, true, scrollable, pressed < 0);
+        arrowBox(g, x, y + h - w, w, false, scrollable, pressed > 0);
+        if (!scrollable) return;
+        int ty = scrollThumbY(y, w, h, pos);
+        if (s7) {
+            g.outline(x, ty, w, w, BLACK);
+            g.fill(x + 1, ty + 1, x + w - 1, ty + w - 1, WHITE);
+        } else {
+            g.fill(x + 1, ty + 1, x + w - 1, ty + w - 1, 0xFF555555);
+            g.fill(x + 1, ty + 1, x + w - 2, ty + w - 2, 0xFFE0E0E0);
+        }
+    }
+
+    private static void arrowBox(GuiGraphicsExtractor g, int x, int y, int w, boolean up, boolean enabled, boolean pressed) {
+        boolean down = pressed && enabled;
+        if (system7()) {
+            g.fill(x + 1, y + 1, x + w - 1, y + w - 1, down ? BLACK : WHITE);
+            int color = !enabled ? S7_DISABLED : down ? WHITE : BLACK;
+            icon(g, up ? HOLLOW_UP : HOLLOW_DOWN, x, y, w, w, color);
+            return;
+        }
+        g.fill(x, y, x + w, y + w, 0xFF000000);
+        g.fill(x + 1, y + 1, x + w - 1, y + w - 1, down ? 0xFF555555 : 0xFFFFFFFF);
+        g.fill(x + 2, y + 2, x + w - 1, y + w - 1, down ? 0xFFFFFFFF : 0xFF555555);
+        g.fill(x + 2, y + 2, x + w - 2, y + w - 2, down ? 0xFF8B8B8B : PANEL);
+        icon(g, up ? SOLID_UP : SOLID_DOWN, x, y, w, w, enabled ? LABEL : 0xFF8B8B8B);
+    }
+
+    private static final String[] HOLLOW_UP = {
+            "...#...",
+            "..#.#..",
+            ".#...#.",
+            "##...##",
+            ".#...#.",
+            ".#####."};
+    private static final String[] HOLLOW_DOWN = {
+            ".#####.",
+            ".#...#.",
+            "##...##",
+            ".#...#.",
+            "..#.#..",
+            "...#..."};
+    private static final String[] SOLID_UP = {
+            "..#..",
+            ".###.",
+            "#####"};
+    private static final String[] SOLID_DOWN = {
+            "#####",
+            ".###.",
+            "..#.."};
 
     // ------------------------------------------------------------------ buttons and icons
 
@@ -169,7 +411,7 @@ public final class GuiUtil {
      */
     public static int buttonFace(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean active, boolean hovered, boolean pressed) {
         int edge = active ? BLACK : S7_DISABLED;
-        int face = !active ? S7_BODY : pressed ? BLACK : hovered ? 0xFFE2E2E2 : WHITE;
+        int face = !active ? S7_BODY : pressed ? BLACK : hovered ? 0xFFEAEAEA : WHITE;
         // Rounded rectangle, corner radius 2
         g.fill(x + 2, y, x + w - 2, y + 1, edge);
         g.fill(x + 2, y + h - 1, x + w - 2, y + h, edge);
@@ -184,15 +426,21 @@ public final class GuiUtil {
         return !active ? S7_DISABLED : pressed ? WHITE : BLACK;
     }
 
-    /** A small square tool button (terminal toolbar). Returns the icon colour. */
+    /**
+     * A square tool button. System 7: bevelled grey face in a black outline with a drop shadow,
+     * pushed in while pressed or switched on. Returns the icon colour.
+     */
     public static int toolFace(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean active, boolean hovered, boolean pressed, boolean on) {
-        if (system7()) {
-            boolean dark = pressed || on;
-            g.outline(x, y, w, h, active ? BLACK : S7_DISABLED);
-            g.fill(x + 1, y + 1, x + w - 1, y + h - 1, dark ? BLACK : hovered ? 0xFFE2E2E2 : WHITE);
-            return !active ? S7_DISABLED : dark ? WHITE : BLACK;
-        }
         boolean down = pressed || on;
+        if (system7()) {
+            g.fill(x + 1, y + 1, x + w + 1, y + h + 1, BLACK); // shadow
+            g.fill(x, y, x + w, y + h, active ? BLACK : S7_DISABLED);
+            int face = down ? 0xFFA8A8A8 : hovered && active ? 0xFFDADADA : S7_FACE;
+            g.fill(x + 1, y + 1, x + w - 1, y + h - 1, down ? S7_SHADE : WHITE);
+            g.fill(x + 2, y + 2, x + w - 1, y + h - 1, down ? WHITE : S7_SHADE);
+            g.fill(x + 2, y + 2, x + w - 2, y + h - 2, face);
+            return active ? BLACK : S7_DISABLED;
+        }
         g.fill(x, y, x + w, y + h, 0xFF000000);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, down ? 0xFF555555 : 0xFFFFFFFF);
         g.fill(x + 2, y + 2, x + w - 1, y + h - 1, down ? 0xFFFFFFFF : 0xFF555555);
@@ -209,13 +457,44 @@ public final class GuiUtil {
         int oy = y + (h - bh) / 2;
         for (int r = 0; r < bh; r++) {
             String row = bitmap[r];
-            for (int c = 0; c < row.length(); c++) {
-                if (row.charAt(c) == '#') g.fill(ox + c, oy + r, ox + c + 1, oy + r + 1, color);
+            int c = 0;
+            while (c < row.length()) {
+                if (row.charAt(c) != '#') {
+                    c++;
+                    continue;
+                }
+                int start = c;
+                while (c < row.length() && row.charAt(c) == '#') c++;
+                g.fill(ox + start, oy + r, ox + c, oy + r + 1, color);
             }
         }
     }
 
+    /** A large right-pointing arrow (crafting grid to result), 25 x 13 px. */
+    public static void bigArrow(GuiGraphicsExtractor g, int x, int y, int color) {
+        g.fill(x, y + 4, x + 16, y + 9, color);
+        for (int i = 0; i < 9; i++) {
+            int half = (8 - i) * 6 / 8;
+            g.fill(x + 16 + i, y + 6 - half, x + 17 + i, y + 7 + half, color);
+        }
+    }
+
     // ------------------------------------------------------------------ text helpers
+
+    /** Draws text cut to {@code maxWidth} with "...". Returns whether it had to be cut. */
+    public static boolean fittedText(GuiGraphicsExtractor g, Font font, Component text, int x, int y, int maxWidth, int color) {
+        if (font.width(text) <= maxWidth) {
+            g.text(font, text, x, y, color, false);
+            return false;
+        }
+        g.text(font, font.plainSubstrByWidth(text.getString(), maxWidth - font.width("...")) + "...", x, y, color, false);
+        return true;
+    }
+
+    /** Centred text; System 7 text has no drop shadow. */
+    public static void centeredText(GuiGraphicsExtractor g, Font font, Component text, int cx, int y, int color) {
+        g.text(font, text, cx - font.width(text) / 2, y, color, !system7());
+    }
 
     /** Large item counts in a compact form: 999, 1.2k, 15k, 3.4M. */
     public static String formatCount(long n) {
