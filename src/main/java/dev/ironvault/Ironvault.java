@@ -6,6 +6,7 @@ import dev.ironvault.network.NetworkManager;
 import dev.ironvault.packet.ModPayloads;
 import dev.ironvault.setup.ModBlockEntities;
 import dev.ironvault.setup.ModBlocks;
+import dev.ironvault.setup.ModCapabilities;
 import dev.ironvault.setup.ModComponents;
 import dev.ironvault.setup.ModCreativeTab;
 import dev.ironvault.setup.ModItems;
@@ -14,6 +15,7 @@ import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.slf4j.Logger;
@@ -35,7 +37,9 @@ public class Ironvault {
         ModCreativeTab.TABS.register(modBus);
         IronvaultGameTests.TEST_FUNCTIONS.register(modBus);
 
+        container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         modBus.addListener(ModPayloads::register);
+        modBus.addListener(ModCapabilities::register);
         modBus.addListener(IronvaultGameTests::registerTests);
 
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> NetworkManager.clearAll());

@@ -31,6 +31,7 @@ public class IronvaultClient {
         event.register(ModMenus.CRAFTING_TERMINAL.get(), (CraftingTerminalMenu m, Inventory inv, Component title) -> new GridScreen<>(m, inv, title));
         event.register(ModMenus.DISK_DRIVE.get(), DiskDriveScreen::new);
         event.register(ModMenus.TRANSFER.get(), TransferScreen::new);
+        event.register(ModMenus.COAL_GENERATOR.get(), CoalGeneratorScreen::new);
     }
 
     /**

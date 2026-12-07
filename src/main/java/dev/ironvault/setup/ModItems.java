@@ -23,6 +23,10 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> IMPORTER = ITEMS.registerSimpleBlockItem("importer", ModBlocks.IMPORTER);
     public static final DeferredItem<BlockItem> EXPORTER = ITEMS.registerSimpleBlockItem("exporter", ModBlocks.EXPORTER);
 
+    public static final DeferredItem<BlockItem> POWER_CELL = ITEMS.registerSimpleBlockItem("power_cell", ModBlocks.POWER_CELL);
+    public static final DeferredItem<BlockItem> COAL_GENERATOR = ITEMS.registerSimpleBlockItem("coal_generator", ModBlocks.COAL_GENERATOR);
+    public static final DeferredItem<BlockItem> SOLAR_PANEL = ITEMS.registerSimpleBlockItem("solar_panel", ModBlocks.SOLAR_PANEL);
+
     public static final DeferredItem<StorageDiskItem> IRON_DISK = ITEMS.registerItem("iron_storage_disk",
             p -> new StorageDiskItem(p, DiskTier.IRON), p -> p.stacksTo(1));
     public static final DeferredItem<StorageDiskItem> GOLD_DISK = ITEMS.registerItem("gold_storage_disk",

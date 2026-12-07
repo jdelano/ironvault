@@ -3,6 +3,7 @@ package dev.ironvault.block.entity;
 import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.menu.DiskDriveMenu;
 import dev.ironvault.network.ItemStorage;
+import dev.ironvault.network.PowerConsumer;
 import dev.ironvault.network.StorageProvider;
 import dev.ironvault.setup.ModBlockEntities;
 import dev.ironvault.setup.ModComponents;
@@ -27,7 +28,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, StorageProvider {
+public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, StorageProvider, PowerConsumer {
     public static final int SLOTS = 8;
 
     private final SimpleContainer disks = new SimpleContainer(SLOTS) {
@@ -57,6 +58,16 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
 
     public DiskDriveBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.DISK_DRIVE.get(), pos, state);
+    }
+
+    /** 1 FE/t for the drive plus 1 FE/t per disk. */
+    @Override
+    public int energyUpkeep() {
+        int disks = 0;
+        for (int i = 0; i < SLOTS; i++) {
+            if (this.disks.getItem(i).getItem() instanceof StorageDiskItem) disks++;
+        }
+        return 1 + disks;
     }
 
     public SimpleContainer getDisks() {

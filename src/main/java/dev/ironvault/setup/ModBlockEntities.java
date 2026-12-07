@@ -6,6 +6,9 @@ import dev.ironvault.block.entity.DiskDriveBlockEntity;
 import dev.ironvault.block.entity.ExporterBlockEntity;
 import dev.ironvault.block.entity.ImporterBlockEntity;
 import dev.ironvault.block.entity.TerminalBlockEntity;
+import dev.ironvault.power.CoalGeneratorBlockEntity;
+import dev.ironvault.power.PowerCellBlockEntity;
+import dev.ironvault.power.SolarPanelBlockEntity;
 import java.util.function.Supplier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -24,6 +27,13 @@ public final class ModBlockEntities {
             () -> new BlockEntityType<>(ImporterBlockEntity::new, ModBlocks.IMPORTER.get()));
     public static final Supplier<BlockEntityType<ExporterBlockEntity>> EXPORTER = BLOCK_ENTITIES.register("exporter",
             () -> new BlockEntityType<>(ExporterBlockEntity::new, ModBlocks.EXPORTER.get()));
+
+    public static final Supplier<BlockEntityType<PowerCellBlockEntity>> POWER_CELL = BLOCK_ENTITIES.register("power_cell",
+            () -> new BlockEntityType<>(PowerCellBlockEntity::new, ModBlocks.POWER_CELL.get()));
+    public static final Supplier<BlockEntityType<CoalGeneratorBlockEntity>> COAL_GENERATOR = BLOCK_ENTITIES.register("coal_generator",
+            () -> new BlockEntityType<>(CoalGeneratorBlockEntity::new, ModBlocks.COAL_GENERATOR.get()));
+    public static final Supplier<BlockEntityType<SolarPanelBlockEntity>> SOLAR_PANEL = BLOCK_ENTITIES.register("solar_panel",
+            () -> new BlockEntityType<>(SolarPanelBlockEntity::new, ModBlocks.SOLAR_PANEL.get()));
 
     private ModBlockEntities() {
     }

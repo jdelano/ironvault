@@ -5,6 +5,7 @@ import dev.ironvault.menu.CraftingTerminalMenu;
 import dev.ironvault.menu.DiskDriveMenu;
 import dev.ironvault.menu.GridMenu;
 import dev.ironvault.menu.TransferMenu;
+import dev.ironvault.power.CoalGeneratorMenu;
 import java.util.function.Supplier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
@@ -22,6 +23,9 @@ public final class ModMenus {
             () -> IMenuTypeExtension.create((id, inv, buf) -> DiskDriveMenu.client(id, inv)));
     public static final Supplier<MenuType<TransferMenu>> TRANSFER = MENUS.register("transfer",
             () -> IMenuTypeExtension.create(TransferMenu::client));
+
+    public static final Supplier<MenuType<CoalGeneratorMenu>> COAL_GENERATOR = MENUS.register("coal_generator",
+            () -> IMenuTypeExtension.create((id, inv, buf) -> CoalGeneratorMenu.client(id, inv)));
 
     private ModMenus() {
     }

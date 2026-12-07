@@ -1,0 +1,30 @@
+package dev.ironvault;
+
+import net.neoforged.neoforge.common.ModConfigSpec;
+
+/** Settings in config/ironvault-common.toml. */
+public final class Config {
+    private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+
+    public static final ModConfigSpec.BooleanValue REQUIRE_POWER = BUILDER
+            .comment("If true, storage networks need a Power Cell with energy to work.",
+                    "Set to false to run every network for free.")
+            .define("requirePower", true);
+
+    public static final ModConfigSpec.IntValue COAL_GENERATOR_OUTPUT = BUILDER
+            .comment("FE per tick produced by a burning Coal Generator.")
+            .defineInRange("coalGeneratorOutput", 20, 1, 100_000);
+
+    public static final ModConfigSpec.IntValue SOLAR_PANEL_OUTPUT = BUILDER
+            .comment("FE per tick produced by a Solar Panel in clear daylight (halved in rain).")
+            .defineInRange("solarPanelOutput", 8, 1, 100_000);
+
+    public static final ModConfigSpec SPEC = BUILDER.build();
+
+    private Config() {
+    }
+
+    public static boolean requirePower() {
+        return !SPEC.isLoaded() || REQUIRE_POWER.getAsBoolean();
+    }
+}

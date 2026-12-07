@@ -39,12 +39,14 @@ public class GridMenu extends AbstractContainerMenu {
     // Server side
     private @Nullable Map<ItemResource, Long> lastSent;
     private boolean lastConnected;
+    private boolean lastPowered;
     private int syncTimer;
     private boolean forceSync = true;
 
     // Client side
     private List<GridEntry> clientEntries = new ArrayList<>();
     private boolean clientConnected = true;
+    private boolean clientPowered = true;
     private int clientVersion;
 
     public GridMenu(int id, Inventory inventory, @Nullable GridHost host) {
@@ -90,13 +92,18 @@ public class GridMenu extends AbstractContainerMenu {
         return clientConnected;
     }
 
+    public boolean isClientPowered() {
+        return clientPowered;
+    }
+
     /** Bumped every time new contents arrive, so the screen knows to re-sort. */
     public int getClientVersion() {
         return clientVersion;
     }
 
-    public void setClientEntries(boolean connected, List<GridEntry> entries) {
+    public void setClientEntries(boolean connected, boolean powered, List<GridEntry> entries) {
         this.clientConnected = connected;
+        this.clientPowered = powered;
         this.clientEntries = entries;
         this.clientVersion++;
     }
@@ -113,12 +120,14 @@ public class GridMenu extends AbstractContainerMenu {
         StorageNetwork network = host.getNetwork();
         Map<ItemResource, Long> snapshot = network == null ? Map.of() : network.snapshot();
         boolean connected = network != null;
-        if (connected == lastConnected && Objects.equals(snapshot, lastSent)) return;
+        boolean powered = network != null && network.isPowered();
+        if (connected == lastConnected && powered == lastPowered && Objects.equals(snapshot, lastSent)) return;
         lastSent = snapshot;
         lastConnected = connected;
+        lastPowered = powered;
         List<GridEntry> entries = new ArrayList<>(snapshot.size());
         snapshot.forEach((res, amount) -> entries.add(new GridEntry(res, amount)));
-        PacketDistributor.sendToPlayer(player, new GridContentsPayload(containerId, connected, entries));
+        PacketDistributor.sendToPlayer(player, new GridContentsPayload(containerId, connected, powered, entries));
     }
 
     public void handleAction(ServerPlayer player, ItemResource resource, int action) {

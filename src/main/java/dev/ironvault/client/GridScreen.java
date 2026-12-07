@@ -211,6 +211,12 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
         if (!menu.isClientConnected()) {
             g.fill(x + GridMenu.GRID_X, y + GridMenu.GRID_Y, x + GridMenu.GRID_X + GridMenu.COLUMNS * 18 - 2, y + GridMenu.GRID_Y + rows * 18 - 2, 0xA0000000);
             g.centeredText(font, Component.translatable("gui.ironvault.no_network"), x + GridMenu.GRID_X + GridMenu.COLUMNS * 9, y + GridMenu.GRID_Y + rows * 9 - 4, 0xFFFF5555);
+        } else if (!menu.isClientPowered()) {
+            g.fill(x + GridMenu.GRID_X, y + GridMenu.GRID_Y, x + GridMenu.GRID_X + GridMenu.COLUMNS * 18 - 2, y + GridMenu.GRID_Y + rows * 18 - 2, 0xA0000000);
+            int cx = x + GridMenu.GRID_X + GridMenu.COLUMNS * 9;
+            int cy = y + GridMenu.GRID_Y + rows * 9;
+            g.centeredText(font, Component.translatable("gui.ironvault.no_power"), cx, cy - 10, 0xFFFF5555);
+            g.centeredText(font, Component.translatable("gui.ironvault.no_power.hint"), cx, cy + 2, 0xFFE0E0E0);
         } else if (view.isEmpty()) {
             Component msg = lastSearch.isBlank() ? Component.translatable("gui.ironvault.empty") : Component.translatable("gui.ironvault.no_results");
             g.centeredText(font, msg, x + GridMenu.GRID_X + GridMenu.COLUMNS * 9, y + GridMenu.GRID_Y + rows * 9 - 4, 0xFFE0E0E0);
@@ -276,7 +282,7 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
             scrollTo(my);
             return true;
         }
-        if (inGrid(mx, my) && menu.isClientConnected()) {
+        if (inGrid(mx, my) && menu.isClientConnected() && menu.isClientPowered()) {
             int button = event.button();
             if (button != 0 && button != 1) return true;
             if (!menu.getCarried().isEmpty()) {

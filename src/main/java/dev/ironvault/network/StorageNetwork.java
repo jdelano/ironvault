@@ -1,5 +1,7 @@
 package dev.ironvault.network;
 
+import dev.ironvault.Config;
+import dev.ironvault.power.PowerCellBlockEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -21,9 +23,79 @@ public class StorageNetwork {
     private final Set<BlockPos> members;
     private boolean valid = true;
 
+    private long lastPowerTick = Long.MIN_VALUE;
+    private boolean powered;
+    private int upkeep;
+    private long storedEnergy;
+    private long energyCapacity;
+
     StorageNetwork(ServerLevel level, Set<BlockPos> members) {
         this.level = level;
         this.members = members;
+    }
+
+    // ------------------------------------------------------------------ power
+
+    /**
+     * Charges this tick's upkeep to the network's Power Cells (at most once per game tick, however
+     * many times it is called). With too little stored energy the network goes offline.
+     */
+    public void updatePower() {
+        long now = level.getGameTime();
+        if (now == lastPowerTick) return;
+        lastPowerTick = now;
+        int cost = 0;
+        long stored = 0;
+        long capacity = 0;
+        List<PowerCellBlockEntity> cells = new ArrayList<>();
+        for (BlockPos pos : members) {
+            if (!level.isLoaded(pos)) continue;
+            BlockEntity be = level.getBlockEntity(pos);
+            if (be instanceof PowerConsumer consumer) cost += consumer.energyUpkeep();
+            if (be instanceof PowerCellBlockEntity cell) {
+                cells.add(cell);
+                stored += cell.getEnergy();
+                capacity += PowerCellBlockEntity.CAPACITY;
+            }
+        }
+        upkeep = cost;
+        energyCapacity = capacity;
+        if (!Config.requirePower()) {
+            powered = true;
+        } else if (cells.isEmpty() || stored < cost) {
+            powered = false;
+        } else {
+            int remaining = cost;
+            for (PowerCellBlockEntity cell : cells) {
+                if (remaining <= 0) break;
+                remaining -= cell.drain(remaining);
+            }
+            stored -= cost;
+            powered = true;
+        }
+        storedEnergy = stored;
+    }
+
+    /** Whether the network has the energy to run. Always true when power is disabled in the config. */
+    public boolean isPowered() {
+        updatePower();
+        return powered;
+    }
+
+    /** Total FE per tick drawn by the devices on this network. */
+    public int upkeep() {
+        updatePower();
+        return upkeep;
+    }
+
+    public long storedEnergy() {
+        updatePower();
+        return storedEnergy;
+    }
+
+    public long energyCapacity() {
+        updatePower();
+        return energyCapacity;
     }
 
     public ServerLevel level() {
@@ -42,9 +114,10 @@ public class StorageNetwork {
         valid = false;
     }
 
-    /** All storages in the network, highest priority first. */
+    /** All storages in the network, highest priority first. Empty while the network is unpowered. */
     public List<ItemStorage> storages() {
         List<ItemStorage> list = new ArrayList<>();
+        if (!isPowered()) return list;
         for (BlockPos pos : members) {
             if (!level.isLoaded(pos)) continue;
             BlockEntity be = level.getBlockEntity(pos);

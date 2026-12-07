@@ -2,6 +2,7 @@ package dev.ironvault.block.entity;
 
 import dev.ironvault.menu.TransferMenu;
 import dev.ironvault.network.NetworkManager;
+import dev.ironvault.network.PowerConsumer;
 import dev.ironvault.network.StorageNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -22,7 +23,7 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
 /** Base for the Importer and Exporter: a 9-slot filter, a mode, and a periodic transfer. */
-public abstract class TransferBlockEntity extends FacingInventoryBlockEntity implements MenuProvider {
+public abstract class TransferBlockEntity extends FacingInventoryBlockEntity implements MenuProvider, PowerConsumer {
     public static final int FILTER_SLOTS = 9;
     /** Ticks between transfers. */
     public static final int INTERVAL = 10;
@@ -65,6 +66,11 @@ public abstract class TransferBlockEntity extends FacingInventoryBlockEntity imp
 
     public abstract boolean isImporter();
 
+    @Override
+    public int energyUpkeep() {
+        return 2;
+    }
+
     /** Moves items between the network and the faced inventory; returns true if anything moved. */
     protected abstract boolean transfer(StorageNetwork network, ResourceHandler<ItemResource> target);
 
@@ -73,7 +79,7 @@ public abstract class TransferBlockEntity extends FacingInventoryBlockEntity imp
         cooldown = INTERVAL;
         StorageNetwork network = NetworkManager.get(level, worldPosition);
         ResourceHandler<ItemResource> target = getTargetHandler();
-        if (network != null && target != null) transfer(network, target);
+        if (network != null && target != null && network.isPowered()) transfer(network, target);
     }
 
     public void setFilter(int slot, ItemStack stack) {

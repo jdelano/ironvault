@@ -7,6 +7,9 @@ import dev.ironvault.block.DiskDriveBlock;
 import dev.ironvault.block.ExporterBlock;
 import dev.ironvault.block.ImporterBlock;
 import dev.ironvault.block.TerminalBlock;
+import dev.ironvault.power.CoalGeneratorBlock;
+import dev.ironvault.power.PowerCellBlock;
+import dev.ironvault.power.SolarPanelBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -30,6 +33,12 @@ public final class ModBlocks {
     public static final DeferredBlock<ChestLinkBlock> CHEST_LINK = BLOCKS.registerBlock("chest_link", ChestLinkBlock::new, ModBlocks::machine);
     public static final DeferredBlock<ImporterBlock> IMPORTER = BLOCKS.registerBlock("importer", ImporterBlock::new, ModBlocks::machine);
     public static final DeferredBlock<ExporterBlock> EXPORTER = BLOCKS.registerBlock("exporter", ExporterBlock::new, ModBlocks::machine);
+
+    public static final DeferredBlock<PowerCellBlock> POWER_CELL = BLOCKS.registerBlock("power_cell", PowerCellBlock::new, ModBlocks::machine);
+    public static final DeferredBlock<CoalGeneratorBlock> COAL_GENERATOR = BLOCKS.registerBlock("coal_generator", CoalGeneratorBlock::new,
+            p -> machine(p).lightLevel(s -> s.getValue(CoalGeneratorBlock.LIT) ? 13 : 0));
+    public static final DeferredBlock<SolarPanelBlock> SOLAR_PANEL = BLOCKS.registerBlock("solar_panel", SolarPanelBlock::new,
+            p -> machine(p).noOcclusion());
 
     private ModBlocks() {
     }
