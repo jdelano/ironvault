@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "ironvault:vault_chest",
+    "ironvault:wireless_antenna",
+    "ironvault:autocrafter",
     "ironvault:terminal",
     "ironvault:crafting_terminal",
     "ironvault:disk_drive",

@@ -33,6 +33,27 @@ public class IronvaultJeiPlugin implements IModPlugin {
     }
 
     @Override
+    public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {
+        mezz.jei.api.runtime.IIngredientFilter filter = runtime.getIngredientFilter();
+        dev.ironvault.client.SearchSync.setBridge(new dev.ironvault.client.SearchSync.Bridge() {
+            @Override
+            public String get() {
+                return filter.getFilterText();
+            }
+
+            @Override
+            public void set(String text) {
+                filter.setFilterText(text);
+            }
+        });
+    }
+
+    @Override
+    public void onRuntimeUnavailable() {
+        dev.ironvault.client.SearchSync.setBridge(null);
+    }
+
+    @Override
     public void registerRecipeCatalysts(mezz.jei.api.registration.IRecipeCatalystRegistration registration) {
         registration.addCraftingStation(RecipeTypes.CRAFTING, ModItems.CRAFTING_TERMINAL.get(), ModItems.WIRELESS_CRAFTING_TERMINAL.get());
     }

@@ -17,7 +17,7 @@ public final class ModCreativeTab {
             .icon(() -> ModItems.TERMINAL.get().getDefaultInstance())
             .displayItems((params, out) -> {
                 ModItems.ITEMS.getEntries().forEach(e -> {
-                    if (e.get() != ModItems.FACADE.get()) out.accept(e.get());
+                    if (e.get() != ModItems.FACADE.get() && e.get() != ModItems.ENCODED_PATTERN.get()) out.accept(e.get());
                 });
                 for (net.minecraft.world.level.block.Block b : new net.minecraft.world.level.block.Block[]{
                         net.minecraft.world.level.block.Blocks.STONE, net.minecraft.world.level.block.Blocks.STONE_BRICKS,

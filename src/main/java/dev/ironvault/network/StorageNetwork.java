@@ -137,6 +137,28 @@ public class StorageNetwork {
         return list;
     }
 
+    // ------------------------------------------------------------- autocrafting
+
+    public List<dev.ironvault.crafting.AutocrafterBlockEntity> autocrafters() {
+        List<dev.ironvault.crafting.AutocrafterBlockEntity> list = new ArrayList<>();
+        for (BlockPos pos : members) {
+            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof dev.ironvault.crafting.AutocrafterBlockEntity a) list.add(a);
+        }
+        return list;
+    }
+
+    /** Every pattern on the network, by the item it makes. Empty while unpowered. */
+    public Map<ItemResource, List<dev.ironvault.crafting.PatternData>> patterns() {
+        Map<ItemResource, List<dev.ironvault.crafting.PatternData>> map = new HashMap<>();
+        if (!isPowered()) return map;
+        for (dev.ironvault.crafting.AutocrafterBlockEntity a : autocrafters()) {
+            for (dev.ironvault.crafting.PatternData p : a.patternList()) {
+                map.computeIfAbsent(p.outputResource(), k -> new ArrayList<>()).add(p);
+            }
+        }
+        return map;
+    }
+
     /** Totals of every item in the network. */
     public Map<ItemResource, Long> snapshot() {
         Map<ItemResource, Long> out = new HashMap<>();

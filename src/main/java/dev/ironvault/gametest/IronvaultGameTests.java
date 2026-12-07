@@ -59,6 +59,11 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("vault_chest_needs_no_power", () -> IronvaultGameTests::vaultChestNeedsNoPower);
         TEST_FUNCTIONS.register("crafted_vault_chest_has_disk", () -> IronvaultGameTests::craftedVaultChestHasDisk);
         TEST_FUNCTIONS.register("storage_bus_filter_priority_access", () -> IronvaultGameTests::storageBusFilterPriorityAccess);
+        TEST_FUNCTIONS.register("antenna_range", () -> IronvaultGameTests::antennaRange);
+        TEST_FUNCTIONS.register("facade_recipe", () -> IronvaultGameTests::facadeRecipe);
+        TEST_FUNCTIONS.register("autocraft_chests_from_logs", () -> IronvaultGameTests::autocraftChestsFromLogs);
+        TEST_FUNCTIONS.register("autocraft_reports_missing", () -> IronvaultGameTests::autocraftReportsMissing);
+        TEST_FUNCTIONS.register("autocraft_job_survives_reload", () -> IronvaultGameTests::autocraftJobSurvivesReload);
     }
 
     private IronvaultGameTests() {
@@ -73,6 +78,7 @@ public final class IronvaultGameTests {
                 case "upkeep_drains_power_cell" -> 100;
                 case "stack_upgrades_speed_up_importer" -> 40;
                 case "importer_placed_on_cable_faces_chest" -> 100;
+                case "autocraft_chests_from_logs", "autocraft_job_survives_reload" -> 200;
                 default -> 20;
             };
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(env, Identifier.withDefaultNamespace("empty"),
@@ -442,6 +448,123 @@ public final class IronvaultGameTests {
         busB.setAccess(dev.ironvault.bus.StorageBusPart.Access.INSERT_ONLY);
         h.assertValueEqual(net.count(ItemResource.of(Items.STONE)), 0L, "insert-only contents are hidden");
         h.assertValueEqual(net.extract(ItemResource.of(Items.STONE), 5, false), 0L, "insert-only cannot be extracted");
+        h.succeed();
+    }
+
+    /** Wireless terminals need a Wireless Antenna; Range Upgrades extend it, a Dimensional Upgrade removes the limit. */
+    private static void antennaRange(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.TERMINAL.get());
+        powered(h, new BlockPos(1, 1, 0));
+        net.minecraft.world.entity.player.Player player = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        net.minecraft.world.SimpleContainer noCards = new net.minecraft.world.SimpleContainer(4);
+        java.util.function.DoubleConsumer moveTo = dx -> {
+            net.minecraft.world.phys.Vec3 p = net.minecraft.world.phys.Vec3.atCenterOf(h.absolutePos(new BlockPos(2, 1, 0))).add(dx, 0, 0);
+            player.setPos(p.x, p.y, p.z);
+        };
+        moveTo.accept(10);
+        h.assertTrue(!dev.ironvault.item.WirelessTerminalItem.canReach(player, network(h, new BlockPos(0, 1, 0)), noCards), "no antenna: no wireless");
+
+        h.setBlock(new BlockPos(2, 1, 0), ModBlocks.ANTENNA.get());
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        h.assertTrue(dev.ironvault.item.WirelessTerminalItem.canReach(player, net, noCards), "10 blocks from antenna: in range");
+        moveTo.accept(100);
+        h.assertTrue(!dev.ironvault.item.WirelessTerminalItem.canReach(player, net, noCards), "100 blocks: out of base range");
+        dev.ironvault.block.entity.AntennaBlockEntity antenna = h.getBlockEntity(new BlockPos(2, 1, 0), dev.ironvault.block.entity.AntennaBlockEntity.class);
+        antenna.getUpgrades().setItem(0, new ItemStack(ModItems.RANGE_UPGRADE.get()));
+        h.assertValueEqual(antenna.range(), 128, "range with one Range Upgrade");
+        h.assertTrue(dev.ironvault.item.WirelessTerminalItem.canReach(player, net, noCards), "100 blocks: in range with a Range Upgrade");
+        antenna.getUpgrades().setItem(1, new ItemStack(ModItems.DIMENSIONAL_UPGRADE.get()));
+        moveTo.accept(100000);
+        h.assertTrue(dev.ironvault.item.WirelessTerminalItem.canReach(player, net, noCards), "dimensional: unlimited range");
+        h.succeed();
+    }
+
+    private static ItemStack pattern(Item output, int count, Item... grid) {
+        java.util.List<ItemStack> inputs = new java.util.ArrayList<>();
+        for (Item item : grid) inputs.add(item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item));
+        ItemStack stack = new ItemStack(ModItems.ENCODED_PATTERN.get());
+        stack.set(dev.ironvault.setup.ModComponents.PATTERN.get(),
+                new dev.ironvault.crafting.PatternData(inputs, new ItemStack(output, count)));
+        return stack;
+    }
+
+    /** A drive with logs, an Autocrafter with plank and chest patterns, and a Power Cell. */
+    private static dev.ironvault.crafting.AutocrafterBlockEntity craftingSetup(GameTestHelper h, int logs) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        powered(h, new BlockPos(2, 1, 0));
+        h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        dev.ironvault.crafting.AutocrafterBlockEntity crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        Item P = Items.OAK_PLANKS, A = Items.AIR;
+        crafter.getPatterns().setItem(0, pattern(Items.OAK_PLANKS, 4, Items.OAK_LOG, A, A, A, A, A, A, A, A));
+        crafter.getPatterns().setItem(1, pattern(Items.CHEST, 1, P, P, P, P, A, P, P, P, P));
+        if (logs > 0) network(h, new BlockPos(0, 1, 0)).insert(ItemResource.of(Items.OAK_LOG), logs, false);
+        return crafter;
+    }
+
+    /** Requesting 2 chests crafts 16 planks from 4 logs first (a sub-craft), then the chests. */
+    private static void autocraftChestsFromLogs(GameTestHelper h) {
+        dev.ironvault.crafting.AutocrafterBlockEntity crafter = craftingSetup(h, 10);
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        h.assertTrue(net.patterns().containsKey(ItemResource.of(Items.CHEST)), "chests are craftable");
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 2, net.snapshot(), net.patterns());
+        h.assertTrue(plan.isPossible(), "plan is possible");
+        h.assertValueEqual(plan.reserve.get(ItemResource.of(Items.OAK_LOG)), 4L, "logs reserved");
+        h.assertValueEqual(plan.steps.size(), 2, "two steps: planks then chests");
+        var job = dev.ironvault.crafting.CraftingJob.start(plan, net, null);
+        h.assertTrue(job != null, "job started");
+        h.assertValueEqual(net.count(ItemResource.of(Items.OAK_LOG)), 6L, "logs taken out of storage while crafting");
+        crafter.addJob(job);
+        h.succeedWhen(() -> {
+            StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+            h.assertValueEqual(n.count(ItemResource.of(Items.CHEST)), 2L, "chests crafted into storage");
+            h.assertValueEqual(n.count(ItemResource.of(Items.OAK_PLANKS)), 0L, "no planks left over");
+            h.assertValueEqual(crafter.queueSize(), 0, "job finished");
+        });
+    }
+
+    /** Without logs, the preview lists them as missing and nothing starts. */
+    private static void autocraftReportsMissing(GameTestHelper h) {
+        craftingSetup(h, 0);
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 1, net.snapshot(), net.patterns());
+        h.assertTrue(!plan.isPossible(), "not possible without logs");
+        h.assertValueEqual(plan.missing.get(ItemResource.of(Items.OAK_LOG)), 2L, "2 logs missing (8 planks)");
+        h.succeed();
+    }
+
+    /** A job saved halfway (as on a world save) and loaded again still finishes. */
+    private static void autocraftJobSurvivesReload(GameTestHelper h) {
+        dev.ironvault.crafting.AutocrafterBlockEntity crafter = craftingSetup(h, 8);
+        StorageNetwork network = network(h, new BlockPos(0, 1, 0));
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 4, network.snapshot(), network.patterns());
+        crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, network, null));
+        var registries = h.getLevel().registryAccess();
+        net.minecraft.nbt.CompoundTag saved = crafter.saveWithoutMetadata(registries);
+        h.setBlock(new BlockPos(1, 1, 0), Blocks.AIR); // breaking would drop the buffer; we restore from the save instead
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        dev.ironvault.crafting.AutocrafterBlockEntity restored = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        restored.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+                net.minecraft.util.ProblemReporter.DISCARDING, registries, saved));
+        h.assertValueEqual(restored.queueSize(), 1, "job restored from save");
+        h.succeedWhen(() -> h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.CHEST)), 4L, "chests crafted after reload"));
+    }
+
+    /** Any full block + one Cable = 4 facades of that block; non-full blocks don't qualify. */
+    private static void facadeRecipe(GameTestHelper h) {
+        var level = h.getLevel();
+        java.util.function.Function<Item, ItemStack> craft = block -> {
+            java.util.List<ItemStack> grid = new java.util.ArrayList<>();
+            grid.add(new ItemStack(block));
+            grid.add(new ItemStack(ModItems.CABLE.get()));
+            var input = net.minecraft.world.item.crafting.CraftingInput.of(2, 1, grid);
+            return level.getServer().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level)
+                    .map(r -> r.value().assemble(input)).orElse(ItemStack.EMPTY);
+        };
+        ItemStack bricks = craft.apply(Items.STONE_BRICKS);
+        h.assertTrue(bricks.is(ModItems.FACADE.get()) && bricks.getCount() == 4, "stone bricks + cable = 4 facades");
+        h.assertTrue(dev.ironvault.bus.FacadeItem.stateOf(bricks).is(Blocks.STONE_BRICKS), "facade remembers its block");
+        h.assertTrue(craft.apply(Items.TORCH).isEmpty(), "torches cannot become facades");
         h.succeed();
     }
 }

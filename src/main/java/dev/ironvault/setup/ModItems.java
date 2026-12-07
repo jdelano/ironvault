@@ -22,6 +22,8 @@ public final class ModItems {
 
     public static final DeferredItem<CableItem> CABLE = ITEMS.registerItem("cable", p -> new CableItem(ModBlocks.CABLE.get(), p), p -> p.useBlockDescriptionPrefix());
     public static final DeferredItem<BlockItem> VAULT_CHEST = ITEMS.registerSimpleBlockItem("vault_chest", ModBlocks.VAULT_CHEST);
+    public static final DeferredItem<BlockItem> ANTENNA = ITEMS.registerSimpleBlockItem("wireless_antenna", ModBlocks.ANTENNA);
+    public static final DeferredItem<BlockItem> AUTOCRAFTER = ITEMS.registerSimpleBlockItem("autocrafter", ModBlocks.AUTOCRAFTER);
     public static final DeferredItem<BlockItem> TERMINAL = ITEMS.registerSimpleBlockItem("terminal", ModBlocks.TERMINAL);
     public static final DeferredItem<BlockItem> CRAFTING_TERMINAL = ITEMS.registerSimpleBlockItem("crafting_terminal", ModBlocks.CRAFTING_TERMINAL);
     public static final DeferredItem<BlockItem> DISK_DRIVE = ITEMS.registerSimpleBlockItem("disk_drive", ModBlocks.DISK_DRIVE);
@@ -36,6 +38,9 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> COAL_GENERATOR = ITEMS.registerSimpleBlockItem("coal_generator", ModBlocks.COAL_GENERATOR);
     public static final DeferredItem<BlockItem> SOLAR_PANEL = ITEMS.registerSimpleBlockItem("solar_panel", ModBlocks.SOLAR_PANEL);
 
+    public static final DeferredItem<Item> BLANK_PATTERN = ITEMS.registerSimpleItem("blank_pattern");
+    public static final DeferredItem<dev.ironvault.crafting.PatternItem> ENCODED_PATTERN = ITEMS.registerItem("encoded_pattern",
+            dev.ironvault.crafting.PatternItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<Item> DISK_HOUSING = ITEMS.registerSimpleItem("disk_housing");
     public static final DeferredItem<Item> COPPER_CHIP = ITEMS.registerSimpleItem("copper_storage_chip");
     public static final DeferredItem<Item> IRON_CHIP = ITEMS.registerSimpleItem("iron_storage_chip");

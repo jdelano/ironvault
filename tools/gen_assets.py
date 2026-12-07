@@ -358,6 +358,31 @@ def tex_vault_chest():
     save(top, "block", "vault_chest_top")
 
 
+def tex_autocrafter():
+    img = new()
+    d = frame(img)
+    d.rectangle([3, 3, 12, 12], fill=rgb("#5A3E22"), outline=rgb("#2A2C31"))
+    for y in (4, 7, 10):
+        for x in (4, 7, 10):
+            d.rectangle([x, y, x + 1, y + 1], fill=rgb("#C8A06A"))
+    d.rectangle([7, 7, 8, 8], fill=rgb("#3FD14A"))
+    save(img, "block", "autocrafter_front")
+
+
+def tex_patterns():
+    for name, mark in (("blank_pattern", None), ("encoded_pattern", "#4FD1E8")):
+        img = new()
+        d = ImageDraw.Draw(img)
+        d.rectangle([3, 2, 12, 13], fill=rgb("#E8E2CF"), outline=rgb("#8A8270"))
+        d.line([4, 3, 11, 3], fill=rgb("#FFFFFF"))
+        for y in (5, 8, 11):
+            for x in (5, 8):
+                d.rectangle([x, y - 1, x + 1, y], fill=rgb(mark) if mark else rgb("#CFC8B2"))
+        if mark:
+            d.line([10, 5, 10, 11], fill=rgb("#2F7D3A"))
+        save(img, "item", name)
+
+
 def textures():
     tex_machine_side()
     tex_machine_top()
@@ -379,6 +404,8 @@ def textures():
     tex_wireless()
     tex_power_cell()
     tex_vault_chest()
+    tex_autocrafter()
+    tex_patterns()
     tex_chip("copper_storage_chip", "#C8743F", "#F0B07A")
     tex_disk("copper_storage_disk", "#D88A55", "#8E4A25", "#F4C29A")
     tex_housing()
@@ -598,6 +625,27 @@ def models():
         "variants": {f"facing={f}": ({"model": m("block/vault_chest"), "y": y} if y else {"model": m("block/vault_chest")})
                      for f, y in HORIZONTAL.items()}})
     block_item("vault_chest")
+    write_json(os.path.join(ASSETS, "models", "block", "autocrafter.json"), {
+        "parent": "minecraft:block/cube_bottom_top",
+        "textures": {"top": m("block/autocrafter_front"), "side": m("block/machine_side"), "bottom": m("block/machine_back")},
+    })
+    write_json(os.path.join(ASSETS, "blockstates", "autocrafter.json"), {"variants": {"": {"model": m("block/autocrafter")}}})
+    block_item("autocrafter")
+    write_json(os.path.join(ASSETS, "models", "block", "wireless_antenna.json"), {
+        "parent": "minecraft:block/block",
+        "textures": {"particle": m("block/machine_side"), "base": m("block/machine_top"), "side": m("block/machine_side"),
+                     "mast": m("block/machine_back"), "tip": m("block/cable_core")},
+        "elements": [
+            {"from": [2, 0, 2], "to": [14, 4, 14], "faces": {
+                "up": {"texture": "#base"}, "down": {"texture": "#side", "cullface": "down"},
+                "north": {"texture": "#side", "uv": [2, 12, 14, 16]}, "south": {"texture": "#side", "uv": [2, 12, 14, 16]},
+                "west": {"texture": "#side", "uv": [2, 12, 14, 16]}, "east": {"texture": "#side", "uv": [2, 12, 14, 16]}}},
+            cube_element([7, 4, 7], [9, 13, 9], "#mast"),
+            cube_element([6, 12, 6], [10, 16, 10], "#tip"),
+        ],
+    })
+    write_json(os.path.join(ASSETS, "blockstates", "wireless_antenna.json"), {"variants": {"": {"model": m("block/wireless_antenna")}}})
+    block_item("wireless_antenna")
     horizontal_block("crafting_terminal", "crafting_terminal_front")
     horizontal_block("disk_drive", "disk_drive_front")
     cable()
@@ -607,14 +655,14 @@ def models():
     power_models()
     for item in ["disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
                  "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "wireless_crafting_terminal",
-                 "facade"]:
+                 "facade", "blank_pattern", "encoded_pattern"]:
         flat_item(item)
 
 
 # --------------------------------------------------------------------------- data
 
 # Blocks that drop themselves (the cable bus drops its pieces from code instead).
-BLOCKS = ["vault_chest", "terminal", "crafting_terminal", "disk_drive", "power_cell", "coal_generator", "solar_panel"]
+BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "terminal", "crafting_terminal", "disk_drive", "power_cell", "coal_generator", "solar_panel"]
 MINEABLE = BLOCKS + ["cable"]
 
 
@@ -699,6 +747,11 @@ def recipes():
     shaped("solar_panel", ["GGG", "CCC"], {"G": "#c:glass_blocks", "C": Cu})
     shaped("power_cell", ["ICI", "CBC", "ICI"], {"I": I, "C": Cu, "B": "minecraft:copper_block"})
     RECIPES.extend(["coal_generator", "solar_panel", "power_cell"])
+    shaped("wireless_antenna", [" E ", "ICI", "IGI"], {"E": "minecraft:ender_pearl", "I": I, "C": C, "G": G})
+    RECIPES.extend(["wireless_antenna"])
+    shaped("autocrafter", ["ICI", "RTR", "ICI"], {"I": I, "C": C, "R": R, "T": "minecraft:crafting_table"})
+    shaped("blank_pattern", [" P ", "PCP", " P "], {"P": "minecraft:paper", "C": C}, count=4, category="misc")
+    RECIPES.extend(["autocrafter", "blank_pattern"])
     shapeless("wireless_crafting_terminal", [m("wireless_terminal"), "minecraft:crafting_table", C])
     shaped("range_upgrade", [" E ", "GCG", " R "], {"E": "minecraft:ender_pearl", "G": G, "C": C, "R": R}, category="misc")
     shaped("dimensional_upgrade", ["EDE", "DXD", "EDE"],
@@ -750,8 +803,10 @@ GUIDE = [
      "Bigger on the Inside", "Craft a Diamond or Netherite Storage Disk."),
     ("automation", "terminal", "importer", [m("importer"), m("exporter")], "Hands Off",
      "Craft an Importer or Exporter to move items between the network and machines automatically."),
+    ("autocrafting", "crafting_terminal", "autocrafter", [m("autocrafter")], "Let It Craft Itself",
+     "Encode a pattern in a Crafting Terminal, put it in an Autocrafter, then request items from any Terminal."),
     ("wireless", "terminal", "wireless_terminal", [m("wireless_terminal")], "Pocket Vault",
-     "Craft a Wireless Terminal. Sneak-use it on any network block to bind it, then use it anywhere nearby."),
+     "Craft a Wireless Terminal and a Wireless Antenna. Sneak-use the terminal on the network to bind it."),
 ]
 
 
@@ -805,6 +860,45 @@ def build_lang():
         "gui.ironvault.storage_bus.access_tooltip": "In Only: the network can store here but not see or take items. Out Only: the network never adds items.",
         "item.ironvault.vault_circuit": "Vault Circuit",
         "block.ironvault.vault_chest": "Vault Chest",
+        "block.ironvault.autocrafter": "Autocrafter",
+        "item.ironvault.blank_pattern": "Blank Pattern",
+        "item.ironvault.encoded_pattern": "Encoded Pattern",
+        "item.ironvault.encoded_pattern.of": "Pattern: %s",
+        "tooltip.ironvault.pattern.output": "Makes %s x %s",
+        "tooltip.ironvault.pattern.inputs": "Uses:",
+        "gui.ironvault.encode": "Encode",
+        "gui.ironvault.encode.tooltip": "Put a Blank Pattern in the slot below, set up a recipe in the grid, then encode it",
+        "gui.ironvault.craft_short": "Craft",
+        "gui.ironvault.craftable.click": "Craftable: click to request",
+        "gui.ironvault.craftable.ctrl": "Craftable: Ctrl-click to request more",
+        "gui.ironvault.craft.title": "Request Crafting",
+        "gui.ironvault.craft.amount": "Amount",
+        "gui.ironvault.craft.preview": "Preview",
+        "gui.ironvault.craft.start": "Start",
+        "gui.ironvault.craft.calculating": "Calculating...",
+        "gui.ironvault.craft.missing": "Missing:",
+        "gui.ironvault.craft.crafts": "Will craft:",
+        "gui.ironvault.craft.uses": "Uses from storage:",
+        "gui.ironvault.craft.more": "... and %s more",
+        "gui.ironvault.craft.no_network": "No powered network",
+        "gui.ironvault.craft.no_crafter": "Every Autocrafter is busy (8 jobs each)",
+        "gui.ironvault.craft.changed": "Storage changed; preview again",
+        "gui.ironvault.autocrafter.crafting": "Crafting %s",
+        "gui.ironvault.autocrafter.step": "Step %s of %s",
+        "gui.ironvault.autocrafter.waiting": "Waiting for ingredients",
+        "gui.ironvault.autocrafter.blocked": "Storage full",
+        "gui.ironvault.autocrafter.queued": "+%s queued",
+        "gui.ironvault.autocrafter.idle": "Idle",
+        "gui.ironvault.autocrafter.hint": "Add patterns (left)",
+        "gui.ironvault.autocrafter.cancel": "Cancel",
+        "message.ironvault.craft.started": "Crafting %s x %s",
+        "message.ironvault.craft.done": "Finished crafting %s x %s",
+        "block.ironvault.wireless_antenna": "Wireless Antenna",
+        "message.ironvault.wireless.no_antenna": "The linked network has no Wireless Antenna",
+        "tooltip.ironvault.wireless.range_bonus": "Range bonus: +%s blocks",
+        "gui.ironvault.antenna.range": "Wireless range: %s blocks",
+        "gui.ironvault.antenna.unlimited": "Range: unlimited, any dimension",
+        "gui.ironvault.antenna.hint": "Takes Range and Dimensional cards",
         "item.ironvault.copper_storage_chip": "Copper Storage Chip",
         "item.ironvault.copper_storage_disk": "Copper Storage Disk",
         "block.ironvault.power_cell": "Power Cell",
@@ -861,6 +955,9 @@ def build_lang():
         "gui.ironvault.importer.hint": "Click with an item to filter it",
         "gui.ironvault.exporter.hint": "Only filtered items are exported",
         "gui.ironvault.no_power": "No power",
+        "gui.ironvault.jei_sync.on": "JEI: On",
+        "gui.ironvault.jei_sync.off": "JEI: Off",
+        "gui.ironvault.jei_sync.tooltip": "Keep this search box and JEI's search bar in sync",
         "gui.ironvault.status.no_inventory": "Not facing an inventory (sneak-use to turn)",
         "gui.ironvault.status.no_network": "Not connected to a network",
         "gui.ironvault.status.no_power": "Network has no power",
@@ -926,9 +1023,12 @@ def build_lang():
         "solar_panel": ["Makes 8 FE/t in daylight with open sky",
                         "(half in rain). Place it on a Power Cell.",
                         "One panel runs a small network day and night."],
+        "wireless_antenna": ["Wireless terminals linked to this network work",
+                             "within 64 blocks of it. Range Upgrades add 64",
+                             "each; a Dimensional Upgrade removes the limit."],
         "wireless_terminal": ["Sneak-use on any network block to link it,",
-                              "then use it anywhere within 64 blocks.",
-                              "Add Range Upgrades in its side panel."],
+                              "then use it near a Wireless Antenna.",
+                              "Range Upgrades in its side panel add range."],
         "wireless_crafting_terminal": ["A Wireless Terminal with a crafting grid",
                                        "that refills from storage.",
                                        "Sneak-use on a network block to link it."],
@@ -937,6 +1037,10 @@ def build_lang():
         "copper_storage_chip": ["Combine with a Disk Housing: 1,024 items."],
         "copper_storage_disk": ["Stores 1,024 items of up to 32 types.", "Put it in a Vault Chest or Disk Drive.",
                                 "Sneak-use while empty to take it apart."],
+        "autocrafter": ["Holds 9 Encoded Patterns. Items they make",
+                        "show up in every Terminal: click to request.",
+                        "Sub-ingredients are crafted automatically."],
+        "blank_pattern": ["Encode a recipe onto it in a Crafting Terminal."],
         "vault_chest": ["One-block storage with a built-in terminal.",
                         "Holds one Storage Disk of any tier and",
                         "needs no power on its own. Connect it to",
@@ -945,9 +1049,10 @@ def build_lang():
         "gold_storage_chip": ["Combine with a Disk Housing: 16,384 items."],
         "diamond_storage_chip": ["Combine with a Disk Housing: 65,536 items."],
         "netherite_storage_chip": ["Combine with a Disk Housing: 262,144 items."],
-        "range_upgrade": ["Wireless terminals: +64 blocks range each.",
-                          "Up to 4, in the terminal's side panel."],
-        "dimensional_upgrade": ["Wireless terminals: unlimited range,",
+        "range_upgrade": ["+64 blocks wireless range each, up to 4.",
+                          "Goes in a Wireless Antenna (or a",
+                          "wireless terminal for a personal bonus)."],
+        "dimensional_upgrade": ["Antenna or wireless terminal: unlimited range,",
                                 "even from other dimensions.",
                                 "The network's area must stay loaded."],
         "speed_upgrade": ["Importer/Exporter: transfers more often.",

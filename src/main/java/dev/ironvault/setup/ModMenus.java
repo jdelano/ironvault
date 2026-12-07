@@ -34,6 +34,12 @@ public final class ModMenus {
     public static final Supplier<MenuType<dev.ironvault.menu.VaultChestMenu>> VAULT_CHEST = MENUS.register("vault_chest",
             () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.menu.VaultChestMenu.client(id, inv)));
 
+    public static final Supplier<MenuType<dev.ironvault.menu.AntennaMenu>> ANTENNA = MENUS.register("wireless_antenna",
+            () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.menu.AntennaMenu.client(id, inv)));
+
+    public static final Supplier<MenuType<dev.ironvault.crafting.AutocrafterMenu>> AUTOCRAFTER = MENUS.register("autocrafter",
+            () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.crafting.AutocrafterMenu.client(id, inv)));
+
     private ModMenus() {
     }
 }

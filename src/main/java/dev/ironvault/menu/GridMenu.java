@@ -44,6 +44,7 @@ public class GridMenu extends AbstractContainerMenu {
     private @Nullable Map<ItemResource, Long> lastSent;
     private boolean lastConnected;
     private boolean lastPowered;
+    private java.util.Set<ItemResource> lastCraftables = java.util.Set.of();
     private int syncTimer;
     private boolean forceSync = true;
 
@@ -51,6 +52,7 @@ public class GridMenu extends AbstractContainerMenu {
     private List<GridEntry> clientEntries = new ArrayList<>();
     private boolean clientConnected = true;
     private boolean clientPowered = true;
+    private java.util.Set<ItemResource> clientCraftables = java.util.Set.of();
     private int clientVersion;
 
     /** Item-area x of the upgrade slots, in a side panel left of the screen (wireless terminals only). */
@@ -159,7 +161,13 @@ public class GridMenu extends AbstractContainerMenu {
         return clientVersion;
     }
 
-    public void setClientEntries(boolean connected, boolean powered, List<GridEntry> entries) {
+    /** Items the network's Autocrafters can make. */
+    public java.util.Set<ItemResource> getClientCraftables() {
+        return clientCraftables;
+    }
+
+    public void setClientEntries(boolean connected, boolean powered, List<GridEntry> entries, List<ItemResource> craftables) {
+        this.clientCraftables = new java.util.HashSet<>(craftables);
         this.clientConnected = connected;
         this.clientPowered = powered;
         this.clientEntries = entries;
@@ -179,13 +187,16 @@ public class GridMenu extends AbstractContainerMenu {
         Map<ItemResource, Long> snapshot = network == null ? Map.of() : network.snapshot();
         boolean connected = network != null;
         boolean powered = network != null && network.isPowered();
-        if (connected == lastConnected && powered == lastPowered && Objects.equals(snapshot, lastSent)) return;
+        java.util.Set<ItemResource> craftables = network == null ? java.util.Set.of() : network.patterns().keySet();
+        if (connected == lastConnected && powered == lastPowered && Objects.equals(snapshot, lastSent)
+                && craftables.equals(lastCraftables)) return;
+        lastCraftables = new java.util.HashSet<>(craftables);
         lastSent = snapshot;
         lastConnected = connected;
         lastPowered = powered;
         List<GridEntry> entries = new ArrayList<>(snapshot.size());
         snapshot.forEach((res, amount) -> entries.add(new GridEntry(res, amount)));
-        PacketDistributor.sendToPlayer(player, new GridContentsPayload(containerId, connected, powered, entries));
+        PacketDistributor.sendToPlayer(player, new GridContentsPayload(containerId, connected, powered, entries, new ArrayList<>(craftables)));
     }
 
     public void handleAction(ServerPlayer player, ItemResource resource, int action) {
@@ -226,6 +237,53 @@ public class GridMenu extends AbstractContainerMenu {
         }
         markDirty();
         broadcastChanges();
+    }
+
+    /** Plans (and, if {@code start}, starts) crafting {@code amount} of {@code resource}; replies with a preview. */
+    public void handleCraftRequest(ServerPlayer player, ItemResource resource, int amount, boolean start) {
+        StorageNetwork network = network();
+        if (network == null || !network.isPowered()) {
+            reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.NO_NETWORK, null);
+            return;
+        }
+        dev.ironvault.crafting.CraftingPlan plan = dev.ironvault.crafting.CraftingPlan.plan(resource, amount, network.snapshot(), network.patterns());
+        if (!plan.isPossible() || !start) {
+            reply(player, resource, amount, plan.isPossible() ? dev.ironvault.packet.CraftPlanPayload.OK : dev.ironvault.packet.CraftPlanPayload.MISSING, plan);
+            return;
+        }
+        dev.ironvault.crafting.AutocrafterBlockEntity crafter = null;
+        for (dev.ironvault.crafting.AutocrafterBlockEntity a : network.autocrafters()) {
+            if (a.canAcceptJob() && (crafter == null || a.queueSize() < crafter.queueSize())) crafter = a;
+        }
+        if (crafter == null) {
+            reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.NO_CRAFTER, plan);
+            return;
+        }
+        dev.ironvault.crafting.CraftingJob job = dev.ironvault.crafting.CraftingJob.start(plan, network, player.getUUID());
+        if (job == null) {
+            reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.CHANGED, plan);
+            return;
+        }
+        crafter.addJob(job);
+        markDirty();
+        player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.ironvault.craft.started", amount, resource.getHoverName())
+                .withStyle(net.minecraft.ChatFormatting.GREEN));
+        reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.STARTED, plan);
+    }
+
+    private static List<GridEntry> entries(java.util.Map<ItemResource, Long> map) {
+        List<GridEntry> list = new ArrayList<>();
+        map.forEach((r, a) -> {
+            if (list.size() < 256) list.add(new GridEntry(r, a));
+        });
+        return list;
+    }
+
+    private static void reply(ServerPlayer player, ItemResource resource, int amount, int state, dev.ironvault.crafting.@Nullable CraftingPlan plan) {
+        PacketDistributor.sendToPlayer(player, new dev.ironvault.packet.CraftPlanPayload(resource, amount, state,
+                plan == null ? List.of() : entries(plan.reserve),
+                plan == null ? List.of() : entries(plan.missing),
+                plan == null ? List.of() : entries(plan.crafted)));
     }
 
     /** Shift-clicking an inventory item sends it into the network. */

@@ -26,6 +26,10 @@ public final class ModBlocks {
     /** Day-one storage: one disk plus a built-in terminal, made from wood and copper. */
     public static final DeferredBlock<dev.ironvault.block.VaultChestBlock> VAULT_CHEST = BLOCKS.registerBlock("vault_chest",
             dev.ironvault.block.VaultChestBlock::new, p -> p.mapColor(MapColor.WOOD).strength(2.0f).sound(SoundType.WOOD));
+    public static final DeferredBlock<dev.ironvault.block.AntennaBlock> ANTENNA = BLOCKS.registerBlock("wireless_antenna",
+            dev.ironvault.block.AntennaBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredBlock<dev.ironvault.crafting.AutocrafterBlock> AUTOCRAFTER = BLOCKS.registerBlock("autocrafter",
+            dev.ironvault.crafting.AutocrafterBlock::new, ModBlocks::machine);
     public static final DeferredBlock<TerminalBlock> TERMINAL = BLOCKS.registerBlock("terminal",
             p -> new TerminalBlock(p, false), p -> machine(p).lightLevel(s -> 6));
     public static final DeferredBlock<TerminalBlock> CRAFTING_TERMINAL = BLOCKS.registerBlock("crafting_terminal",

@@ -21,7 +21,8 @@ import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 @Mod(value = Ironvault.MODID, dist = Dist.CLIENT)
 public class IronvaultClient {
-    public IronvaultClient(IEventBus modBus) {
+    public IronvaultClient(IEventBus modBus, net.neoforged.fml.ModContainer container) {
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, ClientConfig.SPEC);
         modBus.addListener(IronvaultClient::registerScreens);
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterBlockStateModels e) ->
                 e.registerModel(Ironvault.id("cable_bus"), CableBusModel.Unbaked.MAP_CODEC));
@@ -35,6 +36,8 @@ public class IronvaultClient {
         event.register(ModMenus.TRANSFER.get(), TransferScreen::new);
         event.register(ModMenus.COAL_GENERATOR.get(), CoalGeneratorScreen::new);
         event.register(ModMenus.STORAGE_BUS.get(), StorageBusScreen::new);
+        event.register(ModMenus.ANTENNA.get(), AntennaScreen::new);
+        event.register(ModMenus.AUTOCRAFTER.get(), AutocrafterScreen::new);
         event.register(ModMenus.VAULT_CHEST.get(), (dev.ironvault.menu.VaultChestMenu m, Inventory inv, Component title) -> new GridScreen<>(m, inv, title));
     }
 

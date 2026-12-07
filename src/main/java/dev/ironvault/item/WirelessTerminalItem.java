@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
  * anywhere in range. Range Upgrades extend the range; a Dimensional Upgrade removes the limit entirely.
  */
 public class WirelessTerminalItem extends Item {
-    public static final int BASE_RANGE = 64;
+    /** Extra range each Range Upgrade in the terminal itself adds on top of the antenna's range. */
     public static final int RANGE_PER_UPGRADE = 64;
 
     private final boolean crafting;
@@ -46,10 +46,24 @@ public class WirelessTerminalItem extends Item {
         return crafting;
     }
 
-    /** Range in blocks, or -1 for unlimited (any distance, any dimension). */
-    public static int range(Container upgrades) {
+    /** Bonus range from the terminal's own cards, or -1 for unlimited. */
+    public static int bonusRange(Container upgrades) {
         if (UpgradeItem.count(upgrades, UpgradeItem.Type.DIMENSIONAL) > 0) return -1;
-        return BASE_RANGE + RANGE_PER_UPGRADE * UpgradeItem.count(upgrades, UpgradeItem.Type.RANGE);
+        return RANGE_PER_UPGRADE * UpgradeItem.count(upgrades, UpgradeItem.Type.RANGE);
+    }
+
+    /** Whether a player is in range of any Wireless Antenna on the network (antenna range plus the terminal's bonus). */
+    public static boolean canReach(Player player, StorageNetwork network, Container upgrades) {
+        int bonus = bonusRange(upgrades);
+        boolean sameDimension = player.level().dimension() == network.level().dimension();
+        for (net.minecraft.core.BlockPos pos : network.members()) {
+            if (!(network.level().getBlockEntity(pos) instanceof dev.ironvault.block.entity.AntennaBlockEntity antenna)) continue;
+            int range = antenna.range();
+            if (range < 0 || bonus < 0) return true;
+            double r = range + bonus;
+            if (sameDimension && player.distanceToSqr(pos.getCenter()) <= r * r) return true;
+        }
+        return false;
     }
 
     @Override
@@ -75,12 +89,17 @@ public class WirelessTerminalItem extends Item {
             return InteractionResult.FAIL;
         }
         Host host = new Host(serverPlayer, link, hand, this);
-        if (!host.inRange(ItemUpgradeContainer.read(stack))) {
-            player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.out_of_range").withStyle(ChatFormatting.RED));
+        StorageNetwork network = host.getNetwork();
+        if (network == null) {
+            player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.no_network").withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
-        if (host.getNetwork() == null) {
-            player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.no_network").withStyle(ChatFormatting.RED));
+        if (!host.hasAntenna(network)) {
+            player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.no_antenna").withStyle(ChatFormatting.RED));
+            return InteractionResult.FAIL;
+        }
+        if (!host.inRange(ItemUpgradeContainer.read(stack))) {
+            player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.out_of_range").withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
         ItemUpgradeContainer upgrades = new ItemUpgradeContainer(serverPlayer, hand);
@@ -99,19 +118,27 @@ public class WirelessTerminalItem extends Item {
             builder.accept(Component.translatable("tooltip.ironvault.wireless.linked",
                     link.pos().getX(), link.pos().getY(), link.pos().getZ()).withStyle(ChatFormatting.GRAY));
         }
-        int range = range(ItemUpgradeContainer.read(stack));
-        builder.accept((range < 0 ? Component.translatable("tooltip.ironvault.wireless.range_unlimited")
-                : Component.translatable("tooltip.ironvault.wireless.range", range)).withStyle(ChatFormatting.GRAY));
+        int bonus = bonusRange(ItemUpgradeContainer.read(stack));
+        if (bonus != 0) {
+            builder.accept((bonus < 0 ? Component.translatable("tooltip.ironvault.wireless.range_unlimited")
+                    : Component.translatable("tooltip.ironvault.wireless.range_bonus", bonus)).withStyle(ChatFormatting.GRAY));
+        }
     }
 
     /** Keeps the wireless menu open only while the item is held and the player is in range. */
     private record Host(ServerPlayer player, GlobalPos link, InteractionHand hand, WirelessTerminalItem item) implements GridHost {
-        boolean inRange(Container upgrades) {
-            int range = range(upgrades);
-            if (range < 0) return true;
-            return player.level().dimension() == link.dimension()
-                    && player.distanceToSqr(link.pos().getCenter()) <= (double) range * range;
+        boolean hasAntenna(StorageNetwork network) {
+            for (net.minecraft.core.BlockPos pos : network.members()) {
+                if (network.level().getBlockEntity(pos) instanceof dev.ironvault.block.entity.AntennaBlockEntity) return true;
+            }
+            return false;
         }
+
+        boolean inRange(Container upgrades) {
+            StorageNetwork network = getNetwork();
+            return network != null && canReach(player, network, upgrades);
+        }
+
 
         @Override
         public @Nullable StorageNetwork getNetwork() {

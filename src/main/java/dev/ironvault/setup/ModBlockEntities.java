@@ -21,6 +21,10 @@ public final class ModBlockEntities {
             () -> new BlockEntityType<>(CableBusBlockEntity::new, ModBlocks.CABLE.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.block.entity.VaultChestBlockEntity>> VAULT_CHEST = BLOCK_ENTITIES.register("vault_chest",
             () -> new BlockEntityType<>(dev.ironvault.block.entity.VaultChestBlockEntity::new, ModBlocks.VAULT_CHEST.get()));
+    public static final Supplier<BlockEntityType<dev.ironvault.block.entity.AntennaBlockEntity>> ANTENNA = BLOCK_ENTITIES.register("wireless_antenna",
+            () -> new BlockEntityType<>(dev.ironvault.block.entity.AntennaBlockEntity::new, ModBlocks.ANTENNA.get()));
+    public static final Supplier<BlockEntityType<dev.ironvault.crafting.AutocrafterBlockEntity>> AUTOCRAFTER = BLOCK_ENTITIES.register("autocrafter",
+            () -> new BlockEntityType<>(dev.ironvault.crafting.AutocrafterBlockEntity::new, ModBlocks.AUTOCRAFTER.get()));
     public static final Supplier<BlockEntityType<DiskDriveBlockEntity>> DISK_DRIVE = BLOCK_ENTITIES.register("disk_drive",
             () -> new BlockEntityType<>(DiskDriveBlockEntity::new, ModBlocks.DISK_DRIVE.get()));
 

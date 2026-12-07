@@ -1,77 +1,114 @@
 # Ironvault
 
-**Channel-free item storage for Minecraft 26.1.2 (NeoForge).**
+**Channel-free item storage and autocrafting for Minecraft 26.1.2 (NeoForge).**
 
 Ironvault is a full storage, management and retrieval system in the spirit of Applied Energistics 2, minus the parts that make AE2 hard to get into:
 
+- **Useful on day one.** A **Vault Chest** (planks plus a Copper Disk) is searchable storage in one block, with no power and no redstone. Grow into a full network later.
 - **No channels.** Every connected cable and device is one network. Connect as many devices as you like.
-- **Simple power.** Networks run on FE (Forge Energy). A copper Solar Panel or Coal Generator feeding a Power Cell is all a starter network needs. Other mods' FE generators work too. Power can be turned off in the config.
-- **Useful from the first hour.** Power is built from copper, cobblestone and glass. Storage uses iron, gold and redstone. You can link chests you already own before you ever craft a disk.
-- **It teaches itself.** Hold Shift over any Ironvault item for a short how-to, and follow the *Ironvault* advancement tab for a guided path. Every recipe shows up in your recipe book once you pick up iron or copper.
-- **JEI support (optional).** Use JEI's "+" button to fill the Crafting Terminal from storage, press R or U on items in a Terminal, and drag items into Importer/Exporter filters.
+- **Simple power.** A copper Solar Panel or Coal Generator feeding a Power Cell runs a starter network, and other mods' FE generators work too. Networks whose devices cost nothing to run need no power at all. Power can be turned off in the config.
+- **AE2-style parts.** Importers, Exporters, Chest Links and Storage Buses are thin plates on a cable bus: sneak-use one on a chest and it takes no extra block space. Facades cover cables with any block's look.
+- **Autocrafting.** Encode patterns, put them in an Autocrafter, and request items from any Terminal. Sub-ingredients are crafted automatically, and you see a preview of what a craft will use first.
+- **It teaches itself.** Hold Shift over any Ironvault item for a short how-to, and follow the *Ironvault* advancement tab for a guided path. Every recipe shows up in your recipe book once you pick up copper or iron.
+- **JEI support (optional).** Use JEI's "+" button to fill the Crafting Terminal from storage, R/U on items in a Terminal, drag items into filters, and an optional search sync.
 
 ![Ironvault devices in a world](docs/images/overview.png)
 
 ## Getting started
 
-1. **Power:** craft a **Solar Panel** or **Coal Generator** (copper, no redstone) and a **Power Cell**, and place them next to each other.
-2. Craft some **Vault Circuits** (iron, gold, redstone). Every storage device uses one.
-3. Craft **Cable** (copper + redstone, 8 at a time) and connect it to the Power Cell.
-4. Craft a **Chest Link** and place it against a chest you already use. That chest is now network storage.
-5. Craft a **Terminal**, connect it, and open it. You'll see every item from every linked chest in one searchable, sortable view.
+**Day one:** craft a **Vault Chest**. That's a vanilla chest recipe with a **Copper Storage Disk** in the middle (copper and glass only), and it comes with that disk installed. Right-click it for a searchable terminal. Swap in a bigger disk any time.
 
-When the chests fill up, add a **Disk Drive** and **Storage Disks** for dense storage.
+**A real network:**
+1. **Power:** a **Solar Panel** or **Coal Generator** (copper, no redstone) next to a **Power Cell**.
+2. **Vault Circuits** (iron, gold, redstone): every network device uses one.
+3. **Cable** (copper + redstone) connected to the Power Cell.
+4. **Chest Link:** sneak-use it on a chest you already own. That chest is now network storage.
+5. **Terminal:** connect it and open it to see everything in one searchable, sortable view.
+
+Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafters** when you're ready.
 
 ## Power
 
 | Device | Upkeep (FE/tick) |
 |---|---|
-| Cable, Power Cell | 0 |
+| Cable, Power Cell, Vault Chest | 0 |
 | Terminal, Chest Link | 1 |
-| Crafting Terminal | 2 |
+| Crafting Terminal, Storage Bus, Wireless Antenna | 2 |
 | Disk Drive | 1 + 1 per disk |
 | Importer, Exporter | 2 + 1 per upgrade |
+| Autocrafter | 2 (4 while crafting) |
 
-- **Power Cell:** stores 100,000 FE and accepts FE from any side, from Ironvault generators or any other mod's. Every network needs at least one. Right-click it to see stored energy and the network's upkeep.
-- **Solar Panel:** 8 FE/tick in daylight with open sky (half in rain). One panel runs a small network day and night.
+- **Power Cell:** stores 100,000 FE, accepts FE from any side (Ironvault generators or any mod's), and shows its charge as a battery gauge on its sides. Right-click it to see stored energy and the network's upkeep.
+- **Solar Panel:** 8 FE/tick in daylight with open sky (half in rain).
 - **Coal Generator:** 20 FE/tick from any furnace fuel. Hoppers can feed it.
-- **Out of power:** the network goes offline (Terminals show "No power", Importers and Exporters stop). Nothing is lost. It restarts once the Power Cells hold a second's worth of upkeep.
+- **Free networks:** a network whose devices cost nothing (for example a lone Vault Chest) runs without a Power Cell.
+- **Out of power:** the network goes offline. Terminals show "No power" and Importers/Exporters stop, but nothing is lost. It restarts once the cells hold a second's worth of upkeep.
 - **Config:** `config/ironvault-common.toml` has `requirePower` (default `true`) and both generators' output.
+
+## Cable bus, parts and facades
+
+The Cable is a *cable bus*: a cable core plus up to one part and one facade on each side.
+
+- **Placing a part:** use it on the side of a cable, or **sneak-use it on the face of a chest or machine**. That mounts it as a thin plate in the space in front, with no cable needed. Devices that touch connect, so a cable can run right past.
+- **Removing:** break the bus and only the piece you're looking at (part, facade or cable core) comes off.
+- **Part screens:** right-click a part with an empty hand.
+
+| Part | What it does |
+|---|---|
+| **Chest Link** | Adds the inventory it faces (any block with an item handler) to the network. |
+| **Storage Bus** | A Chest Link with settings: a filter (allow or block listed items), a priority (higher fills first), and an access mode (In & Out, In Only, Out Only). |
+| **Importer** | Pulls items from the inventory it faces into the network, 16 every half second. With an empty filter it imports everything. |
+| **Exporter** | Pushes the items in its filter from the network into the inventory it faces, which is good for feeding furnaces and machines. |
+| **Facade** | Covers one side with any full block's look (any full block + Cable = 4 facades). Parts behind a facade keep working. |
+
+Importers and Exporters take **Speed** and **Stack** upgrade cards in a side panel.
 
 ## Blocks and items
 
 | | What it does |
 |---|---|
-| **Cable** | Connects devices. Devices that touch each other connect without cable, too. |
-| **Terminal** | Shows everything in the network. Left-click takes a stack, right-click takes half, shift-click sends a stack to your inventory. Click with an item to store it, or shift-click items in your inventory to store them. Search by name, or type `@modid` to filter by mod. Right-click the search box to clear it. Sort by count, name or mod. |
-| **Crafting Terminal** | A Terminal with a 3×3 crafting grid. After each craft, emptied grid slots refill from storage, so one shift-click on the result crafts as many as your storage allows. The ✕ button returns the grid to storage. |
-| **Chest Link** | Adds the inventory it faces (any block with an item handler) to the network. |
-| **Disk Drive** | Holds 8 Storage Disks. Its screen shows a fill bar and a green/amber/red light for each disk, plus a total for the drive. New item types go to disks before linked chests. |
-| **Storage Disks** | Iron: 4,096 items / 64 types · Gold: 16,384 / 64 · Diamond: 65,536 / 128 · Netherite: 262,144 / 256. Made from a Disk Housing plus a Storage Chip. Sneak-use an empty disk to get both back. |
-| **Importer** | Pulls items from the inventory it faces into the network (16 every half second). With an empty filter it imports everything. A filter can be set to *Only listed items* or *All but listed*. |
-| **Exporter** | Pushes the items in its filter from the network into the inventory it faces, which is good for feeding furnaces and machines. |
-| **Wireless Terminal** / **Wireless Crafting Terminal** | Sneak-use on any network block to bind it, then open it from up to 64 blocks away. Upgrade cards go in the side panel of its screen. |
+| **Vault Chest** | One-block storage with a built-in terminal and one disk slot (any tier). No power needed on its own; connect it to a network and its disk joins in. |
+| **Terminal** | Shows everything in the network. Left-click takes a stack, right-click takes half, shift-click sends a stack to your inventory. Click with an item to store it, or shift-click items in your inventory. Search by name, or `@modid` to filter by mod (right-click the box to clear it). Sort by count, name or mod. **JEI: On/Off** syncs the search box with JEI. Craftable items show even when none are stored. |
+| **Crafting Terminal** | A Terminal with a 3×3 grid that refills from storage, so one shift-click on the result crafts as many as your storage allows. ✕ returns the grid to storage. Also encodes patterns (see below). |
+| **Disk Drive** | Holds 8 Storage Disks, with a fill bar and a green/amber/red light per disk plus a drive total. New item types go to disks before linked chests. |
+| **Storage Disks** | Copper 1,024 items / 32 types · Iron 4,096 / 64 · Gold 16,384 / 64 · Diamond 65,536 / 128 · Netherite 262,144 / 256. Made from a Disk Housing plus a Storage Chip. Sneak-use an empty disk to get both back. |
+| **Wireless Antenna** | Wireless terminals work within 64 blocks of an Antenna on their network. Range Upgrades add 64 each (up to 4); a Dimensional Upgrade removes the limit. |
+| **Wireless Terminal** / **Wireless Crafting Terminal** | Sneak-use on any network block to link it, then use it near an Antenna. Cards in its side panel add personal range. |
+| **Autocrafter** | Holds 9 encoded patterns and crafts them on request. More Autocrafters run more jobs at once (8 queued each). |
 | **Power Cell, Solar Panel, Coal Generator** | See [Power](#power). |
 
-Facing devices (Chest Link, Importer, Exporter) point at the block you clicked when you placed them.
+## Autocrafting
+
+1. Craft **Blank Patterns** (paper + a Vault Circuit).
+2. In a **Crafting Terminal**, put a blank in the pattern slot (bottom right), set up a recipe in the grid (JEI's "+" works), and press **Encode**.
+3. Put the encoded pattern in an **Autocrafter** connected to the network.
+4. In any Terminal the item now shows as craftable. Click it when none are stored (or Ctrl-click any time), choose an amount, check the preview (what it will craft, what it uses, anything missing), and press **Start**.
+
+Ingredients are reserved from storage when a job starts, intermediate items are crafted as needed (requesting chests from logs makes the planks first), and the results go back into storage. Jobs survive a world reload. The Autocrafter's screen shows progress and has a **Cancel** button that returns everything to storage.
+
+![Requesting a craft](docs/images/craft_request.png)
 
 ## Upgrade cards
 
-Up to 4 cards per device, placed in the side panel of its screen.
+Up to 4 per device, in the side panel of its screen. Shift-click fills every free slot.
 
 | Card | Goes in | Effect |
 |---|---|---|
-| **Range Upgrade** | Wireless terminals | +64 blocks range each (up to 320) |
-| **Dimensional Upgrade** | Wireless terminals | Unlimited range, from any dimension. The network's area must stay loaded. |
+| **Range Upgrade** | Wireless Antenna (or a wireless terminal, for a personal bonus) | +64 blocks each |
+| **Dimensional Upgrade** | Wireless Antenna or wireless terminal | Unlimited range, from any dimension. The network's area must stay loaded. |
 | **Speed Upgrade** | Importer, Exporter | Transfers more often: every 10 → 6 → 4 → 2 → 1 ticks |
 | **Stack Upgrade** | Importer, Exporter | Doubles the items moved per transfer: 16 → 32 → 64 → 128 → 256 |
 
 ## Recipes
 
-Power uses copper, storage uses iron, gold and redstone, and the higher disk tiers ramp up.
+Day-one items use only copper, glass and wood. Power uses copper and cobblestone. Network devices use iron, gold and redstone, and the higher disk tiers ramp up.
 
 | Item | Recipe |
 |---|---|
+| Copper Storage Chip | ` C ` / `CGC` / ` C `: copper ingot, glass |
+| Disk Housing | `CPC` / `C C` / `CCC`: copper ingot, glass pane |
+| Copper Storage Disk | Disk Housing + Copper Storage Chip (shapeless) |
+| Vault Chest | `PPP` / `PDP` / `PPP`: planks around a Copper Storage Disk (comes with the disk installed) |
 | Solar Panel | `GGG` / `CCC`: glass, copper ingot |
 | Coal Generator | `CCC` / `CFC` / `SSS`: copper ingot, furnace, cobblestone |
 | Power Cell | `ICI` / `CBC` / `ICI`: iron, copper ingot, block of copper |
@@ -81,29 +118,37 @@ Power uses copper, storage uses iron, gold and redstone, and the higher disk tie
 | Crafting Terminal | Terminal + crafting table + circuit (shapeless) |
 | Disk Drive | `III` / `CHC` / `III`: iron, circuit, chest |
 | Chest Link | Cable + circuit + chest (shapeless) |
+| Storage Bus | Chest Link + circuit + 2 gold ingots (shapeless) |
 | Importer / Exporter | Cable + circuit + hopper / dropper (shapeless) |
-| Disk Housing | `IPI` / `I I` / `III`: iron, glass pane |
-| Iron Storage Chip | `RIR` / `ICI` / `RIR`: redstone, iron, circuit |
+| Facade ×4 | Any full block + Cable (shapeless) |
+| Iron Storage Chip | `IRI` / `XCX` / `IXI`: iron, redstone, circuit, **3 Copper Chips** |
 | Gold Storage Chip | `GRG` / `XCX` / `GXG`: gold, redstone, circuit, **3 Iron Chips** |
 | Diamond Storage Chip | `DRD` / `XCX` / `DXD`: diamond, redstone, circuit, **3 Gold Chips** |
 | Netherite Storage Chip | `DND` / `XCX` / `DXD`: diamond, netherite ingot, circuit, **3 Diamond Chips** |
 | Storage Disk (any tier) | Disk Housing + Storage Chip (shapeless) |
+| Wireless Antenna | ` E ` / `ICI` / `IGI`: ender pearl, iron, circuit, gold |
 | Wireless Terminal | ` E ` / `GTG` / ` G `: ender pearl, gold, Terminal |
 | Wireless Crafting Terminal | Wireless Terminal + crafting table + circuit (shapeless) |
+| Autocrafter | `ICI` / `RTR` / `ICI`: iron, circuit, redstone, crafting table |
+| Blank Pattern ×4 | ` P ` / `PCP` / ` P `: paper, circuit |
 | Range Upgrade | ` E ` / `GCG` / ` R `: ender pearl, gold, circuit, redstone |
 | Dimensional Upgrade | `EDE` / `DXD` / `EDE`: eye of ender, diamond, Range Upgrade |
 | Speed Upgrade | `RSR` / `SCS` / `RSR`: redstone, sugar, circuit |
 | Stack Upgrade | `RHR` / `ICI` / `RHR`: redstone, chest, iron, circuit |
 
+## Screenshots
+
+| Vault Chest | Crafting Terminal | Cable bus parts and facades |
+|---|---|---|
+| ![Vault Chest](docs/images/vault_chest.png) | ![Crafting Terminal](docs/images/crafting_terminal.png) | ![Cable bus](docs/images/cable_bus.png) |
+
 ## How disk contents are stored
 
 A disk item carries only an ID and a small usage summary. Its contents live in the world's save data (`data/ironvault/disks.dat`), so item stacks stay tiny however full a disk is. Each disk tier also limits how many item types it holds (as AE2 does), which keeps the save file bounded. NeoForge writes the file atomically, so a crash mid-save can't corrupt it. A disk copied in creative shares its contents with the original and is only counted once. Disks only work in the world they were filled in.
 
-## Screenshots
+## Upgrading from 0.2
 
-| Terminal | Crafting Terminal | Importer filter |
-|---|---|---|
-| ![Terminal](docs/images/terminal.png) | ![Crafting Terminal](docs/images/crafting_terminal.png) | ![Importer](docs/images/importer.png) |
+Importers, Exporters and Chest Links are now cable bus parts instead of full blocks. Any you placed in 0.2 disappear when you load a 0.3 world, so re-place them as parts. Existing cables load fine and become cable buses.
 
 ## Building
 
@@ -115,22 +160,23 @@ Requires **JDK 25**.
 
 The mod jar is written to `build/libs/`. Useful tasks:
 
-- `./gradlew runClient`: launch a development client
+- `./gradlew runClient`: launch a development client (JEI included)
 - `./gradlew runGameTestServer`: run the automated in-world tests (`src/main/java/dev/ironvault/gametest`)
 - `python3 tools/gen_assets.py`: regenerate textures, models, recipes, loot tables, advancements and the English lang file (needs Pillow)
 
 ## How it works (for contributors)
 
-- `power/`: Power Cell, generators and the FE helpers. Each network charges its total upkeep to its Power Cells once per tick (`StorageNetwork.updatePower`).
+- `network/`: a network is found by flood-filling from any block that implements `NetworkBlock`. Results are cached per level and cleared whenever a network block is placed or removed. Storage is gathered fresh on each operation. Each network charges its total upkeep to its Power Cells once per tick (`StorageNetwork.updatePower`).
+- `bus/`: the cable bus block entity holds the core, parts and facades. `CableBusModel` (client) draws them from model data, and facades are clipped from the covered block's own model.
+- `crafting/`: patterns, the recursive `CraftingPlan`, persistent `CraftingJob`s and the Autocrafter.
+- `storage/`: disk contents in world saved data, keyed by a UUID on the disk item.
+- `menu/` and `packet/`: the Terminal grid isn't made of real slots. The server sends contents when they change, and the client sends click and craft-request actions back.
+- `power/`: Power Cell, generators and the FE helpers.
 - `compat/jei/`: optional JEI plugin, loaded only when JEI is installed.
-- `network/`: a network is found by flood-filling from any block that implements `NetworkBlock`. Results are cached per level, and the cache is cleared whenever a network block is placed or removed. Storage is gathered fresh on each operation, so swapping disks or filling a chest by hand is seen right away.
-- `storage/`: disk contents live in world saved data keyed by a UUID on the disk item, so item stacks stay small however full a disk is.
-- `menu/` and `packet/`: the Terminal grid isn't made of real slots. The server sends the network contents when they change, and the client sends click actions back.
-- Chest Links, Importers and Exporters use NeoForge's `ResourceHandler` transfer API, so they work with vanilla and modded inventories.
 
 ## Not in this version
 
-Autocrafting (crafting patterns and crafting CPUs), fluid storage, and EMI/REI integration aren't implemented yet.
+Processing patterns (autocrafting through furnaces and other machines), fluid storage, and EMI/REI integration.
 
 ## License
 

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "E": "minecraft:ender_pearl",
+    "I": "minecraft:iron_ingot",
+    "C": "ironvault:vault_circuit",
+    "G": "minecraft:gold_ingot"
+  },
+  "pattern": [
+    " E ",
+    "ICI",
+    "IGI"
+  ],
+  "result": {
+    "id": "ironvault:wireless_antenna"
+  }
+}

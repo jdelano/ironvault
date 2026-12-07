@@ -1,0 +1,31 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:autocrafter"
+    },
+    "title": {
+      "translate": "advancements.ironvault.autocrafting.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.autocrafting.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:autocrafter"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0"
+    ]
+  ],
+  "parent": "ironvault:guide/crafting_terminal"
+}

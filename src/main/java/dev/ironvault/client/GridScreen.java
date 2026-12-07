@@ -35,7 +35,7 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
         }
     }
 
-    private record ViewEntry(GridEntry entry, ItemStack stack, String name, String modId) {
+    private record ViewEntry(GridEntry entry, ItemStack stack, String name, String modId, boolean craftable) {
     }
 
     // Remembered across screens for the session, like most storage mods.
@@ -51,6 +51,8 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
     private EditBox search;
     private Button sortButton;
     private Button directionButton;
+    private @Nullable Button syncButton;
+    private @Nullable String lastSyncedText;
     private List<ViewEntry> view = List.of();
     private int viewVersion = -1;
     private int scrollRow;
@@ -80,7 +82,16 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
             lastSearch = s;
             scrollRow = 0;
             rebuildView();
+            if (ClientConfig.jeiSync() && SearchSync.available() && !s.equals(SearchSync.get())) {
+                lastSyncedText = s;
+                SearchSync.set(s);
+            }
         });
+        if (ClientConfig.jeiSync() && SearchSync.available()) {
+            String jei = SearchSync.get();
+            if (jei != null && !jei.isEmpty() && !jei.equals(search.getValue())) search.setValue(jei);
+            lastSyncedText = search.getValue();
+        }
         addRenderableWidget(search);
 
         sortButton = addRenderableWidget(Button.builder(sortLabel(), b -> {
@@ -94,12 +105,46 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
             rebuildView();
         }).bounds(leftPos + imageWidth + 2, topPos + 38, 46, 18).build());
 
+        if (SearchSync.available()) {
+            syncButton = addRenderableWidget(Button.builder(syncLabel(), b -> {
+                ClientConfig.setJeiSync(!ClientConfig.jeiSync());
+                b.setMessage(syncLabel());
+                if (ClientConfig.jeiSync()) {
+                    lastSyncedText = search.getValue();
+                    SearchSync.set(search.getValue());
+                }
+            }).bounds(leftPos + imageWidth + 2, topPos + 58, 46, 18)
+                    .tooltip(Tooltip.create(Component.translatable("gui.ironvault.jei_sync.tooltip"))).build());
+        }
+
         if (crafting) {
+            addRenderableWidget(Button.builder(Component.translatable("gui.ironvault.encode"), b -> {
+                if (menu.clickMenuButton(minecraft.player, CraftingTerminalMenu.BUTTON_ENCODE)) {
+                    minecraft.gameMode.handleInventoryButtonClick(menu.containerId, CraftingTerminalMenu.BUTTON_ENCODE);
+                }
+            }).bounds(leftPos + CraftingTerminalMenu.PATTERN_X - 14, topPos + CraftingTerminalMenu.CRAFT_Y, 42, 14)
+                    .tooltip(Tooltip.create(Component.translatable("gui.ironvault.encode.tooltip"))).build());
             addRenderableWidget(Button.builder(Component.literal("x"), b -> sendAction(ItemResource.EMPTY, GridActionPayload.CLEAR_CRAFTING_GRID))
                     .bounds(leftPos + CraftingTerminalMenu.CRAFT_X - 14, topPos + CraftingTerminalMenu.CRAFT_Y, 11, 11)
                     .tooltip(Tooltip.create(Component.translatable("gui.ironvault.clear_grid"))).build());
         }
         rebuildView();
+    }
+
+    private static Component syncLabel() {
+        return Component.translatable(ClientConfig.jeiSync() ? "gui.ironvault.jei_sync.on" : "gui.ironvault.jei_sync.off");
+    }
+
+    /** Pulls changes made in JEI's search bar into the terminal while sync is on. */
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        if (!ClientConfig.jeiSync() || !SearchSync.available()) return;
+        String jei = SearchSync.get();
+        if (jei != null && !jei.equals(lastSyncedText) && !jei.equals(search.getValue())) {
+            lastSyncedText = jei;
+            search.setValue(jei);
+        }
     }
 
     private static Component sortLabel() {
@@ -118,7 +163,12 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
         boolean byMod = query.startsWith("@");
         if (byMod) query = query.substring(1);
         List<ViewEntry> list = new ArrayList<>();
-        for (GridEntry e : menu.getClientEntries()) {
+        java.util.Set<ItemResource> craftables = menu.getClientCraftables();
+        List<GridEntry> all = new ArrayList<>(menu.getClientEntries());
+        java.util.Set<ItemResource> stored = new java.util.HashSet<>();
+        for (GridEntry e : all) stored.add(e.resource());
+        for (ItemResource c : craftables) if (!stored.contains(c)) all.add(new GridEntry(c, 0));
+        for (GridEntry e : all) {
             ItemStack stack = e.resource().toStack(1);
             String name = stack.getHoverName().getString();
             String mod = BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace();
@@ -126,7 +176,7 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
                 String hay = byMod ? mod : name.toLowerCase(Locale.ROOT);
                 if (!hay.contains(query)) continue;
             }
-            list.add(new ViewEntry(e, stack, name, mod));
+            list.add(new ViewEntry(e, stack, name, mod, craftables.contains(e.resource())));
         }
         Comparator<ViewEntry> byName = Comparator.comparing(v -> v.name().toLowerCase(Locale.ROOT));
         Comparator<ViewEntry> cmp = switch (sortMode) {
@@ -200,7 +250,7 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
     /** Areas outside the main window that the screen uses (sort buttons, upgrade panel), so JEI can avoid them. */
     public java.util.List<net.minecraft.client.renderer.Rect2i> getExtraAreas() {
         java.util.List<net.minecraft.client.renderer.Rect2i> areas = new java.util.ArrayList<>();
-        areas.add(new net.minecraft.client.renderer.Rect2i(leftPos + imageWidth, topPos + 16, 50, 42));
+        areas.add(new net.minecraft.client.renderer.Rect2i(leftPos + imageWidth, topPos + 16, 50, 62));
         if (menu.hasSidePanel()) areas.add(new net.minecraft.client.renderer.Rect2i(leftPos + PANEL_X, topPos + 10, PANEL_W, panelHeight()));
         return areas;
     }
@@ -244,7 +294,12 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
                 int iy = y + GridMenu.GRID_Y + r * 18;
                 g.fakeItem(v.stack(), ix, iy);
                 g.itemDecorations(font, v.stack(), ix, iy, "");
-                GuiUtil.smallCount(g, font, GuiUtil.formatCount(v.entry().amount()), ix, iy);
+                if (v.entry().amount() == 0) {
+                    GuiUtil.smallCount(g, font, I18nText.CRAFT, ix, iy);
+                } else {
+                    GuiUtil.smallCount(g, font, GuiUtil.formatCount(v.entry().amount()), ix, iy);
+                }
+                if (v.craftable()) g.fill(ix, iy, ix + 2, iy + 2, 0xFF3FD14A);
                 if (index == hovered) g.fill(ix, iy, ix + 16, iy + 16, 0x80FFFFFF);
             }
         }
@@ -259,6 +314,10 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
             g.centeredText(font, Component.translatable("gui.ironvault.no_power.hint"), cx, cy + 2, 0xFFE0E0E0);
         } else if (view.isEmpty()) {
             Component msg = lastSearch.isBlank() ? Component.translatable("gui.ironvault.empty") : Component.translatable("gui.ironvault.no_results");
+            int mw = font.width(msg) / 2 + 4;
+            int mcx = x + GridMenu.GRID_X + GridMenu.COLUMNS * 9;
+            int mcy = y + GridMenu.GRID_Y + rows * 9 - 4;
+            g.fill(mcx - mw, mcy - 3, mcx + mw, mcy + 11, 0xC0303030);
             g.centeredText(font, msg, x + GridMenu.GRID_X + GridMenu.COLUMNS * 9, y + GridMenu.GRID_Y + rows * 9 - 4, 0xFFE0E0E0);
         }
 
@@ -300,6 +359,10 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
         if (v == null) return;
         List<Component> lines = new ArrayList<>(getTooltipFromItem(minecraft, v.stack()));
         lines.add(Component.translatable("gui.ironvault.stored", String.format("%,d", v.entry().amount())).withStyle(ChatFormatting.GRAY));
+        if (v.craftable()) {
+            lines.add(Component.translatable(v.entry().amount() == 0 ? "gui.ironvault.craftable.click" : "gui.ironvault.craftable.ctrl")
+                    .withStyle(ChatFormatting.GREEN));
+        }
         g.setTooltipForNextFrame(font, lines, v.stack().getTooltipImage(), v.stack(), mouseX, mouseY);
     }
 
@@ -329,6 +392,10 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
                 sendAction(ItemResource.EMPTY, button == 0 ? GridActionPayload.INSERT_CARRIED : GridActionPayload.INSERT_ONE);
             } else {
                 ViewEntry v = entryAt(mx, my);
+                if (v != null && v.craftable() && (v.entry().amount() == 0 || event.hasControlDown())) {
+                    minecraft.setScreen(new CraftAmountScreen(this, menu, v.entry().resource()));
+                    return true;
+                }
                 if (v != null) {
                     int action = event.hasShiftDown() ? GridActionPayload.MOVE_TO_INVENTORY
                             : button == 0 ? GridActionPayload.PICKUP_STACK : GridActionPayload.PICKUP_HALF;

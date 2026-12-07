@@ -48,6 +48,10 @@ public final class ModComponents {
             b -> b.persistent(net.minecraft.world.level.block.state.BlockState.CODEC)
                     .networkSynchronized(ByteBufCodecs.idMapper(net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY)));
 
+    /** The recipe stored on an encoded pattern. */
+    public static final Supplier<DataComponentType<dev.ironvault.crafting.PatternData>> PATTERN = COMPONENTS.registerComponentType("pattern",
+            b -> b.persistent(dev.ironvault.crafting.PatternData.CODEC).networkSynchronized(dev.ironvault.crafting.PatternData.STREAM_CODEC));
+
     private ModComponents() {
     }
 }
