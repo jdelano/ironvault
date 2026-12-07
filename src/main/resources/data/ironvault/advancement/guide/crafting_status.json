@@ -1,0 +1,42 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:crafting_status_terminal"
+    },
+    "title": {
+      "translate": "advancements.ironvault.crafting_status.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.crafting_status.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:crafting_status_terminal"
+          }
+        ]
+      }
+    },
+    "has_1": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:universal_terminal"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0",
+      "has_1"
+    ]
+  ],
+  "parent": "ironvault:guide/autocrafting"
+}

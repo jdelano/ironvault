@@ -32,6 +32,12 @@ public final class ModItems {
             p -> new TerminalItem(ModBlocks.CRAFTING_TERMINAL.get(), p, PartType.CRAFTING_TERMINAL), p -> p.useBlockDescriptionPrefix());
     public static final DeferredItem<TerminalItem> PATTERN_TERMINAL = ITEMS.registerItem("pattern_terminal",
             p -> new TerminalItem(ModBlocks.PATTERN_TERMINAL.get(), p, PartType.PATTERN_TERMINAL), p -> p.useBlockDescriptionPrefix());
+    public static final DeferredItem<TerminalItem> CRAFTING_STATUS_TERMINAL = ITEMS.registerItem("crafting_status_terminal",
+            p -> new TerminalItem(ModBlocks.CRAFTING_STATUS_TERMINAL.get(), p, PartType.CRAFTING_STATUS_TERMINAL), p -> p.useBlockDescriptionPrefix());
+    public static final DeferredItem<TerminalItem> PATTERN_ACCESS_TERMINAL = ITEMS.registerItem("pattern_access_terminal",
+            p -> new TerminalItem(ModBlocks.PATTERN_ACCESS_TERMINAL.get(), p, PartType.PATTERN_ACCESS_TERMINAL), p -> p.useBlockDescriptionPrefix());
+    public static final DeferredItem<TerminalItem> UNIVERSAL_TERMINAL = ITEMS.registerItem("universal_terminal",
+            p -> new TerminalItem(ModBlocks.UNIVERSAL_TERMINAL.get(), p, PartType.UNIVERSAL_TERMINAL), p -> p.useBlockDescriptionPrefix());
     public static final DeferredItem<BlockItem> PATTERN_PROVIDER = ITEMS.registerSimpleBlockItem("pattern_provider", ModBlocks.PATTERN_PROVIDER);
     public static final DeferredItem<BlockItem> DISK_DRIVE = ITEMS.registerSimpleBlockItem("disk_drive", ModBlocks.DISK_DRIVE);
     // Cable bus parts: use on a cable, or sneak-use on the face of a chest or machine.

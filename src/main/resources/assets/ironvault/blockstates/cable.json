@@ -245,6 +245,81 @@
             "model": "ironvault:block/part_pattern_terminal",
             "x": 90
           }
+        },
+        "crafting_status_terminal": {
+          "north": {
+            "model": "ironvault:block/part_crafting_status_terminal"
+          },
+          "south": {
+            "model": "ironvault:block/part_crafting_status_terminal",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_crafting_status_terminal",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_crafting_status_terminal",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_crafting_status_terminal",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_crafting_status_terminal",
+            "x": 90
+          }
+        },
+        "pattern_access_terminal": {
+          "north": {
+            "model": "ironvault:block/part_pattern_access_terminal"
+          },
+          "south": {
+            "model": "ironvault:block/part_pattern_access_terminal",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_pattern_access_terminal",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_pattern_access_terminal",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_pattern_access_terminal",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_pattern_access_terminal",
+            "x": 90
+          }
+        },
+        "universal_terminal": {
+          "north": {
+            "model": "ironvault:block/part_universal_terminal"
+          },
+          "south": {
+            "model": "ironvault:block/part_universal_terminal",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_universal_terminal",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_universal_terminal",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_universal_terminal",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_universal_terminal",
+            "x": 90
+          }
         }
       }
     }

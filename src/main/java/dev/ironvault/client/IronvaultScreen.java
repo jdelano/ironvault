@@ -1,6 +1,8 @@
 package dev.ironvault.client;
 
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -12,10 +14,28 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
  * panel) with the title, makes the System 7 close and zoom boxes work, and draws the inventory label.
  */
 public abstract class IronvaultScreen<T extends AbstractContainerMenu> extends AbstractContainerScreen<T> {
+    /** Where a Universal Terminal's tabs are (outside the window, left of it); empty for other screens. */
+    private List<Rect2i> tabAreas = List.of();
+
     protected IronvaultScreen(T menu, Inventory inventory, Component title, int width, int height) {
         super(menu, inventory, title, width, height);
         // One pixel lower than vanilla, so the label clears the slot blocks above it
         inventoryLabelY = height - 93;
+    }
+
+    /** Adds a Universal Terminal's mode tabs, if this screen is one of its tabs. Call from init. */
+    protected void addTerminalTabs() {
+        tabAreas = TerminalTabs.add(menu, leftPos, topPos, this::addRenderableWidget);
+    }
+
+    public List<Rect2i> tabAreas() {
+        return tabAreas;
+    }
+
+    @Override
+    protected boolean hasClickedOutside(double mx, double my, int xo, int yo) {
+        for (Rect2i r : tabAreas) if (r.contains((int) mx, (int) my)) return false;
+        return super.hasClickedOutside(mx, my, xo, yo);
     }
 
     /** Draws the main window. */

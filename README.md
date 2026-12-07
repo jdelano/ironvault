@@ -9,7 +9,7 @@ Ironvault is a full storage, management and retrieval system in the spirit of Ap
 - **Simple power.** A copper Solar Panel or Coal Generator feeding a Power Cell runs a starter network, and other mods' FE generators work too. Networks whose devices cost nothing to run need no power at all. Power can be turned off in the config.
 - **AE2-style parts.** Importers, Exporters, Chest Links and Storage Buses are thin plates on a cable bus: sneak-use one on a chest and it takes no extra block space. Facades cover cables with any block's look.
 - **Fluids too.** Fluid Disks store fluids alongside your items. Fill and empty buckets right in the Terminal, and Importers, Exporters and Storage Buses work on tanks.
-- **Autocrafting.** Encode patterns in a Pattern Encoding Terminal (no ingredients needed), put crafting patterns in an Autocrafter and processing patterns in a Pattern Provider next to a furnace or any mod's machine, then request items from any Terminal. Sub-ingredients are crafted or processed automatically, and you see a preview of what a craft will use first.
+- **Autocrafting.** Encode patterns in a Pattern Encoding Terminal (no ingredients needed), put crafting patterns in an Autocrafter and processing patterns in a Pattern Provider next to a furnace or any mod's machine, then request items from any Terminal. Sub-ingredients are crafted or processed automatically, and you see a preview of what a craft will use first. Watch and cancel jobs in a Crafting Status Terminal, manage every pattern from a Pattern Access Terminal, or combine the crafting terminals into one tabbed Universal Terminal.
 - **It teaches itself.** Hold Shift over any Ironvault item for a short how-to, and follow the *Ironvault* advancement tab for a guided path. Every recipe shows up in your recipe book once you pick up copper or iron.
 - **JEI support (optional).** Use JEI's "+" button to fill the Crafting Terminal from storage or to encode any recipe (crafting, smelting, or another mod's machine) in the Pattern Encoding Terminal, R/U on items in a Terminal, drag items into filters and pattern slots, and an optional search sync.
 
@@ -33,8 +33,9 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 | Device | Upkeep (FE/tick) |
 |---|---|
 | Cable, Power Cell, Vault Chest | 0 |
-| Terminal, Chest Link | 1 |
-| Crafting Terminal, Pattern Encoding Terminal, Storage Bus, Wireless Antenna | 2 |
+| Terminal, Crafting Status Terminal, Chest Link | 1 |
+| Crafting Terminal, Pattern Encoding Terminal, Pattern Access Terminal, Storage Bus, Wireless Antenna | 2 |
+| Universal Terminal | 4 |
 | Pattern Provider, Slim Pattern Provider | 1 |
 | Disk Drive | 1 + 1 per disk |
 | Importer, Exporter | 2 + 1 per upgrade |
@@ -62,7 +63,7 @@ The Cable is a *cable bus*: a cable core plus up to one part and one facade on e
 | **Storage Bus** | A Chest Link with settings: a filter (allow or block listed items), a priority (higher fills first), and an access mode (In & Out, In Only, Out Only). On a tank it stores fluids as well; a bucket in the filter lists its fluid. |
 | **Importer** | Pulls items from the inventory it faces into the network, 16 every half second. With an empty filter it imports everything. Facing a tank or cauldron, it pulls fluids too (2 buckets per transfer). |
 | **Exporter** | Pushes the items in its filter from the network into the inventory it faces, which is good for feeding furnaces and machines. A bucket in the filter exports that fluid into a tank. |
-| **Terminal / Crafting Terminal / Pattern Encoding Terminal** | Use one on the side of a cable and it mounts as a thin screen panel facing out, instead of a full block. Same screen, same power use. Anywhere else it places as a full block. |
+| **Terminals** (every kind) | Use one on the side of a cable and it mounts as a thin screen panel facing out, instead of a full block. Same screen, same power use. Anywhere else it places as a full block. |
 | **Facade** | Use it on a cable to cover that side with any full block's look (four Cables around any full block make 4 facades). A part on that side shows through the middle, framed by the facade, and keeps working. Facades only go on cables. |
 
 Importers and Exporters take **Speed** and **Stack** upgrade cards in a side panel.
@@ -75,6 +76,9 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 | **Terminal** | Shows everything in the network. Left-click takes a stack, right-click takes half, shift-click sends a stack to your inventory. Click with an item to store it, or shift-click items in your inventory. Search by name, or `@modid` to filter by mod (right-click the box to clear it). Sort by count, name or mod. **JEI: On/Off** syncs the search box with JEI. Craftable items show even when none are stored. Fluids show with their amount (in buckets): click one with a bucket to fill it, or right-click anywhere with a filled bucket to empty it into storage. Drag the grow box (bottom-right corner) to resize it (9, 12 or 15 columns wide, and as tall as your window allows), or click the zoom box in the title bar to make it as big as possible. |
 | **Crafting Terminal** | A Terminal with a 3×3 grid that refills from storage, so one shift-click on the result crafts as many as your storage allows. ✕ returns the grid to storage. |
 | **Pattern Encoding Terminal** | A Terminal with a ghost grid for writing patterns: slots only record items, so you can encode recipes for things you don't have. **Crafting** mode is a 3×3 recipe; **Processing** mode takes up to 9 inputs and 3 outputs with amounts (scroll over a slot to change it). The ✓ button writes the grid onto a Blank Pattern; put an encoded pattern in the lower slot to load it back and edit it. The grid and patterns stay in the terminal. |
+| **Crafting Status Terminal** | Lists every crafting job on the network, Autocrafter by Autocrafter: what it makes, its progress, and what it is doing or waiting for (ingredients, a free machine, storage space, or a machine's results). Hover a job for details; click its ✕ to cancel it, and its items go back into storage. |
+| **Pattern Access Terminal** | The pattern slots of every Autocrafter and Pattern Provider on the network, a row each, so you can add, swap or take out patterns without walking to them. Providers are named after the machine they feed. Shift-click a pattern from your inventory to put it in the first holder that takes it. |
+| **Universal Terminal** | The Crafting, Pattern Encoding, Pattern Access and Crafting Status Terminals in one. Switch modes with the tabs on the left of its window; it opens on the tab you used last. |
 | **Disk Drive** | Holds 8 Storage or Fluid Disks, with a fill bar and a green/amber/red light per disk plus a drive total. Its front shows every inserted disk in its tier's colours, with the same fill light. New item types go to disks before linked chests. |
 | **Storage Disks** | Copper 1,024 items / 32 types · Iron 4,096 / 64 · Gold 16,384 / 64 · Diamond 65,536 / 128 · Netherite 262,144 / 256. Made from a Disk Housing plus a Storage Chip. Sneak-use an empty disk to get both back. |
 | **Fluid Disks** | Store fluids: one bucket per item the same chip holds, so Copper 1,024 buckets / 8 fluids · Iron 4,096 / 16 · Gold 16,384 / 16 · Diamond 65,536 / 32 · Netherite 262,144 / 64. Made from a Fluid Disk Housing plus a Storage Chip. They go in the same Disk Drive and Vault Chest slots as item disks. |
@@ -92,7 +96,7 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 3. Put **crafting** patterns in an **Autocrafter**. Put **processing** patterns in a **Pattern Provider** placed against the machine, or in a **Slim Pattern Provider** on a cable facing it. A provider works a furnace from any side and brings the results back itself. To keep the furnace burning, put fuel in the pattern (for example 8 Cobblestone + 1 Coal → 8 Stone) or fuel it yourself.
 4. In any Terminal the item now shows as craftable. Click it when none are stored (or Ctrl-click any time), choose an amount, check the preview (what it will craft, what it uses, anything missing), and press **Start**.
 
-Ingredients are reserved from storage when a job starts, intermediate items are made as needed (requesting chests from logs makes the planks first; requesting iron blocks from ore smelts the ingots first), and the results go back into storage. A job needs an Autocrafter on the network to run, even if all its steps are processing. A processing step waits for its main output to come back: any of that item entering the network goes to the waiting job first. Jobs survive a world reload. The Autocrafter's screen shows progress and has a **Cancel** button that returns everything to storage.
+Ingredients are reserved from storage when a job starts, intermediate items are made as needed (requesting chests from logs makes the planks first; requesting iron blocks from ore smelts the ingots first), and the results go back into storage. A job needs an Autocrafter on the network to run, even if all its steps are processing. A processing step waits for its main output to come back: any of that item entering the network goes to the waiting job first. Jobs survive a world reload. A **Crafting Status Terminal** (or the Universal Terminal's status tab) shows every job on the network with its progress and what it waits for, and cancels any of them; the Autocrafter's own screen shows its current job and has a **Cancel** button too. Cancelling returns everything to storage.
 
 ![Requesting a craft](docs/images/craft_request.png)
 
@@ -141,6 +145,9 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Wireless Crafting Terminal | Wireless Terminal + crafting table + circuit (shapeless) |
 | Autocrafter | `ICI` / `RTR` / `ICI`: iron, circuit, redstone, crafting table |
 | Pattern Encoding Terminal | Terminal + Blank Pattern + circuit (shapeless) |
+| Crafting Status Terminal | Terminal + circuit + clock (shapeless) |
+| Pattern Access Terminal | Terminal + Blank Pattern + ender pearl (shapeless) |
+| Universal Terminal | Crafting + Pattern Encoding + Pattern Access + Crafting Status Terminals (shapeless) |
 | Pattern Provider | `ICI` / `PHP` / `ICI`: iron, circuit, Blank Pattern, hopper; or a Slim Pattern Provider on its own |
 | Slim Pattern Provider | a Pattern Provider on its own |
 | Blank Pattern ×4 | ` P ` / `PCP` / ` P `: paper, circuit |
@@ -189,7 +196,7 @@ The mod jar is written to `build/libs/`. Useful tasks:
 - `bus/`: the cable bus block entity holds the core, parts and facades. `CableBusModel` (client) draws them from model data, and facades are clipped from the covered block's own model.
 - `crafting/`: patterns, the recursive `CraftingPlan`, persistent `CraftingJob`s, the Autocrafter, the Pattern Provider (its `PatternProviderLogic` is shared with the slim cable part, and picks the machine faces it pushes into and pulls from) and the encoder state kept by Pattern Encoding Terminals. A processing step pushes inputs through a provider and records what it awaits; `StorageNetwork.insert` hands awaited items to the job before storage.
 - `storage/`: disk contents in world saved data, keyed by a UUID on the disk item.
-- `menu/` and `packet/`: the Terminal grid isn't made of real slots. The server sends contents when they change, and the client sends click and craft-request actions back.
+- `menu/` and `packet/`: the Terminal grid isn't made of real slots. The server sends contents when they change, and the client sends click and craft-request actions back. `TerminalKind` maps each terminal to its menu; a Universal Terminal remembers its tab and reopens as another kind's menu when a tab is clicked (`TerminalHost.switchTab`). The Crafting Status menu sends its job list when it changes, and the Pattern Access menu holds real slots for every holder, showing a few rows at a time.
 - `power/`: Power Cell, generators and the FE helpers.
 - `compat/jei/`: optional JEI plugin, loaded only when JEI is installed.
 

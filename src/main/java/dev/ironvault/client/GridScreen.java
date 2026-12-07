@@ -111,7 +111,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     /** The layout for a height and width choice, shrunk to fit the game window. */
     protected TerminalLayout computeLayout(ClientConfig.TerminalWidth widthChoice, ClientConfig.TerminalHeight heightChoice) {
         int columns = widthChoice.columns;
-        int sideRoom = menu.hasSidePanel() ? 30 : 0;
+        int sideRoom = menu.hasSidePanel() || menu.universalTab() != null ? 30 : 0;
         while (columns > 9 && TerminalLayout.widthFor(columns) + 2 * sideRoom + 8 > width) columns -= 3;
         int section = menu.sectionHeight();
         int fixed = TerminalLayout.of(columns, 0, section).height();
@@ -130,6 +130,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         inventoryLabelY = layout.invLabelY();
         menu.applyLayout(layout);
         super.init();
+        addTerminalTabs();
         growing = false;
         draggingThumb = false;
         heldArrow = 0;
@@ -416,6 +417,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     public List<Rect2i> getExtraAreas() {
         List<Rect2i> areas = new ArrayList<>();
         if (menu.hasSidePanel()) areas.add(new Rect2i(leftPos + PANEL_X, topPos + PANEL_Y, PANEL_W + 1, panelHeight() + 1));
+        areas.addAll(tabAreas());
         return areas;
     }
 

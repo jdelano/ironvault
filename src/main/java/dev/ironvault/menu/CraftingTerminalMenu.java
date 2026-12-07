@@ -43,8 +43,10 @@ public class CraftingTerminalMenu extends GridMenu {
     private final Player player;
 
     public static CraftingTerminalMenu client(int id, Inventory inventory, net.minecraft.network.RegistryFriendlyByteBuf buf) {
-        return new CraftingTerminalMenu(id, inventory, null,
+        CraftingTerminalMenu menu = new CraftingTerminalMenu(id, inventory, null,
                 buf.readBoolean() ? new net.minecraft.world.SimpleContainer(dev.ironvault.item.UpgradeItem.SLOTS) : null);
+        menu.setUniversalTab(TerminalKind.readTab(buf));
+        return menu;
     }
 
     public CraftingTerminalMenu(int id, Inventory inventory, @Nullable GridHost host, @Nullable Container upgrades) {

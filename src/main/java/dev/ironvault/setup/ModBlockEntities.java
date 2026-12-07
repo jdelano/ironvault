@@ -17,7 +17,8 @@ public final class ModBlockEntities {
 
     public static final Supplier<BlockEntityType<TerminalBlockEntity>> TERMINAL = BLOCK_ENTITIES.register("terminal",
             () -> new BlockEntityType<>(TerminalBlockEntity::new, ModBlocks.TERMINAL.get(), ModBlocks.CRAFTING_TERMINAL.get(),
-                    ModBlocks.PATTERN_TERMINAL.get()));
+                    ModBlocks.PATTERN_TERMINAL.get(), ModBlocks.CRAFTING_STATUS_TERMINAL.get(), ModBlocks.PATTERN_ACCESS_TERMINAL.get(),
+                    ModBlocks.UNIVERSAL_TERMINAL.get()));
     public static final Supplier<BlockEntityType<CableBusBlockEntity>> CABLE_BUS = BLOCK_ENTITIES.register("cable_bus",
             () -> new BlockEntityType<>(CableBusBlockEntity::new, ModBlocks.CABLE.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.block.entity.VaultChestBlockEntity>> VAULT_CHEST = BLOCK_ENTITIES.register("vault_chest",

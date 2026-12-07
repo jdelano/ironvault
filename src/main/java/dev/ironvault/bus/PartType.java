@@ -17,6 +17,9 @@ public enum PartType {
     TERMINAL("terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.BASIC), TerminalPart.BOXES),
     CRAFTING_TERMINAL("crafting_terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.CRAFTING), TerminalPart.BOXES),
     PATTERN_TERMINAL("pattern_terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.PATTERN), TerminalPart.BOXES),
+    CRAFTING_STATUS_TERMINAL("crafting_status_terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.STATUS), TerminalPart.BOXES),
+    PATTERN_ACCESS_TERMINAL("pattern_access_terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.ACCESS), TerminalPart.BOXES),
+    UNIVERSAL_TERMINAL("universal_terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.UNIVERSAL), TerminalPart.BOXES),
     PATTERN_PROVIDER("slim_pattern_provider", PatternProviderPart::new, new double[][]{{2, 2, 0, 14, 14, 3}, {5, 5, 3, 11, 11, 5}});
 
     private final String id;

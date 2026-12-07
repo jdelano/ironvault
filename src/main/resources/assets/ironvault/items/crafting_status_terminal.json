@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "ironvault:item/part_crafting_status_terminal"
+  }
+}

@@ -52,7 +52,10 @@ public class PatternTerminalMenu extends GridMenu {
 
     public static PatternTerminalMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
         buf.readBoolean();
-        return new PatternTerminalMenu(id, inventory, null, new PatternEncoder(() -> { }));
+        TerminalKind tab = TerminalKind.readTab(buf);
+        PatternTerminalMenu menu = new PatternTerminalMenu(id, inventory, null, new PatternEncoder(() -> { }));
+        menu.setUniversalTab(tab);
+        return menu;
     }
 
     public PatternTerminalMenu(int id, Inventory inventory, @Nullable GridHost host, PatternEncoder encoder) {

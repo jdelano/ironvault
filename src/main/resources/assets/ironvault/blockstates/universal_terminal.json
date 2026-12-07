@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ironvault:block/universal_terminal"
+    },
+    "facing=east": {
+      "model": "ironvault:block/universal_terminal",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ironvault:block/universal_terminal",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ironvault:block/universal_terminal",
+      "y": 270
+    }
+  }
+}

@@ -37,6 +37,12 @@ public final class ModBlocks {
             p -> new TerminalBlock(p, TerminalKind.CRAFTING), p -> machine(p).lightLevel(s -> 6));
     public static final DeferredBlock<TerminalBlock> PATTERN_TERMINAL = BLOCKS.registerBlock("pattern_terminal",
             p -> new TerminalBlock(p, TerminalKind.PATTERN), p -> machine(p).lightLevel(s -> 6));
+    public static final DeferredBlock<TerminalBlock> CRAFTING_STATUS_TERMINAL = BLOCKS.registerBlock("crafting_status_terminal",
+            p -> new TerminalBlock(p, TerminalKind.STATUS), p -> machine(p).lightLevel(s -> 6));
+    public static final DeferredBlock<TerminalBlock> PATTERN_ACCESS_TERMINAL = BLOCKS.registerBlock("pattern_access_terminal",
+            p -> new TerminalBlock(p, TerminalKind.ACCESS), p -> machine(p).lightLevel(s -> 6));
+    public static final DeferredBlock<TerminalBlock> UNIVERSAL_TERMINAL = BLOCKS.registerBlock("universal_terminal",
+            p -> new TerminalBlock(p, TerminalKind.UNIVERSAL), p -> machine(p).lightLevel(s -> 6));
     /** Holds processing patterns and feeds their inputs to the machine next to it. */
     public static final DeferredBlock<dev.ironvault.crafting.PatternProviderBlock> PATTERN_PROVIDER = BLOCKS.registerBlock("pattern_provider",
             dev.ironvault.crafting.PatternProviderBlock::new, ModBlocks::machine);

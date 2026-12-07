@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "ironvault:terminal",
+    "ironvault:blank_pattern",
+    "minecraft:ender_pearl"
+  ],
+  "result": {
+    "id": "ironvault:pattern_access_terminal"
+  }
+}

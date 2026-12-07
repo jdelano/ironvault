@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "ironvault:item/part_pattern_access_terminal"
+  }
+}

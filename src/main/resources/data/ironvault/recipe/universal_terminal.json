@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "ironvault:crafting_terminal",
+    "ironvault:pattern_terminal",
+    "ironvault:pattern_access_terminal",
+    "ironvault:crafting_status_terminal"
+  ],
+  "result": {
+    "id": "ironvault:universal_terminal"
+  }
+}

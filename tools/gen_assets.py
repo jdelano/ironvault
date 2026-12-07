@@ -121,6 +121,58 @@ def tex_pattern_terminal_front():
     save(img, "block", "pattern_terminal_front")
 
 
+def tex_crafting_status_terminal_front():
+    img = new()
+    d = frame(img)
+    screen(d, 3, 3, 12, 12)
+    # A job list: an item icon and a progress bar per row, the top job furthest along
+    for i, (y, done) in enumerate([(4, 5), (7, 3), (10, 1)]):
+        d.rectangle([4, y, 5, y + 1], fill=rgb(["#E89A4A", "#4FD1E8", "#E8E2CF"][i]))
+        d.line([7, y + 1, 11, y + 1], fill=rgb("#2A3A48"))
+        d.line([7, y + 1, 6 + done, y + 1], fill=rgb("#3FD14A"))
+        d.point((7, y), fill=rgb("#7A8894"))
+        d.point((8, y), fill=rgb("#7A8894"))
+    save(img, "block", "crafting_status_terminal_front")
+
+
+def tex_pattern_access_terminal_front():
+    img = new()
+    d = frame(img)
+    screen(d, 3, 3, 12, 12)
+    # Two providers, each with a row of pattern slots; three of the slots hold a pattern
+    for row, filled in [(4, (7, 10)), (9, (7,))]:
+        d.rectangle([4, row, 5, row + 2], fill=rgb("#8A8E96"))
+        d.point((4, row), fill=rgb("#B8BCC4"))
+        for x in (7, 10):
+            if x in filled:
+                d.rectangle([x, row, x + 1, row + 2], fill=rgb("#E8E2CF"))
+                d.point((x, row + 1), fill=rgb("#4FD1E8"))
+            else:
+                d.rectangle([x, row, x + 1, row + 2], fill=rgb("#2A3A48"))
+    save(img, "block", "pattern_access_terminal_front")
+
+
+def tex_universal_terminal_front():
+    img = new()
+    d = frame(img)
+    screen(d, 3, 3, 12, 12)
+    # Tabs down the left edge (the top one lit), and the four modes in the quadrants
+    for i, col in enumerate(["#E89A4A", "#E8E2CF", "#8A8E96", "#3FD14A"]):
+        d.point((4, 4 + i * 2), fill=rgb(col))
+    d.point((5, 4), fill=rgb("#E89A4A"))
+    for x in (6, 8):
+        for y in (4, 6):
+            d.point((x, y), fill=rgb("#E89A4A"))                         # crafting grid
+    d.rectangle([10, 4, 11, 6], fill=rgb("#E8E2CF"))                     # a pattern
+    d.point((10, 5), fill=rgb("#4FD1E8"))
+    d.line([6, 9, 11, 9], fill=rgb("#2A3A48"))                           # a job's progress
+    d.line([6, 9, 9, 9], fill=rgb("#3FD14A"))
+    for x in (6, 8, 10):
+        d.point((x, 11), fill=rgb("#7A8894"))                            # pattern slots
+    d.point((10, 11), fill=rgb("#E8E2CF"))
+    save(img, "block", "universal_terminal_front")
+
+
 def tex_pattern_provider():
     img = new()
     d = frame(img)
@@ -506,6 +558,9 @@ def textures():
     tex_terminal_front()
     tex_crafting_terminal_front()
     tex_pattern_terminal_front()
+    tex_crafting_status_terminal_front()
+    tex_pattern_access_terminal_front()
+    tex_universal_terminal_front()
     tex_pattern_provider()
     tex_slim_pattern_provider_front()
     tex_disk_drive_front()
@@ -744,7 +799,8 @@ TERMINAL_ITEM_DISPLAY = dict(PART_ITEM_DISPLAY, gui={"rotation": [20, 200, 0], "
 
 # Terminals mounted on a cable: a screen panel facing out (north in the model) and a stem to the core.
 TERMINAL_PARTS = {"terminal": "terminal_front", "crafting_terminal": "crafting_terminal_front",
-                  "pattern_terminal": "pattern_terminal_front"}
+                  "pattern_terminal": "pattern_terminal_front", "crafting_status_terminal": "crafting_status_terminal_front",
+                  "pattern_access_terminal": "pattern_access_terminal_front", "universal_terminal": "universal_terminal_front"}
 TERMINAL_PART_BOXES = [([2, 2, 0], [14, 14, 2]), ([4, 4, 2], [12, 12, 5])]
 
 
@@ -899,6 +955,8 @@ def models():
     block_item("wireless_antenna")
     horizontal_block("crafting_terminal", "crafting_terminal_front")
     horizontal_block("pattern_terminal", "pattern_terminal_front")
+    for t in ["crafting_status_terminal", "pattern_access_terminal", "universal_terminal"]:
+        horizontal_block(t, t + "_front")
     write_json(os.path.join(ASSETS, "models", "block", "pattern_provider.json"), {
         "parent": "minecraft:block/cube_all", "textures": {"all": m("block/pattern_provider")}})
     write_json(os.path.join(ASSETS, "blockstates", "pattern_provider.json"), {"variants": {"": {"model": m("block/pattern_provider")}}})
@@ -922,6 +980,7 @@ def models():
 
 # Blocks that drop themselves (the cable bus drops its pieces from code instead).
 BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "terminal", "crafting_terminal", "pattern_terminal", "pattern_provider",
+          "crafting_status_terminal", "pattern_access_terminal", "universal_terminal",
           "disk_drive", "power_cell", "coal_generator", "solar_panel"]
 MINEABLE = BLOCKS + ["cable"]
 
@@ -1022,8 +1081,13 @@ def recipes():
     # The slim (cable part) provider and the block convert into each other.
     shapeless("slim_pattern_provider", [m("pattern_provider")])
     shapeless("pattern_provider_from_slim", [m("slim_pattern_provider")], result_id="pattern_provider")
+    shapeless("crafting_status_terminal", [m("terminal"), m("vault_circuit"), "minecraft:clock"])
+    shapeless("pattern_access_terminal", [m("terminal"), m("blank_pattern"), "minecraft:ender_pearl"])
+    # One terminal for every crafting job: the four job terminals combined
+    shapeless("universal_terminal", [m("crafting_terminal"), m("pattern_terminal"), m("pattern_access_terminal"),
+                                     m("crafting_status_terminal")])
     RECIPES.extend(["autocrafter", "blank_pattern", "pattern_terminal", "pattern_provider", "slim_pattern_provider",
-                    "pattern_provider_from_slim"])
+                    "pattern_provider_from_slim", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal"])
     shapeless("wireless_crafting_terminal", [m("wireless_terminal"), "minecraft:crafting_table", C])
     shaped("range_upgrade", [" E ", "GCG", " R "], {"E": "minecraft:ender_pearl", "G": G, "C": C, "R": R}, category="misc")
     shaped("dimensional_upgrade", ["EDE", "DXD", "EDE"],
@@ -1081,6 +1145,10 @@ GUIDE = [
      "Put a crafting pattern in an Autocrafter, then request its result from any Terminal."),
     ("pattern_provider", "autocrafting", "pattern_provider", [m("pattern_provider")], "Machine Learning",
      "Put a processing pattern in a Pattern Provider next to a furnace or machine. Jobs feed it for you."),
+    ("crafting_status", "autocrafting", "crafting_status_terminal", [m("crafting_status_terminal"), m("universal_terminal")],
+     "Progress Report", "Craft a Crafting Status Terminal to watch every crafting job, and cancel the ones you don't need."),
+    ("universal_terminal", "crafting_status", "universal_terminal", [m("universal_terminal")], "One Screen to Rule Them All",
+     "Combine the Crafting, Pattern Encoding, Pattern Access and Crafting Status Terminals into a Universal Terminal."),
     ("wireless", "terminal", "wireless_terminal", [m("wireless_terminal")], "Pocket Vault",
      "Craft a Wireless Terminal and a Wireless Antenna. Sneak-use the terminal on the network to bind it."),
 ]
@@ -1119,6 +1187,24 @@ def build_lang():
         "block.ironvault.crafting_terminal": "Crafting Terminal",
         "block.ironvault.pattern_terminal": "Pattern Encoding Terminal",
         "block.ironvault.pattern_provider": "Pattern Provider",
+        "block.ironvault.crafting_status_terminal": "Crafting Status Terminal",
+        "block.ironvault.pattern_access_terminal": "Pattern Access Terminal",
+        "block.ironvault.universal_terminal": "Universal Terminal",
+        "gui.ironvault.tab.crafting": "Crafting",
+        "gui.ironvault.tab.pattern": "Pattern Encoding",
+        "gui.ironvault.tab.access": "Pattern Access",
+        "gui.ironvault.tab.status": "Crafting Status",
+        "gui.ironvault.status.none": "No crafting jobs",
+        "gui.ironvault.status.job": "%s × %s",
+        "gui.ironvault.status.queued": "Queued (#%s)",
+        "gui.ironvault.status.waiting_for": "Waiting for %s × %s",
+        "gui.ironvault.status.awaiting": "Waiting for machines to return:",
+        "gui.ironvault.status.cancel": "Cancel job",
+        "gui.ironvault.status.cancel.tooltip": "Its items go back into storage.",
+        "gui.ironvault.access.none": "No Autocrafters or Pattern Providers",
+        "gui.ironvault.access.at": "At %s, %s, %s",
+        "gui.ironvault.access.crafting": "Takes crafting patterns",
+        "gui.ironvault.access.processing": "Takes processing patterns",
         "block.ironvault.disk_drive": "Disk Drive",
         "item.ironvault.chest_link": "Chest Link",
         "item.ironvault.storage_bus": "Storage Bus",
@@ -1410,6 +1496,18 @@ def build_lang():
                              "what cooks goes in the top, fuel (add it to the",
                              "pattern) in the side. Needs an Autocrafter on the",
                              "network. Craft it alone for a Slim Pattern Provider."],
+        "crafting_status_terminal": ["Lists every crafting job on the network:",
+                                     "what it makes, what it is waiting for and",
+                                     "how far along it is. Click X to cancel a",
+                                     "job; its items go back into storage."],
+        "pattern_access_terminal": ["Shows the pattern slots of every Autocrafter",
+                                    "and Pattern Provider on the network, so you",
+                                    "can add or swap patterns from one place.",
+                                    "Providers are named after their machine."],
+        "universal_terminal": ["Crafting, Pattern Encoding, Pattern Access",
+                               "and Crafting Status in one Terminal. Switch",
+                               "with the tabs on the left of its window.",
+                               "Use it on a cable to mount it as a thin panel."],
         "slim_pattern_provider": ["A Pattern Provider that mounts on a cable",
                                   "facing one machine, so a cable and a",
                                   "provider share one block. Craft it on its",

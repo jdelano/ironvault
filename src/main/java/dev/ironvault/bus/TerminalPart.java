@@ -1,7 +1,8 @@
 package dev.ironvault.bus;
 
 import dev.ironvault.crafting.PatternEncoder;
-import dev.ironvault.menu.GridHost;
+import dev.ironvault.menu.PatternHolder;
+import dev.ironvault.menu.TerminalHost;
 import dev.ironvault.menu.TerminalKind;
 import dev.ironvault.network.StorageNetwork;
 import java.util.List;
@@ -17,17 +18,19 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /** A terminal mounted on a cable: the same screen as the block, in a thin panel. */
-public class TerminalPart extends Part implements MenuProvider, GridHost {
+public class TerminalPart extends Part implements MenuProvider, TerminalHost {
     /** Collision boxes, facing north: the screen plate and a stem to the cable. */
     static final double[][] BOXES = {{2, 2, 0, 14, 14, 2}, {4, 4, 2, 12, 12, 5}};
 
     private final TerminalKind kind;
     private final @Nullable PatternEncoder encoder;
+    /** The tab a Universal Terminal shows when opened. */
+    private TerminalKind tab = TerminalKind.CRAFTING;
 
     public TerminalPart(CableBusBlockEntity host, Direction side, TerminalKind kind) {
         super(host, side);
         this.kind = kind;
-        this.encoder = kind == TerminalKind.PATTERN ? new PatternEncoder(this::setChanged) : null;
+        this.encoder = kind.hasEncoder() ? new PatternEncoder(this::setChanged) : null;
     }
 
     @Override
@@ -36,7 +39,31 @@ public class TerminalPart extends Part implements MenuProvider, GridHost {
             case BASIC -> PartType.TERMINAL;
             case CRAFTING -> PartType.CRAFTING_TERMINAL;
             case PATTERN -> PartType.PATTERN_TERMINAL;
+            case STATUS -> PartType.CRAFTING_STATUS_TERMINAL;
+            case ACCESS -> PartType.PATTERN_ACCESS_TERMINAL;
+            case UNIVERSAL -> PartType.UNIVERSAL_TERMINAL;
         };
+    }
+
+    @Override
+    public TerminalKind kind() {
+        return kind;
+    }
+
+    @Override
+    public @Nullable PatternEncoder encoder() {
+        return encoder;
+    }
+
+    @Override
+    public TerminalKind tab() {
+        return tab;
+    }
+
+    @Override
+    public void setTab(TerminalKind tab) {
+        this.tab = tab;
+        setChanged();
     }
 
     /** Same upkeep as the block. */
@@ -47,7 +74,7 @@ public class TerminalPart extends Part implements MenuProvider, GridHost {
 
     @Override
     public boolean onUse(Player player) {
-        if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> buf.writeBoolean(false));
+        if (player instanceof net.minecraft.server.level.ServerPlayer sp) openFor(sp);
         return true;
     }
 
@@ -58,7 +85,7 @@ public class TerminalPart extends Part implements MenuProvider, GridHost {
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return kind.createMenu(id, inventory, this, encoder);
+        return createShownMenu(id, inventory, shownKind() == TerminalKind.ACCESS ? PatternHolder.collect(getNetwork()) : java.util.List.of());
     }
 
     @Override
@@ -81,10 +108,12 @@ public class TerminalPart extends Part implements MenuProvider, GridHost {
     @Override
     public void save(ValueOutput output) {
         if (encoder != null) encoder.save(output.child("encoder"));
+        if (kind == TerminalKind.UNIVERSAL) output.store("tab", TerminalKind.CODEC, tab);
     }
 
     @Override
     public void load(ValueInput input) {
         if (encoder != null) encoder.load(input.childOrEmpty("encoder"));
+        tab = input.read("tab", TerminalKind.CODEC).filter(TerminalKind.TABS::contains).orElse(TerminalKind.CRAFTING);
     }
 }

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "ironvault:terminal",
+    "ironvault:vault_circuit",
+    "minecraft:clock"
+  ],
+  "result": {
+    "id": "ironvault:crafting_status_terminal"
+  }
+}

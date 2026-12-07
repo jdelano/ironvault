@@ -158,8 +158,9 @@ public class CraftingJob {
         return steps.size();
     }
 
+    /** The step being crafted, or null once every step is done (the job may still await a machine's results). */
     public @Nullable StepState currentStep() {
-        return isFinished() ? null : steps.get(stepIndex);
+        return stepIndex < steps.size() ? steps.get(stepIndex) : null;
     }
 
     public int status() {

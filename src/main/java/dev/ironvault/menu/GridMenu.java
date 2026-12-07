@@ -35,7 +35,7 @@ import org.jspecify.annotations.Nullable;
  * The Terminal menu. The item grid is not made of real slots: the server sends the list of
  * network contents and the client sends back click actions ({@link GridActionPayload}).
  */
-public class GridMenu extends AbstractContainerMenu {
+public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
     /** Default size, used until a screen applies the player's chosen layout. */
     public static final int DEFAULT_COLUMNS = 9;
     public static final int DEFAULT_ROWS = 6;
@@ -44,6 +44,7 @@ public class GridMenu extends AbstractContainerMenu {
     protected final Inventory playerInventory;
     protected final @Nullable GridHost host;
     private int playerSlotStart;
+    private @Nullable TerminalKind universalTab;
 
     // Server side
     private @Nullable Map<ItemResource, Long> lastSent;
@@ -78,7 +79,24 @@ public class GridMenu extends AbstractContainerMenu {
 
     /** Client-side constructor; the opener writes whether this is a wireless terminal (with upgrade slots). */
     public static GridMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
-        return new GridMenu(id, inventory, null, buf.readBoolean() ? new SimpleContainer(UpgradeItem.SLOTS) : null);
+        GridMenu menu = new GridMenu(id, inventory, null, buf.readBoolean() ? new SimpleContainer(UpgradeItem.SLOTS) : null);
+        menu.setUniversalTab(TerminalKind.readTab(buf));
+        return menu;
+    }
+
+    @Override
+    public @Nullable GridHost host() {
+        return host;
+    }
+
+    @Override
+    public @Nullable TerminalKind universalTab() {
+        return universalTab;
+    }
+
+    @Override
+    public void setUniversalTab(@Nullable TerminalKind tab) {
+        this.universalTab = tab;
     }
 
     protected void addUpgradeSlots(@Nullable Container upgrades) {

@@ -1,0 +1,198 @@
+package dev.ironvault.menu;
+
+import dev.ironvault.bus.CableBusBlockEntity;
+import dev.ironvault.bus.Part;
+import dev.ironvault.bus.PatternProviderPart;
+import dev.ironvault.crafting.AutocrafterBlockEntity;
+import dev.ironvault.crafting.PatternItem;
+import dev.ironvault.crafting.PatternProviderBlockEntity;
+import dev.ironvault.crafting.PatternProviderLogic;
+import dev.ironvault.network.NetworkBlock;
+import dev.ironvault.network.StorageNetwork;
+import dev.ironvault.setup.ModItems;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Something on the network that holds patterns, as a Pattern Access screen shows it: a name (the machine a
+ * provider feeds, where there is one), an icon, where it is, which kind of pattern it takes, and its nine
+ * pattern slots. On the server the slots are the holder's own (guarded against the holder going away);
+ * on the client they are a copy kept in step by the menu.
+ */
+public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolean processing, Container patterns) {
+    public static final int SLOTS = 9;
+
+    /** Whether a pattern fits this holder: crafting patterns in Autocrafters, processing patterns in providers. */
+    public boolean accepts(ItemStack stack) {
+        var data = PatternItem.data(stack);
+        return data != null && data.processing() == processing;
+    }
+
+    /** Every pattern holder on the network: Autocrafters first, then providers, each group ordered by position. */
+    public static List<PatternHolder> collect(@Nullable StorageNetwork network) {
+        if (network == null) return List.of();
+        ServerLevel level = network.level();
+        List<PatternHolder> crafters = new ArrayList<>();
+        List<PatternHolder> providers = new ArrayList<>();
+        for (BlockPos pos : network.members()) {
+            if (!level.isLoaded(pos)) continue;
+            var be = level.getBlockEntity(pos);
+            if (be instanceof AutocrafterBlockEntity crafter) {
+                crafters.add(new PatternHolder(be.getBlockState().getBlock().getName(), new ItemStack(ModItems.AUTOCRAFTER.get()), pos, false,
+                        guard(crafter.getPatterns(), () -> !crafter.isRemoved() && level.getBlockEntity(pos) == crafter)));
+            } else if (be instanceof PatternProviderBlockEntity provider) {
+                Component machine = null;
+                for (Direction dir : Direction.values()) {
+                    machine = machineName(level, pos.relative(dir));
+                    if (machine != null) break;
+                }
+                providers.add(provider(machine, new ItemStack(ModItems.PATTERN_PROVIDER.get()), pos, provider.logic(),
+                        () -> !provider.isRemoved() && level.getBlockEntity(pos) == provider, be.getBlockState().getBlock().getName()));
+            } else if (be instanceof CableBusBlockEntity bus) {
+                for (Map.Entry<Direction, Part> e : bus.parts().entrySet()) {
+                    if (!(e.getValue() instanceof PatternProviderPart part)) continue;
+                    Direction side = e.getKey();
+                    providers.add(provider(machineName(level, pos.relative(side)), new ItemStack(ModItems.SLIM_PATTERN_PROVIDER.get()), pos,
+                            part.logic(), () -> !bus.isRemoved() && bus.getPart(side) == part,
+                            Component.translatable("item.ironvault.slim_pattern_provider")));
+                }
+            }
+        }
+        Comparator<PatternHolder> byPos = Comparator.comparing(PatternHolder::pos);
+        crafters.sort(byPos);
+        providers.sort(Comparator.comparing((PatternHolder h) -> h.name().getString()).thenComparing(byPos));
+        List<PatternHolder> all = new ArrayList<>(crafters);
+        all.addAll(providers);
+        return all;
+    }
+
+    private static PatternHolder provider(@Nullable Component machine, ItemStack icon, BlockPos pos, PatternProviderLogic logic,
+                                          BooleanSupplier valid, Component fallback) {
+        return new PatternHolder(machine == null ? fallback : machine, icon, pos, true, guard(logic.patterns(), valid));
+    }
+
+    /**
+     * The name of the machine at a position: a block with an item handler on some face that isn't part of the
+     * network. Null if there is none (so a provider on the ground isn't named after the dirt under it).
+     */
+    private static @Nullable Component machineName(ServerLevel level, BlockPos pos) {
+        if (!level.isLoaded(pos)) return null;
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || state.getBlock() instanceof NetworkBlock) return null;
+        if (level.getCapability(Capabilities.Item.BLOCK, pos, null) == null) {
+            boolean any = false;
+            for (Direction face : Direction.values()) {
+                if (level.getCapability(Capabilities.Item.BLOCK, pos, face) != null) {
+                    any = true;
+                    break;
+                }
+            }
+            if (!any) return null;
+        }
+        return state.getBlock().getName();
+    }
+
+    public static void write(RegistryFriendlyByteBuf buf, List<PatternHolder> holders) {
+        buf.writeVarInt(holders.size());
+        for (PatternHolder h : holders) {
+            ComponentSerialization.STREAM_CODEC.encode(buf, h.name());
+            ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, h.icon());
+            buf.writeBlockPos(h.pos());
+            buf.writeBoolean(h.processing());
+        }
+    }
+
+    /** The client's copy of the holders a server menu was made with: same order, empty slots for the menu to fill. */
+    public static List<PatternHolder> read(RegistryFriendlyByteBuf buf) {
+        int n = buf.readVarInt();
+        List<PatternHolder> list = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            Component name = ComponentSerialization.STREAM_CODEC.decode(buf);
+            ItemStack icon = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+            BlockPos pos = buf.readBlockPos();
+            boolean processing = buf.readBoolean();
+            list.add(new PatternHolder(name, icon, pos, processing, new SimpleContainer(SLOTS)));
+        }
+        return list;
+    }
+
+    private static Container guard(Container inner, BooleanSupplier valid) {
+        return new GuardedContainer(inner, valid);
+    }
+
+    /**
+     * A holder's pattern slots, reached from afar: once the holder is broken or removed it reads as empty and
+     * takes nothing, so a pattern can't be put into something that no longer exists.
+     */
+    private record GuardedContainer(Container inner, BooleanSupplier valid) implements Container {
+        @Override
+        public int getContainerSize() {
+            return inner.getContainerSize();
+        }
+
+        @Override
+        public boolean isEmpty() {
+            return !valid.getAsBoolean() || inner.isEmpty();
+        }
+
+        @Override
+        public ItemStack getItem(int slot) {
+            return valid.getAsBoolean() ? inner.getItem(slot) : ItemStack.EMPTY;
+        }
+
+        @Override
+        public ItemStack removeItem(int slot, int count) {
+            return valid.getAsBoolean() ? inner.removeItem(slot, count) : ItemStack.EMPTY;
+        }
+
+        @Override
+        public ItemStack removeItemNoUpdate(int slot) {
+            return valid.getAsBoolean() ? inner.removeItemNoUpdate(slot) : ItemStack.EMPTY;
+        }
+
+        @Override
+        public void setItem(int slot, ItemStack stack) {
+            if (valid.getAsBoolean()) inner.setItem(slot, stack);
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return 1;
+        }
+
+        @Override
+        public void setChanged() {
+            if (valid.getAsBoolean()) inner.setChanged();
+        }
+
+        @Override
+        public boolean stillValid(Player player) {
+            return valid.getAsBoolean();
+        }
+
+        @Override
+        public boolean canPlaceItem(int slot, ItemStack stack) {
+            return valid.getAsBoolean() && inner.canPlaceItem(slot, stack);
+        }
+
+        @Override
+        public void clearContent() {
+        }
+    }
+}

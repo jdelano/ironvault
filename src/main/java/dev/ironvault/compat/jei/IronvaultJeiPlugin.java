@@ -59,7 +59,7 @@ public class IronvaultJeiPlugin implements IModPlugin {
     @Override
     public void registerRecipeCatalysts(mezz.jei.api.registration.IRecipeCatalystRegistration registration) {
         registration.addCraftingStation(RecipeTypes.CRAFTING, ModItems.CRAFTING_TERMINAL.get(), ModItems.WIRELESS_CRAFTING_TERMINAL.get(),
-                ModItems.PATTERN_TERMINAL.get());
+                ModItems.PATTERN_TERMINAL.get(), ModItems.UNIVERSAL_TERMINAL.get());
     }
 
     @Override
@@ -74,5 +74,15 @@ public class IronvaultJeiPlugin implements IModPlugin {
                 return screen.getExtraAreas();
             }
         });
+        // A Universal Terminal's tabs sit left of the window
+        registration.addGuiContainerHandler(dev.ironvault.client.CraftingStatusScreen.class, new TabAreas<>());
+        registration.addGuiContainerHandler(dev.ironvault.client.PatternAccessScreen.class, new TabAreas<>());
+    }
+
+    private static final class TabAreas<S extends dev.ironvault.client.IronvaultScreen<?>> implements mezz.jei.api.gui.handlers.IGuiContainerHandler<S> {
+        @Override
+        public java.util.List<net.minecraft.client.renderer.Rect2i> getGuiExtraAreas(S screen) {
+            return screen.tabAreas();
+        }
     }
 }

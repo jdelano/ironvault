@@ -81,6 +81,9 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("slim_pattern_provider_part", () -> IronvaultGameTests::slimPatternProviderPart);
         TEST_FUNCTIONS.register("pattern_providers_run_furnaces", () -> IronvaultGameTests::patternProvidersRunFurnaces);
         TEST_FUNCTIONS.register("facades_only_on_cables", () -> IronvaultGameTests::facadesOnlyOnCables);
+        TEST_FUNCTIONS.register("crafting_status_lists_and_cancels", () -> IronvaultGameTests::craftingStatusListsAndCancels);
+        TEST_FUNCTIONS.register("pattern_access_terminal", () -> IronvaultGameTests::patternAccessTerminal);
+        TEST_FUNCTIONS.register("universal_terminal_tabs", () -> IronvaultGameTests::universalTerminalTabs);
     }
 
     private IronvaultGameTests() {
@@ -97,7 +100,7 @@ public final class IronvaultGameTests {
                 case "stack_upgrades_speed_up_importer" -> 40;
                 case "importer_placed_on_cable_faces_chest" -> 100;
                 case "autocraft_chests_from_logs", "autocraft_job_survives_reload", "processing_pattern_via_provider",
-                     "slim_pattern_provider_part" -> 200;
+                     "slim_pattern_provider_part", "crafting_status_lists_and_cancels" -> 200;
                 default -> 20;
             };
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(env, Identifier.withDefaultNamespace("empty"),
@@ -955,7 +958,16 @@ public final class IronvaultGameTests {
                 // The Autocrafter runs one job at a time: stone first, then charcoal
                 .thenWaitUntil(() -> h.assertTrue(furnace.apply(sideFurnace).getItem(0).is(Items.COBBLESTONE),
                         "cobblestone went in the top of the furnace the slim provider faces side-on"))
-                .thenExecute(() -> fuelled(h, sideFurnace, furnace.apply(sideFurnace)))
+                .thenExecute(() -> {
+                    // Every step is done but the job awaits the furnace: the status list shows what it waits for
+                    var views = dev.ironvault.menu.CraftingStatusMenu.views(network(h, new BlockPos(0, 1, 0)));
+                    h.assertValueEqual(views.size(), 2, "the stone job and the queued charcoal job");
+                    h.assertValueEqual(views.get(0).status(), dev.ironvault.crafting.CraftingJob.STATUS_WAITING_RESULTS, "waiting for the furnace");
+                    h.assertTrue(views.get(0).awaiting().size() == 1 && views.get(0).awaiting().get(0).resource().equals(ItemResource.of(Items.STONE)),
+                            "...for stone");
+                    h.assertTrue(views.get(0).progress() == 1.0, "every step done");
+                    fuelled(h, sideFurnace, furnace.apply(sideFurnace));
+                })
                 .thenWaitUntil(() -> h.assertTrue(furnace.apply(topFurnace).getItem(0).is(Items.OAK_LOG),
                         "the log went in the top of the furnace above the block provider, not in its fuel slot"))
                 .thenExecute(() -> fuelled(h, topFurnace, furnace.apply(topFurnace)))
@@ -978,4 +990,153 @@ public final class IronvaultGameTests {
         h.assertTrue(h.getBlockState(pos).getValue(AbstractFurnaceBlock.LIT) || furnace.getItem(1).is(Items.COAL),
                 "coal went in the fuel slot at " + pos);
     }
+
+    /**
+     * The Crafting Status Terminal lists every job (running first, then the queue) and cancelling a queued job
+     * puts its ingredients back in storage while the running one carries on.
+     */
+    private static void craftingStatusListsAndCancels(GameTestHelper h) {
+        dev.ironvault.crafting.AutocrafterBlockEntity crafter = craftingSetup(h, 10);
+        BlockPos termPos = new BlockPos(0, 2, 0);
+        h.setBlock(termPos, ModBlocks.CRAFTING_STATUS_TERMINAL.get());
+        var terminal = h.getBlockEntity(termPos, dev.ironvault.block.entity.TerminalBlockEntity.class);
+        StorageNetwork network = network(h, new BlockPos(0, 1, 0));
+        ItemResource chest = ItemResource.of(Items.CHEST);
+        crafter.addJob(dev.ironvault.crafting.CraftingJob.start(
+                dev.ironvault.crafting.CraftingPlan.plan(chest, 2, network.snapshot(), network.patterns()), network, null));
+        crafter.addJob(dev.ironvault.crafting.CraftingJob.start(
+                dev.ironvault.crafting.CraftingPlan.plan(chest, 1, network.snapshot(), network.patterns()), network, null));
+        h.assertValueEqual(network.count(ItemResource.of(Items.OAK_LOG)), 4L, "both jobs took their logs");
+
+        var views = dev.ironvault.menu.CraftingStatusMenu.views(network);
+        h.assertValueEqual(views.size(), 2, "two jobs listed");
+        h.assertTrue(views.get(0).target().equals(chest) && views.get(0).amount() == 2 && views.get(0).queue() == 0,
+                "the running job first");
+        h.assertValueEqual(views.get(0).steps(), 2, "planks, then chests");
+        h.assertTrue(views.get(1).amount() == 1 && views.get(1).queue() == 1, "then the queued job, first in line");
+
+        // A plain mock player: the menu sends its list only to a real (server) player
+        net.minecraft.world.entity.player.Player player = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var menu = new dev.ironvault.menu.CraftingStatusMenu(1, player.getInventory(), terminal);
+        menu.refresh();
+        h.assertTrue(menu.clickMenuButton(player, 1), "cancel the queued job");
+        h.assertValueEqual(crafter.queueSize(), 1, "one job left");
+        h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.OAK_LOG)), 6L, "its logs went back to storage");
+        h.assertTrue(!menu.clickMenuButton(player, 1), "a job already cancelled can't be cancelled again");
+        h.assertTrue(!menu.clickMenuButton(player, 7), "nor a row that isn't there");
+        h.succeedWhen(() -> {
+            StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+            h.assertValueEqual(n.count(ItemResource.of(Items.CHEST)), 2L, "the running job still finishes");
+            h.assertValueEqual(crafter.queueSize(), 0, "no jobs left");
+            h.assertValueEqual(n.count(ItemResource.of(Items.OAK_LOG)), 6L, "the cancelled job's logs stay in storage");
+        });
+    }
+
+    /**
+     * The Pattern Access Terminal shows the Autocrafter's and the provider's pattern slots; shift-clicking a
+     * pattern puts it in the first holder of its kind, and a holder that's gone can't be filled.
+     */
+    @SuppressWarnings("removal")
+    private static void patternAccessTerminal(GameTestHelper h) {
+        dev.ironvault.crafting.AutocrafterBlockEntity crafter = craftingSetup(h, 0);
+        BlockPos providerPos = new BlockPos(1, 1, 1);
+        h.setBlock(providerPos, ModBlocks.PATTERN_PROVIDER.get());
+        h.setBlock(new BlockPos(1, 1, 2), Blocks.FURNACE);
+        var provider = h.getBlockEntity(providerPos, dev.ironvault.crafting.PatternProviderBlockEntity.class);
+        StorageNetwork network = network(h, new BlockPos(0, 1, 0));
+
+        var holders = dev.ironvault.menu.PatternHolder.collect(network);
+        h.assertValueEqual(holders.size(), 2, "an Autocrafter and a provider");
+        h.assertTrue(!holders.get(0).processing() && holders.get(1).processing(), "the Autocrafter first, then the provider");
+        h.assertValueEqual(holders.get(1).name().getString(), Blocks.FURNACE.getName().getString(), "the provider is named after its machine");
+
+        net.minecraft.server.level.ServerPlayer player = h.makeMockServerPlayerInLevel();
+        var menu = new dev.ironvault.menu.PatternAccessMenu(1, player.getInventory(), null, holders);
+        h.assertTrue(menu.holderSlot(0, 1).getItem().is(ModItems.ENCODED_PATTERN.get()), "the Autocrafter's patterns are shown");
+        int hotbar = menu.slots.size() - 9;
+
+        ItemStack smelt = new ItemStack(ModItems.ENCODED_PATTERN.get());
+        smelt.set(dev.ironvault.setup.ModComponents.PATTERN.get(), dev.ironvault.crafting.PatternData.processing(
+                java.util.List.of(new ItemStack(Items.COBBLESTONE)), java.util.List.of(new ItemStack(Items.STONE))));
+        player.getInventory().setItem(0, smelt);
+        menu.quickMoveStack(player, hotbar);
+        h.assertTrue(player.getInventory().getItem(0).isEmpty(), "the processing pattern left the inventory");
+        h.assertTrue(provider.logic().patterns().getItem(0).is(ModItems.ENCODED_PATTERN.get()), "...into the provider, not the Autocrafter");
+
+        Item A = Items.AIR;
+        player.getInventory().setItem(1, pattern(Items.STICK, 4, Items.OAK_PLANKS, A, A, Items.OAK_PLANKS, A, A, A, A, A));
+        menu.quickMoveStack(player, hotbar + 1);
+        h.assertTrue(crafter.getPatterns().getItem(2).is(ModItems.ENCODED_PATTERN.get()), "a crafting pattern goes to the Autocrafter's first free slot");
+        h.assertTrue(network(h, new BlockPos(0, 1, 0)).patterns().containsKey(ItemResource.of(Items.STICK)), "and is craftable right away");
+
+        h.setBlock(providerPos, Blocks.AIR);
+        h.assertTrue(menu.holderSlot(1, 0).getItem().isEmpty(), "a removed provider's slots read empty");
+        h.assertTrue(!menu.holderSlot(1, 1).mayPlace(smelt), "and take nothing");
+        h.succeed();
+    }
+
+    /**
+     * A Universal Terminal opens on its last tab, switches between the four modes and remembers the tab.
+     * (A mock player can't receive the open-screen packet, so this opens the menus the way openFor does.)
+     */
+    @SuppressWarnings("removal")
+    private static void universalTerminalTabs(GameTestHelper h) {
+        craftingSetup(h, 0);
+        BlockPos pos = new BlockPos(0, 2, 0);
+        h.setBlock(pos, ModBlocks.UNIVERSAL_TERMINAL.get());
+        var terminal = h.getBlockEntity(pos, dev.ironvault.block.entity.TerminalBlockEntity.class);
+        h.assertTrue(terminal.encoder() != null, "it encodes patterns too");
+        net.minecraft.server.level.ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.setPos(h.absoluteVec(new net.minecraft.world.phys.Vec3(0.5, 3, 1.5)));
+        java.util.function.Consumer<dev.ironvault.menu.TerminalHost> open = host -> player.containerMenu = host.createShownMenu(1,
+                player.getInventory(), host.shownKind() == dev.ironvault.menu.TerminalKind.ACCESS
+                        ? dev.ironvault.menu.PatternHolder.collect(host.getNetwork()) : java.util.List.of());
+        java.util.function.Predicate<dev.ironvault.menu.TerminalKind> switchTo = tab -> {
+            dev.ironvault.menu.TerminalHost host = dev.ironvault.menu.TerminalHost.tabSwitchTarget(player, tab);
+            if (host == null) return false;
+            host.setTab(tab);
+            open.accept(host);
+            return true;
+        };
+
+        try {
+            open.accept(terminal);
+            h.assertTrue(player.containerMenu instanceof dev.ironvault.menu.CraftingTerminalMenu, "opens on the Crafting tab");
+            h.assertValueEqual(((dev.ironvault.menu.TerminalMenu) player.containerMenu).universalTab(), dev.ironvault.menu.TerminalKind.CRAFTING, "...as a tab");
+            h.assertTrue(switchTo.test(dev.ironvault.menu.TerminalKind.STATUS), "switch to Crafting Status");
+            h.assertTrue(player.containerMenu instanceof dev.ironvault.menu.CraftingStatusMenu, "the status screen is open");
+            h.assertTrue(switchTo.test(dev.ironvault.menu.TerminalKind.ACCESS), "switch to Pattern Access");
+            h.assertTrue(player.containerMenu instanceof dev.ironvault.menu.PatternAccessMenu access && access.holders().size() == 1,
+                    "the access screen lists the Autocrafter");
+            h.assertTrue(!switchTo.test(dev.ironvault.menu.TerminalKind.BASIC), "a plain terminal is not a tab");
+            h.assertTrue(switchTo.test(dev.ironvault.menu.TerminalKind.PATTERN), "switch to Pattern Encoding");
+            h.assertTrue(player.containerMenu instanceof dev.ironvault.menu.PatternTerminalMenu, "the encoding screen is open");
+            h.assertValueEqual(terminal.tab(), dev.ironvault.menu.TerminalKind.PATTERN, "the terminal remembers the tab");
+            player.setPos(h.absoluteVec(new net.minecraft.world.phys.Vec3(0.5, 3, 20)));
+            h.assertTrue(!switchTo.test(dev.ironvault.menu.TerminalKind.STATUS), "out of reach: no switching");
+            player.setPos(h.absoluteVec(new net.minecraft.world.phys.Vec3(0.5, 3, 1.5)));
+
+            // The tab survives a save
+            var registries = h.getLevel().registryAccess();
+            net.minecraft.nbt.CompoundTag saved = terminal.saveWithoutMetadata(registries);
+            h.setBlock(pos, Blocks.AIR);
+            h.setBlock(pos, ModBlocks.UNIVERSAL_TERMINAL.get());
+            var restored = h.getBlockEntity(pos, dev.ironvault.block.entity.TerminalBlockEntity.class);
+            restored.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, saved));
+            h.assertValueEqual(restored.tab(), dev.ironvault.menu.TerminalKind.PATTERN, "tab restored");
+
+            // Other terminals don't switch
+            BlockPos plain = new BlockPos(1, 2, 0);
+            h.setBlock(plain, ModBlocks.CRAFTING_TERMINAL.get());
+            open.accept(h.getBlockEntity(plain, dev.ironvault.block.entity.TerminalBlockEntity.class));
+            h.assertTrue(((dev.ironvault.menu.TerminalMenu) player.containerMenu).universalTab() == null, "a Crafting Terminal is not a tab");
+            h.assertTrue(!switchTo.test(dev.ironvault.menu.TerminalKind.STATUS), "and has no tabs to switch to");
+        } finally {
+            // The mock player can't take menu updates: close the menu before it ticks
+            player.containerMenu = player.inventoryMenu;
+            player.discard();
+        }
+        h.succeed();
+    }
+
 }

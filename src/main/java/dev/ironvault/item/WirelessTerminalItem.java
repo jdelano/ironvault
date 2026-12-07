@@ -105,7 +105,10 @@ public class WirelessTerminalItem extends Item {
         ItemUpgradeContainer upgrades = new ItemUpgradeContainer(serverPlayer, hand);
         player.openMenu(new SimpleMenuProvider((id, inv, p) -> crafting
                 ? new CraftingTerminalMenu(id, inv, host, upgrades)
-                : new GridMenu(id, inv, host, upgrades), stack.getHoverName()), buf -> buf.writeBoolean(true));
+                : new GridMenu(id, inv, host, upgrades), stack.getHoverName()), buf -> {
+                    buf.writeBoolean(true);
+                    dev.ironvault.menu.TerminalKind.writeTab(buf, null);
+                });
         return InteractionResult.SUCCESS;
     }
 

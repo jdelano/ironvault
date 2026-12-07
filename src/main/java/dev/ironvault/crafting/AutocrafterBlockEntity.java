@@ -165,13 +165,19 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     /** Cancels the current job and returns its items to storage (or drops what doesn't fit). */
     public void cancelCurrent() {
-        CraftingJob job = jobs.poll();
-        if (job == null || level == null) return;
+        CraftingJob job = jobs.peek();
+        if (job != null) cancel(job);
+    }
+
+    /** Cancels a job here, running or queued, and returns its items to storage (or drops what doesn't fit). */
+    public boolean cancel(CraftingJob job) {
+        if (level == null || !jobs.remove(job)) return false;
         StorageNetwork network = NetworkManager.get(level, worldPosition);
         if (network == null || !job.flush(network)) {
             for (ItemStack s : job.bufferStacks()) Containers.dropItemStack(level, worldPosition.getX() + 0.5, worldPosition.getY() + 1, worldPosition.getZ() + 0.5, s);
         }
         setChanged();
+        return true;
     }
 
     @Override
