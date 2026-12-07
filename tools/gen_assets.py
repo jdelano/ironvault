@@ -206,17 +206,21 @@ def tex_pattern_terminal_front():
     img = new()
     d = case(img)
     inset(d, 3, 3, 12, 12)
-    # A pattern sheet being written: its grid marks, the last one half inked, and a stylus at work
-    d.rectangle([4, 4, 8, 11], fill=rgb(PAPER))
-    for (x, y) in [(5, 6), (7, 6), (5, 8), (7, 8), (5, 10), (6, 10)]:
+    # A pattern sheet with its grid marks and a line half drawn, and a pencil writing on it: a straight
+    # 45-degree pencil, two pixels wide (lit side, shaded side), from the eraser at the top right to the tip.
+    d.rectangle([4, 5, 9, 11], fill=rgb(PAPER))
+    for (x, y) in [(5, 6), (7, 6), (5, 8), (5, 10), (6, 10)]:
         img.putpixel((x, y), rgb(PAPER_MARK))
-    img.putpixel((7, 10), rgb("#C9C2B2"))                               # nib
-    for p in [(8, 9), (9, 8), (10, 7), (11, 6)]:
-        img.putpixel(p, rgb(AMBER))                                     # barrel
-    for p in [(9, 9), (10, 8), (11, 7)]:
-        img.putpixel(p, rgb("#B07A2A"))                                 # barrel shade
-    img.putpixel((11, 5), rgb(LED_RED))                                 # cap
-    img.putpixel((10, 5), rgb(LED_RED))
+    parts = [("#EE9AA6", "#C76F7E"),   # eraser
+             ("#D7D9DE", "#8E929C"),   # metal band
+             ("#F5C431", "#C98F17"),   # yellow body
+             ("#F5C431", "#C98F17"),
+             ("#EBCB9B", "#BE9663")]   # sharpened wood
+    for i, (lit, shade) in enumerate(parts):
+        y = 4 + i
+        img.putpixel((14 - y, y), rgb(lit))
+        img.putpixel((15 - y, y), rgb(shade))
+    img.putpixel((5, 9), rgb("#3A3B44"))                                # graphite tip
     save(img, "block", "pattern_terminal_front")
 
 
