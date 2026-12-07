@@ -46,7 +46,8 @@ public class CableBusModel implements DynamicBlockStateModel {
     private final Map<String, Map<Direction, BlockStateModel>> parts;
     private final Map<FacadeKey, BlockStateModelPart> facadeCache = new ConcurrentHashMap<>();
 
-    private record FacadeKey(BlockState state, Direction side) {
+    /** A facade's look on one side, with a hole cut for the part on that side (if any). */
+    private record FacadeKey(BlockState state, Direction side, @Nullable PartType hole) {
     }
 
     public CableBusModel(BlockStateModel core, Map<Direction, BlockStateModel> arms, Map<Direction, BlockStateModel> shortArms,
@@ -81,32 +82,75 @@ public class CableBusModel implements DynamicBlockStateModel {
             if (byDir != null && byDir.containsKey(side)) byDir.get(side).collectParts(level, pos, state, random, out);
         });
         if (rs != null) {
-            rs.facades().forEach((side, facade) -> out.add(facadeCache.computeIfAbsent(new FacadeKey(facade, side), k -> buildFacade(k.state(), k.side()))));
+            rs.facades().forEach((side, facade) -> out.add(facade(new FacadeKey(facade, side, mounted.get(side)))));
         }
     }
 
     // ------------------------------------------------------------------ facades
 
-    private BlockStateModelPart buildFacade(BlockState facade, Direction side) {
+    private BlockStateModelPart facade(FacadeKey key) {
+        return facadeCache.computeIfAbsent(key, k -> buildFacade(k.state(), k.side(), k.hole()));
+    }
+
+    /**
+     * Cuts a facade plate from the covered block's model. A part on the same side sits in the facade's
+     * layer, so its plate is cut out and the facade becomes a frame around it (as AE2 does).
+     */
+    private BlockStateModelPart buildFacade(BlockState facade, Direction side, @Nullable PartType hole) {
         BlockStateModel model = Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(facade);
         List<BlockStateModelPart> source = new ArrayList<>();
         model.collectParts(RandomSource.create(42L), source);
-        AABB box = BusShapes.facade(side).bounds();
-        float[] min = {(float) box.minX, (float) box.minY, (float) box.minZ};
-        float[] max = {(float) box.maxX, (float) box.maxY, (float) box.maxZ};
+        List<float[][]> pieces = frame(BusShapes.facade(side).bounds(), hole == null ? null : hole.plate(side), side.getAxis());
         QuadCollection.Builder builder = new QuadCollection.Builder();
         for (BlockStateModelPart part : source) {
             List<BakedQuad> quads = new ArrayList<>(part.getQuads(null));
             for (Direction d : Direction.values()) quads.addAll(part.getQuads(d));
             for (BakedQuad quad : quads) {
-                BakedQuad clipped = clip(quad, min, max);
-                if (clipped == null) continue;
-                if (clipped.direction() == side) builder.addCulledFace(side, clipped);
-                else builder.addUnculledFace(clipped);
+                for (float[][] piece : pieces) {
+                    BakedQuad clipped = clip(quad, piece[0], piece[1]);
+                    if (clipped == null) continue;
+                    if (clipped.direction() == side) builder.addCulledFace(side, clipped);
+                    else builder.addUnculledFace(clipped);
+                }
             }
         }
         Material.Baked particle = source.isEmpty() ? core.particleMaterial() : source.getFirst().particleMaterial();
         return new SimpleModelWrapper(builder.build(), true, particle);
+    }
+
+    /**
+     * The facade slab as boxes ({min, max}): the whole slab, or four strips framing the hole when a part's
+     * plate is cut out of it. {@code normal} is the facade's facing axis; the hole is cut across the other two.
+     */
+    static List<float[][]> frame(AABB slab, @Nullable AABB hole, Direction.Axis normal) {
+        float[] min = {(float) slab.minX, (float) slab.minY, (float) slab.minZ};
+        float[] max = {(float) slab.maxX, (float) slab.maxY, (float) slab.maxZ};
+        List<float[][]> out = new ArrayList<>();
+        if (hole == null) {
+            out.add(new float[][]{min, max});
+            return out;
+        }
+        float[] hMin = {(float) hole.minX, (float) hole.minY, (float) hole.minZ};
+        float[] hMax = {(float) hole.maxX, (float) hole.maxY, (float) hole.maxZ};
+        int u = normal == Direction.Axis.X ? 1 : 0;
+        int v = normal == Direction.Axis.Z ? 1 : 2;
+        // Left and right strips span the full height; bottom and top strips fill between them.
+        addPiece(out, min, max, u, min[u], hMin[u], v, min[v], max[v]);
+        addPiece(out, min, max, u, hMax[u], max[u], v, min[v], max[v]);
+        addPiece(out, min, max, u, hMin[u], hMax[u], v, min[v], hMin[v]);
+        addPiece(out, min, max, u, hMin[u], hMax[u], v, hMax[v], max[v]);
+        return out;
+    }
+
+    private static void addPiece(List<float[][]> out, float[] min, float[] max, int u, float u0, float u1, int v, float v0, float v1) {
+        if (u1 - u0 < 1e-4f || v1 - v0 < 1e-4f) return;
+        float[] pMin = min.clone();
+        float[] pMax = max.clone();
+        pMin[u] = u0;
+        pMax[u] = u1;
+        pMin[v] = v0;
+        pMax[v] = v1;
+        out.add(new float[][]{pMin, pMax});
     }
 
     /** Clamps a quad into a box, re-mapping its UVs so the texture is cropped rather than squashed. */
@@ -160,7 +204,7 @@ public class CableBusModel implements DynamicBlockStateModel {
         CableBusBlockEntity.RenderState rs = renderState(level, pos);
         if (rs != null) {
             for (Map.Entry<Direction, BlockState> e : rs.facades().entrySet()) {
-                flags |= facadeCache.computeIfAbsent(new FacadeKey(e.getValue(), e.getKey()), k -> buildFacade(k.state(), k.side())).materialFlags();
+                flags |= facade(new FacadeKey(e.getValue(), e.getKey(), rs.parts().get(e.getKey()))).materialFlags();
             }
         }
         return flags;

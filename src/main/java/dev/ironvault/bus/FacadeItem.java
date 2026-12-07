@@ -51,10 +51,14 @@ public class FacadeItem extends Item {
         BlockState state = stateOf(context.getItemInHand());
         if (state == null) return InteractionResult.FAIL;
         if (context.getLevel().isClientSide()) return InteractionResult.SUCCESS;
-        BusPlacement.Target target = BusPlacement.find(context, CableBusBlockEntity::canAddFacade);
-        if (target == null) return InteractionResult.FAIL;
-        target.bus().setFacade(target.side(), state);
-        context.getLevel().playSound(null, target.bus().getBlockPos(), state.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 1f, 1f);
+        // Facades only go on cables: on the clicked (free) side of a bus that has a cable in it. They never
+        // start a bus of their own, so one can't be stuck onto another facade or a bare wall.
+        if (!(context.getLevel().getBlockEntity(context.getClickedPos()) instanceof CableBusBlockEntity bus)
+                || !bus.hasCore() || !bus.canAddFacade(context.getClickedFace())) {
+            return InteractionResult.FAIL;
+        }
+        bus.setFacade(context.getClickedFace(), state);
+        context.getLevel().playSound(null, bus.getBlockPos(), state.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 1f, 1f);
         if (context.getPlayer() == null || !context.getPlayer().isCreative()) context.getItemInHand().shrink(1);
         return InteractionResult.SUCCESS;
     }

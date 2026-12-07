@@ -106,13 +106,18 @@ def tex_pattern_terminal_front():
     img = new()
     d = frame(img)
     screen(d, 3, 3, 12, 12)
-    # A pattern sheet with its grid, and a check mark in the corner
-    d.rectangle([4, 4, 9, 10], fill=rgb("#E8E2CF"))
-    for y in (5, 8):
-        for x in (5, 7):
-            d.rectangle([x, y, x, y + 1], fill=rgb("#4FD1E8"))
-    d.point([(9, 9), (10, 10), (11, 9)], fill=rgb("#3FD14A"))
-    d.point([(11, 8)], fill=rgb("#3FD14A"))
+    # A pattern sheet being written: its grid marks, the last one half inked, and a stylus at work
+    d.rectangle([4, 4, 8, 11], fill=rgb("#E8E2CF"))
+    d.line([4, 4, 8, 4], fill=rgb("#FFFFFF"))
+    for (x, y) in [(5, 6), (7, 6), (5, 8), (7, 8), (5, 10), (6, 10)]:
+        d.point((x, y), fill=rgb("#4FD1E8"))
+    d.point((7, 10), fill=rgb("#E6EAF0"))                                # nib
+    for p in [(8, 9), (9, 8), (10, 7), (11, 6)]:
+        d.point(p, fill=rgb("#F0C850"))                                  # barrel
+    for p in [(9, 9), (10, 8), (11, 7)]:
+        d.point(p, fill=rgb("#A87A22"))                                  # barrel shade
+    d.point((11, 5), fill=rgb("#E87A5D"))                                # cap
+    d.point((10, 5), fill=rgb("#E87A5D"))
     save(img, "block", "pattern_terminal_front")
 
 
@@ -129,6 +134,20 @@ def tex_pattern_provider():
         d.rectangle([a, b, a + 1, b + 1], fill=rgb("#D9A43A"))
         d.rectangle([b, a, b + 1, a + 1], fill=rgb("#D9A43A"))
     save(img, "block", "pattern_provider")
+
+
+def tex_slim_pattern_provider_front():
+    """The slim provider's cable-side face: the provider's pattern, with a port at the top and bottom."""
+    img = new()
+    d = frame(img)
+    d.rectangle([4, 4, 11, 11], fill=rgb("#2A2C31"))
+    d.rectangle([5, 5, 10, 10], fill=rgb("#E8E2CF"))
+    for y in (6, 8):
+        for x in (6, 8):
+            d.rectangle([x, y, x + 1, y], fill=rgb("#4FD1E8"))
+    for b in (1, 13):
+        d.rectangle([7, b, 8, b + 1], fill=rgb("#D9A43A"))
+    save(img, "block", "slim_pattern_provider_front")
 
 
 # Disk Drive bays: 2 columns x 4 rows on the front, each 5 px wide (4 px disk + 1 px light) and 2 px tall.
@@ -488,6 +507,7 @@ def textures():
     tex_crafting_terminal_front()
     tex_pattern_terminal_front()
     tex_pattern_provider()
+    tex_slim_pattern_provider_front()
     tex_disk_drive_front()
     tex_drive_disks()
     tex_port("chest_link_front", "#D9A43A", "#5B3A1E")
@@ -680,6 +700,7 @@ NORTH_ROT = {"north": {}, "south": {"y": 180}, "east": {"y": 90}, "west": {"y": 
 PART_BOXES = {
     "chest_link": [([3, 3, 0], [13, 13, 2]), ([5, 5, 2], [11, 11, 5])],
     "storage_bus": [([1, 1, 0], [15, 15, 2]), ([4, 4, 2], [12, 12, 5])],
+    "slim_pattern_provider": [([2, 2, 0], [14, 14, 3]), ([5, 5, 3], [11, 11, 5])],
     "importer": [([3, 3, 0], [13, 13, 2]), ([5, 5, 2], [11, 11, 4]), ([6, 6, 4], [10, 10, 5])],
     "exporter": [([5, 5, 0], [11, 11, 2]), ([4, 4, 2], [12, 12, 4]), ([3, 3, 4], [13, 13, 5])],
 }
@@ -705,6 +726,15 @@ def part_model(part, boxes):
         "elements": elements,
     }
 
+
+# How part items sit in the inventory, in hand, on the ground and in item frames.
+PART_ITEM_DISPLAY = {"gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [0.9, 0.9, 0.9]},
+                     "fixed": {"rotation": [0, 180, 0], "scale": [0.8, 0.8, 0.8]},
+                     "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.4, 0.4, 0.4]},
+                     "firstperson_righthand": {"rotation": [0, 135, 0], "scale": [0.5, 0.5, 0.5]},
+                     "thirdperson_righthand": {"rotation": [75, 135, 0], "translation": [0, 2.5, 0], "scale": [0.4, 0.4, 0.4]}}
+# Terminal panels turn their screen towards the viewer in the inventory so the face stays readable.
+TERMINAL_ITEM_DISPLAY = dict(PART_ITEM_DISPLAY, gui={"rotation": [20, 200, 0], "translation": [0, 0, 0], "scale": [0.85, 0.85, 0.85]})
 
 # Terminals mounted on a cable: a screen panel facing out (north in the model) and a stem to the core.
 TERMINAL_PARTS = {"terminal": "terminal_front", "crafting_terminal": "crafting_terminal_front",
@@ -753,18 +783,16 @@ def cable():
         part_models[part] = {d: dict({"model": m(f"block/part_{part}")}, **r) for d, r in NORTH_ROT.items()}
         write_json(os.path.join(ASSETS, "items", part + ".json"),
                    {"model": {"type": "minecraft:model", "model": m(f"item/part_{part}")}})
-        write_json(os.path.join(ASSETS, "models", "item", f"part_{part}.json"), {
-            "parent": m(f"block/part_{part}"),
-            "display": {"gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [0.9, 0.9, 0.9]},
-                        "fixed": {"rotation": [0, 180, 0], "scale": [0.8, 0.8, 0.8]},
-                        "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.4, 0.4, 0.4]},
-                        "firstperson_righthand": {"rotation": [0, 135, 0], "scale": [0.5, 0.5, 0.5]},
-                        "thirdperson_righthand": {"rotation": [75, 135, 0], "translation": [0, 2.5, 0], "scale": [0.4, 0.4, 0.4]}},
-        })
+        write_json(os.path.join(ASSETS, "models", "item", f"part_{part}.json"),
+                   {"parent": m(f"block/part_{part}"), "display": PART_ITEM_DISPLAY})
     for part, front in TERMINAL_PARTS.items():
-        # The item stays the terminal block's; only the mounted model is needed.
         write_json(os.path.join(base, f"part_{part}.json"), terminal_part_model(front))
         part_models[part] = {d: dict({"model": m(f"block/part_{part}")}, **r) for d, r in NORTH_ROT.items()}
+        # Terminal items look like the panel they mount as (they still place a full block off a cable).
+        write_json(os.path.join(ASSETS, "items", part + ".json"),
+                   {"model": {"type": "minecraft:model", "model": m(f"item/part_{part}")}})
+        write_json(os.path.join(ASSETS, "models", "item", f"part_{part}.json"),
+                   {"parent": m(f"block/part_{part}"), "display": TERMINAL_ITEM_DISPLAY})
     write_json(os.path.join(ASSETS, "blockstates", "cable.json"), {"variants": {"": {
         "type": m("cable_bus"),
         "core": {"model": m("block/cable_core")},
@@ -920,8 +948,8 @@ def shaped(name, pattern, key, count=1, category="redstone"):
     })
 
 
-def shapeless(name, ingredients, count=1, category="redstone"):
-    result = {"id": m(name)}
+def shapeless(name, ingredients, count=1, category="redstone", result_id=None):
+    result = {"id": m(result_id or name)}
     if count > 1:
         result["count"] = count
     write_json(os.path.join(DATA, "recipe", name + ".json"), {
@@ -952,10 +980,11 @@ def recipes():
     shaped("disk_housing", ["CPC", "C C", "CCC"], {"C": Cu, "P": "#c:glass_panes"}, category="misc")
     shaped("copper_storage_chip", [" C ", "CGC", " C "], {"C": Cu, "G": "#c:glass_blocks"}, category="misc")
     shaped("iron_storage_chip", ["IRI", "XCX", "IXI"], {"R": R, "I": I, "C": C, "X": m("copper_storage_chip")}, category="misc")
-    # Day-one storage: a vanilla chest recipe with a Copper Disk in the middle; the disk comes installed.
+    # Day-one storage: a vanilla chest recipe with a Copper Storage Chip in the middle. The chest is the
+    # chip's housing, so it comes with a working Copper Disk installed.
     write_json(os.path.join(DATA, "recipe", "vault_chest.json"), {
         "type": "minecraft:crafting_shaped", "category": "misc",
-        "key": {"P": "#minecraft:planks", "D": m("copper_storage_disk"), "G": "#c:glass_panes"},
+        "key": {"P": "#minecraft:planks", "D": m("copper_storage_chip"), "G": "#c:glass_panes"},
         "pattern": ["PGP", "PDP", "PPP"],
         "result": {"id": m("vault_chest"), "components": {
             "minecraft:container": [{"slot": 0, "item": {"id": m("copper_storage_disk")}}]}},
@@ -983,7 +1012,11 @@ def recipes():
     shaped("blank_pattern", [" P ", "PCP", " P "], {"P": "minecraft:paper", "C": C}, count=4, category="misc")
     shapeless("pattern_terminal", [m("terminal"), m("blank_pattern"), C])
     shaped("pattern_provider", ["ICI", "PHP", "ICI"], {"I": I, "C": C, "P": m("blank_pattern"), "H": "minecraft:hopper"})
-    RECIPES.extend(["autocrafter", "blank_pattern", "pattern_terminal", "pattern_provider"])
+    # The slim (cable part) provider and the block convert into each other.
+    shapeless("slim_pattern_provider", [m("pattern_provider")])
+    shapeless("pattern_provider_from_slim", [m("slim_pattern_provider")], result_id="pattern_provider")
+    RECIPES.extend(["autocrafter", "blank_pattern", "pattern_terminal", "pattern_provider", "slim_pattern_provider",
+                    "pattern_provider_from_slim"])
     shapeless("wireless_crafting_terminal", [m("wireless_terminal"), "minecraft:crafting_table", C])
     shaped("range_upgrade", [" E ", "GCG", " R "], {"E": "minecraft:ender_pearl", "G": G, "C": C, "R": R}, category="misc")
     shaped("dimensional_upgrade", ["EDE", "DXD", "EDE"],
@@ -1014,7 +1047,7 @@ GUIDE = [
     ("root", None, "terminal", ["minecraft:copper_ingot"], "Ironvault",
      "It all starts with copper. Pick some up to unlock every Ironvault recipe."),
     ("vault_chest", "root", "vault_chest", [m("vault_chest")], "Day One Storage",
-     "Craft a Vault Chest: planks, a glass pane on top and a Copper Disk inside. Searchable, no power needed."),
+     "Craft a Vault Chest: planks, a glass pane on top and a Copper Storage Chip inside. Searchable, no power needed."),
     ("generator", "vault_chest", "coal_generator", [m("coal_generator"), m("solar_panel")], "Power Up",
      "Craft a Coal Generator or Solar Panel from copper. No redstone needed."),
     ("power_cell", "generator", "power_cell", [m("power_cell")], "Charged Up",
@@ -1082,6 +1115,7 @@ def build_lang():
         "block.ironvault.disk_drive": "Disk Drive",
         "item.ironvault.chest_link": "Chest Link",
         "item.ironvault.storage_bus": "Storage Bus",
+        "item.ironvault.slim_pattern_provider": "Slim Pattern Provider",
         "item.ironvault.importer": "Importer",
         "item.ironvault.exporter": "Exporter",
         "item.ironvault.facade": "Facade",
@@ -1299,9 +1333,10 @@ def build_lang():
                      "into the inventory it faces. Sneak-use on",
                      "a furnace or machine, or on the side of a cable.",
                      "A bucket in the filter exports its fluid to a tank."],
-        "facade": ["Covers one side of a cable or part.",
-                   "Four Cables around any full block make 4.",
-                   "Break it to take it off; parts behind keep working."],
+        "facade": ["Use it on a cable to cover that side with",
+                   "the block's look; a part there shows through",
+                   "the middle. Four Cables around any full block",
+                   "make 4. Break it to take it off."],
         "cable": ["Connects network devices. Devices that touch",
                   "each other connect without cable, too.",
                   "No channels: connect as many devices as you like.",
@@ -1365,7 +1400,12 @@ def build_lang():
         "pattern_provider": ["Holds 9 processing patterns. A job's inputs are",
                              "pushed into a machine next to it; outputs return",
                              "through the provider, an Importer or a hopper.",
-                             "Needs an Autocrafter on the network to run jobs."],
+                             "Needs an Autocrafter on the network to run jobs.",
+                             "Craft it on its own for a Slim Pattern Provider."],
+        "slim_pattern_provider": ["A Pattern Provider that mounts on a cable",
+                                  "facing one machine, so a cable and a",
+                                  "provider share one block. Craft it on its",
+                                  "own to get the full block back."],
         "vault_chest": ["One-block storage with a built-in terminal.",
                         "Holds one Storage Disk of any tier and",
                         "needs no power on its own. Connect it to",

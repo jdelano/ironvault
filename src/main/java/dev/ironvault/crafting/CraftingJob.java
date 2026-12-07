@@ -197,8 +197,8 @@ public class CraftingJob {
                 }
             }
             if (step.pattern().processing()) {
-                PatternProviderBlockEntity provider = null;
-                for (PatternProviderBlockEntity p : network.patternProviders()) {
+                PatternProviderLogic provider = null;
+                for (PatternProviderLogic p : network.patternProviders()) {
                     if (p.hasPattern(step.pattern()) && p.push(step.pattern())) {
                         provider = p;
                         break;

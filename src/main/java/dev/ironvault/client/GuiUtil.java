@@ -29,6 +29,8 @@ public final class GuiUtil {
     private static final int S7_BODY = 0xFFDDDDDD;
     private static final int S7_STRIPE = 0xFF222222;
     private static final int S7_CELL = 0xFFAAAAAA;
+    /** The thin line between joined cells: a soft grey rather than white, so grids don't glare. */
+    private static final int S7_GUTTER = 0xFFDEDEDE;
     private static final int S7_SUNKEN = 0xFFCDCDCD;
     private static final int S7_SHADE = 0xFF888888;
     private static final int S7_FACE = 0xFFCCCCCC;
@@ -212,8 +214,8 @@ public final class GuiUtil {
     }
 
     /**
-     * A block of item cells whose first item area is at (x, y). System 7: grey cells with white
-     * gutters inside one black outline. Vanilla: a slot frame per cell.
+     * A block of item cells whose first item area is at (x, y). System 7: grey cells split by 1 px
+     * light gutters inside one black outline. Vanilla: a slot frame per cell.
      */
     public static void cellGrid(GuiGraphicsExtractor g, int x, int y, int columns, int rows) {
         if (!system7()) {
@@ -223,9 +225,14 @@ public final class GuiUtil {
             return;
         }
         g.fill(x - 1, y - 1, x + columns * 18 - 1, y + rows * 18 - 1, BLACK);
-        g.fill(x, y, x + columns * 18 - 2, y + rows * 18 - 2, WHITE);
+        g.fill(x, y, x + columns * 18 - 2, y + rows * 18 - 2, S7_GUTTER);
+        // Slots sit 18 px apart with 16 px items: each cell takes one pixel of the gap, leaving a 1 px gutter
         for (int r = 0; r < rows; r++) {
-            for (int c = 0; c < columns; c++) g.fill(x + c * 18, y + r * 18, x + c * 18 + 16, y + r * 18 + 16, S7_CELL);
+            int h = r < rows - 1 ? 17 : 16;
+            for (int c = 0; c < columns; c++) {
+                int w = c < columns - 1 ? 17 : 16;
+                g.fill(x + c * 18, y + r * 18, x + c * 18 + w, y + r * 18 + h, S7_CELL);
+            }
         }
     }
 
@@ -233,7 +240,7 @@ public final class GuiUtil {
     public static void bigCell(GuiGraphicsExtractor g, int x, int y) {
         if (system7()) {
             g.fill(x - 5, y - 5, x + 21, y + 21, BLACK);
-            g.fill(x - 4, y - 4, x + 20, y + 20, WHITE);
+            g.fill(x - 4, y - 4, x + 20, y + 20, S7_GUTTER);
             g.fill(x - 3, y - 3, x + 19, y + 19, S7_CELL);
             return;
         }
@@ -281,7 +288,7 @@ public final class GuiUtil {
 
     /**
      * Draws the frames behind every active slot of a menu. Coordinates are absolute. In System 7,
-     * slots 18 px apart join into one block (an inventory, a crafting grid) with white gutters.
+     * slots 18 px apart join into one block (an inventory, a crafting grid) split by 1 px gutters.
      */
     public static void slots(GuiGraphicsExtractor g, AbstractContainerMenu menu, int left, int top) {
         List<Slot> active = new ArrayList<>();
@@ -302,14 +309,19 @@ public final class GuiUtil {
             int y = top + s.y;
             boolean right = at.contains(key(s.x + 18, s.y));
             boolean down = at.contains(key(s.x, s.y + 18));
-            if (right) g.fill(x + 16, y, x + 18, y + 16, WHITE);
-            if (down) g.fill(x, y + 16, x + 16, y + 18, WHITE);
-            if (right && down && at.contains(key(s.x + 18, s.y + 18))) g.fill(x + 16, y + 16, x + 18, y + 18, WHITE);
+            if (right) g.fill(x + 16, y, x + 18, y + 16, S7_GUTTER);
+            if (down) g.fill(x, y + 16, x + 16, y + 18, S7_GUTTER);
+            if (right && down && at.contains(key(s.x + 18, s.y + 18))) g.fill(x + 16, y + 16, x + 18, y + 18, S7_GUTTER);
         }
+        // Each cell takes one pixel of the gap towards a neighbour, leaving a 1 px gutter
         for (Slot s : active) {
             int x = left + s.x;
             int y = top + s.y;
-            g.fill(x, y, x + 16, y + 16, S7_CELL);
+            boolean right = at.contains(key(s.x + 18, s.y));
+            boolean down = at.contains(key(s.x, s.y + 18));
+            g.fill(x, y, x + (right ? 17 : 16), y + 16, S7_CELL);
+            g.fill(x, y, x + 16, y + (down ? 17 : 16), S7_CELL);
+            if (right && down && at.contains(key(s.x + 18, s.y + 18))) g.fill(x + 16, y + 16, x + 17, y + 17, S7_CELL);
         }
     }
 

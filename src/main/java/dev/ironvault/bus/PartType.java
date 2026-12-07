@@ -3,6 +3,7 @@ package dev.ironvault.bus;
 import dev.ironvault.menu.TerminalKind;
 import java.util.function.BiFunction;
 import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -15,11 +16,13 @@ public enum PartType {
     /** A Terminal mounted on a cable: a screen panel facing out from the cable. */
     TERMINAL("terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.BASIC), TerminalPart.BOXES),
     CRAFTING_TERMINAL("crafting_terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.CRAFTING), TerminalPart.BOXES),
-    PATTERN_TERMINAL("pattern_terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.PATTERN), TerminalPart.BOXES);
+    PATTERN_TERMINAL("pattern_terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.PATTERN), TerminalPart.BOXES),
+    PATTERN_PROVIDER("slim_pattern_provider", PatternProviderPart::new, new double[][]{{2, 2, 0, 14, 14, 3}, {5, 5, 3, 11, 11, 5}});
 
     private final String id;
     private final BiFunction<CableBusBlockEntity, Direction, Part> factory;
     private final VoxelShape[] shapes = new VoxelShape[6];
+    private final AABB[] plates = new AABB[6];
 
     PartType(String id, BiFunction<CableBusBlockEntity, Direction, Part> factory, double[][] northBoxes) {
         this.id = id;
@@ -28,6 +31,7 @@ public enum PartType {
             VoxelShape shape = Shapes.empty();
             for (double[] b : northBoxes) shape = Shapes.or(shape, BusShapes.box(dir, b));
             shapes[dir.ordinal()] = shape;
+            plates[dir.ordinal()] = BusShapes.box(dir, northBoxes[0]).bounds();
         }
     }
 
@@ -41,6 +45,11 @@ public enum PartType {
 
     public VoxelShape shape(Direction side) {
         return shapes[side.ordinal()];
+    }
+
+    /** The outer plate (the first box), which sits in the same layer as a facade on that side. */
+    public AABB plate(Direction side) {
+        return plates[side.ordinal()];
     }
 
     public static PartType byId(String id) {

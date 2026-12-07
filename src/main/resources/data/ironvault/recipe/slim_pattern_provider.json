@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "ironvault:pattern_provider"
+  ],
+  "result": {
+    "id": "ironvault:slim_pattern_provider"
+  }
+}

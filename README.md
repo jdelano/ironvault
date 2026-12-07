@@ -4,7 +4,7 @@
 
 Ironvault is a full storage, management and retrieval system in the spirit of Applied Energistics 2, minus the parts that make AE2 hard to get into:
 
-- **Useful on day one.** A **Vault Chest** (planks plus a Copper Disk) is searchable storage in one block, with no power and no redstone. Grow into a full network later.
+- **Useful on day one.** A **Vault Chest** (planks plus a Copper Storage Chip) is searchable storage in one block, with no power and no redstone. Grow into a full network later.
 - **No channels.** Every connected cable and device is one network. Connect as many devices as you like.
 - **Simple power.** A copper Solar Panel or Coal Generator feeding a Power Cell runs a starter network, and other mods' FE generators work too. Networks whose devices cost nothing to run need no power at all. Power can be turned off in the config.
 - **AE2-style parts.** Importers, Exporters, Chest Links and Storage Buses are thin plates on a cable bus: sneak-use one on a chest and it takes no extra block space. Facades cover cables with any block's look.
@@ -17,7 +17,7 @@ Ironvault is a full storage, management and retrieval system in the spirit of Ap
 
 ## Getting started
 
-**Day one:** craft a **Vault Chest**. That's a vanilla chest recipe with a **Copper Storage Disk** in the middle (copper and glass only), and it comes with that disk installed. Right-click it for a searchable terminal. Swap in a bigger disk any time.
+**Day one:** craft a **Vault Chest**. That's a vanilla chest recipe with a glass pane on top and a **Copper Storage Chip** (copper and glass) in the middle, and it comes with a Copper Storage Disk installed. Right-click it for a searchable terminal. Swap in a bigger disk any time.
 
 **A real network:**
 1. **Power:** a **Solar Panel** or **Coal Generator** (copper, no redstone) next to a **Power Cell**.
@@ -63,7 +63,7 @@ The Cable is a *cable bus*: a cable core plus up to one part and one facade on e
 | **Importer** | Pulls items from the inventory it faces into the network, 16 every half second. With an empty filter it imports everything. Facing a tank or cauldron, it pulls fluids too (2 buckets per transfer). |
 | **Exporter** | Pushes the items in its filter from the network into the inventory it faces, which is good for feeding furnaces and machines. A bucket in the filter exports that fluid into a tank. |
 | **Terminal / Crafting Terminal / Pattern Encoding Terminal** | Use one on the side of a cable and it mounts as a thin screen panel facing out, instead of a full block. Same screen, same power use. Anywhere else it places as a full block. |
-| **Facade** | Covers one side with any full block's look (four Cables around any full block make 4 facades). Parts behind a facade keep working. |
+| **Facade** | Use it on a cable to cover that side with any full block's look (four Cables around any full block make 4 facades). A part on that side shows through the middle, framed by the facade, and keeps working. Facades only go on cables. |
 
 Importers and Exporters take **Speed** and **Stack** upgrade cards in a side panel.
 
@@ -115,7 +115,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Copper Storage Chip | ` C ` / `CGC` / ` C `: copper ingot, glass |
 | Disk Housing | `CPC` / `C C` / `CCC`: copper ingot, glass pane |
 | Copper Storage Disk | Disk Housing + Copper Storage Chip (shapeless) |
-| Vault Chest | `PGP` / `PDP` / `PPP`: planks, a glass pane top-centre and a Copper Storage Disk in the middle (comes with the disk installed) |
+| Vault Chest | `PGP` / `PDP` / `PPP`: planks, a glass pane top-centre and a Copper Storage Chip in the middle (comes with a Copper Storage Disk installed) |
 | Solar Panel | `GGG` / `CCC`: glass, copper ingot |
 | Coal Generator | `CCC` / `CFC` / `SSS`: copper ingot, furnace, cobblestone |
 | Power Cell | `ICI` / `CBC` / `ICI`: iron, copper ingot, block of copper |

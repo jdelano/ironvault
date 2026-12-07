@@ -178,6 +178,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         search.setBordered(false);
         search.setMaxLength(64);
         search.setTextColor(GuiUtil.fieldText());
+        search.setTextShadow(!GuiUtil.system7());
         search.setHint(Component.translatable("gui.ironvault.search").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         search.setValue(lastSearch);
         search.setResponder(s -> {

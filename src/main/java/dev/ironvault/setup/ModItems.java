@@ -39,6 +39,7 @@ public final class ModItems {
     public static final DeferredItem<PartItem> STORAGE_BUS = ITEMS.registerItem("storage_bus", p -> new PartItem(p, PartType.STORAGE_BUS));
     public static final DeferredItem<PartItem> IMPORTER = ITEMS.registerItem("importer", p -> new PartItem(p, PartType.IMPORTER));
     public static final DeferredItem<PartItem> EXPORTER = ITEMS.registerItem("exporter", p -> new PartItem(p, PartType.EXPORTER));
+    public static final DeferredItem<PartItem> SLIM_PATTERN_PROVIDER = ITEMS.registerItem("slim_pattern_provider", p -> new PartItem(p, PartType.PATTERN_PROVIDER));
     public static final DeferredItem<FacadeItem> FACADE = ITEMS.registerItem("facade", FacadeItem::new);
 
     public static final DeferredItem<BlockItem> POWER_CELL = ITEMS.registerSimpleBlockItem("power_cell", ModBlocks.POWER_CELL);

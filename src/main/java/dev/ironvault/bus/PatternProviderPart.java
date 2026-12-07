@@ -1,0 +1,100 @@
+package dev.ironvault.bus;
+
+import dev.ironvault.crafting.PatternProviderLogic;
+import dev.ironvault.crafting.PatternProviderMenu;
+import dev.ironvault.network.StorageNetwork;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A slim Pattern Provider on a cable: it feeds only the machine it faces, and takes results back from it
+ * (or through its face, which machines and hoppers can push into). Crafted from the block and back.
+ */
+public class PatternProviderPart extends Part implements MenuProvider {
+    private final PatternProviderLogic logic;
+
+    public PatternProviderPart(CableBusBlockEntity host, Direction side) {
+        super(host, side);
+        Direction[] sides = {side};
+        this.logic = new PatternProviderLogic(new PatternProviderLogic.Host() {
+            @Override
+            public @Nullable Level level() {
+                return host.getLevel();
+            }
+
+            @Override
+            public BlockPos pos() {
+                return host.getBlockPos();
+            }
+
+            @Override
+            public Direction[] machineSides() {
+                return sides;
+            }
+
+            @Override
+            public void markChanged() {
+                setChanged();
+            }
+        });
+    }
+
+    @Override
+    public PartType type() {
+        return PartType.PATTERN_PROVIDER;
+    }
+
+    public PatternProviderLogic logic() {
+        return logic;
+    }
+
+    @Override
+    public void serverTick() {
+        StorageNetwork network = network();
+        if (network != null && network.isPowered()) logic.serverTick(network);
+    }
+
+    @Override
+    public boolean onUse(Player player) {
+        if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> {});
+        return true;
+    }
+
+    @Override
+    public List<ItemStack> drops() {
+        List<ItemStack> list = super.drops();
+        list.addAll(logic.takeDrops());
+        return list;
+    }
+
+    @Override
+    public void save(ValueOutput output) {
+        logic.save(output);
+    }
+
+    @Override
+    public void load(ValueInput input) {
+        logic.load(input);
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable("item.ironvault.slim_pattern_provider");
+    }
+
+    @Override
+    public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
+        return new PatternProviderMenu(id, inventory, logic.patterns(), this::stillValid);
+    }
+}

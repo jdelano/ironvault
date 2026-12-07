@@ -52,6 +52,8 @@
       "ironvault:blank_pattern",
       "ironvault:pattern_terminal",
       "ironvault:pattern_provider",
+      "ironvault:slim_pattern_provider",
+      "ironvault:pattern_provider_from_slim",
       "ironvault:wireless_crafting_terminal",
       "ironvault:range_upgrade",
       "ironvault:dimensional_upgrade",

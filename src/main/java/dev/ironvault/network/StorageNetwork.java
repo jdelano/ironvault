@@ -161,10 +161,18 @@ public class StorageNetwork {
         return list;
     }
 
-    public List<dev.ironvault.crafting.PatternProviderBlockEntity> patternProviders() {
-        List<dev.ironvault.crafting.PatternProviderBlockEntity> list = new ArrayList<>();
+    /** Every Pattern Provider on the network: blocks and cable parts. */
+    public List<dev.ironvault.crafting.PatternProviderLogic> patternProviders() {
+        List<dev.ironvault.crafting.PatternProviderLogic> list = new ArrayList<>();
         for (BlockPos pos : members) {
-            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof dev.ironvault.crafting.PatternProviderBlockEntity p) list.add(p);
+            if (!level.isLoaded(pos)) continue;
+            var be = level.getBlockEntity(pos);
+            if (be instanceof dev.ironvault.crafting.PatternProviderBlockEntity p) list.add(p.logic());
+            else if (be instanceof dev.ironvault.bus.CableBusBlockEntity bus) {
+                for (dev.ironvault.bus.Part part : bus.parts().values()) {
+                    if (part instanceof dev.ironvault.bus.PatternProviderPart p) list.add(p.logic());
+                }
+            }
         }
         return list;
     }
@@ -181,7 +189,7 @@ public class StorageNetwork {
                 map.computeIfAbsent(p.outputResource(), k -> new ArrayList<>()).add(p);
             }
         }
-        for (dev.ironvault.crafting.PatternProviderBlockEntity provider : patternProviders()) {
+        for (dev.ironvault.crafting.PatternProviderLogic provider : patternProviders()) {
             for (dev.ironvault.crafting.PatternData p : provider.patternList()) {
                 List<dev.ironvault.crafting.PatternData> list = map.computeIfAbsent(p.outputResource(), k -> new ArrayList<>());
                 if (!list.contains(p)) list.add(p);

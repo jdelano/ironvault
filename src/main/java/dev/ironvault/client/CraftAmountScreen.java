@@ -67,6 +67,7 @@ public class CraftAmountScreen extends Screen {
         amountBox = new EditBox(font, x + 63, y + TOP + 32, 94, 10, Component.translatable("gui.ironvault.craft.amount"));
         amountBox.setBordered(false);
         amountBox.setTextColor(GuiUtil.fieldText());
+        amountBox.setTextShadow(!GuiUtil.system7());
         amountBox.setFilter(s -> s.isEmpty() || (s.matches("\\d{1,6}")));
         amountBox.setValue("1");
         amountBox.setResponder(s -> {

@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "ironvault:block/terminal"
+    "model": "ironvault:item/part_terminal"
   }
 }

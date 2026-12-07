@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "ironvault:block/crafting_terminal"
+    "model": "ironvault:item/part_crafting_terminal"
   }
 }

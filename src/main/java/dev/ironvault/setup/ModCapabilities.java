@@ -15,6 +15,9 @@ public final class ModCapabilities {
         // Lets hoppers and pipes feed fuel into the Coal Generator.
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.COAL_GENERATOR.get(), (be, side) -> VanillaContainerWrapper.of(be.getFuel()));
         // Machines and hoppers hand finished items back through the Pattern Provider.
-        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.PATTERN_PROVIDER.get(), (be, side) -> be.getItemHandler());
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.PATTERN_PROVIDER.get(), (be, side) -> be.logic().itemHandler());
+        // ...and through a Pattern Provider part, on the side it is mounted on.
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.CABLE_BUS.get(),
+                (be, side) -> side != null && be.getPart(side) instanceof dev.ironvault.bus.PatternProviderPart p ? p.logic().itemHandler() : null);
     }
 }

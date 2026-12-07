@@ -1,5 +1,7 @@
 package dev.ironvault.gametest;
 
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import dev.ironvault.Ironvault;
 import dev.ironvault.block.entity.DiskDriveBlockEntity;
 import dev.ironvault.bus.CableBusBlockEntity;
@@ -75,6 +77,8 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("terminal_part_on_cable", () -> IronvaultGameTests::terminalPartOnCable);
         TEST_FUNCTIONS.register("pattern_terminal_encodes", () -> IronvaultGameTests::patternTerminalEncodes);
         TEST_FUNCTIONS.register("processing_pattern_via_provider", () -> IronvaultGameTests::processingPatternViaProvider);
+        TEST_FUNCTIONS.register("slim_pattern_provider_part", () -> IronvaultGameTests::slimPatternProviderPart);
+        TEST_FUNCTIONS.register("facades_only_on_cables", () -> IronvaultGameTests::facadesOnlyOnCables);
     }
 
     private IronvaultGameTests() {
@@ -89,7 +93,8 @@ public final class IronvaultGameTests {
                 case "upkeep_drains_power_cell" -> 100;
                 case "stack_upgrades_speed_up_importer" -> 40;
                 case "importer_placed_on_cable_faces_chest" -> 100;
-                case "autocraft_chests_from_logs", "autocraft_job_survives_reload", "processing_pattern_via_provider" -> 200;
+                case "autocraft_chests_from_logs", "autocraft_job_survives_reload", "processing_pattern_via_provider",
+                     "slim_pattern_provider_part" -> 200;
                 default -> 20;
             };
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(env, Identifier.withDefaultNamespace("empty"),
@@ -422,9 +427,9 @@ public final class IronvaultGameTests {
     private static void craftedVaultChestHasDisk(GameTestHelper h) {
         var level = h.getLevel();
         java.util.List<ItemStack> grid = new java.util.ArrayList<>();
-        for (int i = 0; i < 9; i++) grid.add(new ItemStack(i == 4 ? ModItems.COPPER_DISK.get() : i == 1 ? Items.GLASS_PANE : Items.OAK_PLANKS.asItem()));
-        var input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, grid);
-        var recipe = level.getServer().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level);
+        for (int i = 0; i < 9; i++) grid.add(new ItemStack(i == 4 ? ModItems.COPPER_CHIP.get() : i == 1 ? Items.GLASS_PANE : Items.OAK_PLANKS.asItem()));
+        var input = CraftingInput.of(3, 3, grid);
+        var recipe = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
         h.assertTrue(recipe.isPresent(), "vault chest recipe found");
         ItemStack result = recipe.get().value().assemble(input);
         h.assertTrue(result.is(ModItems.VAULT_CHEST.get()), "result is a Vault Chest");
@@ -569,8 +574,8 @@ public final class IronvaultGameTests {
             for (int i = 0; i < 9; i++) {
                 grid.add(i == 4 ? new ItemStack(block) : (i % 2 == 1) ? new ItemStack(ModItems.CABLE.get()) : ItemStack.EMPTY);
             }
-            var input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, grid);
-            return level.getServer().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level)
+            var input = CraftingInput.of(3, 3, grid);
+            return level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
                     .map(r -> r.value().assemble(input)).orElse(ItemStack.EMPTY);
         };
         ItemStack bricks = craft.apply(Items.STONE_BRICKS);
@@ -767,7 +772,7 @@ public final class IronvaultGameTests {
         ItemStack smelt = new ItemStack(ModItems.ENCODED_PATTERN.get());
         smelt.set(dev.ironvault.setup.ModComponents.PATTERN.get(), dev.ironvault.crafting.PatternData.processing(
                 java.util.List.of(new ItemStack(Items.COBBLESTONE)), java.util.List.of(new ItemStack(Items.STONE))));
-        provider.getPatterns().setItem(0, smelt);
+        provider.logic().patterns().setItem(0, smelt);
         h.assertTrue(!crafter.getPatterns().canPlaceItem(0, smelt), "Autocrafters refuse processing patterns");
         Item S = Items.STONE, A = Items.AIR;
         crafter.getPatterns().setItem(0, pattern(Items.STONE_BRICKS, 4, S, S, A, S, S, A, A, A, A));
@@ -787,7 +792,7 @@ public final class IronvaultGameTests {
                     chest.clearContent();
                     chest.setItem(0, new ItemStack(Items.STONE, 3));
                     try (var tx = Transaction.openRoot()) {
-                        provider.getItemHandler().insert(ItemResource.of(Items.STONE), 1, tx);
+                        provider.logic().itemHandler().insert(ItemResource.of(Items.STONE), 1, tx);
                         tx.commit();
                     }
                 })
@@ -803,5 +808,102 @@ public final class IronvaultGameTests {
                     h.assertValueEqual(count(chest, Items.STONE), 0, "the provider emptied the machine");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * The Slim Pattern Provider (a cable part) feeds only the machine it faces, takes the result back from
+     * it, exposes its insert-only handler on that side only, and converts to and from the block by crafting.
+     */
+    private static void slimPatternProviderPart(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        powered(h, new BlockPos(2, 1, 0));
+        BlockPos busPos = new BlockPos(0, 1, 1);
+        h.setBlock(busPos, ModBlocks.CABLE.get());
+        var part = (dev.ironvault.bus.PatternProviderPart) part(h, busPos, Direction.SOUTH, PartType.PATTERN_PROVIDER);
+        h.setBlock(new BlockPos(0, 1, 2), Blocks.CHEST);   // the machine it faces
+        h.setBlock(new BlockPos(0, 2, 1), Blocks.CHEST);   // a neighbour it must leave alone
+        h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        ChestBlockEntity machine = h.getBlockEntity(new BlockPos(0, 1, 2), ChestBlockEntity.class);
+        ChestBlockEntity other = h.getBlockEntity(new BlockPos(0, 2, 1), ChestBlockEntity.class);
+
+        var level = h.getLevel();
+        BlockPos abs = h.absolutePos(busPos);
+        h.assertTrue(level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, abs, Direction.SOUTH) != null,
+                "the bus takes items in through the provider's side");
+        h.assertTrue(level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, abs, Direction.UP) == null,
+                "...and nowhere else");
+
+        ItemStack smelt = new ItemStack(ModItems.ENCODED_PATTERN.get());
+        smelt.set(dev.ironvault.setup.ModComponents.PATTERN.get(), dev.ironvault.crafting.PatternData.processing(
+                java.util.List.of(new ItemStack(Items.COBBLESTONE)), java.util.List.of(new ItemStack(Items.STONE))));
+        part.logic().patterns().setItem(0, smelt);
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        net.insert(ItemResource.of(Items.COBBLESTONE), 2, false);
+        h.assertTrue(net.patterns().containsKey(ItemResource.of(Items.STONE)), "stone is craftable through the slim provider");
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.STONE), 2, net.snapshot(), net.patterns());
+        h.assertTrue(plan.isPossible(), "plan: 2 cobblestone -> 2 stone");
+        crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, net, null));
+
+        // Crafting turns the block into the part and back
+        for (var pair : java.util.List.of(
+                java.util.List.of(ModItems.PATTERN_PROVIDER.get(), ModItems.SLIM_PATTERN_PROVIDER.get()),
+                java.util.List.of(ModItems.SLIM_PATTERN_PROVIDER.get(), ModItems.PATTERN_PROVIDER.get()))) {
+            var input = CraftingInput.of(1, 1, java.util.List.of(new ItemStack(pair.get(0))));
+            var recipe = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
+            h.assertTrue(recipe.isPresent() && recipe.get().value().assemble(input).is(pair.get(1)),
+                    pair.get(0) + " crafts into " + pair.get(1));
+        }
+
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(count(machine, Items.COBBLESTONE), 2, "the part pushed both batches into the machine it faces"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(count(other, Items.COBBLESTONE), 0, "nothing went into the other neighbour");
+                    machine.clearContent();
+                    machine.setItem(0, new ItemStack(Items.STONE, 2));
+                    other.setItem(0, new ItemStack(Items.STONE, 5));
+                })
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(crafter.queueSize(), 0, "job finished");
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.STONE)), 2L, "the stone came back");
+                })
+                .thenExecute(() -> {
+                    h.assertValueEqual(count(machine, Items.STONE), 0, "the part emptied the machine");
+                    h.assertValueEqual(count(other, Items.STONE), 5, "and left the other chest alone");
+                })
+                .thenSucceed();
+    }
+
+    /** Facades go on a cable's free side only: not on a bare wall, a cable-less part bus, or another facade. */
+    private static void facadesOnlyOnCables(GameTestHelper h) {
+        var level = h.getLevel();
+        net.minecraft.world.entity.player.Player player = h.makeMockServerPlayerInLevel();
+        ItemStack facade = dev.ironvault.bus.FacadeItem.create(Blocks.STONE_BRICKS.defaultBlockState());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, facade.copyWithCount(8));
+        java.util.function.BiFunction<BlockPos, Direction, net.minecraft.world.InteractionResult> use = (rel, face) -> {
+            BlockPos abs = h.absolutePos(rel);
+            var hit = new net.minecraft.world.phys.BlockHitResult(abs.getCenter(), face, abs, false);
+            return player.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND)
+                    .useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+        };
+
+        BlockPos cable = new BlockPos(1, 1, 1);
+        h.setBlock(cable, ModBlocks.CABLE.get());
+        CableBusBlockEntity bus = h.getBlockEntity(cable, CableBusBlockEntity.class);
+        use.apply(cable, Direction.UP);
+        h.assertTrue(bus.getFacade(Direction.UP) != null, "a facade goes on a cable");
+        use.apply(cable, Direction.UP);
+        h.assertTrue(level.getBlockState(h.absolutePos(cable.above())).isAir(), "a second facade does not stack on the first");
+
+        h.setBlock(new BlockPos(3, 1, 1), Blocks.STONE);
+        use.apply(new BlockPos(3, 1, 1), Direction.UP);
+        h.assertTrue(level.getBlockState(h.absolutePos(new BlockPos(3, 2, 1))).isAir(), "no facade on a bare wall");
+
+        BlockPos partBus = new BlockPos(1, 1, 3);
+        part(h, partBus, Direction.DOWN, PartType.CHEST_LINK);
+        use.apply(partBus, Direction.UP);
+        h.assertTrue(h.getBlockEntity(partBus, CableBusBlockEntity.class).getFacade(Direction.UP) == null, "no facade on a bus without a cable");
+        h.succeed();
     }
 }
