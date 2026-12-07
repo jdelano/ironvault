@@ -110,7 +110,7 @@ public class CableBusModel implements DynamicBlockStateModel {
     }
 
     /** Clamps a quad into a box, re-mapping its UVs so the texture is cropped rather than squashed. */
-    private static @Nullable BakedQuad clip(BakedQuad q, float[] min, float[] max) {
+    static @Nullable BakedQuad clip(BakedQuad q, float[] min, float[] max) {
         Vector3fc p0 = q.position(0);
         Vector3f a = new Vector3f(q.position(1)).sub(p0);
         Vector3f b = new Vector3f(q.position(3)).sub(p0);

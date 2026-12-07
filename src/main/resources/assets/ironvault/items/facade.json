@@ -1,6 +1,10 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "ironvault:item/facade"
+    "type": "ironvault:facade",
+    "display": "ironvault:item/facade_display",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "ironvault:item/facade"
+    }
   }
 }

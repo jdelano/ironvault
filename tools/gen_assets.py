@@ -515,6 +515,23 @@ def flat_item(name):
                {"model": {"type": "minecraft:model", "model": m("item/" + name)}})
 
 
+def facade_item():
+    """Facades draw as a thin plate of their block (client FacadeItemModel); the flat icon is the fallback."""
+    write_json(os.path.join(ASSETS, "models", "item", "facade_display.json"), {
+        "parent": "minecraft:block/block",
+        "textures": {"particle": m("item/facade")},
+        "display": {
+            "gui": {"rotation": [25, 200, 0], "translation": [0, 0, 0], "scale": [0.7, 0.7, 0.7]},
+            "fixed": {"rotation": [0, 180, 0], "translation": [0, 0, 0], "scale": [0.5, 0.5, 0.5]},
+        },
+    })
+    write_json(os.path.join(ASSETS, "items", "facade.json"), {"model": {
+        "type": m("facade"),
+        "display": m("item/facade_display"),
+        "fallback": {"type": "minecraft:model", "model": m("item/facade")},
+    }})
+
+
 CABLE_ARMS = {
     "north": ([5, 5, 0], [11, 11, 5]),
     "south": ([5, 5, 11], [11, 11, 16]),
@@ -716,6 +733,7 @@ def models():
                  "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "wireless_crafting_terminal",
                  "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing"]:
         flat_item(item)
+    facade_item()
     for tier in TIERS:
         flat_item(f"{tier}_fluid_disk")
 
