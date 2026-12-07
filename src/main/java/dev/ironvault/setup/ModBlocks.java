@@ -1,11 +1,8 @@
 package dev.ironvault.setup;
 
 import dev.ironvault.Ironvault;
-import dev.ironvault.block.CableBlock;
-import dev.ironvault.block.ChestLinkBlock;
 import dev.ironvault.block.DiskDriveBlock;
-import dev.ironvault.block.ExporterBlock;
-import dev.ironvault.block.ImporterBlock;
+import dev.ironvault.bus.CableBusBlock;
 import dev.ironvault.block.TerminalBlock;
 import dev.ironvault.power.CoalGeneratorBlock;
 import dev.ironvault.power.PowerCellBlock;
@@ -23,16 +20,17 @@ public final class ModBlocks {
         return p.mapColor(MapColor.METAL).strength(1.5f, 6.0f).sound(SoundType.METAL);
     }
 
-    public static final DeferredBlock<CableBlock> CABLE = BLOCKS.registerBlock("cable", CableBlock::new,
-            p -> p.mapColor(MapColor.COLOR_ORANGE).strength(0.4f).sound(SoundType.COPPER).noOcclusion());
+    /** Cable bus: cable core plus parts and facades. Drops are handled by the block entity (one item per piece). */
+    public static final DeferredBlock<CableBusBlock> CABLE = BLOCKS.registerBlock("cable", CableBusBlock::new,
+            p -> p.mapColor(MapColor.COLOR_ORANGE).strength(0.4f).sound(SoundType.COPPER).noOcclusion().noLootTable());
+    /** Day-one storage: one disk plus a built-in terminal, made from wood and copper. */
+    public static final DeferredBlock<dev.ironvault.block.VaultChestBlock> VAULT_CHEST = BLOCKS.registerBlock("vault_chest",
+            dev.ironvault.block.VaultChestBlock::new, p -> p.mapColor(MapColor.WOOD).strength(2.0f).sound(SoundType.WOOD));
     public static final DeferredBlock<TerminalBlock> TERMINAL = BLOCKS.registerBlock("terminal",
             p -> new TerminalBlock(p, false), p -> machine(p).lightLevel(s -> 6));
     public static final DeferredBlock<TerminalBlock> CRAFTING_TERMINAL = BLOCKS.registerBlock("crafting_terminal",
             p -> new TerminalBlock(p, true), p -> machine(p).lightLevel(s -> 6));
     public static final DeferredBlock<DiskDriveBlock> DISK_DRIVE = BLOCKS.registerBlock("disk_drive", DiskDriveBlock::new, ModBlocks::machine);
-    public static final DeferredBlock<ChestLinkBlock> CHEST_LINK = BLOCKS.registerBlock("chest_link", ChestLinkBlock::new, ModBlocks::machine);
-    public static final DeferredBlock<ImporterBlock> IMPORTER = BLOCKS.registerBlock("importer", ImporterBlock::new, ModBlocks::machine);
-    public static final DeferredBlock<ExporterBlock> EXPORTER = BLOCKS.registerBlock("exporter", ExporterBlock::new, ModBlocks::machine);
 
     public static final DeferredBlock<PowerCellBlock> POWER_CELL = BLOCKS.registerBlock("power_cell", PowerCellBlock::new, ModBlocks::machine);
     public static final DeferredBlock<CoalGeneratorBlock> COAL_GENERATOR = BLOCKS.registerBlock("coal_generator", CoalGeneratorBlock::new,

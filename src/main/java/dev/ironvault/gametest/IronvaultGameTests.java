@@ -1,10 +1,11 @@
 package dev.ironvault.gametest;
 
 import dev.ironvault.Ironvault;
-import dev.ironvault.block.FacingNetworkBlock;
 import dev.ironvault.block.entity.DiskDriveBlockEntity;
-import dev.ironvault.block.entity.ExporterBlockEntity;
-import dev.ironvault.block.entity.ImporterBlockEntity;
+import dev.ironvault.bus.CableBusBlockEntity;
+import dev.ironvault.bus.Part;
+import dev.ironvault.bus.PartType;
+import dev.ironvault.bus.TransferPart;
 import dev.ironvault.network.NetworkManager;
 import dev.ironvault.network.StorageNetwork;
 import dev.ironvault.power.CoalGeneratorBlock;
@@ -54,6 +55,10 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("stack_upgrades_speed_up_importer", () -> IronvaultGameTests::stackUpgradesSpeedUpImporter);
         TEST_FUNCTIONS.register("copied_disk_counted_once", () -> IronvaultGameTests::copiedDiskCountedOnce);
         TEST_FUNCTIONS.register("restart_needs_buffer", () -> IronvaultGameTests::restartNeedsBuffer);
+        TEST_FUNCTIONS.register("importer_placed_on_cable_faces_chest", () -> IronvaultGameTests::importerPlacedOnCableFacesChest);
+        TEST_FUNCTIONS.register("vault_chest_needs_no_power", () -> IronvaultGameTests::vaultChestNeedsNoPower);
+        TEST_FUNCTIONS.register("crafted_vault_chest_has_disk", () -> IronvaultGameTests::craftedVaultChestHasDisk);
+        TEST_FUNCTIONS.register("storage_bus_filter_priority_access", () -> IronvaultGameTests::storageBusFilterPriorityAccess);
     }
 
     private IronvaultGameTests() {
@@ -67,6 +72,7 @@ public final class IronvaultGameTests {
                 case "import_export", "coal_generator_charges_cell" -> 400;
                 case "upkeep_drains_power_cell" -> 100;
                 case "stack_upgrades_speed_up_importer" -> 40;
+                case "importer_placed_on_cable_faces_chest" -> 100;
                 default -> 20;
             };
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(env, Identifier.withDefaultNamespace("empty"),
@@ -75,8 +81,13 @@ public final class IronvaultGameTests {
         }
     }
 
-    private static BlockState facing(net.minecraft.world.level.block.Block block, Direction dir) {
-        return block.defaultBlockState().setValue(FacingNetworkBlock.FACING, dir);
+    /** Mounts a part on a core-less cable bus at {@code rel}, facing {@code side}. */
+    private static Part part(GameTestHelper h, BlockPos rel, Direction side, PartType type) {
+        if (!(h.getLevel().getBlockEntity(h.absolutePos(rel)) instanceof CableBusBlockEntity)) {
+            h.setBlock(rel, ModBlocks.CABLE.get());
+            h.getBlockEntity(rel, CableBusBlockEntity.class).setCore(false);
+        }
+        return h.getBlockEntity(rel, CableBusBlockEntity.class).addPart(side, type);
     }
 
     private static int count(Container container, Item item) {
@@ -110,7 +121,7 @@ public final class IronvaultGameTests {
     private static void chestLinkStorage(GameTestHelper h) {
         BlockPos chestPos = new BlockPos(0, 1, 0);
         h.setBlock(chestPos, Blocks.CHEST);
-        h.setBlock(new BlockPos(1, 1, 0), facing(ModBlocks.CHEST_LINK.get(), Direction.WEST));
+        part(h, new BlockPos(1, 1, 0), Direction.WEST, PartType.CHEST_LINK);
         h.setBlock(new BlockPos(2, 1, 0), ModBlocks.CABLE.get());
         h.setBlock(new BlockPos(3, 1, 0), ModBlocks.TERMINAL.get());
         powered(h, new BlockPos(3, 1, 1));
@@ -163,7 +174,7 @@ public final class IronvaultGameTests {
     private static void disksFillBeforeChests(GameTestHelper h) {
         BlockPos chestPos = new BlockPos(0, 1, 0);
         h.setBlock(chestPos, Blocks.CHEST);
-        h.setBlock(new BlockPos(1, 1, 0), facing(ModBlocks.CHEST_LINK.get(), Direction.WEST));
+        part(h, new BlockPos(1, 1, 0), Direction.WEST, PartType.CHEST_LINK);
         h.setBlock(new BlockPos(2, 1, 0), ModBlocks.DISK_DRIVE.get());
         powered(h, new BlockPos(2, 1, 1));
         ChestBlockEntity chest = h.getBlockEntity(chestPos, ChestBlockEntity.class);
@@ -207,14 +218,14 @@ public final class IronvaultGameTests {
         BlockPos chestA = new BlockPos(0, 1, 0);
         BlockPos chestB = new BlockPos(2, 1, 2);
         h.setBlock(chestA, Blocks.CHEST);
-        h.setBlock(new BlockPos(1, 1, 0), facing(ModBlocks.IMPORTER.get(), Direction.WEST));
+        part(h, new BlockPos(1, 1, 0), Direction.WEST, PartType.IMPORTER);
         h.setBlock(new BlockPos(2, 1, 0), ModBlocks.CABLE.get());
         h.setBlock(new BlockPos(3, 1, 0), ModBlocks.DISK_DRIVE.get());
-        h.setBlock(new BlockPos(2, 1, 1), facing(ModBlocks.EXPORTER.get(), Direction.SOUTH));
+        part(h, new BlockPos(2, 1, 1), Direction.SOUTH, PartType.EXPORTER);
         h.setBlock(chestB, Blocks.CHEST);
         powered(h, new BlockPos(3, 1, 1));
         h.getBlockEntity(new BlockPos(3, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
-        h.getBlockEntity(new BlockPos(2, 1, 1), ExporterBlockEntity.class).setFilter(0, new ItemStack(Items.IRON_INGOT));
+        ((TransferPart) h.getBlockEntity(new BlockPos(2, 1, 1), CableBusBlockEntity.class).getPart(Direction.SOUTH)).setFilter(0, new ItemStack(Items.IRON_INGOT));
 
         ChestBlockEntity a = h.getBlockEntity(chestA, ChestBlockEntity.class);
         a.setItem(0, new ItemStack(Items.IRON_INGOT, 20));
@@ -234,7 +245,7 @@ public final class IronvaultGameTests {
     private static void unpoweredNetworkIsOffline(GameTestHelper h) {
         BlockPos chestPos = new BlockPos(0, 1, 0);
         h.setBlock(chestPos, Blocks.CHEST);
-        h.setBlock(new BlockPos(1, 1, 0), facing(ModBlocks.CHEST_LINK.get(), Direction.WEST));
+        part(h, new BlockPos(1, 1, 0), Direction.WEST, PartType.CHEST_LINK);
         h.setBlock(new BlockPos(2, 1, 0), ModBlocks.TERMINAL.get());
         h.getBlockEntity(chestPos, ChestBlockEntity.class).setItem(0, new ItemStack(Items.IRON_INGOT, 10));
         ItemResource iron = ItemResource.of(Items.IRON_INGOT);
@@ -260,7 +271,7 @@ public final class IronvaultGameTests {
     /** Devices draw their upkeep every tick; when the cell runs dry the network shuts down. */
     private static void upkeepDrainsPowerCell(GameTestHelper h) {
         h.setBlock(new BlockPos(0, 1, 0), Blocks.CHEST);
-        h.setBlock(new BlockPos(1, 1, 0), facing(ModBlocks.CHEST_LINK.get(), Direction.WEST)); // 1 FE/t
+        part(h, new BlockPos(1, 1, 0), Direction.WEST, PartType.CHEST_LINK); // 1 FE/t
         h.setBlock(new BlockPos(2, 1, 0), ModBlocks.TERMINAL.get());                         // 1 FE/t
         PowerCellBlockEntity cell = powerCell(h, new BlockPos(2, 1, 1), 100);
         StorageNetwork net = network(h, new BlockPos(2, 1, 0));
@@ -292,11 +303,11 @@ public final class IronvaultGameTests {
     private static void stackUpgradesSpeedUpImporter(GameTestHelper h) {
         BlockPos chestPos = new BlockPos(0, 1, 0);
         h.setBlock(chestPos, Blocks.CHEST);
-        h.setBlock(new BlockPos(1, 1, 0), facing(ModBlocks.IMPORTER.get(), Direction.WEST));
+        part(h, new BlockPos(1, 1, 0), Direction.WEST, PartType.IMPORTER);
         h.setBlock(new BlockPos(2, 1, 0), ModBlocks.DISK_DRIVE.get());
         powered(h, new BlockPos(2, 1, 1));
         h.getBlockEntity(new BlockPos(2, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
-        ImporterBlockEntity importer = h.getBlockEntity(new BlockPos(1, 1, 0), ImporterBlockEntity.class);
+        TransferPart importer = (TransferPart) h.getBlockEntity(new BlockPos(1, 1, 0), CableBusBlockEntity.class).getPart(Direction.WEST);
         for (int i = 0; i < 4; i++) importer.getUpgrades().setItem(i, new ItemStack(ModItems.STACK_UPGRADE.get()));
         h.assertValueEqual(importer.itemsPerTransfer(), 256, "items per transfer with 4 stack upgrades");
         h.assertValueEqual(importer.energyUpkeep(), 6, "upkeep with 4 upgrades");
@@ -338,5 +349,99 @@ public final class IronvaultGameTests {
                 h.succeed();
             });
         });
+    }
+
+    /**
+     * Reported bug: an Importer placed next to a chest never pulled from it. Now Importers are parts:
+     * sneak-using one on a chest's face mounts it as a thin plate in the space in front, facing the chest.
+     */
+    private static void importerPlacedOnCableFacesChest(GameTestHelper h) {
+        BlockPos chestPos = new BlockPos(0, 1, 0);
+        BlockPos busPos = new BlockPos(1, 1, 0);
+        h.setBlock(chestPos, Blocks.CHEST);
+        h.setBlock(busPos, Blocks.AIR); // the test arena is padded with barriers
+        h.setBlock(new BlockPos(2, 1, 0), ModBlocks.CABLE.get());
+        h.setBlock(new BlockPos(3, 1, 0), ModBlocks.DISK_DRIVE.get());
+        powered(h, new BlockPos(3, 1, 1));
+        h.getBlockEntity(new BlockPos(3, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        ChestBlockEntity chest = h.getBlockEntity(chestPos, ChestBlockEntity.class);
+        chest.setItem(0, new ItemStack(Items.IRON_INGOT, 10));
+
+        // Sneak-use the Importer on the chest's east face, as a player would.
+        net.minecraft.world.entity.player.Player player = h.makeMockServerPlayerInLevel();
+        net.minecraft.world.phys.Vec3 away = net.minecraft.world.phys.Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(1, 1, 4)));
+        player.setPos(away.x, away.y, away.z);
+        player.setShiftKeyDown(true);
+        ItemStack importer = new ItemStack(ModItems.IMPORTER.get());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, importer);
+        BlockPos clicked = h.absolutePos(chestPos);
+        net.minecraft.world.phys.BlockHitResult hit = new net.minecraft.world.phys.BlockHitResult(
+                net.minecraft.world.phys.Vec3.atCenterOf(clicked).add(0.5, 0, 0), Direction.EAST, clicked, false);
+        importer.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+
+        CableBusBlockEntity bus = h.getBlockEntity(busPos, CableBusBlockEntity.class);
+        h.assertTrue(!bus.hasCore(), "a part placed on a chest needs no cable core");
+        h.assertTrue(bus.getPart(Direction.WEST) instanceof TransferPart t && t.isImporter(), "importer mounted facing the chest");
+        h.succeedWhen(() -> h.assertValueEqual(count(chest, Items.IRON_INGOT), 0, "iron left in chest"));
+    }
+
+    /** A Vault Chest on its own costs nothing to run, so it works with no Power Cell; Copper Disks hold 1,024 items. */
+    private static void vaultChestNeedsNoPower(GameTestHelper h) {
+        BlockPos pos = new BlockPos(0, 1, 0);
+        h.setBlock(pos, ModBlocks.VAULT_CHEST.get());
+        dev.ironvault.block.entity.VaultChestBlockEntity chest = h.getBlockEntity(pos, dev.ironvault.block.entity.VaultChestBlockEntity.class);
+        chest.getDisk().setItem(0, new ItemStack(ModItems.COPPER_DISK.get()));
+        StorageNetwork net = network(h, pos);
+        h.assertTrue(net.isPowered(), "a lone Vault Chest needs no power");
+        h.assertValueEqual(net.insert(ItemResource.of(Items.OAK_LOG), 2000, false), 1024L, "copper disk capacity");
+        h.assertValueEqual(chest.getNetwork().count(ItemResource.of(Items.OAK_LOG)), 1024L, "terminal view of the chest");
+        // Connecting a Terminal (1 FE/t) makes the network need power.
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.TERMINAL.get());
+        h.assertTrue(!network(h, pos).isPowered(), "with a Terminal attached, power is required");
+        h.succeed();
+    }
+
+    /** The Vault Chest recipe (planks around a Copper Disk) yields a chest with that disk installed. */
+    private static void craftedVaultChestHasDisk(GameTestHelper h) {
+        var level = h.getLevel();
+        java.util.List<ItemStack> grid = new java.util.ArrayList<>();
+        for (int i = 0; i < 9; i++) grid.add(new ItemStack(i == 4 ? ModItems.COPPER_DISK.get() : Items.OAK_PLANKS.asItem()));
+        var input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, grid);
+        var recipe = level.getServer().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level);
+        h.assertTrue(recipe.isPresent(), "vault chest recipe found");
+        ItemStack result = recipe.get().value().assemble(input);
+        h.assertTrue(result.is(ModItems.VAULT_CHEST.get()), "result is a Vault Chest");
+        var contents = result.get(net.minecraft.core.component.DataComponents.CONTAINER);
+        h.assertTrue(contents != null && contents.nonEmptyItemCopyStream().anyMatch(st -> st.is(ModItems.COPPER_DISK.get())),
+                "crafted Vault Chest contains a Copper Disk");
+        h.succeed();
+    }
+
+    /** Storage Bus: the filter limits inserts, higher priority fills first, Insert Only hides contents. */
+    private static void storageBusFilterPriorityAccess(GameTestHelper h) {
+        BlockPos chestA = new BlockPos(0, 1, 0);
+        BlockPos chestB = new BlockPos(0, 1, 2);
+        h.setBlock(chestA, Blocks.CHEST);
+        h.setBlock(chestB, Blocks.CHEST);
+        dev.ironvault.bus.StorageBusPart busA = (dev.ironvault.bus.StorageBusPart) part(h, new BlockPos(1, 1, 0), Direction.WEST, PartType.STORAGE_BUS);
+        dev.ironvault.bus.StorageBusPart busB = (dev.ironvault.bus.StorageBusPart) part(h, new BlockPos(1, 1, 2), Direction.WEST, PartType.STORAGE_BUS);
+        h.setBlock(new BlockPos(1, 1, 1), ModBlocks.CABLE.get());
+        powered(h, new BlockPos(2, 1, 1));
+        ChestBlockEntity a = h.getBlockEntity(chestA, ChestBlockEntity.class);
+        ChestBlockEntity b = h.getBlockEntity(chestB, ChestBlockEntity.class);
+
+        busA.setFilter(0, new ItemStack(Items.DIAMOND));   // A only accepts diamonds
+        busB.setPriority(5);                              // B fills first
+        StorageNetwork net = network(h, new BlockPos(1, 1, 1));
+        net.insert(ItemResource.of(Items.DIAMOND), 10, false);
+        net.insert(ItemResource.of(Items.STONE), 10, false);
+        h.assertValueEqual(count(b, Items.DIAMOND), 10, "diamonds go to the higher-priority bus");
+        h.assertValueEqual(count(a, Items.STONE), 0, "filtered bus refuses stone");
+        h.assertValueEqual(count(b, Items.STONE), 10, "stone goes to the unfiltered bus");
+
+        busB.setAccess(dev.ironvault.bus.StorageBusPart.Access.INSERT_ONLY);
+        h.assertValueEqual(net.count(ItemResource.of(Items.STONE)), 0L, "insert-only contents are hidden");
+        h.assertValueEqual(net.extract(ItemResource.of(Items.STONE), 5, false), 0L, "insert-only cannot be extracted");
+        h.succeed();
     }
 }

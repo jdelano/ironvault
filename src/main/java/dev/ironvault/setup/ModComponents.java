@@ -43,6 +43,11 @@ public final class ModComponents {
     public static final Supplier<DataComponentType<ItemContainerContents>> UPGRADES = COMPONENTS.registerComponentType("upgrades",
             b -> b.persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC));
 
+    /** The block a facade looks like. */
+    public static final Supplier<DataComponentType<net.minecraft.world.level.block.state.BlockState>> FACADE_STATE = COMPONENTS.registerComponentType("facade_state",
+            b -> b.persistent(net.minecraft.world.level.block.state.BlockState.CODEC)
+                    .networkSynchronized(ByteBufCodecs.idMapper(net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY)));
+
     private ModComponents() {
     }
 }

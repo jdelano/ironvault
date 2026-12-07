@@ -62,7 +62,8 @@ public class StorageNetwork {
         }
         upkeep = cost;
         energyCapacity = capacity;
-        if (!Config.requirePower()) {
+        if (!Config.requirePower() || cost == 0) {
+            // Networks whose devices cost nothing (e.g. a lone Vault Chest) run without a Power Cell.
             powered = true;
         } else if (cells.isEmpty() || stored < cost || (!powered && stored < (long) cost * RESTART_BUFFER_TICKS)) {
             // Once offline, wait for a second's worth of upkeep before restarting, so a network that

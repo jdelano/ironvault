@@ -31,6 +31,7 @@ public class Ironvault {
     public Ironvault(IEventBus modBus, ModContainer container) {
         ModBlocks.BLOCKS.register(modBus);
         ModItems.ITEMS.register(modBus);
+        ModItems.RECIPE_SERIALIZERS.register(modBus);
         ModComponents.COMPONENTS.register(modBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modBus);
         ModMenus.MENUS.register(modBus);

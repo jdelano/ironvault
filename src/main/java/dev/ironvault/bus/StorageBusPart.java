@@ -1,0 +1,201 @@
+package dev.ironvault.bus;
+
+import dev.ironvault.menu.StorageBusMenu;
+import dev.ironvault.network.HandlerStorage;
+import dev.ironvault.network.ItemStorage;
+import java.util.Map;
+import java.util.function.Consumer;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Like a Chest Link, with settings: a filter for what may be stored, a priority (higher is filled
+ * first), and an access mode (insert and extract, insert only, or extract only).
+ */
+public class StorageBusPart extends Part implements MenuProvider {
+    public static final int FILTER_SLOTS = 9;
+    public static final int MAX_PRIORITY = 999;
+
+    public enum Access {
+        BOTH, INSERT_ONLY, EXTRACT_ONLY;
+
+        public Access next() {
+            return values()[(ordinal() + 1) % values().length];
+        }
+    }
+
+    private final SimpleContainer filter = new SimpleContainer(FILTER_SLOTS) {
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            StorageBusPart.this.setChanged();
+        }
+    };
+    private boolean whitelist = true;
+    private int priority;
+    private Access access = Access.BOTH;
+
+    private final ContainerData data = new ContainerData() {
+        @Override
+        public int get(int id) {
+            return switch (id) {
+                case 0 -> whitelist ? 1 : 0;
+                case 1 -> priority + MAX_PRIORITY; // kept non-negative for syncing
+                default -> access.ordinal();
+            };
+        }
+
+        @Override
+        public void set(int id, int value) {
+        }
+
+        @Override
+        public int getCount() {
+            return 3;
+        }
+    };
+
+    public StorageBusPart(CableBusBlockEntity host, Direction side) {
+        super(host, side);
+    }
+
+    @Override
+    public PartType type() {
+        return PartType.STORAGE_BUS;
+    }
+
+    @Override
+    public int energyUpkeep() {
+        return 2;
+    }
+
+    public SimpleContainer getFilter() {
+        return filter;
+    }
+
+    public void setFilter(int slot, ItemStack stack) {
+        filter.setItem(slot, stack.copyWithCount(1));
+    }
+
+    public void toggleWhitelist() {
+        whitelist = !whitelist;
+        setChanged();
+    }
+
+    public void cycleAccess() {
+        access = access.next();
+        setChanged();
+    }
+
+    public void addPriority(int delta) {
+        priority = Mth.clamp(priority + delta, -MAX_PRIORITY, MAX_PRIORITY);
+        setChanged();
+    }
+
+    public void setAccess(Access access) {
+        this.access = access;
+        setChanged();
+    }
+
+    public void setPriority(int priority) {
+        this.priority = Mth.clamp(priority, -MAX_PRIORITY, MAX_PRIORITY);
+        setChanged();
+    }
+
+    /** An empty filter accepts everything. */
+    private boolean accepts(ItemResource resource) {
+        if (filter.isEmpty()) return true;
+        boolean listed = false;
+        for (int i = 0; i < FILTER_SLOTS; i++) {
+            ItemStack f = filter.getItem(i);
+            if (!f.isEmpty() && resource.is(f.getItem())) {
+                listed = true;
+                break;
+            }
+        }
+        return whitelist == listed;
+    }
+
+    @Override
+    public void provideStorages(Consumer<ItemStorage> consumer) {
+        if (target() == null) return;
+        HandlerStorage inner = new HandlerStorage(this::target, priority);
+        consumer.accept(new ItemStorage() {
+            @Override
+            public void collect(Map<ItemResource, Long> out) {
+                if (access != Access.INSERT_ONLY) inner.collect(out);
+            }
+
+            @Override
+            public long insert(ItemResource resource, long amount, boolean simulate) {
+                if (access == Access.EXTRACT_ONLY || !accepts(resource)) return 0;
+                return inner.insert(resource, amount, simulate);
+            }
+
+            @Override
+            public long extract(ItemResource resource, long amount, boolean simulate) {
+                return access == Access.INSERT_ONLY ? 0 : inner.extract(resource, amount, simulate);
+            }
+
+            @Override
+            public boolean contains(ItemResource resource) {
+                return access != Access.INSERT_ONLY && inner.contains(resource);
+            }
+
+            @Override
+            public int priority() {
+                return priority;
+            }
+        });
+    }
+
+    @Override
+    public boolean onUse(Player player) {
+        if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> {});
+        return true;
+    }
+
+    @Override
+    public void save(ValueOutput output) {
+        ContainerHelper.saveAllItems(output.child("filter"), filter.getItems());
+        output.putBoolean("whitelist", whitelist);
+        output.putInt("priority", priority);
+        output.putString("access", access.name());
+    }
+
+    @Override
+    public void load(ValueInput input) {
+        filter.getItems().clear();
+        ContainerHelper.loadAllItems(input.childOrEmpty("filter"), filter.getItems());
+        whitelist = input.getBooleanOr("whitelist", true);
+        priority = input.getIntOr("priority", 0);
+        try {
+            access = Access.valueOf(input.getStringOr("access", "BOTH"));
+        } catch (IllegalArgumentException e) {
+            access = Access.BOTH;
+        }
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable("item.ironvault.storage_bus");
+    }
+
+    @Override
+    public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
+        return new StorageBusMenu(id, inventory, filter, data, this);
+    }
+}

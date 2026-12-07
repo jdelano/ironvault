@@ -1,6 +1,6 @@
 package dev.ironvault.compat.jei;
 
-import dev.ironvault.block.entity.TransferBlockEntity;
+import dev.ironvault.bus.TransferPart;
 import dev.ironvault.client.TransferScreen;
 import dev.ironvault.menu.TransferMenu;
 import dev.ironvault.packet.SetFilterPayload;
@@ -21,7 +21,7 @@ public class FilterGhostHandler implements IGhostIngredientHandler<TransferScree
         if (stack.isEmpty()) return List.of();
         List<Target<I>> targets = new ArrayList<>();
         TransferMenu menu = screen.getMenu();
-        for (int i = 0; i < TransferBlockEntity.FILTER_SLOTS; i++) {
+        for (int i = 0; i < TransferPart.FILTER_SLOTS; i++) {
             int slot = i;
             Rect2i area = new Rect2i(screen.getGuiLeft() + TransferMenu.FILTER_X + i * 18, screen.getGuiTop() + TransferMenu.FILTER_Y, 16, 16);
             targets.add(new Target<>() {

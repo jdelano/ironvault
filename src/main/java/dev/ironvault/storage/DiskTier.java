@@ -2,6 +2,7 @@ package dev.ironvault.storage;
 
 /** Storage disk tiers. Capacity is counted in items; each disk also holds a limited number of item types. */
 public enum DiskTier {
+    COPPER("copper", 1_024, 32),
     IRON("iron", 4_096, 64),
     GOLD("gold", 16_384, 64),
     DIAMOND("diamond", 65_536, 128),

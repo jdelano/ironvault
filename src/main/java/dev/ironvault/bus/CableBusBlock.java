@@ -1,0 +1,202 @@
+package dev.ironvault.bus;
+
+import com.mojang.serialization.MapCodec;
+import dev.ironvault.network.NetworkBlock;
+import dev.ironvault.network.NetworkManager;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The cable block. It is really a "cable bus": an optional cable core plus parts and facades on
+ * any side. Cables carry everything; there are no channels.
+ */
+public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
+    public static final MapCodec<CableBusBlock> CODEC = simpleCodec(CableBusBlock::new);
+    private static final Map<Direction, BooleanProperty> PROPS = PipeBlock.PROPERTY_BY_DIRECTION;
+
+    /** Which piece of the bus a point belongs to. */
+    public record Component(Kind kind, @Nullable Direction side) {
+        public enum Kind { CORE, PART, FACADE }
+    }
+
+    public CableBusBlock(Properties properties) {
+        super(properties);
+        BlockState state = stateDefinition.any();
+        for (BooleanProperty p : PROPS.values()) state = state.setValue(p, false);
+        registerDefaultState(state);
+    }
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(PROPS.values().toArray(new BooleanProperty[0]));
+    }
+
+    public static boolean isConnected(BlockState state, Direction dir) {
+        return state.hasProperty(PROPS.get(dir)) && state.getValue(PROPS.get(dir));
+    }
+
+    private static boolean connectsTo(BlockState neighbour) {
+        return neighbour.getBlock() instanceof NetworkBlock;
+    }
+
+    public BlockState withConnections(BlockState state, BlockGetter level, BlockPos pos) {
+        for (Direction dir : Direction.values()) {
+            state = state.setValue(PROPS.get(dir), connectsTo(level.getBlockState(pos.relative(dir))));
+        }
+        return state;
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return withConnections(defaultBlockState(), context.getLevel(), context.getClickedPos());
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos,
+                                     Direction direction, BlockPos neighbourPos, BlockState neighbourState, RandomSource random) {
+        return state.setValue(PROPS.get(direction), connectsTo(neighbourState));
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return level.getBlockEntity(pos) instanceof CableBusBlockEntity bus ? bus.getShape(state) : BusShapes.CORE;
+    }
+
+    @Override
+    public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new CableBusBlockEntity(pos, state);
+    }
+
+    @Override
+    public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        if (level.isClientSide()) return null;
+        return (lvl, pos, st, be) -> {
+            if (be instanceof CableBusBlockEntity bus) bus.serverTick();
+        };
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        if (!oldState.is(this)) NetworkManager.invalidate(level);
+    }
+
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        NetworkManager.invalidate(level);
+    }
+
+    // ------------------------------------------------------------------ interaction
+
+    /** Finds the piece of the bus at a point (in world coordinates). Facades win over parts, parts over the core. */
+    public static @Nullable Component pick(CableBusBlockEntity bus, BlockState state, Vec3 hit) {
+        Vec3 local = hit.subtract(Vec3.atLowerCornerOf(bus.getBlockPos()));
+        for (Direction d : Direction.values()) {
+            if (bus.getFacade(d) != null && contains(BusShapes.facade(d), local)) return new Component(Component.Kind.FACADE, d);
+        }
+        for (Map.Entry<Direction, Part> e : bus.parts().entrySet()) {
+            if (contains(e.getValue().type().shape(e.getKey()), local)) return new Component(Component.Kind.PART, e.getKey());
+        }
+        if (bus.hasCore()) return new Component(Component.Kind.CORE, null);
+        return null;
+    }
+
+    private static boolean contains(VoxelShape shape, Vec3 point) {
+        for (AABB box : shape.toAabbs()) {
+            if (box.inflate(0.005).contains(point)) return true;
+        }
+        return false;
+    }
+
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+                                          InteractionHand hand, BlockHitResult hit) {
+        // Let part, facade and cable items place themselves instead of opening a part's screen.
+        if (stack.getItem() instanceof PartItem || stack.getItem() instanceof FacadeItem || stack.getItem() instanceof CableItem) {
+            return InteractionResult.PASS;
+        }
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof CableBusBlockEntity bus)) return InteractionResult.PASS;
+        Component c = pick(bus, state, hit.getLocation());
+        if (c != null && c.kind() == Component.Kind.PART && c.side() != null) {
+            Part part = bus.getPart(c.side());
+            if (part != null && part.onUse(player)) return InteractionResult.SUCCESS;
+        }
+        return InteractionResult.PASS;
+    }
+
+    /** Breaking a bus with several pieces removes only the piece you are looking at. */
+    @Override
+    public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, ItemStack toolStack,
+                                       boolean willHarvest, FluidState fluid) {
+        if (level.getBlockEntity(pos) instanceof CableBusBlockEntity bus && bus.componentCount() > 1) {
+            HitResult ray = player.pick(player.blockInteractionRange(), 1.0f, false);
+            Component c = ray instanceof BlockHitResult bhr && bhr.getBlockPos().equals(pos) ? pick(bus, state, bhr.getLocation()) : null;
+            if (c != null) {
+                if (!level.isClientSide()) removeComponent(bus, c, level, pos, player);
+                return false;
+            }
+        }
+        return super.onDestroyedByPlayer(state, level, pos, player, toolStack, willHarvest, fluid);
+    }
+
+    private static void removeComponent(CableBusBlockEntity bus, Component c, Level level, BlockPos pos, Player player) {
+        boolean drop = !player.isCreative();
+        double x = pos.getX() + 0.5, y = pos.getY() + 0.5, z = pos.getZ() + 0.5;
+        switch (c.kind()) {
+            case CORE -> {
+                bus.setCore(false);
+                if (drop) Containers.dropItemStack(level, x, y, z, new ItemStack(dev.ironvault.setup.ModItems.CABLE.get()));
+            }
+            case PART -> {
+                Part part = bus.removePart(c.side());
+                if (part != null && drop) part.drops().forEach(s -> Containers.dropItemStack(level, x, y, z, s));
+            }
+            case FACADE -> {
+                BlockState facade = bus.getFacade(c.side());
+                bus.setFacade(c.side(), null);
+                if (facade != null && drop) Containers.dropItemStack(level, x, y, z, FacadeItem.create(facade));
+            }
+        }
+    }
+}

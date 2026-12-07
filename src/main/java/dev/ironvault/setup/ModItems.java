@@ -1,6 +1,10 @@
 package dev.ironvault.setup;
 
 import dev.ironvault.Ironvault;
+import dev.ironvault.bus.CableItem;
+import dev.ironvault.bus.FacadeItem;
+import dev.ironvault.bus.PartItem;
+import dev.ironvault.bus.PartType;
 import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.item.UpgradeItem;
 import dev.ironvault.item.WirelessTerminalItem;
@@ -16,24 +20,31 @@ public final class ModItems {
 
     public static final DeferredItem<Item> VAULT_CIRCUIT = ITEMS.registerSimpleItem("vault_circuit");
 
-    public static final DeferredItem<BlockItem> CABLE = ITEMS.registerSimpleBlockItem("cable", ModBlocks.CABLE);
+    public static final DeferredItem<CableItem> CABLE = ITEMS.registerItem("cable", p -> new CableItem(ModBlocks.CABLE.get(), p), p -> p.useBlockDescriptionPrefix());
+    public static final DeferredItem<BlockItem> VAULT_CHEST = ITEMS.registerSimpleBlockItem("vault_chest", ModBlocks.VAULT_CHEST);
     public static final DeferredItem<BlockItem> TERMINAL = ITEMS.registerSimpleBlockItem("terminal", ModBlocks.TERMINAL);
     public static final DeferredItem<BlockItem> CRAFTING_TERMINAL = ITEMS.registerSimpleBlockItem("crafting_terminal", ModBlocks.CRAFTING_TERMINAL);
     public static final DeferredItem<BlockItem> DISK_DRIVE = ITEMS.registerSimpleBlockItem("disk_drive", ModBlocks.DISK_DRIVE);
-    public static final DeferredItem<BlockItem> CHEST_LINK = ITEMS.registerSimpleBlockItem("chest_link", ModBlocks.CHEST_LINK);
-    public static final DeferredItem<BlockItem> IMPORTER = ITEMS.registerSimpleBlockItem("importer", ModBlocks.IMPORTER);
-    public static final DeferredItem<BlockItem> EXPORTER = ITEMS.registerSimpleBlockItem("exporter", ModBlocks.EXPORTER);
+    // Cable bus parts: use on a cable, or sneak-use on the face of a chest or machine.
+    public static final DeferredItem<PartItem> CHEST_LINK = ITEMS.registerItem("chest_link", p -> new PartItem(p, PartType.CHEST_LINK));
+    public static final DeferredItem<PartItem> STORAGE_BUS = ITEMS.registerItem("storage_bus", p -> new PartItem(p, PartType.STORAGE_BUS));
+    public static final DeferredItem<PartItem> IMPORTER = ITEMS.registerItem("importer", p -> new PartItem(p, PartType.IMPORTER));
+    public static final DeferredItem<PartItem> EXPORTER = ITEMS.registerItem("exporter", p -> new PartItem(p, PartType.EXPORTER));
+    public static final DeferredItem<FacadeItem> FACADE = ITEMS.registerItem("facade", FacadeItem::new);
 
     public static final DeferredItem<BlockItem> POWER_CELL = ITEMS.registerSimpleBlockItem("power_cell", ModBlocks.POWER_CELL);
     public static final DeferredItem<BlockItem> COAL_GENERATOR = ITEMS.registerSimpleBlockItem("coal_generator", ModBlocks.COAL_GENERATOR);
     public static final DeferredItem<BlockItem> SOLAR_PANEL = ITEMS.registerSimpleBlockItem("solar_panel", ModBlocks.SOLAR_PANEL);
 
     public static final DeferredItem<Item> DISK_HOUSING = ITEMS.registerSimpleItem("disk_housing");
+    public static final DeferredItem<Item> COPPER_CHIP = ITEMS.registerSimpleItem("copper_storage_chip");
     public static final DeferredItem<Item> IRON_CHIP = ITEMS.registerSimpleItem("iron_storage_chip");
     public static final DeferredItem<Item> GOLD_CHIP = ITEMS.registerSimpleItem("gold_storage_chip");
     public static final DeferredItem<Item> DIAMOND_CHIP = ITEMS.registerSimpleItem("diamond_storage_chip", p -> p.rarity(Rarity.UNCOMMON));
     public static final DeferredItem<Item> NETHERITE_CHIP = ITEMS.registerSimpleItem("netherite_storage_chip", p -> p.rarity(Rarity.RARE).fireResistant());
 
+    public static final DeferredItem<StorageDiskItem> COPPER_DISK = ITEMS.registerItem("copper_storage_disk",
+            p -> new StorageDiskItem(p, DiskTier.COPPER, COPPER_CHIP), p -> p.stacksTo(1));
     public static final DeferredItem<StorageDiskItem> IRON_DISK = ITEMS.registerItem("iron_storage_disk",
             p -> new StorageDiskItem(p, DiskTier.IRON, IRON_CHIP), p -> p.stacksTo(1));
     public static final DeferredItem<StorageDiskItem> GOLD_DISK = ITEMS.registerItem("gold_storage_disk",
@@ -56,6 +67,11 @@ public final class ModItems {
             p -> new UpgradeItem(p, UpgradeItem.Type.SPEED), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> STACK_UPGRADE = ITEMS.registerItem("stack_upgrade",
             p -> new UpgradeItem(p, UpgradeItem.Type.STACK), p -> p.stacksTo(16));
+
+    public static final net.neoforged.neoforge.registries.DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
+            net.neoforged.neoforge.registries.DeferredRegister.create(net.minecraft.core.registries.Registries.RECIPE_SERIALIZER, Ironvault.MODID);
+    public static final java.util.function.Supplier<net.minecraft.world.item.crafting.RecipeSerializer<dev.ironvault.bus.FacadeRecipe>> FACADE_RECIPE =
+            RECIPE_SERIALIZERS.register("facade", () -> dev.ironvault.bus.FacadeRecipe.SERIALIZER);
 
     private ModItems() {
     }

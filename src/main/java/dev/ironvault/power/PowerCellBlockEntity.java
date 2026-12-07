@@ -50,8 +50,19 @@ public class PowerCellBlockEntity extends BlockEntity {
     /** Charges the network's upkeep once per tick, even when nobody has a terminal open. */
     public void serverTick() {
         if (level == null) return;
+        if (level.getGameTime() % 10 == 0) updateGauge();
         StorageNetwork network = NetworkManager.get(level, worldPosition);
         if (network != null) network.updatePower();
+    }
+
+    /** Updates the battery gauge on the block's sides (only when the level actually changes). */
+    private void updateGauge() {
+        int energy = getEnergy();
+        int charge = energy <= 0 ? 0 : Math.max(1, (int) Math.ceil(4.0 * energy / CAPACITY));
+        BlockState state = getBlockState();
+        if (state.hasProperty(PowerCellBlock.CHARGE) && state.getValue(PowerCellBlock.CHARGE) != charge) {
+            level.setBlock(worldPosition, state.setValue(PowerCellBlock.CHARGE, charge), 3);
+        }
     }
 
     @Override

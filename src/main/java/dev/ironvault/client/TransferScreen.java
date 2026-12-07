@@ -70,8 +70,18 @@ public class TransferScreen extends AbstractContainerScreen<TransferMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         g.text(font, title, titleLabelX, titleLabelY, GuiUtil.LABEL, false);
-        Component hint = Component.translatable(menu.isImporter() ? "gui.ironvault.importer.hint" : "gui.ironvault.exporter.hint");
-        g.text(font, hint, 8, TransferMenu.FILTER_Y + 20, 0xFF606060, false);
+        int status = menu.status();
+        if (status == dev.ironvault.bus.TransferPart.STATUS_OK) {
+            Component hint = Component.translatable(menu.isImporter() ? "gui.ironvault.importer.hint" : "gui.ironvault.exporter.hint");
+            g.text(font, hint, 8, TransferMenu.FILTER_Y + 20, 0xFF606060, false);
+        } else {
+            String key = switch (status) {
+                case dev.ironvault.bus.TransferPart.STATUS_NO_INVENTORY -> "gui.ironvault.status.no_inventory";
+                case dev.ironvault.bus.TransferPart.STATUS_NO_NETWORK -> "gui.ironvault.status.no_network";
+                default -> "gui.ironvault.status.no_power";
+            };
+            g.text(font, Component.translatable(key), 8, TransferMenu.FILTER_Y + 20, 0xFFC03020, false);
+        }
         g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, GuiUtil.LABEL, false);
     }
 }

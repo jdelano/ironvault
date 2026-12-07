@@ -15,7 +15,17 @@ public final class ModCreativeTab {
             .title(Component.translatable("itemGroup.ironvault"))
             .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
             .icon(() -> ModItems.TERMINAL.get().getDefaultInstance())
-            .displayItems((params, out) -> ModItems.ITEMS.getEntries().forEach(e -> out.accept(e.get())))
+            .displayItems((params, out) -> {
+                ModItems.ITEMS.getEntries().forEach(e -> {
+                    if (e.get() != ModItems.FACADE.get()) out.accept(e.get());
+                });
+                for (net.minecraft.world.level.block.Block b : new net.minecraft.world.level.block.Block[]{
+                        net.minecraft.world.level.block.Blocks.STONE, net.minecraft.world.level.block.Blocks.STONE_BRICKS,
+                        net.minecraft.world.level.block.Blocks.OAK_PLANKS, net.minecraft.world.level.block.Blocks.SMOOTH_STONE,
+                        net.minecraft.world.level.block.Blocks.DEEPSLATE_TILES, net.minecraft.world.level.block.Blocks.WHITE_CONCRETE}) {
+                    out.accept(dev.ironvault.bus.FacadeItem.create(b.defaultBlockState()));
+                }
+            })
             .build());
 
     private ModCreativeTab() {

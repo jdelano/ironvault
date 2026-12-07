@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "ironvault:block/vault_chest_front",
+    "side": "ironvault:block/vault_chest_side",
+    "top": "ironvault:block/vault_chest_top"
+  }
+}

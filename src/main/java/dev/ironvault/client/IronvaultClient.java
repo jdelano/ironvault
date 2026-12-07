@@ -23,6 +23,8 @@ import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 public class IronvaultClient {
     public IronvaultClient(IEventBus modBus) {
         modBus.addListener(IronvaultClient::registerScreens);
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterBlockStateModels e) ->
+                e.registerModel(Ironvault.id("cable_bus"), CableBusModel.Unbaked.MAP_CODEC));
         NeoForge.EVENT_BUS.addListener(IronvaultClient::onTooltip);
     }
 
@@ -32,6 +34,8 @@ public class IronvaultClient {
         event.register(ModMenus.DISK_DRIVE.get(), DiskDriveScreen::new);
         event.register(ModMenus.TRANSFER.get(), TransferScreen::new);
         event.register(ModMenus.COAL_GENERATOR.get(), CoalGeneratorScreen::new);
+        event.register(ModMenus.STORAGE_BUS.get(), StorageBusScreen::new);
+        event.register(ModMenus.VAULT_CHEST.get(), (dev.ironvault.menu.VaultChestMenu m, Inventory inv, Component title) -> new GridScreen<>(m, inv, title));
     }
 
     /**

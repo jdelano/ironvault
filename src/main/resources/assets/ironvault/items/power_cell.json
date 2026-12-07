@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "ironvault:block/power_cell"
+    "model": "ironvault:block/power_cell_4"
   }
 }

@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "ironvault:block/importer"
+    "model": "ironvault:item/part_importer"
   }
 }

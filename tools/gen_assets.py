@@ -190,16 +190,21 @@ def tex_wireless():
 
 
 def tex_power_cell():
-    side = new()
-    d = frame(side)
-    d.rectangle([5, 3, 10, 12], fill=rgb("#1C1D21"), outline=rgb("#C8743F"))
-    for i, c in enumerate(["#FF6A3D", "#FF8A4A", "#FFAA5A", "#FFC86A"]):
-        d.line([6, 11 - i * 2, 9, 11 - i * 2], fill=rgb(c))
-    d.line([2, 6, 3, 6], fill=rgb("#C8743F"))
-    d.line([12, 6, 13, 6], fill=rgb("#C8743F"))
-    d.line([2, 9, 3, 9], fill=rgb("#C8743F"))
-    d.line([12, 9, 13, 9], fill=rgb("#C8743F"))
-    save(side, "block", "power_cell_side")
+    # Side texture with a battery gauge: 4 bars lit from the bottom, red when low, green when full.
+    lit_colors = ["#E8402F", "#F0B030", "#9AD13F", "#3FD14A"]
+    for charge in range(5):
+        side = new()
+        d = frame(side)
+        d.rectangle([5, 2, 10, 13], fill=rgb("#1C1D21"), outline=rgb("#C8743F"))
+        d.rectangle([7, 1, 8, 1], fill=rgb("#C8743F"))  # battery terminal
+        color = lit_colors[max(0, charge - 1)]
+        for i in range(4):
+            y = 11 - i * 3
+            if i < charge:
+                d.rectangle([6, y, 9, y + 1], fill=rgb(color))
+            else:
+                d.rectangle([6, y, 9, y + 1], fill=rgb("#2E3036"))
+        save(side, "block", f"power_cell_side_{charge}")
     top = new()
     d = frame(top)
     d.rectangle([4, 4, 11, 11], fill=rgb("#C8743F"), outline=rgb("#8E4A25"))
@@ -314,6 +319,45 @@ def tex_wireless_crafting():
     save(img, "item", "wireless_crafting_terminal")
 
 
+def tex_facade():
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.polygon([(2, 5), (10, 2), (14, 4), (6, 7)], fill=rgb("#A3A6AD"), outline=rgb("#5C5E64"))
+    d.polygon([(2, 5), (6, 7), (6, 13), (2, 11)], fill=rgb("#7A7C82"), outline=rgb("#5C5E64"))
+    d.polygon([(6, 7), (14, 4), (14, 10), (6, 13)], fill=rgb("#8E9097"), outline=rgb("#5C5E64"))
+    save(img, "item", "facade")
+
+
+def wood_frame(img):
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, 15, 15], fill=rgb("#A0743F"))
+    for y in (3, 7, 11):
+        d.line([0, y, 15, y], fill=rgb("#8A6232"))
+    d.rectangle([0, 0, 15, 15], outline=rgb("#5E4020"))
+    d.line([0, 1, 15, 1], fill=rgb("#C8743F"))
+    d.line([0, 14, 15, 14], fill=rgb("#C8743F"))
+    return d
+
+
+def tex_vault_chest():
+    front = new()
+    d = wood_frame(front)
+    d.rectangle([3, 3, 12, 10], fill=rgb("#0E1A24"), outline=rgb("#C8743F"))
+    for (x, c) in ((5, "#4FD1E8"), (8, "#7BE07B"), (11, "#F0C850")):
+        d.rectangle([x - 1, 5, x, 6], fill=rgb(c))
+    d.rectangle([4, 8, 7, 8], fill=rgb("#9AA8C0"))
+    d.rectangle([6, 11, 9, 13], fill=rgb("#C8743F"), outline=rgb("#8E4A25"))
+    save(front, "block", "vault_chest_front")
+    side = new()
+    wood_frame(side)
+    save(side, "block", "vault_chest_side")
+    top = new()
+    d = wood_frame(top)
+    d.rectangle([5, 5, 10, 10], fill=rgb("#C8743F"), outline=rgb("#8E4A25"))
+    d.rectangle([7, 7, 8, 8], fill=rgb("#F0B07A"))
+    save(top, "block", "vault_chest_top")
+
+
 def textures():
     tex_machine_side()
     tex_machine_top()
@@ -321,6 +365,8 @@ def textures():
     tex_crafting_terminal_front()
     tex_disk_drive_front()
     tex_port("chest_link_front", "#D9A43A", "#5B3A1E")
+    tex_port("storage_bus_front", "#4C6FA8", "#1B2A4A")
+    tex_facade()
     tex_port("importer_front", "#3E8E4A", "#1C2E20", "in")
     tex_port("exporter_front", "#C2622E", "#3A2014", "out")
     tex_port("machine_back", "#7A7C82", "#C8743F")
@@ -332,6 +378,9 @@ def textures():
     tex_disk("netherite_storage_disk", "#4A3F42", "#1E1A1B", "#7A6A6E")
     tex_wireless()
     tex_power_cell()
+    tex_vault_chest()
+    tex_chip("copper_storage_chip", "#C8743F", "#F0B07A")
+    tex_disk("copper_storage_disk", "#D88A55", "#8E4A25", "#F4C29A")
     tex_housing()
     tex_chip("iron_storage_chip", "#C9CBD0", "#EDEEF0")
     tex_chip("gold_storage_chip", "#F2C94C", "#FFF0A8")
@@ -417,6 +466,37 @@ def cube_element(frm, to, texture, cull=None):
     return {"from": frm, "to": to, "faces": faces}
 
 
+# Parts are modelled facing north (mounted on the z = 0 side) and rotated like the vanilla observer.
+NORTH_ROT = {"north": {}, "south": {"y": 180}, "east": {"y": 90}, "west": {"y": 270}, "up": {"x": 270}, "down": {"x": 90}}
+PART_BOXES = {
+    "chest_link": [([3, 3, 0], [13, 13, 2]), ([5, 5, 2], [11, 11, 5])],
+    "storage_bus": [([1, 1, 0], [15, 15, 2]), ([4, 4, 2], [12, 12, 5])],
+    "importer": [([3, 3, 0], [13, 13, 2]), ([5, 5, 2], [11, 11, 4]), ([6, 6, 4], [10, 10, 5])],
+    "exporter": [([5, 5, 0], [11, 11, 2]), ([4, 4, 2], [12, 12, 4]), ([3, 3, 4], [13, 13, 5])],
+}
+
+
+def part_model(part, boxes):
+    """The plate's inner face shows the part's icon; the rest is machine casing."""
+    elements = []
+    for i, (frm, to) in enumerate(boxes):
+        faces = {}
+        for face in ["north", "south", "east", "west", "up", "down"]:
+            if face == "south" and i == 0:
+                faces[face] = {"texture": "#front"}
+            elif face == "south":
+                faces[face] = {"texture": "#back"}
+            else:
+                faces[face] = {"texture": "#side"}
+        elements.append({"from": frm, "to": to, "faces": faces})
+    return {
+        "parent": "minecraft:block/block",
+        "textures": {"particle": m("block/machine_side"), "front": m(f"block/{part}_front"),
+                     "back": m("block/machine_back"), "side": m("block/machine_side")},
+        "elements": elements,
+    }
+
+
 def cable():
     base = os.path.join(ASSETS, "models", "block")
     write_json(os.path.join(base, "cable_core.json"), {
@@ -428,10 +508,27 @@ def cable():
             "textures": {"particle": m("block/cable"), "cable": m("block/cable")},
             "elements": [cube_element(frm, to, "#cable", d)],
         })
-    parts = [{"apply": {"model": m("block/cable_core")}}]
-    for d in CABLE_ARMS:
-        parts.append({"when": {d: "true"}, "apply": {"model": m(f"block/cable_{d}")}})
-    write_json(os.path.join(ASSETS, "blockstates", "cable.json"), {"multipart": parts})
+    # The cable block is a "cable bus" drawn by a custom model (CableBusModel): core, arms, parts, facades.
+    part_models = {}
+    for part, boxes in PART_BOXES.items():
+        write_json(os.path.join(base, f"part_{part}.json"), part_model(part, boxes))
+        part_models[part] = {d: dict({"model": m(f"block/part_{part}")}, **r) for d, r in NORTH_ROT.items()}
+        write_json(os.path.join(ASSETS, "items", part + ".json"),
+                   {"model": {"type": "minecraft:model", "model": m(f"item/part_{part}")}})
+        write_json(os.path.join(ASSETS, "models", "item", f"part_{part}.json"), {
+            "parent": m(f"block/part_{part}"),
+            "display": {"gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [0.9, 0.9, 0.9]},
+                        "fixed": {"rotation": [0, 180, 0], "scale": [0.8, 0.8, 0.8]},
+                        "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.4, 0.4, 0.4]},
+                        "firstperson_righthand": {"rotation": [0, 135, 0], "scale": [0.5, 0.5, 0.5]},
+                        "thirdperson_righthand": {"rotation": [75, 135, 0], "translation": [0, 2.5, 0], "scale": [0.4, 0.4, 0.4]}},
+        })
+    write_json(os.path.join(ASSETS, "blockstates", "cable.json"), {"variants": {"": {
+        "type": m("cable_bus"),
+        "core": {"model": m("block/cable_core")},
+        "arms": {d: {"model": m(f"block/cable_{d}")} for d in CABLE_ARMS},
+        "parts": part_models,
+    }}})
     write_json(os.path.join(ASSETS, "models", "item", "cable.json"), {
         "parent": "minecraft:block/block",
         "textures": {"particle": m("block/cable"), "core": m("block/cable_core"), "cable": m("block/cable")},
@@ -446,12 +543,15 @@ def cable():
 
 def power_models():
     base = os.path.join(ASSETS, "models", "block")
-    write_json(os.path.join(base, "power_cell.json"), {
-        "parent": "minecraft:block/cube_bottom_top",
-        "textures": {"top": m("block/power_cell_top"), "bottom": m("block/power_cell_top"), "side": m("block/power_cell_side")},
-    })
-    write_json(os.path.join(ASSETS, "blockstates", "power_cell.json"), {"variants": {"": {"model": m("block/power_cell")}}})
-    block_item("power_cell")
+    for charge in range(5):
+        write_json(os.path.join(base, f"power_cell_{charge}.json"), {
+            "parent": "minecraft:block/cube_bottom_top",
+            "textures": {"top": m("block/power_cell_top"), "bottom": m("block/power_cell_top"),
+                         "side": m(f"block/power_cell_side_{charge}")},
+        })
+    write_json(os.path.join(ASSETS, "blockstates", "power_cell.json"),
+               {"variants": {f"charge={c}": {"model": m(f"block/power_cell_{c}")} for c in range(5)}})
+    block_item("power_cell", m("block/power_cell_4"))
 
     for suffix, front in (("", "coal_generator_front"), ("_on", "coal_generator_front_on")):
         write_json(os.path.join(base, f"coal_generator{suffix}.json"), {
@@ -490,25 +590,32 @@ def power_models():
 
 def models():
     horizontal_block("terminal", "terminal_front")
+    write_json(os.path.join(ASSETS, "models", "block", "vault_chest.json"), {
+        "parent": "minecraft:block/orientable",
+        "textures": {"front": m("block/vault_chest_front"), "side": m("block/vault_chest_side"), "top": m("block/vault_chest_top")},
+    })
+    write_json(os.path.join(ASSETS, "blockstates", "vault_chest.json"), {
+        "variants": {f"facing={f}": ({"model": m("block/vault_chest"), "y": y} if y else {"model": m("block/vault_chest")})
+                     for f, y in HORIZONTAL.items()}})
+    block_item("vault_chest")
     horizontal_block("crafting_terminal", "crafting_terminal_front")
     horizontal_block("disk_drive", "disk_drive_front")
-    facing_block("chest_link", "chest_link_front")
-    facing_block("importer", "importer_front")
-    facing_block("exporter", "exporter_front")
     cable()
-    for item in ["vault_circuit", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
+    for item in ["vault_circuit", "copper_storage_disk", "copper_storage_chip", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
                  "netherite_storage_disk", "wireless_terminal"]:
         flat_item(item)
     power_models()
     for item in ["disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
-                 "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "wireless_crafting_terminal"]:
+                 "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "wireless_crafting_terminal",
+                 "facade"]:
         flat_item(item)
 
 
 # --------------------------------------------------------------------------- data
 
-BLOCKS = ["cable", "terminal", "crafting_terminal", "disk_drive", "chest_link", "importer", "exporter",
-          "power_cell", "coal_generator", "solar_panel"]
+# Blocks that drop themselves (the cable bus drops its pieces from code instead).
+BLOCKS = ["vault_chest", "terminal", "crafting_terminal", "disk_drive", "power_cell", "coal_generator", "solar_panel"]
+MINEABLE = BLOCKS + ["cable"]
 
 
 def loot_tables():
@@ -527,7 +634,7 @@ def loot_tables():
 
 def tags():
     path = os.path.join(ROOT, "data", "minecraft", "tags", "block", "mineable", "pickaxe.json")
-    write_json(path, {"replace": False, "values": [m(b) for b in BLOCKS]})
+    write_json(path, {"replace": False, "values": [m(b) for b in MINEABLE]})
 
 
 def shaped(name, pattern, key, count=1, category="redstone"):
@@ -562,18 +669,30 @@ def recipes():
     shapeless("crafting_terminal", [m("terminal"), "minecraft:crafting_table", C])
     shaped("disk_drive", ["III", "CHC", "III"], {"I": I, "C": C, "H": "#c:chests"})
     shapeless("chest_link", [m("cable"), C, "#c:chests"])
+    shapeless("storage_bus", [m("chest_link"), C, G, G])
+    write_json(os.path.join(DATA, "recipe", "facade.json"), {"type": m("facade")})
     shapeless("importer", [m("cable"), C, "minecraft:hopper"])
     shapeless("exporter", [m("cable"), C, "minecraft:dropper"])
     # Disks: a housing plus a storage chip. Each chip tier needs three of the tier below.
     D, N = "minecraft:diamond", "minecraft:netherite_ingot"
-    shaped("disk_housing", ["IPI", "I I", "III"], {"I": I, "P": "#c:glass_panes"}, category="misc")
-    shaped("iron_storage_chip", ["RIR", "ICI", "RIR"], {"R": R, "I": I, "C": C}, category="misc")
+    Cu = "minecraft:copper_ingot"
+    shaped("disk_housing", ["CPC", "C C", "CCC"], {"C": Cu, "P": "#c:glass_panes"}, category="misc")
+    shaped("copper_storage_chip", [" C ", "CGC", " C "], {"C": Cu, "G": "#c:glass_blocks"}, category="misc")
+    shaped("iron_storage_chip", ["IRI", "XCX", "IXI"], {"R": R, "I": I, "C": C, "X": m("copper_storage_chip")}, category="misc")
+    # Day-one storage: a vanilla chest recipe with a Copper Disk in the middle; the disk comes installed.
+    write_json(os.path.join(DATA, "recipe", "vault_chest.json"), {
+        "type": "minecraft:crafting_shaped", "category": "misc",
+        "key": {"P": "#minecraft:planks", "D": m("copper_storage_disk")},
+        "pattern": ["PPP", "PDP", "PPP"],
+        "result": {"id": m("vault_chest"), "components": {
+            "minecraft:container": [{"slot": 0, "item": {"id": m("copper_storage_disk")}}]}},
+    })
     shaped("gold_storage_chip", ["GRG", "XCX", "GXG"], {"G": G, "R": R, "C": C, "X": m("iron_storage_chip")}, category="misc")
     shaped("diamond_storage_chip", ["DRD", "XCX", "DXD"], {"D": D, "R": R, "C": C, "X": m("gold_storage_chip")}, category="misc")
     shaped("netherite_storage_chip", ["DND", "XCX", "DXD"], {"D": D, "N": N, "C": C, "X": m("diamond_storage_chip")}, category="misc")
-    for tier in ("iron", "gold", "diamond", "netherite"):
+    for tier in ("copper", "iron", "gold", "diamond", "netherite"):
         shapeless(f"{tier}_storage_disk", [m("disk_housing"), m(f"{tier}_storage_chip")], category="misc")
-    RECIPES.extend(["disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip"])
+    RECIPES.extend(["vault_chest", "copper_storage_chip", "copper_storage_disk", "disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip"])
     shaped("wireless_terminal", [" E ", "GTG", " G "], {"E": "minecraft:ender_pearl", "G": G, "T": m("terminal")})
     Cu = "minecraft:copper_ingot"
     shaped("coal_generator", ["CCC", "CFC", "SSS"], {"C": Cu, "F": "minecraft:furnace", "S": "#minecraft:stone_crafting_materials"})
@@ -587,6 +706,7 @@ def recipes():
     shaped("speed_upgrade", ["RSR", "SCS", "RSR"], {"R": R, "S": "minecraft:sugar", "C": C}, category="misc")
     shaped("stack_upgrade", ["RHR", "ICI", "RHR"], {"R": R, "H": "#c:chests", "I": I, "C": C}, category="misc")
     RECIPES.extend(["wireless_crafting_terminal", "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade"])
+    RECIPES.extend(["storage_bus"])
     RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "chest_link", "importer",
                     "exporter", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
                     "netherite_storage_disk", "wireless_terminal"])
@@ -607,8 +727,10 @@ def recipes():
 GUIDE = [
     # id, parent, icon, criterion item(s), title, description
     ("root", None, "terminal", ["minecraft:copper_ingot"], "Ironvault",
-     "Copper, iron, gold and redstone: that is all a storage network needs. Start with power."),
-    ("generator", "root", "coal_generator", [m("coal_generator"), m("solar_panel")], "Power Up",
+     "It all starts with copper. Pick some up to unlock every Ironvault recipe."),
+    ("vault_chest", "root", "vault_chest", [m("vault_chest")], "Day One Storage",
+     "Craft a Vault Chest: a chest recipe with a Copper Disk inside. One block, searchable, no power needed."),
+    ("generator", "vault_chest", "coal_generator", [m("coal_generator"), m("solar_panel")], "Power Up",
      "Craft a Coal Generator or Solar Panel from copper. No redstone needed."),
     ("power_cell", "generator", "power_cell", [m("power_cell")], "Charged Up",
      "Craft a Power Cell and put your generator next to it. Every network needs one to run."),
@@ -665,10 +787,26 @@ def build_lang():
         "block.ironvault.terminal": "Terminal",
         "block.ironvault.crafting_terminal": "Crafting Terminal",
         "block.ironvault.disk_drive": "Disk Drive",
-        "block.ironvault.chest_link": "Chest Link",
-        "block.ironvault.importer": "Importer",
-        "block.ironvault.exporter": "Exporter",
+        "item.ironvault.chest_link": "Chest Link",
+        "item.ironvault.storage_bus": "Storage Bus",
+        "item.ironvault.importer": "Importer",
+        "item.ironvault.exporter": "Exporter",
+        "item.ironvault.facade": "Facade",
+        "item.ironvault.facade.of": "%s Facade",
+        "message.ironvault.linked_to": "Linked to: %s",
+        "gui.ironvault.priority": "Priority",
+        "gui.ironvault.access.both": "In & Out",
+        "gui.ironvault.access.insert_only": "In Only",
+        "gui.ironvault.access.extract_only": "Out Only",
+        "gui.ironvault.storage_bus.allow": "Allow listed",
+        "gui.ironvault.storage_bus.block": "Block listed",
+        "gui.ironvault.storage_bus.hint": "Empty filter = accept all",
+        "gui.ironvault.storage_bus.filter_tooltip": "The filter limits what the network may store here. Everything stored is still visible.",
+        "gui.ironvault.storage_bus.access_tooltip": "In Only: the network can store here but not see or take items. Out Only: the network never adds items.",
         "item.ironvault.vault_circuit": "Vault Circuit",
+        "block.ironvault.vault_chest": "Vault Chest",
+        "item.ironvault.copper_storage_chip": "Copper Storage Chip",
+        "item.ironvault.copper_storage_disk": "Copper Storage Disk",
         "block.ironvault.power_cell": "Power Cell",
         "block.ironvault.coal_generator": "Coal Generator",
         "block.ironvault.solar_panel": "Solar Panel",
@@ -723,6 +861,11 @@ def build_lang():
         "gui.ironvault.importer.hint": "Click with an item to filter it",
         "gui.ironvault.exporter.hint": "Only filtered items are exported",
         "gui.ironvault.no_power": "No power",
+        "gui.ironvault.status.no_inventory": "Not facing an inventory (sneak-use to turn)",
+        "gui.ironvault.status.no_network": "Not connected to a network",
+        "gui.ironvault.status.no_power": "Network has no power",
+        "message.ironvault.facing": "Now facing: %s",
+        "message.ironvault.facing_nothing": "No inventory on any side",
         "jei.ironvault.no_network": "The terminal has no powered network",
         "jei.ironvault.missing_items": "Missing items",
         "gui.ironvault.no_power.hint": "Connect a charged Power Cell",
@@ -736,9 +879,6 @@ def build_lang():
     }
     info = {
         "vault_circuit": ["Crafting component used by every Ironvault device."],
-        "cable": ["Connects network devices. Devices that touch",
-                  "each other connect without cable, too.",
-                  "No channels: connect as many devices as you like."],
         "terminal": ["Shows every item in the network.",
                      "Click to take, right-click for half,",
                      "shift-click to send to your inventory.",
@@ -748,16 +888,26 @@ def build_lang():
                               "shift-clicking the result crafts in bulk."],
         "disk_drive": ["Holds up to 8 Storage Disks.",
                        "Disks are filled before linked chests."],
-        "chest_link": ["Place against any chest, barrel or modded",
-                       "inventory to add it to the network.",
-                       "The easiest way to start: link the chests you have."],
+        "chest_link": ["Adds the inventory it faces to the network.",
+                       "Sneak-use on a chest to mount it as a thin plate,",
+                       "or use it on the side of a cable."],
+        "storage_bus": ["A Chest Link with settings: a filter,",
+                        "a priority (higher fills first) and",
+                        "insert/extract modes. Sneak-use on a chest."],
         "importer": ["Pulls items from the inventory it faces into",
-                     "the network: 16 items every half second.",
-                     "Imports everything unless you set a filter.",
+                     "the network. Sneak-use on a chest or machine,",
+                     "or use it on the side of a cable.",
                      "Speed and Stack Upgrades make it faster."],
         "exporter": ["Pushes the items in its filter from the network",
-                     "into the inventory it faces: great for",
-                     "feeding furnaces and other machines."],
+                     "into the inventory it faces. Sneak-use on",
+                     "a furnace or machine, or on the side of a cable."],
+        "facade": ["Covers one side of a cable or part.",
+                   "Craft any full block with a Cable for 4.",
+                   "Break it to take it off; parts behind keep working."],
+        "cable": ["Connects network devices. Devices that touch",
+                  "each other connect without cable, too.",
+                  "No channels: connect as many devices as you like.",
+                  "Break a part or facade to remove just that piece."],
         "iron_storage_disk": ["Stores 4,096 items of up to 64 types.", "Put it in a Disk Drive.",
                                    "Sneak-use while empty to take it apart."],
         "gold_storage_disk": ["Stores 16,384 items of up to 64 types.", "Put it in a Disk Drive.",
@@ -784,6 +934,13 @@ def build_lang():
                                        "Sneak-use on a network block to link it."],
         "disk_housing": ["Combine with a Storage Chip to make a disk.",
                          "Sneak-use an empty disk to get both back."],
+        "copper_storage_chip": ["Combine with a Disk Housing: 1,024 items."],
+        "copper_storage_disk": ["Stores 1,024 items of up to 32 types.", "Put it in a Vault Chest or Disk Drive.",
+                                "Sneak-use while empty to take it apart."],
+        "vault_chest": ["One-block storage with a built-in terminal.",
+                        "Holds one Storage Disk of any tier and",
+                        "needs no power on its own. Connect it to",
+                        "a network later and its disk joins in."],
         "iron_storage_chip": ["Combine with a Disk Housing: 4,096 items."],
         "gold_storage_chip": ["Combine with a Disk Housing: 16,384 items."],
         "diamond_storage_chip": ["Combine with a Disk Housing: 65,536 items."],

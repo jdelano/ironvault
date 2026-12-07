@@ -25,8 +25,18 @@ import org.jspecify.annotations.Nullable;
 public class PowerCellBlock extends NetworkEntityBlock {
     public static final MapCodec<PowerCellBlock> CODEC = simpleCodec(PowerCellBlock::new);
 
+    /** Battery gauge shown on the sides: 0 = empty, 4 = full. */
+    public static final net.minecraft.world.level.block.state.properties.IntegerProperty CHARGE =
+            net.minecraft.world.level.block.state.properties.IntegerProperty.create("charge", 0, 4);
+
     public PowerCellBlock(Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().setValue(CHARGE, 0));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) {
+        builder.add(CHARGE);
     }
 
     @Override

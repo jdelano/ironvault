@@ -30,6 +30,9 @@
   ],
   "rewards": {
     "recipes": [
+      "ironvault:vault_chest",
+      "ironvault:copper_storage_chip",
+      "ironvault:copper_storage_disk",
       "ironvault:disk_housing",
       "ironvault:iron_storage_chip",
       "ironvault:gold_storage_chip",
@@ -43,6 +46,7 @@
       "ironvault:dimensional_upgrade",
       "ironvault:speed_upgrade",
       "ironvault:stack_upgrade",
+      "ironvault:storage_bus",
       "ironvault:vault_circuit",
       "ironvault:cable",
       "ironvault:terminal",

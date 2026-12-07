@@ -1,0 +1,242 @@
+package dev.ironvault.bus;
+
+import dev.ironvault.network.ItemStorage;
+import dev.ironvault.network.NetworkManager;
+import dev.ironvault.network.PowerConsumer;
+import dev.ironvault.network.StorageProvider;
+import dev.ironvault.setup.ModBlockEntities;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.Containers;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.model.data.ModelData;
+import net.neoforged.neoforge.model.data.ModelProperty;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A cable bus: an optional cable core plus up to one part and one facade on each side.
+ * Placing a part against a chest creates a bus with no core, so the part only takes up a thin plate.
+ */
+public class CableBusBlockEntity extends BlockEntity implements StorageProvider, PowerConsumer {
+    /** What the client-side model needs to draw this bus. */
+    public record RenderState(boolean core, Map<Direction, PartType> parts, Map<Direction, BlockState> facades) {
+    }
+
+    public static final ModelProperty<RenderState> RENDER_STATE = new ModelProperty<>();
+
+    private boolean core = true;
+    private final EnumMap<Direction, Part> parts = new EnumMap<>(Direction.class);
+    private final EnumMap<Direction, BlockState> facades = new EnumMap<>(Direction.class);
+    private @Nullable VoxelShape shapeCache;
+
+    public CableBusBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.CABLE_BUS.get(), pos, state);
+    }
+
+    // ------------------------------------------------------------------ contents
+
+    public boolean hasCore() {
+        return core;
+    }
+
+    public @Nullable Part getPart(Direction side) {
+        return parts.get(side);
+    }
+
+    public Map<Direction, Part> parts() {
+        return Collections.unmodifiableMap(parts);
+    }
+
+    public @Nullable BlockState getFacade(Direction side) {
+        return facades.get(side);
+    }
+
+    public boolean isEmpty() {
+        return !core && parts.isEmpty() && facades.isEmpty();
+    }
+
+    /** Number of separately removable pieces: the core, each part, each facade. */
+    public int componentCount() {
+        return (core ? 1 : 0) + parts.size() + facades.size();
+    }
+
+    public void setCore(boolean core) {
+        this.core = core;
+        changed(true);
+    }
+
+    public boolean canAddPart(Direction side) {
+        return !parts.containsKey(side);
+    }
+
+    public Part addPart(Direction side, PartType type) {
+        Part part = type.create(this, side);
+        parts.put(side, part);
+        changed(true);
+        return part;
+    }
+
+    public @Nullable Part removePart(Direction side) {
+        Part part = parts.remove(side);
+        if (part != null) changed(true);
+        return part;
+    }
+
+    public boolean canAddFacade(Direction side) {
+        return !facades.containsKey(side);
+    }
+
+    public void setFacade(Direction side, @Nullable BlockState state) {
+        if (state == null) facades.remove(side);
+        else facades.put(side, state);
+        changed(false);
+    }
+
+    /** Saves, re-syncs to clients, and (if the network shape changed) refreshes the network. */
+    private void changed(boolean networkChanged) {
+        shapeCache = null;
+        setChanged();
+        if (level != null) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            if (networkChanged) NetworkManager.invalidate(level);
+            if (level.isClientSide()) requestModelDataUpdate();
+        }
+    }
+
+    // ------------------------------------------------------------------ behaviour
+
+    public void serverTick() {
+        for (Part part : List.copyOf(parts.values())) part.serverTick();
+    }
+
+    @Override
+    public void provideStorages(Consumer<ItemStorage> consumer) {
+        for (Part part : parts.values()) part.provideStorages(consumer);
+    }
+
+    @Override
+    public int energyUpkeep() {
+        int total = 0;
+        for (Part part : parts.values()) total += part.energyUpkeep();
+        return total;
+    }
+
+    /** Everything this bus drops when broken: the cable, every part with its contents, every facade. */
+    public List<ItemStack> allDrops() {
+        List<ItemStack> drops = new ArrayList<>();
+        if (core) drops.add(new ItemStack(dev.ironvault.setup.ModItems.CABLE.get()));
+        for (Part part : parts.values()) drops.addAll(part.drops());
+        for (BlockState facade : facades.values()) drops.add(FacadeItem.create(facade));
+        return drops;
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (level != null) {
+            for (ItemStack stack : allDrops()) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack);
+        }
+    }
+
+    public VoxelShape getShape(BlockState state) {
+        if (shapeCache != null) return shapeCache;
+        VoxelShape shape = Shapes.empty();
+        if (core) {
+            shape = BusShapes.CORE;
+            for (Direction d : Direction.values()) {
+                if (CableBusBlock.isConnected(state, d) || parts.containsKey(d)) shape = Shapes.or(shape, BusShapes.arm(d));
+            }
+        }
+        for (Map.Entry<Direction, Part> e : parts.entrySet()) shape = Shapes.or(shape, e.getValue().type().shape(e.getKey()));
+        for (Direction d : facades.keySet()) shape = Shapes.or(shape, BusShapes.facade(d));
+        if (shape.isEmpty()) shape = BusShapes.CORE;
+        shapeCache = shape;
+        return shape;
+    }
+
+    // ------------------------------------------------------------------ save / sync
+
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.putBoolean("core", core);
+        ValueOutput.ValueOutputList list = output.childrenList("parts");
+        for (Map.Entry<Direction, Part> e : parts.entrySet()) {
+            ValueOutput child = list.addChild();
+            child.putString("side", e.getKey().getSerializedName());
+            child.putString("type", e.getValue().type().id());
+            e.getValue().save(child.child("data"));
+        }
+        ValueOutput.ValueOutputList facadeList = output.childrenList("facades");
+        for (Map.Entry<Direction, BlockState> e : facades.entrySet()) {
+            ValueOutput child = facadeList.addChild();
+            child.putString("side", e.getKey().getSerializedName());
+            child.store("state", BlockState.CODEC, e.getValue());
+        }
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        core = input.getBooleanOr("core", true);
+        EnumMap<Direction, Part> loaded = new EnumMap<>(Direction.class);
+        for (ValueInput child : input.childrenListOrEmpty("parts")) {
+            Direction side = Direction.byName(child.getStringOr("side", ""));
+            PartType type = PartType.byId(child.getStringOr("type", ""));
+            if (side == null || type == null) continue;
+            // Keep existing part objects when re-syncing on the client, so open screens stay valid.
+            Part part = parts.get(side);
+            if (part == null || part.type() != type) part = type.create(this, side);
+            part.load(child.childOrEmpty("data"));
+            loaded.put(side, part);
+        }
+        parts.clear();
+        parts.putAll(loaded);
+        facades.clear();
+        for (ValueInput child : input.childrenListOrEmpty("facades")) {
+            Direction side = Direction.byName(child.getStringOr("side", ""));
+            child.read("state", BlockState.CODEC).ifPresent(s -> {
+                if (side != null) facades.put(side, s);
+            });
+        }
+        shapeCache = null;
+        if (level != null && level.isClientSide()) {
+            requestModelDataUpdate();
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 8);
+        }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
+    }
+
+    @Override
+    public @Nullable Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public ModelData getModelData() {
+        Map<Direction, PartType> partTypes = new EnumMap<>(Direction.class);
+        parts.forEach((d, p) -> partTypes.put(d, p.type()));
+        return ModelData.builder().with(RENDER_STATE, new RenderState(core, partTypes, new EnumMap<>(facades))).build();
+    }
+}

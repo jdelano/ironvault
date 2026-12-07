@@ -1,0 +1,101 @@
+package dev.ironvault.bus;
+
+import dev.ironvault.network.ItemStorage;
+import dev.ironvault.network.NetworkBlock;
+import dev.ironvault.network.NetworkManager;
+import dev.ironvault.network.StorageNetwork;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Something mounted on one side of a cable bus: a Chest Link, Storage Bus, Importer or Exporter.
+ * A part works with the inventory on the side it is mounted on.
+ */
+public abstract class Part {
+    protected final CableBusBlockEntity host;
+    protected final Direction side;
+    private @Nullable BlockCapabilityCache<ResourceHandler<ItemResource>, @Nullable Direction> cache;
+
+    protected Part(CableBusBlockEntity host, Direction side) {
+        this.host = host;
+        this.side = side;
+    }
+
+    public abstract PartType type();
+
+    public Direction side() {
+        return side;
+    }
+
+    public @Nullable Level level() {
+        return host.getLevel();
+    }
+
+    public BlockPos targetPos() {
+        return host.getBlockPos().relative(side);
+    }
+
+    /** The item handler of the block this part faces, or null if there is none. */
+    public @Nullable ResourceHandler<ItemResource> target() {
+        if (!(host.getLevel() instanceof ServerLevel level) || host.isRemoved()) return null;
+        if (level.getBlockState(targetPos()).getBlock() instanceof NetworkBlock) return null;
+        if (cache == null) cache = BlockCapabilityCache.create(Capabilities.Item.BLOCK, level, targetPos(), side.getOpposite());
+        return cache.getCapability();
+    }
+
+    public @Nullable StorageNetwork network() {
+        Level level = host.getLevel();
+        return level == null ? null : NetworkManager.get(level, host.getBlockPos());
+    }
+
+    public void serverTick() {
+    }
+
+    public int energyUpkeep() {
+        return 1;
+    }
+
+    public void provideStorages(Consumer<ItemStorage> consumer) {
+    }
+
+    /** Right-click with an empty hand. Return true if handled. */
+    public boolean onUse(Player player) {
+        return false;
+    }
+
+    /** Items dropped when the part is removed: the part itself plus anything stored in it. */
+    public List<ItemStack> drops() {
+        List<ItemStack> list = new ArrayList<>();
+        list.add(new ItemStack(PartItem.itemFor(type())));
+        return list;
+    }
+
+    public void save(ValueOutput output) {
+    }
+
+    public void load(ValueInput input) {
+    }
+
+    protected void setChanged() {
+        host.setChanged();
+    }
+
+    public boolean stillValid(Player player) {
+        return !host.isRemoved() && host.getPart(side) == this
+                && player.distanceToSqr(host.getBlockPos().getCenter()) <= 64.0;
+    }
+}

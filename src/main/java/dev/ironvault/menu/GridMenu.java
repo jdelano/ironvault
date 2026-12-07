@@ -57,7 +57,9 @@ public class GridMenu extends AbstractContainerMenu {
     public static final int UPGRADE_X = -19;
     public static final int UPGRADE_Y = 18;
 
-    private int upgradeSlotStart = -1;
+    /** First and count of the slots in the side panel (upgrade cards, or a Vault Chest's disk). */
+    private int sideSlotStart = -1;
+    private int sideSlotCount;
 
     public GridMenu(int id, Inventory inventory, @Nullable GridHost host, @Nullable Container upgrades) {
         this(ModMenus.TERMINAL.get(), id, inventory, host, TERMINAL_ROWS);
@@ -72,14 +74,42 @@ public class GridMenu extends AbstractContainerMenu {
 
     protected void addUpgradeSlots(@Nullable Container upgrades) {
         if (upgrades == null) return;
-        upgradeSlotStart = slots.size();
+        sideSlotStart = slots.size();
+        sideSlotCount = upgrades.getContainerSize();
         for (int i = 0; i < upgrades.getContainerSize(); i++) {
             addSlot(new UpgradeSlot(upgrades, i, UPGRADE_X, UPGRADE_Y + i * 18, UpgradeItem.Type::forWireless));
         }
     }
 
-    public boolean hasUpgradeSlots() {
-        return upgradeSlotStart >= 0;
+    /** A single disk slot in the side panel (Vault Chest). */
+    protected void addDiskSlot(Container disk) {
+        sideSlotStart = slots.size();
+        sideSlotCount = 1;
+        addSlot(new Slot(disk, 0, UPGRADE_X, UPGRADE_Y) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return stack.getItem() instanceof dev.ironvault.item.StorageDiskItem;
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
+
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                markDirty();
+            }
+        });
+    }
+
+    public boolean hasSidePanel() {
+        return sideSlotStart >= 0;
+    }
+
+    public int sideSlotCount() {
+        return sideSlotCount;
     }
 
     protected GridMenu(MenuType<?> type, int id, Inventory inventory, @Nullable GridHost host, int rows) {
@@ -203,17 +233,25 @@ public class GridMenu extends AbstractContainerMenu {
     public ItemStack quickMoveStack(Player player, int slotIndex) {
         if (slotIndex < playerSlotStart || slotIndex >= slots.size()) return ItemStack.EMPTY;
         Slot slot = slots.get(slotIndex);
-        if (hasUpgradeSlots()) {
+        if (hasSidePanel()) {
             int playerEnd = playerSlotStart + 36;
-            if (slotIndex >= upgradeSlotStart) {
-                // Upgrade card back to the inventory
-                ItemStack stack = slot.getItem();
-                moveItemStackTo(stack, playerSlotStart, playerEnd, true);
+            int sideEnd = sideSlotStart + sideSlotCount;
+            if (slotIndex >= sideSlotStart && slotIndex < sideEnd) {
+                // Card or disk back to the inventory
+                moveItemStackTo(slot.getItem(), playerSlotStart, playerEnd, true);
                 slot.setChanged();
                 return ItemStack.EMPTY;
             }
-            if (slot.getItem().getItem() instanceof UpgradeItem u && u.type().forWireless()
-                    && moveItemStackTo(slot.getItem(), upgradeSlotStart, upgradeSlotStart + UpgradeItem.SLOTS, false)) {
+            ItemStack stack = slot.getItem();
+            if (stack.getItem() instanceof UpgradeItem) {
+                // Cards fill every free compatible upgrade slot and are never stored in the network.
+                UpgradeSlot.distribute(stack, slots, sideSlotStart, sideEnd);
+                slot.setChanged();
+                return ItemStack.EMPTY;
+            }
+            if (stack.getItem() instanceof dev.ironvault.item.StorageDiskItem && !slots.get(sideSlotStart).hasItem()
+                    && slots.get(sideSlotStart).mayPlace(stack)) {
+                slots.get(sideSlotStart).setByPlayer(stack.split(1));
                 slot.setChanged();
                 return ItemStack.EMPTY;
             }

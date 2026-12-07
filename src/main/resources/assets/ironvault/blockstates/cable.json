@@ -1,57 +1,132 @@
 {
-  "multipart": [
-    {
-      "apply": {
+  "variants": {
+    "": {
+      "type": "ironvault:cable_bus",
+      "core": {
         "model": "ironvault:block/cable_core"
-      }
-    },
-    {
-      "when": {
-        "north": "true"
       },
-      "apply": {
-        "model": "ironvault:block/cable_north"
-      }
-    },
-    {
-      "when": {
-        "south": "true"
+      "arms": {
+        "north": {
+          "model": "ironvault:block/cable_north"
+        },
+        "south": {
+          "model": "ironvault:block/cable_south"
+        },
+        "west": {
+          "model": "ironvault:block/cable_west"
+        },
+        "east": {
+          "model": "ironvault:block/cable_east"
+        },
+        "down": {
+          "model": "ironvault:block/cable_down"
+        },
+        "up": {
+          "model": "ironvault:block/cable_up"
+        }
       },
-      "apply": {
-        "model": "ironvault:block/cable_south"
-      }
-    },
-    {
-      "when": {
-        "west": "true"
-      },
-      "apply": {
-        "model": "ironvault:block/cable_west"
-      }
-    },
-    {
-      "when": {
-        "east": "true"
-      },
-      "apply": {
-        "model": "ironvault:block/cable_east"
-      }
-    },
-    {
-      "when": {
-        "down": "true"
-      },
-      "apply": {
-        "model": "ironvault:block/cable_down"
-      }
-    },
-    {
-      "when": {
-        "up": "true"
-      },
-      "apply": {
-        "model": "ironvault:block/cable_up"
+      "parts": {
+        "chest_link": {
+          "north": {
+            "model": "ironvault:block/part_chest_link"
+          },
+          "south": {
+            "model": "ironvault:block/part_chest_link",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_chest_link",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_chest_link",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_chest_link",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_chest_link",
+            "x": 90
+          }
+        },
+        "storage_bus": {
+          "north": {
+            "model": "ironvault:block/part_storage_bus"
+          },
+          "south": {
+            "model": "ironvault:block/part_storage_bus",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_storage_bus",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_storage_bus",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_storage_bus",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_storage_bus",
+            "x": 90
+          }
+        },
+        "importer": {
+          "north": {
+            "model": "ironvault:block/part_importer"
+          },
+          "south": {
+            "model": "ironvault:block/part_importer",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_importer",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_importer",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_importer",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_importer",
+            "x": 90
+          }
+        },
+        "exporter": {
+          "north": {
+            "model": "ironvault:block/part_exporter"
+          },
+          "south": {
+            "model": "ironvault:block/part_exporter",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_exporter",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_exporter",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_exporter",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_exporter",
+            "x": 90
+          }
+        }
       }
     }
-  ]
+  }
 }

@@ -4,12 +4,13 @@
   "key": {
     "R": "minecraft:redstone",
     "I": "minecraft:iron_ingot",
-    "C": "ironvault:vault_circuit"
+    "C": "ironvault:vault_circuit",
+    "X": "ironvault:copper_storage_chip"
   },
   "pattern": [
-    "RIR",
-    "ICI",
-    "RIR"
+    "IRI",
+    "XCX",
+    "IXI"
   ],
   "result": {
     "id": "ironvault:iron_storage_chip"

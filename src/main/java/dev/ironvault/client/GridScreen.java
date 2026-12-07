@@ -191,20 +191,24 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
     /** Upgrade side panel (wireless terminals only), left of the window. */
     private static final int PANEL_X = GridMenu.UPGRADE_X - 7;
     private static final int PANEL_W = 28;
-    private static final int PANEL_H = 4 * 18 + 24;
+
+    private int panelHeight() {
+        return menu.sideSlotCount() * 18 + 24;
+    }
+
 
     /** Areas outside the main window that the screen uses (sort buttons, upgrade panel), so JEI can avoid them. */
     public java.util.List<net.minecraft.client.renderer.Rect2i> getExtraAreas() {
         java.util.List<net.minecraft.client.renderer.Rect2i> areas = new java.util.ArrayList<>();
         areas.add(new net.minecraft.client.renderer.Rect2i(leftPos + imageWidth, topPos + 16, 50, 42));
-        if (menu.hasUpgradeSlots()) areas.add(new net.minecraft.client.renderer.Rect2i(leftPos + PANEL_X, topPos + 10, PANEL_W, PANEL_H));
+        if (menu.hasSidePanel()) areas.add(new net.minecraft.client.renderer.Rect2i(leftPos + PANEL_X, topPos + 10, PANEL_W, panelHeight()));
         return areas;
     }
 
     @Override
     protected boolean hasClickedOutside(double mx, double my, int xo, int yo) {
-        boolean inPanel = menu.hasUpgradeSlots() && mx >= xo + PANEL_X && mx < xo + PANEL_X + PANEL_W
-                && my >= yo + 10 && my < yo + 10 + PANEL_H;
+        boolean inPanel = menu.hasSidePanel() && mx >= xo + PANEL_X && mx < xo + PANEL_X + PANEL_W
+                && my >= yo + 10 && my < yo + 10 + panelHeight();
         return !inPanel && super.hasClickedOutside(mx, my, xo, yo);
     }
 
@@ -216,7 +220,7 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
         if (viewVersion != menu.getClientVersion()) rebuildView();
         int x = leftPos;
         int y = topPos;
-        if (menu.hasUpgradeSlots()) GuiUtil.panel(g, x + PANEL_X, y + 10, PANEL_W, PANEL_H);
+        if (menu.hasSidePanel()) GuiUtil.panel(g, x + PANEL_X, y + 10, PANEL_W, panelHeight());
         GuiUtil.panel(g, x, y, imageWidth, imageHeight);
 
         // Search field

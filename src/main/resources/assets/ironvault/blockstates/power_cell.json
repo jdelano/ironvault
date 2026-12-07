@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
-      "model": "ironvault:block/power_cell"
+    "charge=0": {
+      "model": "ironvault:block/power_cell_0"
+    },
+    "charge=1": {
+      "model": "ironvault:block/power_cell_1"
+    },
+    "charge=2": {
+      "model": "ironvault:block/power_cell_2"
+    },
+    "charge=3": {
+      "model": "ironvault:block/power_cell_3"
+    },
+    "charge=4": {
+      "model": "ironvault:block/power_cell_4"
     }
   }
 }

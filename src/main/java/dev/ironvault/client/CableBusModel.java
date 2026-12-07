@@ -1,0 +1,198 @@
+package dev.ironvault.client;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.ironvault.bus.BusShapes;
+import dev.ironvault.bus.CableBusBlock;
+import dev.ironvault.bus.CableBusBlockEntity;
+import dev.ironvault.bus.PartType;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.resources.model.ModelBaker;
+import net.minecraft.client.resources.model.ResolvableModel;
+import net.minecraft.client.resources.model.SimpleModelWrapper;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.geometry.QuadCollection;
+import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.client.model.DynamicBlockStateModel;
+import net.neoforged.neoforge.client.model.block.CustomUnbakedBlockStateModel;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Draws a cable bus from its block entity's state: the cable core and arms, each mounted part,
+ * and facades (thin plates cut from the covered block's own model, so they use its real textures).
+ */
+public class CableBusModel implements DynamicBlockStateModel {
+    private final BlockStateModel core;
+    private final Map<Direction, BlockStateModel> arms;
+    private final Map<String, Map<Direction, BlockStateModel>> parts;
+    private final Map<FacadeKey, BlockStateModelPart> facadeCache = new ConcurrentHashMap<>();
+
+    private record FacadeKey(BlockState state, Direction side) {
+    }
+
+    public CableBusModel(BlockStateModel core, Map<Direction, BlockStateModel> arms, Map<String, Map<Direction, BlockStateModel>> parts) {
+        this.core = core;
+        this.arms = arms;
+        this.parts = parts;
+    }
+
+    private static CableBusBlockEntity.@Nullable RenderState renderState(BlockAndTintGetter level, BlockPos pos) {
+        return level.getModelData(pos).get(CableBusBlockEntity.RENDER_STATE);
+    }
+
+    @Override
+    public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockStateModelPart> out) {
+        CableBusBlockEntity.RenderState rs = renderState(level, pos);
+        boolean hasCore = rs == null || rs.core();
+        Map<Direction, PartType> mounted = rs == null ? Map.of() : rs.parts();
+        if (hasCore) {
+            core.collectParts(level, pos, state, random, out);
+            for (Direction d : Direction.values()) {
+                if (CableBusBlock.isConnected(state, d) || mounted.containsKey(d)) arms.get(d).collectParts(level, pos, state, random, out);
+            }
+        }
+        mounted.forEach((side, type) -> {
+            Map<Direction, BlockStateModel> byDir = parts.get(type.id());
+            if (byDir != null && byDir.containsKey(side)) byDir.get(side).collectParts(level, pos, state, random, out);
+        });
+        if (rs != null) {
+            rs.facades().forEach((side, facade) -> out.add(facadeCache.computeIfAbsent(new FacadeKey(facade, side), k -> buildFacade(k.state(), k.side()))));
+        }
+    }
+
+    // ------------------------------------------------------------------ facades
+
+    private BlockStateModelPart buildFacade(BlockState facade, Direction side) {
+        BlockStateModel model = Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(facade);
+        List<BlockStateModelPart> source = new ArrayList<>();
+        model.collectParts(RandomSource.create(42L), source);
+        AABB box = BusShapes.facade(side).bounds();
+        float[] min = {(float) box.minX, (float) box.minY, (float) box.minZ};
+        float[] max = {(float) box.maxX, (float) box.maxY, (float) box.maxZ};
+        QuadCollection.Builder builder = new QuadCollection.Builder();
+        for (BlockStateModelPart part : source) {
+            List<BakedQuad> quads = new ArrayList<>(part.getQuads(null));
+            for (Direction d : Direction.values()) quads.addAll(part.getQuads(d));
+            for (BakedQuad quad : quads) {
+                BakedQuad clipped = clip(quad, min, max);
+                if (clipped == null) continue;
+                if (clipped.direction() == side) builder.addCulledFace(side, clipped);
+                else builder.addUnculledFace(clipped);
+            }
+        }
+        Material.Baked particle = source.isEmpty() ? core.particleMaterial() : source.getFirst().particleMaterial();
+        return new SimpleModelWrapper(builder.build(), true, particle);
+    }
+
+    /** Clamps a quad into a box, re-mapping its UVs so the texture is cropped rather than squashed. */
+    private static @Nullable BakedQuad clip(BakedQuad q, float[] min, float[] max) {
+        Vector3fc p0 = q.position(0);
+        Vector3f a = new Vector3f(q.position(1)).sub(p0);
+        Vector3f b = new Vector3f(q.position(3)).sub(p0);
+        float aa = a.lengthSquared();
+        float bb = b.lengthSquared();
+        if (aa < 1e-8f || bb < 1e-8f) return null;
+        float u0 = UVPair.unpackU(q.packedUV(0)), v0 = UVPair.unpackV(q.packedUV(0));
+        float u1 = UVPair.unpackU(q.packedUV(1)), v1 = UVPair.unpackV(q.packedUV(1));
+        float u3 = UVPair.unpackU(q.packedUV(3)), v3 = UVPair.unpackV(q.packedUV(3));
+        Vector3f[] p = new Vector3f[4];
+        long[] uv = new long[4];
+        for (int i = 0; i < 4; i++) {
+            Vector3fc src = q.position(i);
+            Vector3f c = new Vector3f(
+                    Math.clamp(src.x(), min[0], max[0]),
+                    Math.clamp(src.y(), min[1], max[1]),
+                    Math.clamp(src.z(), min[2], max[2]));
+            Vector3f rel = new Vector3f(c).sub(p0);
+            float s = rel.dot(a) / aa;
+            float t = rel.dot(b) / bb;
+            uv[i] = UVPair.pack(u0 + s * (u1 - u0) + t * (u3 - u0), v0 + s * (v1 - v0) + t * (v3 - v0));
+            p[i] = c;
+        }
+        Vector3f e1 = new Vector3f(p[1]).sub(p[0]);
+        Vector3f e2 = new Vector3f(p[3]).sub(p[0]);
+        if (e1.cross(e2).lengthSquared() < 1e-10f) return null; // clipped away entirely
+        return new BakedQuad(p[0], p[1], p[2], p[3], uv[0], uv[1], uv[2], uv[3], q.direction(), q.materialInfo());
+    }
+
+    // ------------------------------------------------------------------ misc
+
+    @Override
+    public Material.Baked particleMaterial() {
+        return core.particleMaterial();
+    }
+
+    @Override
+    @BakedQuad.MaterialFlags
+    public int materialFlags() {
+        return core.materialFlags();
+    }
+
+    @Override
+    @BakedQuad.MaterialFlags
+    public int materialFlags(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+        int flags = core.materialFlags();
+        CableBusBlockEntity.RenderState rs = renderState(level, pos);
+        if (rs != null) {
+            for (Map.Entry<Direction, BlockState> e : rs.facades().entrySet()) {
+                flags |= facadeCache.computeIfAbsent(new FacadeKey(e.getValue(), e.getKey()), k -> buildFacade(k.state(), k.side())).materialFlags();
+            }
+        }
+        return flags;
+    }
+
+    /** JSON: {"type": "ironvault:cable_bus", "core": ..., "arms": {dir: ...}, "parts": {part: {dir: ...}}} */
+    public record Unbaked(BlockStateModel.Unbaked core, Map<Direction, BlockStateModel.Unbaked> arms,
+                          Map<String, Map<Direction, BlockStateModel.Unbaked>> parts) implements CustomUnbakedBlockStateModel {
+        private static final Codec<Map<Direction, BlockStateModel.Unbaked>> BY_DIRECTION =
+                Codec.unboundedMap(Direction.CODEC, BlockStateModel.Unbaked.CODEC);
+        public static final MapCodec<Unbaked> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+                BlockStateModel.Unbaked.CODEC.fieldOf("core").forGetter(Unbaked::core),
+                BY_DIRECTION.fieldOf("arms").forGetter(Unbaked::arms),
+                Codec.unboundedMap(Codec.STRING, BY_DIRECTION).fieldOf("parts").forGetter(Unbaked::parts)
+        ).apply(i, Unbaked::new));
+
+        @Override
+        public BlockStateModel bake(ModelBaker baker) {
+            Map<Direction, BlockStateModel> bakedArms = new EnumMap<>(Direction.class);
+            arms.forEach((d, m) -> bakedArms.put(d, m.bake(baker)));
+            Map<String, Map<Direction, BlockStateModel>> bakedParts = new HashMap<>();
+            parts.forEach((name, byDir) -> {
+                Map<Direction, BlockStateModel> map = new EnumMap<>(Direction.class);
+                byDir.forEach((d, m) -> map.put(d, m.bake(baker)));
+                bakedParts.put(name, map);
+            });
+            return new CableBusModel(core.bake(baker), bakedArms, bakedParts);
+        }
+
+        @Override
+        public void resolveDependencies(ResolvableModel.Resolver resolver) {
+            core.resolveDependencies(resolver);
+            arms.values().forEach(m -> m.resolveDependencies(resolver));
+            parts.values().forEach(byDir -> byDir.values().forEach(m -> m.resolveDependencies(resolver)));
+        }
+
+        @Override
+        public MapCodec<? extends CustomUnbakedBlockStateModel> codec() {
+            return MAP_CODEC;
+        }
+    }
+}

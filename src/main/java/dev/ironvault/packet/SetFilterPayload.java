@@ -25,11 +25,8 @@ public record SetFilterPayload(int containerId, int slot, ItemStack stack) imple
     }
 
     public static void handle(SetFilterPayload payload, IPayloadContext context) {
-        if (context.player() instanceof ServerPlayer player
-                && player.containerMenu instanceof TransferMenu menu
-                && menu.containerId == payload.containerId()
-                && menu.stillValid(player)) {
-            menu.setFilter(payload.slot(), payload.stack());
-        }
+        if (!(context.player() instanceof ServerPlayer player) || player.containerMenu.containerId != payload.containerId()) return;
+        if (player.containerMenu instanceof TransferMenu menu && menu.stillValid(player)) menu.setFilter(payload.slot(), payload.stack());
+        if (player.containerMenu instanceof dev.ironvault.menu.StorageBusMenu menu && menu.stillValid(player)) menu.setFilter(payload.slot(), payload.stack());
     }
 }

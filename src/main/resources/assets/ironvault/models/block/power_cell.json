@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/cube_bottom_top",
-  "textures": {
-    "top": "ironvault:block/power_cell_top",
-    "bottom": "ironvault:block/power_cell_top",
-    "side": "ironvault:block/power_cell_side"
-  }
-}

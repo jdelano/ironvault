@@ -15,6 +15,19 @@ public class UpgradeSlot extends Slot {
         this.accepts = accepts;
     }
 
+    /**
+     * Shift-click behaviour for upgrade cards: puts one card into every free slot that accepts it,
+     * until the stack runs out. The caller must not send leftover cards anywhere else.
+     */
+    public static void distribute(ItemStack stack, java.util.List<net.minecraft.world.inventory.Slot> slots, int from, int to) {
+        for (int i = from; i < to && !stack.isEmpty(); i++) {
+            net.minecraft.world.inventory.Slot slot = slots.get(i);
+            if (slot instanceof UpgradeSlot && !slot.hasItem() && slot.mayPlace(stack)) {
+                slot.setByPlayer(stack.split(1));
+            }
+        }
+    }
+
     @Override
     public boolean mayPlace(ItemStack stack) {
         return stack.getItem() instanceof UpgradeItem u && accepts.test(u.type());

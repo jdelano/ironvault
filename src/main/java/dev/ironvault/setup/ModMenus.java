@@ -4,6 +4,7 @@ import dev.ironvault.Ironvault;
 import dev.ironvault.menu.CraftingTerminalMenu;
 import dev.ironvault.menu.DiskDriveMenu;
 import dev.ironvault.menu.GridMenu;
+import dev.ironvault.menu.StorageBusMenu;
 import dev.ironvault.menu.TransferMenu;
 import dev.ironvault.power.CoalGeneratorMenu;
 import java.util.function.Supplier;
@@ -26,6 +27,12 @@ public final class ModMenus {
 
     public static final Supplier<MenuType<CoalGeneratorMenu>> COAL_GENERATOR = MENUS.register("coal_generator",
             () -> IMenuTypeExtension.create((id, inv, buf) -> CoalGeneratorMenu.client(id, inv)));
+
+    public static final Supplier<MenuType<StorageBusMenu>> STORAGE_BUS = MENUS.register("storage_bus",
+            () -> IMenuTypeExtension.create((id, inv, buf) -> StorageBusMenu.client(id, inv)));
+
+    public static final Supplier<MenuType<dev.ironvault.menu.VaultChestMenu>> VAULT_CHEST = MENUS.register("vault_chest",
+            () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.menu.VaultChestMenu.client(id, inv)));
 
     private ModMenus() {
     }
