@@ -20,7 +20,13 @@
       ],
       "faces": {
         "north": {
-          "texture": "#side"
+          "texture": "#front",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ]
         },
         "south": {
           "texture": "#front"

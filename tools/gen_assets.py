@@ -706,13 +706,19 @@ PART_BOXES = {
 }
 
 
+# Parts whose plate also shows the icon on its outer face (seen when nothing is in front, and as an item).
+OUTER_FRONT_PARTS = {"slim_pattern_provider"}
+
+
 def part_model(part, boxes):
     """The plate's inner face shows the part's icon; the rest is machine casing."""
     elements = []
     for i, (frm, to) in enumerate(boxes):
         faces = {}
         for face in ["north", "south", "east", "west", "up", "down"]:
-            if face == "south" and i == 0:
+            if face == "north" and i == 0 and part in OUTER_FRONT_PARTS:
+                faces[face] = {"texture": "#front", "uv": [frm[0], 16 - to[1], to[0], 16 - frm[1]]}
+            elif face == "south" and i == 0:
                 faces[face] = {"texture": "#front"}
             elif face == "south":
                 faces[face] = {"texture": "#back"}
@@ -784,7 +790,8 @@ def cable():
         write_json(os.path.join(ASSETS, "items", part + ".json"),
                    {"model": {"type": "minecraft:model", "model": m(f"item/part_{part}")}})
         write_json(os.path.join(ASSETS, "models", "item", f"part_{part}.json"),
-                   {"parent": m(f"block/part_{part}"), "display": PART_ITEM_DISPLAY})
+                   {"parent": m(f"block/part_{part}"),
+                    "display": TERMINAL_ITEM_DISPLAY if part in OUTER_FRONT_PARTS else PART_ITEM_DISPLAY})
     for part, front in TERMINAL_PARTS.items():
         write_json(os.path.join(base, f"part_{part}.json"), terminal_part_model(front))
         part_models[part] = {d: dict({"model": m(f"block/part_{part}")}, **r) for d, r in NORTH_ROT.items()}
@@ -1398,10 +1405,11 @@ def build_lang():
                              "processing mode (with amounts) for machines.",
                              "Use it on a cable to mount it as a thin panel."],
         "pattern_provider": ["Holds 9 processing patterns. A job's inputs are",
-                             "pushed into a machine next to it; outputs return",
-                             "through the provider, an Importer or a hopper.",
-                             "Needs an Autocrafter on the network to run jobs.",
-                             "Craft it on its own for a Slim Pattern Provider."],
+                             "pushed into a machine next to it, and it takes",
+                             "the results back. A furnace works from any side:",
+                             "what cooks goes in the top, fuel (add it to the",
+                             "pattern) in the side. Needs an Autocrafter on the",
+                             "network. Craft it alone for a Slim Pattern Provider."],
         "slim_pattern_provider": ["A Pattern Provider that mounts on a cable",
                                   "facing one machine, so a cable and a",
                                   "provider share one block. Craft it on its",

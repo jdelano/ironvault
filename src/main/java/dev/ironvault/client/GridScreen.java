@@ -179,7 +179,10 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         search.setMaxLength(64);
         search.setTextColor(GuiUtil.fieldText());
         search.setTextShadow(!GuiUtil.system7());
-        search.setHint(Component.translatable("gui.ironvault.search").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        // EditBox always draws its hint with a shadow; the System 7 look draws its own, flat (see extractBackground)
+        if (!GuiUtil.system7()) {
+            search.setHint(Component.translatable("gui.ironvault.search").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        }
         search.setValue(lastSearch);
         search.setResponder(s -> {
             lastSearch = s;
@@ -436,6 +439,10 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         extractWindow(g);
         GuiUtil.textField(g, searchFieldX, y + TerminalLayout.SEARCH_Y, searchFieldW, TerminalLayout.SEARCH_H);
         clearSearch.visible = !search.getValue().isEmpty();
+        if (s7 && search.getValue().isEmpty() && !search.isFocused()) {
+            g.text(font, Component.translatable("gui.ironvault.search").withStyle(ChatFormatting.ITALIC),
+                    search.getX(), search.getY(), 0xFF808080, false);
+        }
 
         // Item grid
         int gx = x + TerminalLayout.GRID_X;

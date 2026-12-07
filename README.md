@@ -35,7 +35,7 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 | Cable, Power Cell, Vault Chest | 0 |
 | Terminal, Chest Link | 1 |
 | Crafting Terminal, Pattern Encoding Terminal, Storage Bus, Wireless Antenna | 2 |
-| Pattern Provider | 1 |
+| Pattern Provider, Slim Pattern Provider | 1 |
 | Disk Drive | 1 + 1 per disk |
 | Importer, Exporter | 2 + 1 per upgrade |
 | Autocrafter | 2 (4 while crafting) |
@@ -81,14 +81,15 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 | **Wireless Antenna** | Wireless terminals work within 64 blocks of an Antenna on their network. Range Upgrades add 64 each (up to 4); a Dimensional Upgrade removes the limit. |
 | **Wireless Terminal** / **Wireless Crafting Terminal** | Sneak-use on any network block to link it, then use it near an Antenna. Cards in its side panel add personal range. |
 | **Autocrafter** | Holds 9 crafting patterns and crafts them on request. It also runs jobs that use processing patterns. More Autocrafters run more jobs at once (8 queued each). |
-| **Pattern Provider** | Holds 9 processing patterns. When a job needs one, it pushes a batch of inputs into a machine next to it (only if the machine takes all of them). Outputs come back through the provider (machines and hoppers can push into it), an Importer, or the provider itself, which takes awaited outputs out of the machine where the machine allows it. |
+| **Pattern Provider** | Holds 9 processing patterns. When a job needs one, it pushes a batch of inputs into a machine next to it (only if the machine takes all of them) and takes the awaited outputs back out of it. It uses whichever faces of the machine suit, whatever side it is on: a furnace, smoker or blast furnace gets what it cooks in the top and fuel in the side, and gives up its results from the bottom. Other machines get inputs through the face the provider touches, and through their other faces only what that face refuses. Machines, hoppers and Importers can also send outputs back into it. Craft it on its own for a Slim Pattern Provider. |
+| **Slim Pattern Provider** | A Pattern Provider that mounts on a cable as a thin plate facing one machine, so a cable and a provider share one block. Craft it on its own to get the block back. |
 | **Power Cell, Solar Panel, Coal Generator** | See [Power](#power). |
 
 ## Autocrafting
 
 1. Craft **Blank Patterns** (paper + a Vault Circuit) and a **Pattern Encoding Terminal**.
 2. Put blanks in the terminal's top-right slot. Set up a recipe in the grid by clicking items in, dragging them from JEI, or pressing JEI's "+" on any recipe, then press **✓**. Nothing is used up except the blank.
-3. Put **crafting** patterns in an **Autocrafter**. Put **processing** patterns in a **Pattern Provider** placed against the machine: on top of a furnace, for example, with a hopper or Importer under it to bring the results back.
+3. Put **crafting** patterns in an **Autocrafter**. Put **processing** patterns in a **Pattern Provider** placed against the machine, or in a **Slim Pattern Provider** on a cable facing it. A provider works a furnace from any side and brings the results back itself. To keep the furnace burning, put fuel in the pattern (for example 8 Cobblestone + 1 Coal → 8 Stone) or fuel it yourself.
 4. In any Terminal the item now shows as craftable. Click it when none are stored (or Ctrl-click any time), choose an amount, check the preview (what it will craft, what it uses, anything missing), and press **Start**.
 
 Ingredients are reserved from storage when a job starts, intermediate items are made as needed (requesting chests from logs makes the planks first; requesting iron blocks from ore smelts the ingots first), and the results go back into storage. A job needs an Autocrafter on the network to run, even if all its steps are processing. A processing step waits for its main output to come back: any of that item entering the network goes to the waiting job first. Jobs survive a world reload. The Autocrafter's screen shows progress and has a **Cancel** button that returns everything to storage.
@@ -140,7 +141,8 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Wireless Crafting Terminal | Wireless Terminal + crafting table + circuit (shapeless) |
 | Autocrafter | `ICI` / `RTR` / `ICI`: iron, circuit, redstone, crafting table |
 | Pattern Encoding Terminal | Terminal + Blank Pattern + circuit (shapeless) |
-| Pattern Provider | `ICI` / `PHP` / `ICI`: iron, circuit, Blank Pattern, hopper |
+| Pattern Provider | `ICI` / `PHP` / `ICI`: iron, circuit, Blank Pattern, hopper; or a Slim Pattern Provider on its own |
+| Slim Pattern Provider | a Pattern Provider on its own |
 | Blank Pattern ×4 | ` P ` / `PCP` / ` P `: paper, circuit |
 | Range Upgrade | ` E ` / `GCG` / ` R `: ender pearl, gold, circuit, redstone |
 | Dimensional Upgrade | `EDE` / `DXD` / `EDE`: eye of ender, diamond, Range Upgrade |
@@ -185,7 +187,7 @@ The mod jar is written to `build/libs/`. Useful tasks:
 
 - `network/`: a network is found by flood-filling from any block that implements `NetworkBlock`. Results are cached per level and cleared whenever a network block is placed or removed. Storage is gathered fresh on each operation. Each network charges its total upkeep to its Power Cells once per tick (`StorageNetwork.updatePower`).
 - `bus/`: the cable bus block entity holds the core, parts and facades. `CableBusModel` (client) draws them from model data, and facades are clipped from the covered block's own model.
-- `crafting/`: patterns, the recursive `CraftingPlan`, persistent `CraftingJob`s, the Autocrafter, the Pattern Provider and the encoder state kept by Pattern Encoding Terminals. A processing step pushes inputs through a provider and records what it awaits; `StorageNetwork.insert` hands awaited items to the job before storage.
+- `crafting/`: patterns, the recursive `CraftingPlan`, persistent `CraftingJob`s, the Autocrafter, the Pattern Provider (its `PatternProviderLogic` is shared with the slim cable part, and picks the machine faces it pushes into and pulls from) and the encoder state kept by Pattern Encoding Terminals. A processing step pushes inputs through a provider and records what it awaits; `StorageNetwork.insert` hands awaited items to the job before storage.
 - `storage/`: disk contents in world saved data, keyed by a UUID on the disk item.
 - `menu/` and `packet/`: the Terminal grid isn't made of real slots. The server sends contents when they change, and the client sends click and craft-request actions back.
 - `power/`: Power Cell, generators and the FE helpers.

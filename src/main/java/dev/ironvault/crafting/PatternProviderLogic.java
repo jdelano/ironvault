@@ -11,7 +11,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.BlastFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.SmokerBlockEntity;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
@@ -31,6 +36,10 @@ import org.jspecify.annotations.Nullable;
  * nothing). Outputs come back into the network however they get there: the machine (or a hopper) can
  * push them into the provider, an Importer can pull them, or the provider takes them out of the machine
  * it fed when the machine lets it.
+ *
+ * <p>It reaches every face of the machine, not only the one it touches: furnaces get cookable inputs in
+ * the top, fuel in the side and give results from the bottom; anything else gets inputs through the
+ * touching face first and through its other faces only what that face refuses.
  */
 public class PatternProviderLogic {
     public static final int PATTERN_SLOTS = 9;
@@ -88,8 +97,12 @@ public class PatternProviderLogic {
         }
     };
 
+    /** Faces tried after the touching one, in order. */
+    private static final Direction[] FACE_ORDER = {Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN};
+
+    /** Item handler caches per machine side and machine face. */
     @SuppressWarnings("unchecked")
-    private final @Nullable BlockCapabilityCache<ResourceHandler<ItemResource>, @Nullable Direction>[] machines = new BlockCapabilityCache[6];
+    private final @Nullable BlockCapabilityCache<ResourceHandler<ItemResource>, @Nullable Direction>[] machines = new BlockCapabilityCache[36];
     private int nextSide;
     /** Sides it has pushed inputs into (bit per direction): the only ones it takes outputs back from. */
     private int fedSides;
@@ -129,17 +142,81 @@ public class PatternProviderLogic {
         return false;
     }
 
-    /** The item handler of the machine on one side, or null if there is none (other network blocks don't count). */
-    private @Nullable ResourceHandler<ItemResource> machine(Direction dir) {
+    /** The level, if the block on one side is a loaded machine (other network blocks don't count). */
+    private @Nullable ServerLevel machineLevel(Direction dir) {
         if (!(host.level() instanceof ServerLevel level)) return null;
         BlockPos target = host.pos().relative(dir);
         if (!level.isLoaded(target) || level.getBlockState(target).getBlock() instanceof NetworkBlock) return null;
-        BlockCapabilityCache<ResourceHandler<ItemResource>, @Nullable Direction> cache = machines[dir.ordinal()];
+        return level;
+    }
+
+    /** The item handler of the machine on one side as seen from one of its faces, or null. */
+    private @Nullable ResourceHandler<ItemResource> machine(Direction dir, Direction face) {
+        ServerLevel level = machineLevel(dir);
+        if (level == null) return null;
+        int key = dir.ordinal() * 6 + face.ordinal();
+        BlockCapabilityCache<ResourceHandler<ItemResource>, @Nullable Direction> cache = machines[key];
         if (cache == null) {
-            cache = BlockCapabilityCache.create(Capabilities.Item.BLOCK, level, target, dir.getOpposite());
-            machines[dir.ordinal()] = cache;
+            cache = BlockCapabilityCache.create(Capabilities.Item.BLOCK, level, host.pos().relative(dir), face);
+            machines[key] = cache;
         }
         return cache.getCapability();
+    }
+
+    private @Nullable AbstractFurnaceBlockEntity furnace(Direction dir) {
+        ServerLevel level = machineLevel(dir);
+        return level != null && level.getBlockEntity(host.pos().relative(dir)) instanceof AbstractFurnaceBlockEntity f ? f : null;
+    }
+
+    private static RecipeType<?> cookingType(AbstractFurnaceBlockEntity furnace) {
+        if (furnace instanceof BlastFurnaceBlockEntity) return RecipeType.BLASTING;
+        if (furnace instanceof SmokerBlockEntity) return RecipeType.SMOKING;
+        return RecipeType.SMELTING;
+    }
+
+    /** Faces to put an item in through, best first. */
+    private Direction[] insertFaces(Direction dir, ItemResource res) {
+        Direction touching = dir.getOpposite();
+        AbstractFurnaceBlockEntity furnace = furnace(dir);
+        if (furnace != null && furnace.getLevel() instanceof ServerLevel level) {
+            // A furnace takes what it cooks in the top and fuel in a side. Logs are both: they go in the top.
+            ItemStack stack = res.toStack();
+            @SuppressWarnings("unchecked")
+            RecipeType<net.minecraft.world.item.crafting.AbstractCookingRecipe> type =
+                    (RecipeType<net.minecraft.world.item.crafting.AbstractCookingRecipe>) cookingType(furnace);
+            boolean cooks = level.getServer().getRecipeManager().getRecipeFor(type, new SingleRecipeInput(stack), level).isPresent();
+            boolean fuel = stack.getBurnTime(type, level.fuelValues()) > 0;
+            if (fuel && !cooks) return new Direction[]{touching.getAxis().isHorizontal() ? touching : Direction.NORTH};
+            return new Direction[]{Direction.UP};
+        }
+        return touchingFirst(touching);
+    }
+
+    /** Faces to take results out through: a furnace's bottom, otherwise the touching face and then the bottom. */
+    private Direction[] extractFaces(Direction dir) {
+        Direction touching = dir.getOpposite();
+        if (furnace(dir) != null || touching == Direction.DOWN) return new Direction[]{Direction.DOWN};
+        return new Direction[]{touching, Direction.DOWN};
+    }
+
+    private static Direction[] touchingFirst(Direction touching) {
+        Direction[] faces = new Direction[6];
+        faces[0] = touching;
+        int n = 1;
+        for (Direction d : FACE_ORDER) if (d != touching) faces[n++] = d;
+        return faces;
+    }
+
+    /** Puts items into the machine on one side through the faces that suit them; returns how many went in. */
+    private int insert(Direction dir, ItemResource res, int amount, TransactionContext tx) {
+        int done = 0;
+        for (Direction face : insertFaces(dir, res)) {
+            ResourceHandler<ItemResource> handler = machine(dir, face);
+            if (handler == null) continue;
+            done += ResourceHandlerUtil.insertStacking(handler, res, amount - done, tx);
+            if (done >= amount) break;
+        }
+        return done;
     }
 
     /**
@@ -151,12 +228,11 @@ public class PatternProviderLogic {
         for (int i = 0; i < sides.length; i++) {
             int index = (nextSide + i) % sides.length;
             Direction dir = sides[index];
-            ResourceHandler<ItemResource> handler = machine(dir);
-            if (handler == null) continue;
+            if (machine(dir, dir.getOpposite()) == null && furnace(dir) == null) continue;
             try (Transaction tx = Transaction.openRoot()) {
                 boolean all = true;
                 for (Map.Entry<ItemResource, Integer> in : pattern.inputCounts().entrySet()) {
-                    if (ResourceHandlerUtil.insertStacking(handler, in.getKey(), in.getValue(), tx) < in.getValue()) {
+                    if (insert(dir, in.getKey(), in.getValue(), tx) < in.getValue()) {
                         all = false;
                         break;
                     }
@@ -209,31 +285,36 @@ public class PatternProviderLogic {
         if (awaited.isEmpty()) return;
         for (Direction dir : host.machineSides()) {
             if ((fedSides & (1 << dir.ordinal())) == 0) continue;
-            ResourceHandler<ItemResource> handler = machine(dir);
-            if (handler == null) continue;
-            for (int slot = 0; slot < handler.size(); slot++) {
-                ItemResource res = handler.getResource(slot);
-                long want = awaited.getOrDefault(res, 0L);
-                if (res.isEmpty() || want <= 0) continue;
-                int got;
+            for (Direction face : extractFaces(dir)) {
+                ResourceHandler<ItemResource> handler = machine(dir, face);
+                if (handler != null) pullFrom(handler, network, awaited);
+            }
+        }
+    }
+
+    private void pullFrom(ResourceHandler<ItemResource> handler, StorageNetwork network, Map<ItemResource, Long> awaited) {
+        for (int slot = 0; slot < handler.size(); slot++) {
+            ItemResource res = handler.getResource(slot);
+            long want = awaited.getOrDefault(res, 0L);
+            if (res.isEmpty() || want <= 0) continue;
+            int got;
+            try (Transaction tx = Transaction.openRoot()) {
+                got = handler.extract(slot, res, (int) Math.min(want, Integer.MAX_VALUE), tx);
+                tx.commit();
+            }
+            if (got <= 0) continue;
+            long stored = network.insert(res, got, false);
+            if (stored < got) {
+                // No room in the network: hold the rest in the provider's buffer, or put it back
+                int left = (int) (got - stored);
                 try (Transaction tx = Transaction.openRoot()) {
-                    got = handler.extract(slot, res, (int) Math.min(want, Integer.MAX_VALUE), tx);
+                    left -= ResourceHandlerUtil.insertStacking(returns, res, left, tx);
+                    if (left > 0) left -= handler.insert(slot, res, left, tx);
                     tx.commit();
                 }
-                if (got <= 0) continue;
-                long stored = network.insert(res, got, false);
-                if (stored < got) {
-                    // No room in the network: hold the rest in the provider's buffer, or put it back
-                    int left = (int) (got - stored);
-                    try (Transaction tx = Transaction.openRoot()) {
-                        left -= ResourceHandlerUtil.insertStacking(returns, res, left, tx);
-                        if (left > 0) left -= handler.insert(slot, res, left, tx);
-                        tx.commit();
-                    }
-                    if (left > 0) dropAt(res.toStack(left));
-                }
-                awaited.merge(res, -(long) got, Long::sum);
+                if (left > 0) dropAt(res.toStack(left));
             }
+            awaited.merge(res, -(long) got, Long::sum);
         }
     }
 

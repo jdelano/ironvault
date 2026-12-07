@@ -1,7 +1,5 @@
 package dev.ironvault.gametest;
 
-import net.minecraft.world.item.crafting.CraftingInput;
-import net.minecraft.world.item.crafting.RecipeType;
 import dev.ironvault.Ironvault;
 import dev.ironvault.block.entity.DiskDriveBlockEntity;
 import dev.ironvault.bus.CableBusBlockEntity;
@@ -31,6 +29,9 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -78,6 +79,7 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("pattern_terminal_encodes", () -> IronvaultGameTests::patternTerminalEncodes);
         TEST_FUNCTIONS.register("processing_pattern_via_provider", () -> IronvaultGameTests::processingPatternViaProvider);
         TEST_FUNCTIONS.register("slim_pattern_provider_part", () -> IronvaultGameTests::slimPatternProviderPart);
+        TEST_FUNCTIONS.register("pattern_providers_run_furnaces", () -> IronvaultGameTests::patternProvidersRunFurnaces);
         TEST_FUNCTIONS.register("facades_only_on_cables", () -> IronvaultGameTests::facadesOnlyOnCables);
     }
 
@@ -90,6 +92,7 @@ public final class IronvaultGameTests {
             Identifier id = entry.getId();
             int maxTicks = switch (id.getPath()) {
                 case "import_export", "coal_generator_charges_cell" -> 400;
+                case "pattern_providers_run_furnaces" -> 700;
                 case "upkeep_drains_power_cell" -> 100;
                 case "stack_upgrades_speed_up_importer" -> 40;
                 case "importer_placed_on_cable_faces_chest" -> 100;
@@ -905,5 +908,74 @@ public final class IronvaultGameTests {
         use.apply(partBus, Direction.UP);
         h.assertTrue(h.getBlockEntity(partBus, CableBusBlockEntity.class).getFacade(Direction.UP) == null, "no facade on a bus without a cable");
         h.succeed();
+    }
+
+    /**
+     * Providers run furnaces from any side: what cooks goes in the top, fuel in the side, and the result is
+     * taken out of the bottom. A slim provider feeds a furnace side-on; a block provider feeds one from below
+     * with logs, which burn but here must be cooked.
+     */
+    private static void patternProvidersRunFurnaces(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        powered(h, new BlockPos(2, 1, 0));
+        h.setBlock(new BlockPos(0, 1, 1), ModBlocks.CABLE.get());
+        var part = (dev.ironvault.bus.PatternProviderPart) part(h, new BlockPos(0, 1, 1), Direction.SOUTH, PartType.PATTERN_PROVIDER);
+        BlockPos sideFurnace = new BlockPos(0, 1, 2);
+        h.setBlock(sideFurnace, Blocks.FURNACE);
+        h.setBlock(new BlockPos(1, 1, 1), ModBlocks.PATTERN_PROVIDER.get());
+        BlockPos topFurnace = new BlockPos(1, 2, 1);
+        h.setBlock(topFurnace, Blocks.FURNACE);
+        h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        var block = h.getBlockEntity(new BlockPos(1, 1, 1), dev.ironvault.crafting.PatternProviderBlockEntity.class);
+
+        java.util.function.BiFunction<Item, Item, ItemStack> smelt = (in, out) -> {
+            ItemStack p = new ItemStack(ModItems.ENCODED_PATTERN.get());
+            p.set(dev.ironvault.setup.ModComponents.PATTERN.get(), dev.ironvault.crafting.PatternData.processing(
+                    java.util.List.of(new ItemStack(in), new ItemStack(Items.COAL)), java.util.List.of(new ItemStack(out))));
+            return p;
+        };
+        part.logic().patterns().setItem(0, smelt.apply(Items.COBBLESTONE, Items.STONE));
+        block.logic().patterns().setItem(0, smelt.apply(Items.OAK_LOG, Items.CHARCOAL));
+
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        net.insert(ItemResource.of(Items.COBBLESTONE), 1, false);
+        net.insert(ItemResource.of(Items.OAK_LOG), 1, false);
+        net.insert(ItemResource.of(Items.COAL), 2, false);
+        for (Item out : new Item[]{Items.STONE, Items.CHARCOAL}) {
+            var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(out), 1, net.snapshot(), net.patterns());
+            h.assertTrue(plan.isPossible(), "plan for " + out);
+            crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, net, null));
+        }
+
+        java.util.function.Function<BlockPos, net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity> furnace =
+                pos -> h.getBlockEntity(pos, net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity.class);
+        h.startSequence()
+                // The Autocrafter runs one job at a time: stone first, then charcoal
+                .thenWaitUntil(() -> h.assertTrue(furnace.apply(sideFurnace).getItem(0).is(Items.COBBLESTONE),
+                        "cobblestone went in the top of the furnace the slim provider faces side-on"))
+                .thenExecute(() -> fuelled(h, sideFurnace, furnace.apply(sideFurnace)))
+                .thenWaitUntil(() -> h.assertTrue(furnace.apply(topFurnace).getItem(0).is(Items.OAK_LOG),
+                        "the log went in the top of the furnace above the block provider, not in its fuel slot"))
+                .thenExecute(() -> fuelled(h, topFurnace, furnace.apply(topFurnace)))
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(crafter.queueSize(), 0, "both jobs finished");
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(n.count(ItemResource.of(Items.STONE)), 1L, "stone taken out of the side furnace");
+                    h.assertValueEqual(n.count(ItemResource.of(Items.CHARCOAL)), 1L, "charcoal taken out of the furnace above");
+                })
+                .thenExecute(() -> {
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(n.count(ItemResource.of(Items.COAL)), 0L, "both coal went in as fuel");
+                    h.assertTrue(furnace.apply(sideFurnace).getItem(2).isEmpty() && furnace.apply(topFurnace).getItem(2).isEmpty(),
+                            "both result slots emptied");
+                })
+                .thenSucceed();
+    }
+
+    private static void fuelled(GameTestHelper h, BlockPos pos, net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity furnace) {
+        h.assertTrue(h.getBlockState(pos).getValue(AbstractFurnaceBlock.LIT) || furnace.getItem(1).is(Items.COAL),
+                "coal went in the fuel slot at " + pos);
     }
 }
