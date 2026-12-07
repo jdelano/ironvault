@@ -12,6 +12,7 @@ public final class ModCapabilities {
         event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlockEntities.POWER_CELL.get(), (be, side) -> be.getEnergyHandler());
         event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlockEntities.COAL_GENERATOR.get(), (be, side) -> be.getEnergyHandler());
         event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlockEntities.SOLAR_PANEL.get(), (be, side) -> be.getEnergyHandler());
+        event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlockEntities.POTATO_BATTERY.get(), (be, side) -> be.getEnergyHandler());
         // Generators beside a cable (on a side with no part) charge the network's Power Cells through it.
         event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlockEntities.CABLE_BUS.get(),
                 (be, side) -> side != null && be.getPart(side) != null ? null : new dev.ironvault.power.NetworkEnergyInput(be.getLevel(), be.getBlockPos()));

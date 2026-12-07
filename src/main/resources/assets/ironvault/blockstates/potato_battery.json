@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ironvault:block/potato_battery"
+    }
+  }
+}

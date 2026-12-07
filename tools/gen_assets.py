@@ -433,6 +433,25 @@ def tex_solar():
     save(side, "block", "solar_panel_side")
 
 
+def tex_potato_battery():
+    # Potato skin: a warm tan with darker freckles and a few eyes, seeded so it never changes between runs.
+    rnd = random.Random(26)
+    skin = new("#C79A5B")
+    for y in range(16):
+        for x in range(16):
+            v = rnd.random()
+            if v < 0.18:
+                skin.putpixel((x, y), rgb("#B5874A"))
+            elif v < 0.26:
+                skin.putpixel((x, y), rgb("#D6AD70"))
+            elif v < 0.30:
+                skin.putpixel((x, y), rgb("#9E7440"))
+    for (x, y) in [(3, 4), (11, 2), (7, 9), (13, 12), (2, 13)]:
+        skin.putpixel((x, y), rgb("#6E4E2A"))
+        skin.putpixel((x + 1, y), rgb("#8A6436"))
+    save(skin, "block", "potato_battery")
+
+
 def tex_vault_chest():
     # A compact all-in-one: a small screen and a big disk slot
     front = new()
@@ -468,6 +487,21 @@ def tex_autocrafter():
 
 
 STELLAR_GLOW = "#B58CFF"
+
+
+def tex_job_requester():
+    """A clipboard with a checklist: three jobs ticked off in green, one still waiting."""
+    img = new()
+    d = case(img, top=True)
+    d.rectangle([3, 2, 12, 13], fill=rgb("#8A5A34"))          # the board
+    d.line([3, 13, 12, 13], fill=rgb("#6A4224"))
+    d.rectangle([4, 4, 11, 12], fill=rgb(PAPER))             # the sheet
+    d.rectangle([6, 1, 9, 3], fill=rgb(GREY_BLOCK))          # the clip
+    d.line([6, 1, 9, 1], fill=rgb("#B8B2AC"))
+    for y, ticked in [(5, True), (7, True), (9, False), (11, True)]:
+        img.putpixel((5, y), rgb(LED_ON if ticked else "#B5AA98"))
+        d.line([7, y, 10, y], fill=rgb("#9C948A"))
+    save(img, "block", "job_requester_front")
 
 
 def tex_advanced_autocrafter():
@@ -740,6 +774,7 @@ def textures():
     tex_power_cell()
     tex_vault_chest()
     tex_autocrafter()
+    tex_job_requester()
     tex_advanced_autocrafter()
     tex_patterns()
     tex_chip("copper_storage_chip", "#C8743F", "#F0B07A")
@@ -763,6 +798,7 @@ def textures():
     tex_wireless_crafting()
     tex_generator()
     tex_solar()
+    tex_potato_battery()
 
 
 # --------------------------------------------------------------------------- models & blockstates
@@ -1115,6 +1151,43 @@ def power_models():
     write_json(os.path.join(ASSETS, "blockstates", "solar_panel.json"), {"variants": {"": {"model": m("block/solar_panel")}}})
     block_item("solar_panel")
 
+    # A potato lying flat with a copper and an iron nugget pushed into its top.
+    def electrode(x, tex):
+        return {"from": [x, 5, 7], "to": [x + 2, 10, 9],
+                "faces": {f: {"texture": tex, "uv": [7, 5, 9, 10] if f != "up" else [7, 7, 9, 9]}
+                          for f in ("north", "south", "east", "west", "up")}}
+    potato_faces = lambda w, d, h: {
+        "up": {"texture": "#skin", "uv": [0, 0, w, d]},
+        "down": {"texture": "#skin", "uv": [0, 0, w, d], "cullface": "down"},
+        "north": {"texture": "#skin", "uv": [0, 16 - h, w, 16]},
+        "south": {"texture": "#skin", "uv": [2, 16 - h, 2 + w, 16]},
+        "east": {"texture": "#skin", "uv": [4, 16 - h, 4 + d, 16]},
+        "west": {"texture": "#skin", "uv": [1, 16 - h, 1 + d, 16]},
+    }
+    write_json(os.path.join(base, "potato_battery.json"), {
+        "parent": "minecraft:block/block",
+        "textures": {"particle": m("block/potato_battery"), "skin": m("block/potato_battery"),
+                     "copper": "minecraft:block/copper_block", "iron": "minecraft:block/iron_block"},
+        # A core with its edges pulled in (sides, ends and a smaller top), so it reads as a lumpy oval
+        "elements": [
+            {"from": [4, 0, 5], "to": [12, 5, 11], "faces": potato_faces(8, 6, 5)},
+            {"from": [4, 1, 4], "to": [12, 4, 5], "faces": {k: v for k, v in potato_faces(8, 1, 3).items() if k != "south"}},
+            {"from": [4, 1, 11], "to": [12, 4, 12], "faces": {k: v for k, v in potato_faces(8, 1, 3).items() if k != "north"}},
+            {"from": [3, 1, 5], "to": [4, 4, 11], "faces": {k: v for k, v in potato_faces(1, 6, 3).items() if k != "east"}},
+            {"from": [12, 1, 5], "to": [13, 4, 11], "faces": {k: v for k, v in potato_faces(1, 6, 3).items() if k != "west"}},
+            {"from": [5, 5, 6], "to": [11, 6, 10], "faces": {k: v for k, v in potato_faces(6, 4, 1).items() if k != "down"}},
+            electrode(5, "#copper"),
+            electrode(9, "#iron"),
+        ],
+        "display": {
+            "gui": {"rotation": [30, 225, 0], "translation": [0, 3, 0], "scale": [1.0, 1.0, 1.0]},
+            "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.5, 0.5, 0.5]},
+            "fixed": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [0.8, 0.8, 0.8]},
+        },
+    })
+    write_json(os.path.join(ASSETS, "blockstates", "potato_battery.json"), {"variants": {"": {"model": m("block/potato_battery")}}})
+    block_item("potato_battery")
+
 
 def models():
     horizontal_block("terminal", "terminal_front")
@@ -1125,6 +1198,7 @@ def models():
     })
     write_json(os.path.join(ASSETS, "blockstates", "autocrafter.json"), {"variants": {"": {"model": m("block/autocrafter")}}})
     block_item("autocrafter")
+    horizontal_block("job_requester", "job_requester_front")
     write_json(os.path.join(ASSETS, "models", "block", "advanced_autocrafter.json"), {
         "parent": "minecraft:block/cube_bottom_top",
         "textures": {"top": m("block/advanced_autocrafter_front"), "side": m("block/advanced_autocrafter_side"),
@@ -1391,9 +1465,9 @@ def ferrite_data():
 # --------------------------------------------------------------------------- data
 
 # Blocks that drop themselves (the cable bus drops its pieces from code instead).
-BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "advanced_autocrafter", "terminal", "crafting_terminal", "pattern_terminal", "pattern_provider",
+BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "advanced_autocrafter", "job_requester", "terminal", "crafting_terminal", "pattern_terminal", "pattern_provider",
           "crafting_status_terminal", "pattern_access_terminal", "universal_terminal",
-          "disk_drive", "power_cell", "coal_generator", "solar_panel",
+          "disk_drive", "power_cell", "coal_generator", "solar_panel", "potato_battery",
           "wireless_hub", "advanced_wireless_hub", "wireless_client", "advanced_wireless_client"]
 # Blocks whose drop keeps data from the block: Wireless Clients keep their link.
 KEEPS_COMPONENTS = {"wireless_client": [m("wireless_link")], "advanced_wireless_client": [m("wireless_link")]}
@@ -1495,7 +1569,8 @@ def recipes():
     shaped("coal_generator", ["CCC", "CFC", "SSS"], {"C": Cu, "F": "minecraft:furnace", "S": "#minecraft:stone_crafting_materials"})
     shaped("solar_panel", ["GGG", "CCC"], {"G": "#c:glass_blocks", "C": Cu})
     shaped("power_cell", ["ICI", "CBC", "ICI"], {"I": I, "C": Cu, "B": "minecraft:copper_block"})
-    RECIPES.extend(["coal_generator", "solar_panel", "power_cell"])
+    shapeless("potato_battery", ["minecraft:potato", "minecraft:copper_nugget", "minecraft:iron_nugget"])
+    RECIPES.extend(["coal_generator", "solar_panel", "potato_battery", "power_cell"])
     shaped("wireless_antenna", [" E ", "ICI", "IGI"], {"E": "minecraft:ender_pearl", "I": I, "C": C, "G": G})
     RECIPES.extend(["wireless_antenna"])
     # Wireless Hub and Client: the main network's end and the remote end of a cable-less link.
@@ -1518,12 +1593,14 @@ def recipes():
     shapeless("slim_pattern_provider", [m("pattern_provider")])
     shapeless("pattern_provider_from_slim", [m("slim_pattern_provider")], result_id="pattern_provider")
     shapeless("crafting_status_terminal", [m("terminal"), m("vault_circuit"), "minecraft:clock"])
+    shaped("job_requester", ["FKF", "CTC", "FWF"], {"F": "#c:ingots/ferrite", "K": "minecraft:comparator", "C": C,
+                                                    "T": m("terminal"), "W": "minecraft:clock"})
     shapeless("pattern_access_terminal", [m("terminal"), m("blank_pattern"), "minecraft:ender_pearl"])
     # One terminal for every crafting job: the four job terminals combined
     shapeless("universal_terminal", [m("crafting_terminal"), m("pattern_terminal"), m("pattern_access_terminal"),
                                      m("crafting_status_terminal")])
     RECIPES.extend(["autocrafter", "advanced_autocrafter", "autocrafter_upgrade_kit", "blank_pattern", "pattern_terminal", "pattern_provider", "slim_pattern_provider",
-                    "pattern_provider_from_slim", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal"])
+                    "pattern_provider_from_slim", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal", "job_requester"])
     shapeless("wireless_crafting_terminal", [m("wireless_terminal"), "minecraft:crafting_table", C])
     shaped("range_upgrade", [" E ", "GCG", " R "], {"E": "minecraft:ender_pearl", "G": G, "C": C, "R": R}, category="misc")
     shaped("dimensional_upgrade", ["EDE", "DXD", "EDE"],
@@ -1557,8 +1634,8 @@ GUIDE = [
      "Smelt Ferrite ore into a Ferrite Ingot. Vault Circuits are made with it."),
     ("vault_chest", "root", "vault_chest", [m("vault_chest")], "Day One Storage",
      "Craft a Vault Chest: planks, a glass pane on top and a Copper Storage Chip inside. Searchable, no power needed."),
-    ("generator", "vault_chest", "coal_generator", [m("coal_generator"), m("solar_panel")], "Power Up",
-     "Craft a Coal Generator or Solar Panel from copper. No redstone needed."),
+    ("generator", "vault_chest", "coal_generator", [m("coal_generator"), m("solar_panel"), m("potato_battery")], "Power Up",
+     "Craft a Coal Generator, a Solar Panel or a Potato Battery. No redstone needed."),
     ("power_cell", "generator", "power_cell", [m("power_cell")], "Charged Up",
      "Craft a Power Cell and put your generator next to it. Every network needs one to run."),
     ("circuit", "power_cell", "vault_circuit", [m("vault_circuit")], "The Brains",
@@ -1589,6 +1666,8 @@ GUIDE = [
      "Put a processing pattern in a Pattern Provider next to a furnace or machine. Jobs feed it for you."),
     ("crafting_status", "autocrafting", "crafting_status_terminal", [m("crafting_status_terminal"), m("universal_terminal")],
      "Progress Report", "Craft a Crafting Status Terminal to watch every crafting job, and cancel the ones you don't need."),
+    ("job_requester", "autocrafting", "job_requester", [m("job_requester")], "Stocked Up",
+     "Craft a Job Requester. It asks your Autocrafters for jobs to keep items in stock."),
     ("universal_terminal", "crafting_status", "universal_terminal", [m("universal_terminal")], "One Screen to Rule Them All",
      "Combine the Crafting, Pattern Encoding, Pattern Access and Crafting Status Terminals into a Universal Terminal."),
     ("wireless", "terminal", "wireless_terminal", [m("wireless_terminal")], "Pocket Vault",
@@ -1711,6 +1790,48 @@ def build_lang():
         "tag.item.c.storage_blocks.raw_ferrite": "Raw Ferrite Storage Blocks",
         "block.ironvault.autocrafter": "Autocrafter",
         "block.ironvault.advanced_autocrafter": "Advanced Autocrafter",
+        "block.ironvault.job_requester": "Job Requester",
+        "gui.ironvault.requester.batch": "Batch",
+        "gui.ironvault.requester.max": "Stop at",
+        "gui.ironvault.requester.keep": "Keep each",
+        "gui.ironvault.requester.batch.tooltip": "How many to ask for in one job.",
+        "gui.ironvault.requester.max.tooltip": "Ask for no more once storage holds this many. Below it, ask again (a batch, or what's left to reach this).",
+        "gui.ironvault.requester.keep.tooltip": "Only ask while every ingredient the job takes from storage stays at or above this many afterwards (buckets for fluids). 0 lets a job use them all.",
+        "gui.ironvault.requester.stock": "In storage: %s",
+        "gui.ironvault.requester.upgrades": "Stack Upgrades",
+        "gui.ironvault.requester.upgrades.hint": "Each one adds a row of 8 jobs (up to 4).",
+        "gui.ironvault.requester.rows": "Rows: %s of %s",
+        "gui.ironvault.requester.empty": "Pick an item for this job: click its slot with the item, shift-click it in your inventory, or drag it in from JEI. Then tick the box under it.",
+        "gui.ironvault.requester.locked": "Add a Stack Upgrade for another row of jobs.",
+        "gui.ironvault.requester.slot": "Empty job",
+        "gui.ironvault.requester.slot.hint": "Click with an item to keep it in stock.",
+        "gui.ironvault.requester.slot.levels": "%s in storage, stops at %s, batches of %s",
+        "gui.ironvault.requester.slot.keep": "Keeps %s of each ingredient",
+        "gui.ironvault.requester.slot.clear": "Right-click to clear",
+        "gui.ironvault.requester.tick": "Tick to start asking for this",
+        "gui.ironvault.requester.untick": "Untick to stop asking for this",
+        "gui.ironvault.requester.status.off": "Off",
+        "gui.ironvault.requester.status.waiting": "Checking...",
+        "gui.ironvault.requester.status.stocked": "Stocked",
+        "gui.ironvault.requester.status.crafting": "Crafting %s",
+        "gui.ironvault.requester.status.no_pattern": "No pattern",
+        "gui.ironvault.requester.status.keeping": "Keeping ingredients",
+        "gui.ironvault.requester.status.missing": "Missing ingredients",
+        "gui.ironvault.requester.status.busy": "Autocrafters busy",
+        "gui.ironvault.requester.status.no_memory": "Not enough memory",
+        "gui.ironvault.requester.status.no_autocrafter": "No Autocrafter",
+        "gui.ironvault.requester.status.offline": "Network offline",
+        "gui.ironvault.requester.help.off": "Tick the box under this job to start keeping it in stock.",
+        "gui.ironvault.requester.help.waiting": "Checking storage...",
+        "gui.ironvault.requester.help.stocked": "Storage has %s or more. It asks again when it drops below.",
+        "gui.ironvault.requester.help.crafting": "Waiting for this batch before asking for another.",
+        "gui.ironvault.requester.help.no_pattern": "No pattern on the network makes this. Put one in an Autocrafter.",
+        "gui.ironvault.requester.help.keeping": "A batch would leave fewer than %2$s of an ingredient. Waiting for more.",
+        "gui.ironvault.requester.help.missing": "Storage is short of an ingredient for a batch, and nothing can craft more of it.",
+        "gui.ironvault.requester.help.busy": "Every Autocrafter that could take the job has a full queue.",
+        "gui.ironvault.requester.help.no_memory": "No Autocrafter has the crafting memory a batch needs. Try a smaller batch.",
+        "gui.ironvault.requester.help.no_autocrafter": "The network has no Autocrafter to run the job.",
+        "gui.ironvault.requester.help.offline": "The network is out of power, or this isn't on one.",
         "item.ironvault.autocrafter_upgrade_kit": "Autocrafter Upgrade Kit",
         "item.ironvault.blank_pattern": "Blank Pattern",
         "item.ironvault.encoded_pattern": "Encoded Pattern",
@@ -1805,6 +1926,7 @@ def build_lang():
         "block.ironvault.power_cell": "Power Cell",
         "block.ironvault.coal_generator": "Coal Generator",
         "block.ironvault.solar_panel": "Solar Panel",
+        "block.ironvault.potato_battery": "Potato Battery",
         "item.ironvault.iron_storage_disk": "Iron Storage Disk",
         "item.ironvault.gold_storage_disk": "Gold Storage Disk",
         "item.ironvault.diamond_storage_disk": "Diamond Storage Disk",
@@ -1978,6 +2100,7 @@ def build_lang():
         "message.ironvault.power.disabled": "Power is disabled in the config: this network runs for free",
         "message.ironvault.solar.generating": "Generating %s FE/t",
         "message.ironvault.solar.idle": "Not generating: needs daylight and open sky above",
+        "message.ironvault.potato_battery.generating": "Generating %s FE/t, day and night",
     }
     info = {
         "ferrite_ore": ["About as common as iron, from the surface",
@@ -2048,6 +2171,10 @@ def build_lang():
                         "(half in rain). Place it on or beside a Power",
                         "Cell, or on a cable on the network.",
                         "One panel runs a small network day and night."],
+        "potato_battery": ["Makes 2 FE/t, day and night, forever.",
+                           "Place it on or beside a Power Cell, or on",
+                           "a cable on the network. Enough to keep a",
+                           "terminal and a few drives running."],
         "wireless_antenna": ["Wireless terminals linked to this network work",
                              "within 64 blocks of it. Range Upgrades add 64",
                              "each; a Dimensional Upgrade removes the limit."],
@@ -2089,6 +2216,10 @@ def build_lang():
                                     "an Advanced Autocrafter. Its patterns, disks",
                                     "and jobs stay where they are. Or craft it",
                                     "together with an Autocrafter."],
+        "job_requester": ["Keeps items in stock: asks the Autocrafters",
+                          "for a batch whenever one runs low, as long as",
+                          "the ingredients stay above what you keep.",
+                          "8 jobs; Stack Upgrades add 8 more each."],
         "autocrafter": ["Holds 9 crafting patterns. Items they make",
                         "show up in every Terminal: click to request.",
                         "Sub-ingredients are crafted automatically,",

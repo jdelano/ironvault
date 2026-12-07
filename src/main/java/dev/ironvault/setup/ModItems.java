@@ -59,6 +59,7 @@ public final class ModItems {
     public static final DeferredItem<TerminalItem> UNIVERSAL_TERMINAL = ITEMS.registerItem("universal_terminal",
             p -> new TerminalItem(ModBlocks.UNIVERSAL_TERMINAL.get(), p, PartType.UNIVERSAL_TERMINAL), p -> p.useBlockDescriptionPrefix());
     public static final DeferredItem<BlockItem> PATTERN_PROVIDER = ITEMS.registerSimpleBlockItem("pattern_provider", ModBlocks.PATTERN_PROVIDER);
+    public static final DeferredItem<BlockItem> JOB_REQUESTER = ITEMS.registerSimpleBlockItem("job_requester", ModBlocks.JOB_REQUESTER);
     public static final DeferredItem<BlockItem> DISK_DRIVE = ITEMS.registerSimpleBlockItem("disk_drive", ModBlocks.DISK_DRIVE);
     // Cable bus parts: use on a cable, or sneak-use on the face of a chest or machine.
     public static final DeferredItem<PartItem> CHEST_LINK = ITEMS.registerItem("chest_link", p -> new PartItem(p, PartType.CHEST_LINK));
@@ -71,6 +72,7 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> POWER_CELL = ITEMS.registerSimpleBlockItem("power_cell", ModBlocks.POWER_CELL);
     public static final DeferredItem<BlockItem> COAL_GENERATOR = ITEMS.registerSimpleBlockItem("coal_generator", ModBlocks.COAL_GENERATOR);
     public static final DeferredItem<BlockItem> SOLAR_PANEL = ITEMS.registerSimpleBlockItem("solar_panel", ModBlocks.SOLAR_PANEL);
+    public static final DeferredItem<BlockItem> POTATO_BATTERY = ITEMS.registerSimpleBlockItem("potato_battery", ModBlocks.POTATO_BATTERY);
 
     public static final DeferredItem<Item> BLANK_PATTERN = ITEMS.registerSimpleItem("blank_pattern");
     /** Stands for a fluid in the pattern encoder's ghost grid; never a real item. */

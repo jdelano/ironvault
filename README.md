@@ -6,13 +6,13 @@ Ironvault is a full storage, management and retrieval system in the spirit of Ap
 
 - **Useful on day one.** A **Vault Chest** (planks, two Cables and a Copper Storage Chip) is searchable storage in one block, with no power and no redstone. Link several with **Cable** (copper and a Ferrite Ingot) and they share one inventory. Grow into a full network later.
 - **No channels.** Every connected cable and device is one network. Connect as many devices as you like.
-- **Simple power.** A copper Solar Panel or Coal Generator feeding a Power Cell runs a starter network, and other mods' FE generators work too. Networks whose devices cost nothing to run need no power at all. Power can be turned off in the config.
+- **Simple power.** A copper Solar Panel, a Coal Generator or a Potato Battery feeding a Power Cell runs a starter network, and other mods' FE generators work too. Networks whose devices cost nothing to run need no power at all. Power can be turned off in the config.
 - **AE2-style parts.** Importers, Exporters, Chest Links and Storage Buses are thin plates on a cable bus: sneak-use one on a chest and it takes no extra block space. Facades cover cables with any block's look.
 - **Fluids too.** Fluid Disks store fluids alongside your items. Fill and empty buckets right in the Terminal, and Importers, Exporters and Storage Buses work on tanks. Processing patterns can take and make fluids.
 - **Wireless links.** A **Wireless Hub** on your main network and **Wireless Clients** on outposts join them into one network, exactly as if a cable ran between them. Basic versions stay in their own dimension; Advanced versions link across any distance and between dimensions, and keep both ends' chunks loaded.
 - **End game.** Stellar Disks hold over a million items each, and the Advanced Autocrafter works on several steps of a job at once and takes Stack and Speed Upgrades for up to 45 patterns and five times the speed.
 - **Ferrite.** A new ore, about as common as iron, smelted into the Ferrite Ingots that Vault Circuits need. It uses the shared `c:` tags, so ferrite from another mod works in Ironvault recipes and Ironvault's works in theirs. With **Mystical Agriculture** installed, you can grow it too.
-- **Autocrafting.** Encode patterns in a Pattern Encoding Terminal (no ingredients needed), put crafting patterns in an Autocrafter and processing patterns in a Pattern Provider next to a furnace or any mod's machine, then request items from any Terminal. Sub-ingredients are crafted or processed automatically, and you see a preview of what a craft will use first. Watch and cancel jobs in a Crafting Status Terminal, manage every pattern from a Pattern Access Terminal, or combine the crafting terminals into one tabbed Universal Terminal.
+- **Autocrafting.** Encode patterns in a Pattern Encoding Terminal (no ingredients needed), put crafting patterns in an Autocrafter and processing patterns in a Pattern Provider next to a furnace or any mod's machine, then request items from any Terminal. Sub-ingredients are crafted or processed automatically, and you see a preview of what a craft will use first. Keep items in stock with a Job Requester, watch and cancel jobs in a Crafting Status Terminal, manage every pattern from a Pattern Access Terminal, or combine the crafting terminals into one tabbed Universal Terminal.
 - **A 90s desktop look.** Devices wear a platinum case with CRT screens, drive slots and copper cable ports, to match the System 7 windows.
 - **It teaches itself.** Hold Shift over any Ironvault item for a short how-to (over an encoded pattern, a picture of what goes in and what comes out), and follow the *Ironvault* advancement tab for a guided path. Every recipe shows up in your recipe book once you pick up copper or iron.
 - **JEI support (optional).** Use JEI's "+" button to fill the Crafting Terminal from storage or to encode any recipe (crafting, smelting, or another mod's machine) in the Pattern Encoding Terminal, R/U on items in a Terminal, drag items into filters and pattern slots, and an optional search sync.
@@ -48,14 +48,16 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 | Wireless Hub | 4 + 1 per upgrade |
 | Advanced Wireless Hub | 16 + 1 per Link Upgrade |
 | Wireless Client / Advanced Wireless Client | 2 / 8 |
+| Job Requester | 2 |
 
 - **Power Cell:** stores 100,000 FE, accepts FE from any side (Ironvault generators or any mod's), and shows its charge as a battery gauge on its sides. Right-click it to see stored energy and the network's upkeep.
 - **Solar Panel:** 8 FE/tick in daylight with open sky (half in rain).
 - **Coal Generator:** 20 FE/tick from any furnace fuel. Hoppers can feed it.
+- **Potato Battery:** a potato with a copper and an iron nugget stuck in it. 2 FE/tick, day and night, forever, from three cheap items. Like the Solar Panel it sits low: put it on a Power Cell, beside one, or on a cable. A few of them keep a small network running without any upkeep of their own.
 - **Generators on a cable:** a generator (Ironvault's or any mod's) beside a cable pushes its power into the cable, which charges the network's Power Cells. The cable reaches out to Ironvault generators (to a Solar Panel when the panel sits on top of it; a panel beside a cable still feeds it). A side with a part on it doesn't take power.
 - **Free networks:** a network whose devices cost nothing (for example a lone Vault Chest) runs without a Power Cell.
 - **Out of power:** the network goes offline. Terminals show "No power" and Importers/Exporters stop, but nothing is lost. It restarts once the cells hold a second's worth of upkeep.
-- **Config:** `config/ironvault-common.toml` has `requirePower` (default `true`), both generators' output, and `advancedWirelessChunks` (default `9`; `0` turns off chunk loading).
+- **Config:** `config/ironvault-common.toml` has `requirePower` (default `true`), the generators' output (Coal Generator, Solar Panel, Potato Battery), and `advancedWirelessChunks` (default `9`; `0` turns off chunk loading).
 - **Client config:** `config/ironvault-client.toml` has `theme` (`SYSTEM7`, the classic Mac OS look, or `VANILLA`), the Terminal size (`terminalWidth`, `terminalHeight`) and `jeiSearchSync`.
 
 ## Cable bus, parts and facades
@@ -103,7 +105,8 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 | **Autocrafter Upgrade Kit** | Sneak-use it on an Autocrafter to turn it into an Advanced Autocrafter where it stands, keeping its patterns, disks, memory and jobs. Or craft it together with an Autocrafter. |
 | **Pattern Provider** | Holds 9 processing patterns. When a job needs one, it pushes a batch of inputs into a machine next to it (only if the machine takes all of them) and takes the awaited outputs back out of it. It uses whichever faces of the machine suit, whatever side it is on: a furnace, smoker or blast furnace gets what it cooks in the top and fuel in the side, and gives up its results from the bottom. Other machines get inputs through the face the provider touches, and through their other faces only what that face refuses. Machines, hoppers and Importers can also send outputs back into it. Craft it on its own for a Slim Pattern Provider. |
 | **Slim Pattern Provider** | A Pattern Provider that mounts on a cable as a thin plate facing one machine, so a cable and a provider share one block. Craft it on its own to get the block back. |
-| **Power Cell, Solar Panel, Coal Generator** | See [Power](#power). |
+| **Job Requester** | Keeps items in stock by asking the Autocrafters for jobs; it crafts nothing itself, so the network needs enough Autocrafters (and patterns) for everything it asks for. See [Keeping items in stock](#keeping-items-in-stock). |
+| **Power Cell, Solar Panel, Coal Generator, Potato Battery** | See [Power](#power). |
 
 ## Autocrafting
 
@@ -113,6 +116,16 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 4. In any Terminal the item now shows as craftable. Click it when none are stored (or Ctrl-click any time), choose an amount, check the preview (what it will craft, what it uses, anything missing), and press **Start**.
 
 Ingredients are reserved from storage when a job starts, intermediate items are made as needed (requesting chests from logs makes the planks first; requesting iron blocks from ore smelts the ingots first), and each finished item goes into storage as soon as it's made. Fluids work the same way: a Pattern Provider pours a pattern's fluids into the machine's tank (or a cauldron) and drains fluid outputs back out. A job needs an Autocrafter on the network to run, even if all its steps are processing. A processing step waits for its main output to come back: any of that item entering the network goes to the waiting job first. Jobs survive a world reload. A **Crafting Status Terminal** (or the Universal Terminal's status tab) shows every job on the network with its progress and what it waits for, down to the machine it's waiting on and how far along that machine is, and cancels any of them. A processing step counts towards a job's progress as its results come back, so the bar keeps moving while a furnace cooks; the Autocrafter's own screen shows its current job and has a **Cancel** button too. Cancelling returns everything to storage.
+
+### Keeping items in stock
+
+A **Job Requester** on the network asks for crafting jobs by itself to keep items stocked. Its window has a row of 8 jobs, with a tick box under each; every **Stack Upgrade** adds another row of 8 (up to 4, so 40 jobs). Click a job slot with an item (or shift-click it in your inventory, or drag it from JEI) to pick what to keep, then set:
+
+- **Batch:** how many to ask for in one job.
+- **Stop at:** the most to keep. While storage holds fewer, the requester asks for a batch (or just enough to reach this, if that's less). Once storage holds this many it stops asking, and starts again when the count drops.
+- **Keep each:** a safety stock for ingredients. A batch is only requested if every ingredient it takes from storage stays at or above this amount afterwards (buckets for fluids). With 10 logs and *Keep each* at 6, a requester making planks uses 4 logs and then waits for more. If a smaller batch would fit, it still waits for a full one.
+
+Tick a job's box to start it, untick to stop (a batch already running still finishes). Each job asks for one batch at a time and waits for it to finish before asking for another, and the jobs carry a tag so a world reload doesn't double them up. The light beside each box shows what the job is doing: green while crafting, blue when stocked, amber when it's waiting on ingredients it must keep or on busy Autocrafters, and red when something needs fixing (no pattern, missing ingredients, not enough crafting memory, no Autocrafter, or the network is offline). Select a job to see the reason in full. A job that can't start tries again after 1 second, then backs off to every 10 seconds. Right-click a job slot to clear it. Requested jobs show up in the Crafting Status Terminal like any other and can be cancelled there; untick the job first, or it will ask again.
 
 ### Crafting memory
 
@@ -131,7 +144,7 @@ The planner works on the recipe graph, not a tree: each distinct item is planned
 
 ## Upgrade cards
 
-Up to 4 per device, in the side panel of its screen (the Advanced Autocrafter's upgrade column). Shift-click fills every free slot, or sneak-use a card on the device (or on an Importer or Exporter on a cable) to put one in.
+Up to 4 per device, in the side panel of its screen (the Advanced Autocrafter's upgrade column; a Job Requester's one slot beside its inventory takes up to 4 Stack Upgrades). Shift-click fills every free slot, or sneak-use a card on the device (or on an Importer or Exporter on a cable) to put one in.
 
 | Card | Goes in | Effect |
 |---|---|---|
@@ -142,6 +155,7 @@ Up to 4 per device, in the side panel of its screen (the Advanced Autocrafter's 
 | | Advanced Autocrafter | 8 more crafts per operation each: 8 → 16 → 24 → 32 → 40 |
 | **Stack Upgrade** | Importer, Exporter | Doubles the items moved per transfer: 16 → 32 → 64 → 128 → 256 |
 | | Advanced Autocrafter | Another row of 9 pattern slots each: 9 → 18 → 27 → 36 → 45 |
+| | Job Requester | Another row of 8 jobs each: 8 → 16 → 24 → 32 → 40 |
 
 ## Recipes
 
@@ -155,6 +169,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Vault Chest | `PGP` / `CDC` / `PPP`: planks, a glass pane top-centre, a Copper Storage Chip in the middle with a Cable either side (comes with a Copper Storage Disk installed) |
 | Solar Panel | `GGG` / `CCC`: glass, copper ingot |
 | Coal Generator | `CCC` / `CFC` / `SSS`: copper ingot, furnace, cobblestone |
+| Potato Battery | potato + copper nugget + iron nugget (shapeless) |
 | Power Cell | `ICI` / `CBC` / `ICI`: iron, copper ingot, block of copper |
 | Ferrite Ingot | smelt or blast Ferrite Ore or Raw Ferrite; or (with Mystical Agriculture) `EEE` / `E E` / `EEE`: Ferrite Essence, makes 4 |
 | Vault Circuit ×2 | ` R ` / `IFI` / ` R `: iron ingot, Ferrite Ingot, redstone |
@@ -186,6 +201,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Advanced Autocrafter | Autocrafter + Autocrafter Upgrade Kit (shapeless), or sneak-use the kit on a placed Autocrafter |
 | Pattern Encoding Terminal | Terminal + Blank Pattern + circuit (shapeless) |
 | Crafting Status Terminal | Terminal + circuit + clock (shapeless) |
+| Job Requester | `FKF` / `CTC` / `FWF`: Ferrite Ingot, comparator, circuit, Terminal, clock |
 | Pattern Access Terminal | Terminal + Blank Pattern + ender pearl (shapeless) |
 | Universal Terminal | Crafting + Pattern Encoding + Pattern Access + Crafting Status Terminals (shapeless) |
 | Pattern Provider | `ICI` / `PHP` / `ICI`: iron, circuit, Blank Pattern, hopper; or a Slim Pattern Provider on its own |

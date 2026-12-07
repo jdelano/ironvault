@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "minecraft:potato",
+    "minecraft:copper_nugget",
+    "minecraft:iron_nugget"
+  ],
+  "result": {
+    "id": "ironvault:potato_battery"
+  }
+}

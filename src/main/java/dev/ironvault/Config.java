@@ -19,6 +19,10 @@ public final class Config {
             .comment("FE per tick produced by a Solar Panel in clear daylight (halved in rain).")
             .defineInRange("solarPanelOutput", 8, 1, 100_000);
 
+    public static final ModConfigSpec.IntValue POTATO_BATTERY_OUTPUT = BUILDER
+            .comment("FE per tick produced by a Potato Battery, day and night, forever.")
+            .defineInRange("potatoBatteryOutput", 2, 1, 100_000);
+
     public static final ModConfigSpec.IntValue ADVANCED_WIRELESS_CHUNKS = BUILDER
             .comment("Most chunks one Advanced Wireless Hub or Advanced Wireless Client keeps loaded while it is linked:",
                     "its own chunk, then the chunks holding the network cabled to it (and the machines and storage",

@@ -10,7 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** Client to server: set an Importer/Exporter filter slot (used when dragging an item in from JEI). */
+/** Client to server: set a filter slot of an Importer/Exporter/Storage Bus, or a Job Requester's job (dragged in from JEI). */
 public record SetFilterPayload(int containerId, int slot, ItemStack stack) implements CustomPacketPayload {
     public static final Type<SetFilterPayload> TYPE = new Type<>(Ironvault.id("set_filter"));
     public static final StreamCodec<RegistryFriendlyByteBuf, SetFilterPayload> STREAM_CODEC = StreamCodec.composite(
@@ -28,5 +28,6 @@ public record SetFilterPayload(int containerId, int slot, ItemStack stack) imple
         if (!(context.player() instanceof ServerPlayer player) || player.containerMenu.containerId != payload.containerId()) return;
         if (player.containerMenu instanceof TransferMenu menu && menu.stillValid(player)) menu.setFilter(payload.slot(), payload.stack());
         if (player.containerMenu instanceof dev.ironvault.menu.StorageBusMenu menu && menu.stillValid(player)) menu.setFilter(payload.slot(), payload.stack());
+        if (player.containerMenu instanceof dev.ironvault.crafting.JobRequesterMenu menu && menu.stillValid(player)) menu.setTarget(payload.slot(), payload.stack());
     }
 }

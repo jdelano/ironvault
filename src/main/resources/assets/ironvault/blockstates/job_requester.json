@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ironvault:block/job_requester"
+    },
+    "facing=east": {
+      "model": "ironvault:block/job_requester",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ironvault:block/job_requester",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ironvault:block/job_requester",
+      "y": 270
+    }
+  }
+}

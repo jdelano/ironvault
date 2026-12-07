@@ -390,7 +390,7 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         }
         var memory = new dev.ironvault.packet.CraftPlanPayload.Memory(plan.memoryItems(), plan.memoryTypes(), bestItems, bestTypes,
                 plan.memoryFluid(), plan.memoryFluidTypes(), bestFluid, bestFluidTypes);
-        boolean fits = crafters.stream().anyMatch(a -> a.hasMemoryFor(plan.memoryItems(), plan.memoryTypes(), plan.memoryFluid(), plan.memoryFluidTypes()));
+        boolean fits = dev.ironvault.crafting.JobPlacement.anyFits(crafters, plan);
         if (!plan.isPossible() || !start) {
             int state = !plan.isPossible() ? dev.ironvault.packet.CraftPlanPayload.MISSING
                     : crafters.isEmpty() ? dev.ironvault.packet.CraftPlanPayload.NO_AUTOCRAFTER
@@ -398,11 +398,7 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
             reply(player, resource, amount, state, plan, memory);
             return;
         }
-        dev.ironvault.crafting.AutocrafterBlockEntity crafter = null;
-        for (dev.ironvault.crafting.AutocrafterBlockEntity a : crafters) {
-            if (!a.canAcceptJob() || !a.hasMemoryFor(plan.memoryItems(), plan.memoryTypes(), plan.memoryFluid(), plan.memoryFluidTypes())) continue;
-            if (crafter == null || a.queueSize() < crafter.queueSize()) crafter = a;
-        }
+        dev.ironvault.crafting.AutocrafterBlockEntity crafter = dev.ironvault.crafting.JobPlacement.pick(crafters, plan);
         if (crafter == null) {
             int state = crafters.isEmpty() ? dev.ironvault.packet.CraftPlanPayload.NO_AUTOCRAFTER
                     : fits ? dev.ironvault.packet.CraftPlanPayload.NO_CRAFTER : dev.ironvault.packet.CraftPlanPayload.NO_MEMORY;

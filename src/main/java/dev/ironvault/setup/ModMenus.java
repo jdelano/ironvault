@@ -52,6 +52,9 @@ public final class ModMenus {
     public static final Supplier<MenuType<dev.ironvault.crafting.PatternProviderMenu>> PATTERN_PROVIDER = MENUS.register("pattern_provider",
             () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.crafting.PatternProviderMenu.client(id, inv)));
 
+    public static final Supplier<MenuType<dev.ironvault.crafting.JobRequesterMenu>> JOB_REQUESTER = MENUS.register("job_requester",
+            () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.crafting.JobRequesterMenu.client(id, inv)));
+
     private ModMenus() {
     }
 }

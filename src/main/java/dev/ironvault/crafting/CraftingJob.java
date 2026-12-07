@@ -52,6 +52,13 @@ public class CraftingJob {
                 Codec.INT.fieldOf("step").forGetter(Machine::step)).apply(i, Machine::new));
     }
 
+    /** The Job Requester (and which of its rows) that started a job, so it asks for one job per row at a time. */
+    public record Source(GlobalPos pos, int row) {
+        static final Codec<Source> CODEC = RecordCodecBuilder.create(i -> i.group(
+                GlobalPos.CODEC.fieldOf("pos").forGetter(Source::pos),
+                Codec.INT.fieldOf("row").forGetter(Source::row)).apply(i, Source::new));
+    }
+
     /** At most this many machines are remembered per job. */
     private static final int MAX_MACHINES = 16;
 
@@ -74,7 +81,8 @@ public class CraftingJob {
             Codec.INT.optionalFieldOf("memory_types", 0).forGetter(j -> j.memoryTypes),
             Codec.LONG.optionalFieldOf("memory_fluid", 0L).forGetter(j -> j.memoryFluid),
             Codec.INT.optionalFieldOf("memory_fluid_types", 0).forGetter(j -> j.memoryFluidTypes),
-            Machine.CODEC.listOf().optionalFieldOf("machines", List.of()).forGetter(j -> j.machines)
+            Machine.CODEC.listOf().optionalFieldOf("machines", List.of()).forGetter(j -> j.machines),
+            Source.CODEC.optionalFieldOf("source").forGetter(j -> Optional.ofNullable(j.source))
     ).apply(i, CraftingJob::new));
 
     public final Resource target;
@@ -93,11 +101,13 @@ public class CraftingJob {
     private final int memoryFluidTypes;
     /** Machines working on this job's processing steps, oldest first. */
     private final List<Machine> machines = new ArrayList<>();
+    /** The Job Requester row that asked for this job, if one did. */
+    private final @Nullable Source source;
     private int status = STATUS_RUNNING;
 
     private CraftingJob(Resource target, int amount, List<StepState> steps, int stepIndex, List<Entry> buffer, Optional<UUID> requester,
                         List<Entry> awaiting, long memoryItems, int memoryTypes, long memoryFluid, int memoryFluidTypes,
-                        List<Machine> machines) {
+                        List<Machine> machines, Optional<Source> source) {
         this.target = target;
         this.amount = amount;
         this.steps = new ArrayList<>(steps);
@@ -110,10 +120,16 @@ public class CraftingJob {
         this.memoryFluid = memoryFluid;
         this.memoryFluidTypes = memoryFluidTypes;
         this.machines.addAll(machines);
+        this.source = source.orElse(null);
     }
 
     /** Starts a job from a plan, taking its ingredients out of the network. Returns null if they are no longer there. */
     public static @Nullable CraftingJob start(CraftingPlan plan, StorageNetwork network, @Nullable UUID requester) {
+        return start(plan, network, requester, null);
+    }
+
+    /** As {@link #start(CraftingPlan, StorageNetwork, UUID)}, for a job a Job Requester asked for. */
+    public static @Nullable CraftingJob start(CraftingPlan plan, StorageNetwork network, @Nullable UUID requester, @Nullable Source source) {
         Map<Resource, Long> taken = new LinkedHashMap<>();
         for (Map.Entry<Resource, Long> e : plan.reserve.entrySet()) {
             long got = network.extractAny(e.getKey(), e.getValue(), false);
@@ -128,7 +144,7 @@ public class CraftingJob {
         List<Entry> entries = new ArrayList<>();
         taken.forEach((r, a) -> entries.add(new Entry(r, a)));
         return new CraftingJob(plan.target, plan.amount, steps, 0, entries, Optional.ofNullable(requester), List.of(),
-                plan.memoryItems(), plan.memoryTypes(), plan.memoryFluid(), plan.memoryFluidTypes(), List.of());
+                plan.memoryItems(), plan.memoryTypes(), plan.memoryFluid(), plan.memoryFluidTypes(), List.of(), Optional.ofNullable(source));
     }
 
     private List<Entry> bufferEntries() {
@@ -273,6 +289,10 @@ public class CraftingJob {
             sum += Math.min(1, Math.max(0, done) / s.crafts());
         }
         return sum / steps.size();
+    }
+
+    public @Nullable Source source() {
+        return source;
     }
 
     public @Nullable UUID requester() {

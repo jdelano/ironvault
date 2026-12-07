@@ -76,6 +76,9 @@ public final class ModBlocks {
     /** Holds processing patterns and feeds their inputs to the machine next to it. */
     public static final DeferredBlock<dev.ironvault.crafting.PatternProviderBlock> PATTERN_PROVIDER = BLOCKS.registerBlock("pattern_provider",
             dev.ironvault.crafting.PatternProviderBlock::new, ModBlocks::machine);
+    /** Asks the Autocrafters for jobs to keep items in stock. */
+    public static final DeferredBlock<dev.ironvault.crafting.JobRequesterBlock> JOB_REQUESTER = BLOCKS.registerBlock("job_requester",
+            dev.ironvault.crafting.JobRequesterBlock::new, ModBlocks::machine);
     public static final DeferredBlock<DiskDriveBlock> DISK_DRIVE = BLOCKS.registerBlock("disk_drive", DiskDriveBlock::new, ModBlocks::machine);
 
     public static final DeferredBlock<PowerCellBlock> POWER_CELL = BLOCKS.registerBlock("power_cell", PowerCellBlock::new, ModBlocks::machine);
@@ -83,6 +86,9 @@ public final class ModBlocks {
             p -> machine(p).lightLevel(s -> s.getValue(CoalGeneratorBlock.LIT) ? 13 : 0));
     public static final DeferredBlock<SolarPanelBlock> SOLAR_PANEL = BLOCKS.registerBlock("solar_panel", SolarPanelBlock::new,
             p -> machine(p).noOcclusion());
+    public static final DeferredBlock<dev.ironvault.power.PotatoBatteryBlock> POTATO_BATTERY = BLOCKS.registerBlock("potato_battery",
+            dev.ironvault.power.PotatoBatteryBlock::new,
+            p -> p.mapColor(MapColor.DIRT).strength(0.5f).sound(SoundType.CROP).noOcclusion());
 
     private ModBlocks() {
     }

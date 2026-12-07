@@ -105,6 +105,10 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("upgrade_kit_keeps_contents", () -> IronvaultGameTests::upgradeKitKeepsContents);
         TEST_FUNCTIONS.register("sneak_use_inserts_disks_and_cards", () -> IronvaultGameTests::sneakUseInsertsDisksAndCards);
         TEST_FUNCTIONS.register("generator_charges_cell_through_cable", () -> IronvaultGameTests::generatorChargesCellThroughCable);
+        TEST_FUNCTIONS.register("potato_battery_charges_cell", () -> IronvaultGameTests::potatoBatteryChargesCell);
+        TEST_FUNCTIONS.register("job_requester_keeps_stock", () -> IronvaultGameTests::jobRequesterKeepsStock);
+        TEST_FUNCTIONS.register("job_requester_stops_at_max", () -> IronvaultGameTests::jobRequesterStopsAtMax);
+        TEST_FUNCTIONS.register("job_requester_settings", () -> IronvaultGameTests::jobRequesterSettings);
         TEST_FUNCTIONS.register("crafting_status_shows_machine", () -> IronvaultGameTests::craftingStatusShowsMachine);
         TEST_FUNCTIONS.register("cable_draws_no_arm_to_lone_part", () -> IronvaultGameTests::cableDrawsNoArmToLonePart);
     }
@@ -120,7 +124,8 @@ public final class IronvaultGameTests {
                 case "import_export", "coal_generator_charges_cell" -> 400;
                 case "pattern_providers_run_furnaces" -> 700;
                 case "crafting_status_shows_machine" -> 400;
-                case "upkeep_drains_power_cell", "generator_charges_cell_through_cable" -> 100;
+                case "job_requester_keeps_stock", "job_requester_stops_at_max" -> 600;
+                case "upkeep_drains_power_cell", "generator_charges_cell_through_cable", "potato_battery_charges_cell" -> 100;
                 case "stack_upgrades_speed_up_importer" -> 40;
                 case "importer_placed_on_cable_faces_chest" -> 100;
                 case "autocraft_chests_from_logs", "autocraft_job_survives_reload", "processing_pattern_via_provider",
@@ -2089,5 +2094,106 @@ public final class IronvaultGameTests {
         h.assertTrue(dev.ironvault.bus.CableBusBlock.isConnected(cable, Direction.UP), "...and to the solar panel on top of it");
         h.assertTrue(!dev.ironvault.bus.CableBusBlock.isConnected(cable, Direction.SOUTH), "...but draws no arm over a low panel beside it");
         h.succeedWhen(() -> h.assertTrue(cell.getEnergy() >= 1_000, "cell charged through the cable, has " + cell.getEnergy()));
+    }
+
+    /** A Potato Battery charges a Power Cell under it and one through a cable, in the dark, and the cable under it reaches up. */
+    private static void potatoBatteryChargesCell(GameTestHelper h) {
+        PowerCellBlockEntity cell = powerCell(h, new BlockPos(0, 1, 0), 0);
+        h.setBlock(new BlockPos(0, 2, 0), ModBlocks.POTATO_BATTERY.get());
+        h.setBlock(new BlockPos(0, 3, 0), Blocks.STONE);   // no sky needed
+        PowerCellBlockEntity far = powerCell(h, new BlockPos(3, 1, 0), 0);
+        h.setBlock(new BlockPos(2, 1, 0), ModBlocks.CABLE.get());
+        h.setBlock(new BlockPos(2, 2, 0), ModBlocks.POTATO_BATTERY.get());
+        h.assertTrue(dev.ironvault.bus.CableBusBlock.isConnected(h.getBlockState(new BlockPos(2, 1, 0)), Direction.UP),
+                "the cable reaches up to the battery on it");
+        h.succeedWhen(() -> {
+            h.assertTrue(cell.getEnergy() >= 40, "the cell under the battery charged, has " + cell.getEnergy());
+            h.assertTrue(far.getEnergy() >= 40, "the cell on the cable charged, has " + far.getEnergy());
+        });
+    }
+
+    private static dev.ironvault.crafting.JobRequesterBlockEntity requester(GameTestHelper h, BlockPos rel) {
+        h.setBlock(rel, ModBlocks.JOB_REQUESTER.get());
+        return h.getBlockEntity(rel, dev.ironvault.crafting.JobRequesterBlockEntity.class);
+    }
+
+    /**
+     * A Job Requester keeps planks in stock in batches, one job at a time, but leaves the logs it was told to keep:
+     * 10 logs, keep 6, batches of 8 planks (2 logs) make two batches and then wait.
+     */
+    private static void jobRequesterKeepsStock(GameTestHelper h) {
+        dev.ironvault.crafting.AutocrafterBlockEntity crafter = craftingSetup(h, 10);
+        var requester = requester(h, new BlockPos(1, 2, 0));
+        requester.setTarget(0, new ItemStack(Items.OAK_PLANKS));
+        requester.edit(0, 8, 20, 6);
+        requester.toggle(0);
+        h.assertTrue(requester.settings(0).enabled(), "ticked");
+        int[] most = {0};
+        net.minecraft.core.GlobalPos here = net.minecraft.core.GlobalPos.of(h.getLevel().dimension(), h.absolutePos(new BlockPos(1, 2, 0)));
+        h.onEachTick(() -> {
+            most[0] = Math.max(most[0], crafter.queueSize());
+            for (var job : crafter.jobs()) {
+                h.assertTrue(job.source() != null && job.source().pos().equals(here) && job.source().row() == 0, "job tagged with its requester");
+                h.assertValueEqual(job.amount, 8, "a batch of 8");
+                // The tag survives a save
+                var saved = dev.ironvault.crafting.CraftingJob.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, job).getOrThrow();
+                var loaded = dev.ironvault.crafting.CraftingJob.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, saved).getOrThrow();
+                h.assertValueEqual(loaded.source(), job.source(), "source saved");
+            }
+        });
+        h.succeedWhen(() -> {
+            StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+            h.assertValueEqual(n.count(ItemResource.of(Items.OAK_PLANKS)), 16L, "two batches of planks");
+            h.assertValueEqual(n.count(ItemResource.of(Items.OAK_LOG)), 6L, "six logs kept");
+            h.assertValueEqual(requester.status(0), dev.ironvault.crafting.JobRequesterBlockEntity.STATUS_KEEPING, "waiting to keep the logs");
+            h.assertValueEqual(crafter.queueSize(), 0, "nothing running");
+            h.assertValueEqual(most[0], 1, "one job at a time");
+        });
+    }
+
+    /** Below the stop level it tops up to exactly the stop level (a smaller last batch), then stops asking. */
+    private static void jobRequesterStopsAtMax(GameTestHelper h) {
+        dev.ironvault.crafting.AutocrafterBlockEntity crafter = craftingSetup(h, 10);
+        var requester = requester(h, new BlockPos(1, 2, 0));
+        network(h, new BlockPos(0, 1, 0)).insert(ItemResource.of(Items.CHEST), 1, false);
+        requester.setTarget(0, new ItemStack(Items.CHEST));
+        requester.edit(0, 2, 4, 0);
+        requester.toggle(0);
+        h.succeedWhen(() -> {
+            StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+            h.assertValueEqual(n.count(ItemResource.of(Items.CHEST)), 4L, "topped up to 4: a batch of 2, then 1");
+            h.assertValueEqual(requester.status(0), dev.ironvault.crafting.JobRequesterBlockEntity.STATUS_STOCKED, "stocked");
+            h.assertValueEqual(crafter.queueSize(), 0, "nothing running");
+            // 3 chests = 24 planks = 6 logs
+            h.assertValueEqual(n.count(ItemResource.of(Items.OAK_LOG)), 4L, "logs used for 3 chests");
+        });
+    }
+
+    /** New jobs start switched off with a stack per batch; Stack Upgrades open rows; problems are reported. */
+    private static void jobRequesterSettings(GameTestHelper h) {
+        craftingSetup(h, 0);
+        var requester = requester(h, new BlockPos(1, 2, 0));
+        h.assertValueEqual(requester.unlockedJobs(), 8, "one row to start");
+        requester.upgrades().setItem(0, new ItemStack(ModItems.STACK_UPGRADE.get(), 2));
+        h.assertValueEqual(requester.unlockedJobs(), 24, "three rows with two Stack Upgrades");
+        requester.setTarget(3, new ItemStack(Items.ENDER_PEARL));
+        var s = requester.settings(3);
+        h.assertTrue(!s.enabled() && s.batch() == 16 && s.max() == 64 && s.keep() == 0, "fresh settings for pearls: " + s);
+        requester.edit(3, 0, -5, 2_000_000_000);
+        s = requester.settings(3);
+        h.assertTrue(s.batch() == 1 && s.max() == 1 && s.keep() == dev.ironvault.crafting.JobRequesterBlockEntity.MAX_AMOUNT, "clamped: " + s);
+        requester.toggle(3);                                     // no pattern makes pearls
+        requester.setTarget(4, new ItemStack(Items.CHEST));
+        requester.toggle(4);                                     // no logs to make chests from
+        requester.setTarget(5, new ItemStack(Items.CHEST));      // left unticked
+        requester.setTarget(9, new ItemStack(Items.OAK_PLANKS));
+        requester.toggle(9);
+        requester.setTarget(9, new ItemStack(Items.STICK));      // a new item starts over, switched off
+        h.assertTrue(!requester.settings(9).enabled(), "a new item starts unticked");
+        h.succeedWhen(() -> {
+            h.assertValueEqual(requester.status(3), dev.ironvault.crafting.JobRequesterBlockEntity.STATUS_NO_PATTERN, "pearls: no pattern");
+            h.assertValueEqual(requester.status(4), dev.ironvault.crafting.JobRequesterBlockEntity.STATUS_MISSING, "chests: no logs");
+            h.assertValueEqual(requester.status(5), dev.ironvault.crafting.JobRequesterBlockEntity.STATUS_OFF, "unticked: off");
+        });
     }
 }

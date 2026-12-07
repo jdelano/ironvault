@@ -35,6 +35,8 @@ public final class ModBlockEntities {
                     ModBlocks.ADVANCED_AUTOCRAFTER.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.crafting.PatternProviderBlockEntity>> PATTERN_PROVIDER = BLOCK_ENTITIES.register("pattern_provider",
             () -> new BlockEntityType<>(dev.ironvault.crafting.PatternProviderBlockEntity::new, ModBlocks.PATTERN_PROVIDER.get()));
+    public static final Supplier<BlockEntityType<dev.ironvault.crafting.JobRequesterBlockEntity>> JOB_REQUESTER = BLOCK_ENTITIES.register("job_requester",
+            () -> new BlockEntityType<>(dev.ironvault.crafting.JobRequesterBlockEntity::new, ModBlocks.JOB_REQUESTER.get()));
     public static final Supplier<BlockEntityType<DiskDriveBlockEntity>> DISK_DRIVE = BLOCK_ENTITIES.register("disk_drive",
             () -> new BlockEntityType<>(DiskDriveBlockEntity::new, ModBlocks.DISK_DRIVE.get()));
 
@@ -44,6 +46,8 @@ public final class ModBlockEntities {
             () -> new BlockEntityType<>(CoalGeneratorBlockEntity::new, ModBlocks.COAL_GENERATOR.get()));
     public static final Supplier<BlockEntityType<SolarPanelBlockEntity>> SOLAR_PANEL = BLOCK_ENTITIES.register("solar_panel",
             () -> new BlockEntityType<>(SolarPanelBlockEntity::new, ModBlocks.SOLAR_PANEL.get()));
+    public static final Supplier<BlockEntityType<dev.ironvault.power.PotatoBatteryBlockEntity>> POTATO_BATTERY = BLOCK_ENTITIES.register("potato_battery",
+            () -> new BlockEntityType<>(dev.ironvault.power.PotatoBatteryBlockEntity::new, ModBlocks.POTATO_BATTERY.get()));
 
     private ModBlockEntities() {
     }

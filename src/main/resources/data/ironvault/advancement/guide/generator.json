@@ -30,12 +30,23 @@
           }
         ]
       }
+    },
+    "has_2": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:potato_battery"
+          }
+        ]
+      }
     }
   },
   "requirements": [
     [
       "has_0",
-      "has_1"
+      "has_1",
+      "has_2"
     ]
   ],
   "parent": "ironvault:guide/vault_chest"

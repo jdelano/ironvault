@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "F": "#c:ingots/ferrite",
+    "K": "minecraft:comparator",
+    "C": "ironvault:vault_circuit",
+    "T": "ironvault:terminal",
+    "W": "minecraft:clock"
+  },
+  "pattern": [
+    "FKF",
+    "CTC",
+    "FWF"
+  ],
+  "result": {
+    "id": "ironvault:job_requester"
+  }
+}
