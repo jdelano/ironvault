@@ -28,19 +28,13 @@ import org.jspecify.annotations.Nullable;
  * the network, so shift-clicking the result crafts as many as your storage allows.
  */
 public class CraftingTerminalMenu extends GridMenu {
-    public static final int ROWS = 4;
+    /** Height of the crafting section under the item grid. */
+    public static final int SECTION_H = 54;
+    /** Positions within the crafting section, before centring (see {@link TerminalLayout#dx()}). */
     public static final int CRAFT_X = 26;
-    public static final int CRAFT_Y = GRID_Y + ROWS * 18 + 6;
     public static final int RESULT_X = 120;
-    public static final int RESULT_Y = CRAFT_Y + 18;
+    public static final int RESULT_DY = 18;
     public static final int RESULT_SLOT = 0;
-    public static final int PATTERN_SLOT = 10;
-    public static final int PATTERN_X = 152;
-    public static final int PATTERN_Y = CRAFT_Y + 36;
-    public static final int BUTTON_ENCODE = 0;
-
-    /** Holds a Blank Pattern to encode the current recipe onto (returned to the player on close). */
-    private final net.minecraft.world.SimpleContainer patternSlot = new net.minecraft.world.SimpleContainer(1);
 
     private final CraftingContainer craftSlots = new TransientCraftingContainer(this, 3, 3);
     private final ResultContainer resultSlots = new ResultContainer();
@@ -52,22 +46,35 @@ public class CraftingTerminalMenu extends GridMenu {
     }
 
     public CraftingTerminalMenu(int id, Inventory inventory, @Nullable GridHost host, @Nullable Container upgrades) {
-        super(ModMenus.CRAFTING_TERMINAL.get(), id, inventory, host, ROWS);
+        super(ModMenus.CRAFTING_TERMINAL.get(), id, inventory, host);
         this.player = inventory.player;
-        addSlot(new RefillResultSlot(player, craftSlots, resultSlots, 0, RESULT_X, RESULT_Y));
+        int sy = defaultLayout().sectionY();
+        addSlot(new RefillResultSlot(player, craftSlots, resultSlots, 0, RESULT_X, sy + RESULT_DY));
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) {
-                addSlot(new Slot(craftSlots, col + row * 3, CRAFT_X + col * 18, CRAFT_Y + row * 18));
+                addSlot(new Slot(craftSlots, col + row * 3, CRAFT_X + col * 18, sy + row * 18));
             }
         }
-        addSlot(new Slot(patternSlot, 0, PATTERN_X, PATTERN_Y) {
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return stack.is(dev.ironvault.setup.ModItems.BLANK_PATTERN.get()) || stack.is(dev.ironvault.setup.ModItems.ENCODED_PATTERN.get());
-            }
-        });
-        addPlayerSlots(CRAFT_Y + 3 * 18 + 14);
+        addPlayerSlots();
         addUpgradeSlots(upgrades);
+    }
+
+    @Override
+    public int sectionHeight() {
+        return SECTION_H;
+    }
+
+    @Override
+    public void applyLayout(TerminalLayout layout) {
+        super.applyLayout(layout);
+        Slot result = slots.get(RESULT_SLOT);
+        result.x = layout.dx() + RESULT_X;
+        result.y = layout.sectionY() + RESULT_DY;
+        for (int i = 0; i < 9; i++) {
+            Slot s = slots.get(1 + i);
+            s.x = layout.dx() + CRAFT_X + (i % 3) * 18;
+            s.y = layout.sectionY() + (i / 3) * 18;
+        }
     }
 
     @Override
@@ -154,32 +161,7 @@ public class CraftingTerminalMenu extends GridMenu {
     @Override
     public void removed(Player player) {
         super.removed(player);
-        if (player instanceof ServerPlayer) {
-            returnGrid(player);
-            ItemStack pattern = patternSlot.removeItemNoUpdate(0);
-            if (!pattern.isEmpty()) player.getInventory().placeItemBackInInventory(pattern);
-        }
-    }
-
-    /** Encodes the recipe currently in the grid onto the pattern in the pattern slot. */
-    @Override
-    public boolean clickMenuButton(Player player, int id) {
-        if (id != BUTTON_ENCODE) return false;
-        if (!(player instanceof ServerPlayer)) return true;
-        ItemStack result = resultSlots.getItem(0);
-        ItemStack pattern = patternSlot.getItem(0);
-        if (result.isEmpty() || pattern.isEmpty()) return false;
-        java.util.List<ItemStack> inputs = new java.util.ArrayList<>();
-        for (int i = 0; i < 9; i++) inputs.add(craftSlots.getItem(i).copyWithCount(1));
-        ItemStack encoded = new ItemStack(dev.ironvault.setup.ModItems.ENCODED_PATTERN.get());
-        encoded.set(dev.ironvault.setup.ModComponents.PATTERN.get(), new dev.ironvault.crafting.PatternData(inputs, result.copy()));
-        if (pattern.getCount() == 1) {
-            patternSlot.setItem(0, encoded);
-        } else {
-            pattern.shrink(1);
-            player.getInventory().placeItemBackInInventory(encoded);
-        }
-        return true;
+        if (player instanceof ServerPlayer) returnGrid(player);
     }
 
     @Override
@@ -198,19 +180,6 @@ public class CraftingTerminalMenu extends GridMenu {
             slot.onTake(player, stack);
             player.drop(stack, false);
             return original;
-        }
-        if (slotIndex == PATTERN_SLOT) {
-            Slot slot = slots.get(slotIndex);
-            moveItemStackTo(slot.getItem(), playerSlotStart(), playerSlotStart() + 36, true);
-            slot.setChanged();
-            return ItemStack.EMPTY;
-        }
-        if (slotIndex >= playerSlotStart() && slotIndex < playerSlotStart() + 36
-                && slots.get(slotIndex).getItem().is(dev.ironvault.setup.ModItems.BLANK_PATTERN.get())) {
-            Slot slot = slots.get(slotIndex);
-            moveItemStackTo(slot.getItem(), PATTERN_SLOT, PATTERN_SLOT + 1, false);
-            slot.setChanged();
-            return ItemStack.EMPTY;
         }
         if (slotIndex > RESULT_SLOT && slotIndex <= 9) {
             Slot slot = slots.get(slotIndex);

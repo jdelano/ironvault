@@ -2,14 +2,14 @@ package dev.ironvault.client;
 
 import dev.ironvault.menu.TransferMenu;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.ironvault.client.widget.ThemedButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
 /** Filter screen for the Importer and Exporter. */
-public class TransferScreen extends AbstractContainerScreen<TransferMenu> {
+public class TransferScreen extends IronvaultScreen<TransferMenu> {
     private Button modeButton;
 
     public TransferScreen(TransferMenu menu, Inventory inventory, Component title) {
@@ -20,11 +20,11 @@ public class TransferScreen extends AbstractContainerScreen<TransferMenu> {
     protected void init() {
         super.init();
         if (menu.isImporter()) {
-            modeButton = addRenderableWidget(Button.builder(modeLabel(), b -> pressButton(TransferMenu.BUTTON_TOGGLE_MODE))
+            modeButton = addRenderableWidget(ThemedButton.builder(modeLabel(), b -> pressButton(TransferMenu.BUTTON_TOGGLE_MODE))
                     .bounds(leftPos + 7, topPos + 17, 110, 16)
                     .tooltip(Tooltip.create(Component.translatable("gui.ironvault.mode.tooltip"))).build());
         }
-        addRenderableWidget(Button.builder(Component.translatable("gui.ironvault.clear_filter"), b -> pressButton(TransferMenu.BUTTON_CLEAR))
+        addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.clear_filter"), b -> pressButton(TransferMenu.BUTTON_CLEAR))
                 .bounds(leftPos + imageWidth - 55, topPos + 17, 48, 16).build());
     }
 
@@ -63,17 +63,17 @@ public class TransferScreen extends AbstractContainerScreen<TransferMenu> {
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(g, mouseX, mouseY, partialTick);
         GuiUtil.panel(g, leftPos + PANEL_X, topPos, PANEL_W, PANEL_H);
-        GuiUtil.panel(g, leftPos, topPos, imageWidth, imageHeight);
+        extractWindow(g);
         GuiUtil.slots(g, menu, leftPos, topPos);
     }
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        g.text(font, title, titleLabelX, titleLabelY, GuiUtil.LABEL, false);
+        super.extractLabels(g, mouseX, mouseY);
         int status = menu.status();
         if (status == dev.ironvault.bus.TransferPart.STATUS_OK) {
             Component hint = Component.translatable(menu.isImporter() ? "gui.ironvault.importer.hint" : "gui.ironvault.exporter.hint");
-            g.text(font, hint, 8, TransferMenu.FILTER_Y + 20, 0xFF606060, false);
+            g.text(font, hint, 8, TransferMenu.FILTER_Y + 20, GuiUtil.hint(), false);
         } else {
             String key = switch (status) {
                 case dev.ironvault.bus.TransferPart.STATUS_NO_INVENTORY -> "gui.ironvault.status.no_inventory";
@@ -82,6 +82,5 @@ public class TransferScreen extends AbstractContainerScreen<TransferMenu> {
             };
             g.text(font, Component.translatable(key), 8, TransferMenu.FILTER_Y + 20, 0xFFC03020, false);
         }
-        g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, GuiUtil.LABEL, false);
     }
 }

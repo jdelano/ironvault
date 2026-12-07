@@ -29,15 +29,13 @@ import org.jspecify.annotations.Nullable;
  * network contents and the client sends back click actions ({@link GridActionPayload}).
  */
 public class GridMenu extends AbstractContainerMenu {
-    public static final int GRID_X = 8;
-    public static final int GRID_Y = 18;
-    public static final int COLUMNS = 9;
-    public static final int TERMINAL_ROWS = 6;
+    /** Default size, used until a screen applies the player's chosen layout. */
+    public static final int DEFAULT_COLUMNS = 9;
+    public static final int DEFAULT_ROWS = 6;
     private static final int SYNC_INTERVAL = 10;
 
     protected final Inventory playerInventory;
     protected final @Nullable GridHost host;
-    private final int rows;
     private int playerSlotStart;
 
     // Server side
@@ -64,8 +62,8 @@ public class GridMenu extends AbstractContainerMenu {
     private int sideSlotCount;
 
     public GridMenu(int id, Inventory inventory, @Nullable GridHost host, @Nullable Container upgrades) {
-        this(ModMenus.TERMINAL.get(), id, inventory, host, TERMINAL_ROWS);
-        addPlayerSlots(GRID_Y + TERMINAL_ROWS * 18 + 14);
+        this(ModMenus.TERMINAL.get(), id, inventory, host);
+        addPlayerSlots();
         addUpgradeSlots(upgrades);
     }
 
@@ -114,20 +112,38 @@ public class GridMenu extends AbstractContainerMenu {
         return sideSlotCount;
     }
 
-    protected GridMenu(MenuType<?> type, int id, Inventory inventory, @Nullable GridHost host, int rows) {
+    protected GridMenu(MenuType<?> type, int id, Inventory inventory, @Nullable GridHost host) {
         super(type, id);
         this.playerInventory = inventory;
         this.host = host;
-        this.rows = rows;
     }
 
-    protected void addPlayerSlots(int top) {
+    /** Adds the player's inventory at the default layout's position (screens move it with {@link #applyLayout}). */
+    protected void addPlayerSlots() {
         playerSlotStart = slots.size();
-        addStandardInventorySlots(playerInventory, 8, top);
+        addStandardInventorySlots(playerInventory, 8, defaultLayout().invY());
     }
 
-    public int rows() {
-        return rows;
+    /** Height of the section between the item grid and the inventory (crafting grid, encoder), or 0 for none. */
+    public int sectionHeight() {
+        return 0;
+    }
+
+    public TerminalLayout defaultLayout() {
+        return TerminalLayout.of(DEFAULT_COLUMNS, DEFAULT_ROWS - (sectionHeight() > 0 ? 2 : 0), sectionHeight());
+    }
+
+    /**
+     * Moves the slots to match a layout. Only the client needs this: the server never uses slot
+     * positions, so the two sides may disagree about them without harm.
+     */
+    public void applyLayout(TerminalLayout layout) {
+        int x = layout.dx() + 8;
+        for (int i = 0; i < 36; i++) {
+            Slot s = slots.get(playerSlotStart + i);
+            s.x = x + (i % 9) * 18;
+            s.y = i < 27 ? layout.invY() + (i / 9) * 18 : layout.invY() + 58;
+        }
     }
 
     public int playerSlotStart() {

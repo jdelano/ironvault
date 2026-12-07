@@ -3,11 +3,10 @@ package dev.ironvault.client;
 import dev.ironvault.power.CoalGeneratorBlockEntity;
 import dev.ironvault.power.CoalGeneratorMenu;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
-public class CoalGeneratorScreen extends AbstractContainerScreen<CoalGeneratorMenu> {
+public class CoalGeneratorScreen extends IronvaultScreen<CoalGeneratorMenu> {
     private static final int BAR_X = 152;
     private static final int BAR_Y = 17;
     private static final int BAR_W = 12;
@@ -22,7 +21,7 @@ public class CoalGeneratorScreen extends AbstractContainerScreen<CoalGeneratorMe
         super.extractBackground(g, mouseX, mouseY, partialTick);
         int x = leftPos;
         int y = topPos;
-        GuiUtil.panel(g, x, y, imageWidth, imageHeight);
+        extractWindow(g);
         GuiUtil.slots(g, menu, x, y);
 
         // Flame: shrinks as the current fuel item burns down.
@@ -37,7 +36,7 @@ public class CoalGeneratorScreen extends AbstractContainerScreen<CoalGeneratorMe
 
         // Energy bar
         GuiUtil.inset(g, x + BAR_X - 1, y + BAR_Y - 1, BAR_W + 2, BAR_H + 2);
-        g.fill(x + BAR_X, y + BAR_Y, x + BAR_X + BAR_W, y + BAR_Y + BAR_H, 0xFF2B2B2B);
+        g.fill(x + BAR_X, y + BAR_Y, x + BAR_X + BAR_W, y + BAR_Y + BAR_H, GuiUtil.well());
         int filled = BAR_H * menu.energy() / CoalGeneratorBlockEntity.CAPACITY;
         if (filled > 0) {
             g.fill(x + BAR_X, y + BAR_Y + BAR_H - filled, x + BAR_X + BAR_W, y + BAR_Y + BAR_H, 0xFFD94A2B);
@@ -47,12 +46,11 @@ public class CoalGeneratorScreen extends AbstractContainerScreen<CoalGeneratorMe
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        g.text(font, title, titleLabelX, titleLabelY, GuiUtil.LABEL, false);
-        g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, GuiUtil.LABEL, false);
+        super.extractLabels(g, mouseX, mouseY);
         Component status = menu.burnTime() > 0
                 ? Component.translatable("gui.ironvault.generator.burning")
                 : Component.translatable("gui.ironvault.generator.idle");
-        g.text(font, status, 8, 22, 0xFF606060, false);
+        g.text(font, status, 8, 22, GuiUtil.hint(), false);
     }
 
     @Override

@@ -1,0 +1,72 @@
+package dev.ironvault.client.widget;
+
+import dev.ironvault.client.GuiUtil;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A small square tool button showing a pixel icon (or an item), with an optional "on" state.
+ * The icon and tooltip are re-read every frame, so cycling buttons stay current.
+ */
+public class IconButton extends Button {
+    private final Supplier<String[]> icon;
+    private final @Nullable Supplier<ItemStack> item;
+    private final BooleanSupplier on;
+    private final @Nullable Supplier<Component> tooltip;
+    private @Nullable Component lastTooltip;
+    private boolean frameless;
+
+    public IconButton(int x, int y, int w, int h, Supplier<String[]> icon, @Nullable Supplier<ItemStack> item, BooleanSupplier on,
+                      @Nullable Supplier<Component> tooltip, Button.OnPress onPress) {
+        super(x, y, w, h, Component.empty(), onPress, DEFAULT_NARRATION);
+        this.icon = icon;
+        this.item = item;
+        this.on = on;
+        this.tooltip = tooltip;
+        refreshTooltip();
+    }
+
+    public static IconButton of(int x, int y, String[] icon, Supplier<Component> tooltip, Button.OnPress onPress) {
+        return new IconButton(x, y, 12, 12, () -> icon, null, () -> false, tooltip, onPress);
+    }
+
+    /** Draws only the icon (darker on hover), e.g. for the clear button inside a text field. */
+    public IconButton frameless() {
+        this.frameless = true;
+        return this;
+    }
+
+    private void refreshTooltip() {
+        if (tooltip == null) return;
+        Component text = tooltip.get();
+        if (!text.equals(lastTooltip)) {
+            lastTooltip = text;
+            setTooltip(Tooltip.create(text));
+            setMessage(text);
+        }
+    }
+
+    @Override
+    protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        refreshTooltip();
+        boolean pressed = active && isHovered() && Minecraft.getInstance().mouseHandler.isLeftPressed();
+        if (frameless) {
+            int c = GuiUtil.system7() ? (isHovered() ? 0xFF000000 : 0xFF808080) : (isHovered() ? 0xFFFFFFFF : 0xFFA0A0A0);
+            GuiUtil.icon(g, icon.get(), getX(), getY(), getWidth(), getHeight(), c);
+            return;
+        }
+        int color = GuiUtil.toolFace(g, getX(), getY(), getWidth(), getHeight(), active, isHoveredOrFocused(), pressed, on.getAsBoolean());
+        if (item != null) {
+            g.item(item.get(), getX() + (getWidth() - 16) / 2, getY() + (getHeight() - 16) / 2);
+        } else {
+            GuiUtil.icon(g, icon.get(), getX(), getY(), getWidth(), getHeight(), color);
+        }
+    }
+}

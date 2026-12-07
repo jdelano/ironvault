@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.ironvault.client.widget.ThemedButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -24,7 +25,9 @@ import org.jspecify.annotations.Nullable;
  */
 public class CraftAmountScreen extends Screen {
     private static final int W = 220;
-    private static final int H = 200;
+    private static final int H = 212;
+    /** Content starts below the title bar. */
+    private static final int TOP = 18;
 
     private final Screen parent;
     private final GridMenu menu;
@@ -61,7 +64,9 @@ public class CraftAmountScreen extends Screen {
     protected void init() {
         int x = left();
         int y = top();
-        amountBox = new EditBox(font, x + 60, y + 30, 100, 16, Component.translatable("gui.ironvault.craft.amount"));
+        amountBox = new EditBox(font, x + 63, y + TOP + 32, 94, 10, Component.translatable("gui.ironvault.craft.amount"));
+        amountBox.setBordered(false);
+        amountBox.setTextColor(GuiUtil.fieldText());
         amountBox.setFilter(s -> s.isEmpty() || (s.matches("\\d{1,6}")));
         amountBox.setValue("1");
         amountBox.setResponder(s -> {
@@ -73,15 +78,15 @@ public class CraftAmountScreen extends Screen {
         int[] deltas = {-64, -10, -1, 1, 10, 64};
         for (int i = 0; i < deltas.length; i++) {
             int d = deltas[i];
-            addRenderableWidget(Button.builder(Component.literal((d > 0 ? "+" : "") + d), b -> adjust(d))
-                    .bounds(x + 10 + i * 34, y + 52, 32, 16).build());
+            addRenderableWidget(ThemedButton.builder(Component.literal((d > 0 ? "+" : "") + d), b -> adjust(d))
+                    .bounds(x + 10 + i * 34, y + TOP + 48, 32, 16).build());
         }
-        addRenderableWidget(Button.builder(Component.translatable("gui.ironvault.craft.preview"), b -> send(false))
+        addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.craft.preview"), b -> send(false))
                 .bounds(x + 10, y + H - 26, 64, 18).build());
-        startButton = addRenderableWidget(Button.builder(Component.translatable("gui.ironvault.craft.start"), b -> send(true))
+        startButton = addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.craft.start"), b -> send(true))
                 .bounds(x + 78, y + H - 26, 64, 18).build());
         startButton.active = false;
-        addRenderableWidget(Button.builder(Component.translatable("gui.back"), b -> onClose())
+        addRenderableWidget(ThemedButton.builder(Component.translatable("gui.back"), b -> onClose())
                 .bounds(x + 146, y + H - 26, 64, 18).build());
         send(false);
     }
@@ -126,6 +131,15 @@ public class CraftAmountScreen extends Screen {
     }
 
     @Override
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0 && GuiUtil.onCloseBox(event.x(), event.y(), left(), top())) {
+            onClose();
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
     public void onClose() {
         minecraft.setScreen(parent);
     }
@@ -140,13 +154,13 @@ public class CraftAmountScreen extends Screen {
         super.extractBackground(g, mouseX, mouseY, partialTick);
         int x = left();
         int y = top();
-        GuiUtil.panel(g, x, y, W, H);
-        GuiUtil.slot(g, x + 9, y + 9);
-        g.item(icon, x + 10, y + 10);
-        g.text(font, Component.translatable("gui.ironvault.craft.title"), x + 32, y + 9, GuiUtil.LABEL, false);
-        g.text(font, icon.getHoverName(), x + 32, y + 19, 0xFF202020, false);
-        g.text(font, Component.translatable("gui.ironvault.craft.amount"), x + 10, y + 34, GuiUtil.LABEL, false);
-        GuiUtil.inset(g, x + 9, y + 73, W - 18, H - 104);
+        GuiUtil.window(g, font, x, y, W, H, title);
+        GuiUtil.slot(g, x + 9, y + TOP + 4);
+        g.item(icon, x + 10, y + TOP + 5);
+        g.text(font, icon.getHoverName(), x + 32, y + TOP + 9, GuiUtil.label(), false);
+        g.text(font, Component.translatable("gui.ironvault.craft.amount"), x + 10, y + TOP + 33, GuiUtil.label(), false);
+        GuiUtil.textField(g, x + 60, y + TOP + 30, 100, 13);
+        GuiUtil.well(g, x + 9, y + TOP + 70, W - 18, H - TOP - 100);
 
         List<Component> lines = new ArrayList<>();
         if (plan == null) {
@@ -159,16 +173,18 @@ public class CraftAmountScreen extends Screen {
                 default -> {
                 }
             }
-            addSection(lines, "gui.ironvault.craft.missing", plan.missing(), ChatFormatting.RED);
-            addSection(lines, "gui.ironvault.craft.crafts", plan.crafted(), ChatFormatting.DARK_GREEN);
-            addSection(lines, "gui.ironvault.craft.uses", plan.used(), ChatFormatting.DARK_GRAY);
+            boolean light = GuiUtil.system7();
+            addSection(lines, "gui.ironvault.craft.missing", plan.missing(), light ? ChatFormatting.DARK_RED : ChatFormatting.RED);
+            addSection(lines, "gui.ironvault.craft.crafts", plan.crafted(), light ? ChatFormatting.DARK_GREEN : ChatFormatting.GREEN);
+            addSection(lines, "gui.ironvault.craft.uses", plan.used(), light ? ChatFormatting.DARK_GRAY : ChatFormatting.GRAY);
         }
-        int maxLines = (H - 108) / 10;
+        int maxLines = (H - TOP - 106) / 10;
+        int listY = y + TOP + 74;
         for (int i = 0; i < Math.min(lines.size(), maxLines); i++) {
-            g.text(font, lines.get(i), x + 13, y + 77 + i * 10, 0xFFFFFFFF, false);
+            g.text(font, lines.get(i), x + 13, listY + i * 10, GuiUtil.fieldText(), false);
         }
         if (lines.size() > maxLines) {
-            g.text(font, Component.translatable("gui.ironvault.craft.more", lines.size() - maxLines + 1), x + 13, y + 77 + (maxLines - 1) * 10, 0xFFAAAAAA, false);
+            g.text(font, Component.translatable("gui.ironvault.craft.more", lines.size() - maxLines + 1), x + 13, listY + (maxLines - 1) * 10, 0xFF888888, false);
         }
     }
 

@@ -1,7 +1,9 @@
 package dev.ironvault.client;
 
-import dev.ironvault.menu.CraftingTerminalMenu;
+import dev.ironvault.client.widget.IconButton;
+import dev.ironvault.client.widget.Icons;
 import dev.ironvault.menu.GridMenu;
+import dev.ironvault.menu.TerminalLayout;
 import dev.ironvault.packet.GridActionPayload;
 import dev.ironvault.packet.GridEntry;
 import java.util.ArrayList;
@@ -10,12 +12,10 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -25,10 +25,21 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
-/** Screen for the Terminal, Crafting Terminal and Wireless Terminal. */
-public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
+/**
+ * Screen for every terminal (Terminal, Crafting and Pattern Encoding Terminals, wireless terminals,
+ * Vault Chest). From the top: title, a row with the search box and a toolbar (sort, direction, JEI
+ * sync, height, width), the item grid with its scrollbar, an optional section added by subclasses,
+ * and the player's inventory. Height and width follow the client config and can change live.
+ */
+public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     private enum SortMode {
-        COUNT, NAME, MOD;
+        COUNT(Icons.SORT_COUNT), NAME(Icons.SORT_NAME), MOD(Icons.SORT_MOD);
+
+        final String[] icon;
+
+        SortMode(String[] icon) {
+            this.icon = icon;
+        }
 
         SortMode next() {
             return values()[(ordinal() + 1) % values().length];
@@ -43,15 +54,13 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
     private static boolean descending = true;
     private static String lastSearch = "";
 
-    private static final int SCROLL_X = GridMenu.GRID_X + GridMenu.COLUMNS * 18 + 4;
-    private static final int SCROLL_W = 12;
+    private static final int TOOL = 12;
+    private static final int TOOL_STEP = 14;
 
-    private final boolean crafting;
-    private final int rows;
+    protected TerminalLayout layout;
     private EditBox search;
-    private Button sortButton;
-    private Button directionButton;
-    private @Nullable Button syncButton;
+    private IconButton clearSearch;
+    private int searchFieldW;
     private @Nullable String lastSyncedText;
     private List<ViewEntry> view = List.of();
     private int viewVersion = -1;
@@ -59,23 +68,82 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
     private boolean draggingScroll;
 
     public GridScreen(T menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, 193, imageHeight(menu));
-        this.crafting = menu instanceof CraftingTerminalMenu;
-        this.rows = menu.rows();
-        this.inventoryLabelY = menu.slots.get(menu.playerSlotStart()).y - 11;
+        super(menu, inventory, title, menu.defaultLayout().width(), menu.defaultLayout().height());
+        this.layout = menu.defaultLayout();
     }
 
-    private static int imageHeight(GridMenu menu) {
-        return menu.slots.get(menu.playerSlotStart()).y + 58 + 16 + 7;
+    /** The layout for the player's chosen height and width, shrunk to fit the game window. */
+    protected TerminalLayout computeLayout() {
+        int columns = ClientConfig.terminalWidth().columns;
+        int sideRoom = menu.hasSidePanel() ? 30 : 0;
+        while (columns > 9 && TerminalLayout.widthFor(columns) + 2 * sideRoom + 8 > width) columns -= 3;
+        int section = menu.sectionHeight();
+        int fixed = TerminalLayout.of(columns, 0, section).height();
+        int maxRows = Mth.clamp((height - 8 - fixed) / 18, TerminalLayout.MIN_ROWS, TerminalLayout.MAX_ROWS);
+        ClientConfig.TerminalHeight choice = ClientConfig.terminalHeight();
+        int rows = choice == ClientConfig.TerminalHeight.AUTO ? maxRows
+                : Mth.clamp(choice.rows - (section > 0 ? 2 : 0), TerminalLayout.MIN_ROWS, maxRows);
+        return TerminalLayout.of(columns, rows, section);
     }
 
     @Override
     protected void init() {
+        layout = computeLayout();
+        imageWidth = layout.width();
+        imageHeight = layout.height();
+        inventoryLabelX = layout.dx() + 8;
+        inventoryLabelY = layout.invY() - 11;
+        menu.applyLayout(layout);
         super.init();
-        search = new EditBox(font, leftPos + 83, topPos + 6, 88, 9, Component.translatable("gui.ironvault.search"));
+
+        // Toolbar, right-aligned with the scrollbar: [sort][direction][JEI sync][height][width]
+        int right = leftPos + layout.scrollX() + TerminalLayout.SCROLL_W;
+        int y = topPos + TerminalLayout.SEARCH_Y;
+        int x = right - TOOL;
+        addRenderableWidget(IconButton.of(x, y, Icons.WIDTH, () -> Component.translatable("gui.ironvault.width",
+                ClientConfig.terminalWidth().columns), b -> {
+            ClientConfig.setTerminalWidth(ClientConfig.terminalWidth().next());
+            rebuildWidgets();
+        }));
+        x -= TOOL_STEP;
+        addRenderableWidget(IconButton.of(x, y, Icons.HEIGHT, () -> Component.translatable("gui.ironvault.height",
+                Component.translatable("gui.ironvault.height." + ClientConfig.terminalHeight().name().toLowerCase(Locale.ROOT))), b -> {
+            ClientConfig.setTerminalHeight(ClientConfig.terminalHeight().next());
+            rebuildWidgets();
+        }));
+        if (SearchSync.available()) {
+            x -= TOOL_STEP;
+            addRenderableWidget(new IconButton(x, y, TOOL, TOOL, () -> Icons.SYNC, null, ClientConfig::jeiSync,
+                    () -> Component.translatable(ClientConfig.jeiSync() ? "gui.ironvault.jei_sync.on" : "gui.ironvault.jei_sync.off")
+                            .append("\n").append(Component.translatable("gui.ironvault.jei_sync.tooltip").withStyle(ChatFormatting.GRAY)), b -> {
+                ClientConfig.setJeiSync(!ClientConfig.jeiSync());
+                if (ClientConfig.jeiSync()) {
+                    lastSyncedText = search.getValue();
+                    SearchSync.set(search.getValue());
+                }
+            }));
+        }
+        x -= TOOL_STEP;
+        addRenderableWidget(new IconButton(x, y, TOOL, TOOL, () -> descending ? Icons.DESCENDING : Icons.ASCENDING, null, () -> false,
+                () -> Component.translatable(descending ? "gui.ironvault.sort.descending" : "gui.ironvault.sort.ascending"), b -> {
+            descending = !descending;
+            rebuildView();
+        }));
+        x -= TOOL_STEP;
+        addRenderableWidget(new IconButton(x, y, TOOL, TOOL, () -> sortMode.icon, null, () -> false,
+                () -> Component.translatable("gui.ironvault.sort.by",
+                        Component.translatable("gui.ironvault.sort." + sortMode.name().toLowerCase(Locale.ROOT))), b -> {
+            sortMode = sortMode.next();
+            rebuildView();
+        }));
+
+        // Search box, filling the rest of the row, with a clear button at its right end
+        int fieldX = leftPos + TerminalLayout.GRID_X;
+        searchFieldW = x - 3 - fieldX;
+        search = new EditBox(font, fieldX + 3, y + 2, searchFieldW - 14, 9, Component.translatable("gui.ironvault.search"));
         search.setBordered(false);
         search.setMaxLength(64);
-        search.setTextColor(0xFFFFFFFF);
+        search.setTextColor(GuiUtil.fieldText());
         search.setHint(Component.translatable("gui.ironvault.search").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         search.setValue(lastSearch);
         search.setResponder(s -> {
@@ -93,46 +161,26 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
             lastSyncedText = search.getValue();
         }
         addRenderableWidget(search);
+        clearSearch = IconButton.of(fieldX + searchFieldW - 11, y + 1, Icons.CLEAR,
+                () -> Component.translatable("gui.ironvault.search.clear"), b -> {
+                    search.setValue("");
+                    setFocused(search);
+                }).frameless();
+        clearSearch.setWidth(10);
+        clearSearch.setHeight(10);
+        clearSearch.visible = !search.getValue().isEmpty();
+        addRenderableWidget(clearSearch);
 
-        sortButton = addRenderableWidget(Button.builder(sortLabel(), b -> {
-            sortMode = sortMode.next();
-            b.setMessage(sortLabel());
-            rebuildView();
-        }).bounds(leftPos + imageWidth + 2, topPos + 18, 46, 18).tooltip(Tooltip.create(Component.translatable("gui.ironvault.sort.tooltip"))).build());
-        directionButton = addRenderableWidget(Button.builder(directionLabel(), b -> {
-            descending = !descending;
-            b.setMessage(directionLabel());
-            rebuildView();
-        }).bounds(leftPos + imageWidth + 2, topPos + 38, 46, 18).build());
-
-        if (SearchSync.available()) {
-            syncButton = addRenderableWidget(Button.builder(syncLabel(), b -> {
-                ClientConfig.setJeiSync(!ClientConfig.jeiSync());
-                b.setMessage(syncLabel());
-                if (ClientConfig.jeiSync()) {
-                    lastSyncedText = search.getValue();
-                    SearchSync.set(search.getValue());
-                }
-            }).bounds(leftPos + imageWidth + 2, topPos + 58, 46, 18)
-                    .tooltip(Tooltip.create(Component.translatable("gui.ironvault.jei_sync.tooltip"))).build());
-        }
-
-        if (crafting) {
-            addRenderableWidget(Button.builder(Component.translatable("gui.ironvault.encode"), b -> {
-                if (menu.clickMenuButton(minecraft.player, CraftingTerminalMenu.BUTTON_ENCODE)) {
-                    minecraft.gameMode.handleInventoryButtonClick(menu.containerId, CraftingTerminalMenu.BUTTON_ENCODE);
-                }
-            }).bounds(leftPos + CraftingTerminalMenu.PATTERN_X - 14, topPos + CraftingTerminalMenu.CRAFT_Y, 42, 14)
-                    .tooltip(Tooltip.create(Component.translatable("gui.ironvault.encode.tooltip"))).build());
-            addRenderableWidget(Button.builder(Component.literal("x"), b -> sendAction(ItemResource.EMPTY, GridActionPayload.CLEAR_CRAFTING_GRID))
-                    .bounds(leftPos + CraftingTerminalMenu.CRAFT_X - 14, topPos + CraftingTerminalMenu.CRAFT_Y, 11, 11)
-                    .tooltip(Tooltip.create(Component.translatable("gui.ironvault.clear_grid"))).build());
-        }
+        initSection();
         rebuildView();
     }
 
-    private static Component syncLabel() {
-        return Component.translatable(ClientConfig.jeiSync() ? "gui.ironvault.jei_sync.on" : "gui.ironvault.jei_sync.off");
+    /** Adds widgets for the section between grid and inventory. Positions: leftPos + layout.dx(), topPos + layout.sectionY(). */
+    protected void initSection() {
+    }
+
+    /** Draws the section's background (slot frames are already drawn). */
+    protected void extractSection(GuiGraphicsExtractor g, int mouseX, int mouseY) {
     }
 
     /** Pulls changes made in JEI's search bar into the terminal while sync is on. */
@@ -145,14 +193,6 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
             lastSyncedText = jei;
             search.setValue(jei);
         }
-    }
-
-    private static Component sortLabel() {
-        return Component.translatable("gui.ironvault.sort." + sortMode.name().toLowerCase(Locale.ROOT));
-    }
-
-    private static Component directionLabel() {
-        return Component.translatable(descending ? "gui.ironvault.sort.descending" : "gui.ironvault.sort.ascending");
     }
 
     // ------------------------------------------------------------------ view
@@ -191,11 +231,11 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
     }
 
     private int totalRows() {
-        return (view.size() + GridMenu.COLUMNS - 1) / GridMenu.COLUMNS;
+        return (view.size() + layout.columns() - 1) / layout.columns();
     }
 
     private int maxScroll() {
-        return Math.max(0, totalRows() - rows);
+        return Math.max(0, totalRows() - layout.rows());
     }
 
     private @Nullable ViewEntry entryAt(double mouseX, double mouseY) {
@@ -205,22 +245,22 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
 
     /** Index into the view list under the mouse, or -1 when outside the grid. */
     private int gridIndexAt(double mouseX, double mouseY) {
-        double x = mouseX - leftPos - GridMenu.GRID_X;
-        double y = mouseY - topPos - GridMenu.GRID_Y;
-        if (x < 0 || y < 0 || x >= GridMenu.COLUMNS * 18 || y >= rows * 18) return -1;
-        return ((int) y / 18 + scrollRow) * GridMenu.COLUMNS + (int) x / 18;
+        if (!inGrid(mouseX, mouseY)) return -1;
+        double x = mouseX - leftPos - TerminalLayout.GRID_X;
+        double y = mouseY - topPos - TerminalLayout.GRID_Y;
+        return ((int) y / 18 + scrollRow) * layout.columns() + (int) x / 18;
     }
 
     private boolean inGrid(double mouseX, double mouseY) {
-        double x = mouseX - leftPos - GridMenu.GRID_X;
-        double y = mouseY - topPos - GridMenu.GRID_Y;
-        return x >= 0 && y >= 0 && x < GridMenu.COLUMNS * 18 && y < rows * 18;
+        double x = mouseX - leftPos - TerminalLayout.GRID_X;
+        double y = mouseY - topPos - TerminalLayout.GRID_Y;
+        return x >= 0 && y >= 0 && x < layout.gridWidth() && y < layout.rows() * 18;
     }
 
     private boolean inScrollbar(double mouseX, double mouseY) {
-        double x = mouseX - leftPos - SCROLL_X;
-        double y = mouseY - topPos - GridMenu.GRID_Y;
-        return x >= 0 && x < SCROLL_W && y >= 0 && y < rows * 18;
+        double x = mouseX - leftPos - layout.scrollX();
+        double y = mouseY - topPos - TerminalLayout.GRID_Y;
+        return x >= 0 && x < TerminalLayout.SCROLL_W && y >= 0 && y < layout.rows() * 18;
     }
 
     // ------------------------------------------------------- JEI integration
@@ -233,32 +273,31 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
 
     /** Screen-space origin (top-left) of the grid cell under the mouse. */
     public int[] getCellOrigin(double mouseX, double mouseY) {
-        int cx = (int) (mouseX - leftPos - GridMenu.GRID_X) / 18;
-        int cy = (int) (mouseY - topPos - GridMenu.GRID_Y) / 18;
-        return new int[]{leftPos + GridMenu.GRID_X + cx * 18, topPos + GridMenu.GRID_Y + cy * 18};
+        int cx = (int) (mouseX - leftPos - TerminalLayout.GRID_X) / 18;
+        int cy = (int) (mouseY - topPos - TerminalLayout.GRID_Y) / 18;
+        return new int[]{leftPos + TerminalLayout.GRID_X + cx * 18, topPos + TerminalLayout.GRID_Y + cy * 18};
     }
 
-    /** Upgrade side panel (wireless terminals only), left of the window. */
+    /** Upgrade side panel (wireless terminals, Vault Chest), left of the window. */
     private static final int PANEL_X = GridMenu.UPGRADE_X - 7;
     private static final int PANEL_W = 28;
+    private static final int PANEL_Y = 10;
 
     private int panelHeight() {
         return menu.sideSlotCount() * 18 + 24;
     }
 
-
-    /** Areas outside the main window that the screen uses (sort buttons, upgrade panel), so JEI can avoid them. */
-    public java.util.List<net.minecraft.client.renderer.Rect2i> getExtraAreas() {
-        java.util.List<net.minecraft.client.renderer.Rect2i> areas = new java.util.ArrayList<>();
-        areas.add(new net.minecraft.client.renderer.Rect2i(leftPos + imageWidth, topPos + 16, 50, 62));
-        if (menu.hasSidePanel()) areas.add(new net.minecraft.client.renderer.Rect2i(leftPos + PANEL_X, topPos + 10, PANEL_W, panelHeight()));
+    /** Areas outside the main window that the screen uses (the side panel), so JEI can avoid them. */
+    public List<Rect2i> getExtraAreas() {
+        List<Rect2i> areas = new ArrayList<>();
+        if (menu.hasSidePanel()) areas.add(new Rect2i(leftPos + PANEL_X, topPos + PANEL_Y, PANEL_W + 1, panelHeight() + 1));
         return areas;
     }
 
     @Override
     protected boolean hasClickedOutside(double mx, double my, int xo, int yo) {
         boolean inPanel = menu.hasSidePanel() && mx >= xo + PANEL_X && mx < xo + PANEL_X + PANEL_W
-                && my >= yo + 10 && my < yo + 10 + panelHeight();
+                && my >= yo + PANEL_Y && my < yo + PANEL_Y + panelHeight();
         return !inPanel && super.hasClickedOutside(mx, my, xo, yo);
     }
 
@@ -270,85 +309,75 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
         if (viewVersion != menu.getClientVersion()) rebuildView();
         int x = leftPos;
         int y = topPos;
-        if (menu.hasSidePanel()) GuiUtil.panel(g, x + PANEL_X, y + 10, PANEL_W, panelHeight());
-        GuiUtil.panel(g, x, y, imageWidth, imageHeight);
-
-        // Search field
-        g.fill(x + 81, y + 4, x + 173, y + 16, 0xFF000000);
-        g.fill(x + 82, y + 5, x + 172, y + 15, 0xFF2B2B2B);
+        if (menu.hasSidePanel()) GuiUtil.panel(g, x + PANEL_X, y + PANEL_Y, PANEL_W, panelHeight());
+        extractWindow(g);
+        GuiUtil.textField(g, x + TerminalLayout.GRID_X, y + TerminalLayout.SEARCH_Y, searchFieldW, TerminalLayout.SEARCH_H);
+        clearSearch.visible = !search.getValue().isEmpty();
 
         // Item grid
-        GuiUtil.inset(g, x + GridMenu.GRID_X - 1, y + GridMenu.GRID_Y - 1, GridMenu.COLUMNS * 18 + 1, rows * 18 + 1);
+        int gx = x + TerminalLayout.GRID_X;
+        int gy = y + TerminalLayout.GRID_Y;
+        int columns = layout.columns();
+        int rows = layout.rows();
         for (int r = 0; r < rows; r++) {
-            for (int c = 0; c < GridMenu.COLUMNS; c++) {
-                GuiUtil.slot(g, x + GridMenu.GRID_X + c * 18 - 1, y + GridMenu.GRID_Y + r * 18 - 1);
-            }
+            for (int c = 0; c < columns; c++) GuiUtil.slot(g, gx + c * 18 - 1, gy + r * 18 - 1);
         }
         int hovered = gridIndexAt(mouseX, mouseY);
         for (int r = 0; r < rows; r++) {
-            for (int c = 0; c < GridMenu.COLUMNS; c++) {
-                int index = (r + scrollRow) * GridMenu.COLUMNS + c;
+            for (int c = 0; c < columns; c++) {
+                int index = (r + scrollRow) * columns + c;
                 if (index >= view.size()) break;
                 ViewEntry v = view.get(index);
-                int ix = x + GridMenu.GRID_X + c * 18;
-                int iy = y + GridMenu.GRID_Y + r * 18;
+                int ix = gx + c * 18;
+                int iy = gy + r * 18;
                 g.fakeItem(v.stack(), ix, iy);
                 g.itemDecorations(font, v.stack(), ix, iy, "");
-                if (v.entry().amount() == 0) {
-                    GuiUtil.smallCount(g, font, I18nText.CRAFT, ix, iy);
-                } else {
-                    GuiUtil.smallCount(g, font, GuiUtil.formatCount(v.entry().amount()), ix, iy);
-                }
+                GuiUtil.smallCount(g, font, v.entry().amount() == 0 ? I18nText.CRAFT : GuiUtil.formatCount(v.entry().amount()), ix, iy);
                 if (v.craftable()) g.fill(ix, iy, ix + 2, iy + 2, 0xFF3FD14A);
                 if (index == hovered) g.fill(ix, iy, ix + 16, iy + 16, 0x80FFFFFF);
             }
         }
+        int cx = gx + columns * 9;
+        int cy = gy + rows * 9;
         if (!menu.isClientConnected()) {
-            g.fill(x + GridMenu.GRID_X, y + GridMenu.GRID_Y, x + GridMenu.GRID_X + GridMenu.COLUMNS * 18 - 2, y + GridMenu.GRID_Y + rows * 18 - 2, 0xA0000000);
-            g.centeredText(font, Component.translatable("gui.ironvault.no_network"), x + GridMenu.GRID_X + GridMenu.COLUMNS * 9, y + GridMenu.GRID_Y + rows * 9 - 4, 0xFFFF5555);
+            g.fill(gx, gy, gx + columns * 18 - 2, gy + rows * 18 - 2, 0xA0000000);
+            g.centeredText(font, Component.translatable("gui.ironvault.no_network"), cx, cy - 4, 0xFFFF5555);
         } else if (!menu.isClientPowered()) {
-            g.fill(x + GridMenu.GRID_X, y + GridMenu.GRID_Y, x + GridMenu.GRID_X + GridMenu.COLUMNS * 18 - 2, y + GridMenu.GRID_Y + rows * 18 - 2, 0xA0000000);
-            int cx = x + GridMenu.GRID_X + GridMenu.COLUMNS * 9;
-            int cy = y + GridMenu.GRID_Y + rows * 9;
+            g.fill(gx, gy, gx + columns * 18 - 2, gy + rows * 18 - 2, 0xA0000000);
             g.centeredText(font, Component.translatable("gui.ironvault.no_power"), cx, cy - 10, 0xFFFF5555);
             g.centeredText(font, Component.translatable("gui.ironvault.no_power.hint"), cx, cy + 2, 0xFFE0E0E0);
         } else if (view.isEmpty()) {
             Component msg = lastSearch.isBlank() ? Component.translatable("gui.ironvault.empty") : Component.translatable("gui.ironvault.no_results");
             int mw = font.width(msg) / 2 + 4;
-            int mcx = x + GridMenu.GRID_X + GridMenu.COLUMNS * 9;
-            int mcy = y + GridMenu.GRID_Y + rows * 9 - 4;
-            g.fill(mcx - mw, mcy - 3, mcx + mw, mcy + 11, 0xC0303030);
-            g.centeredText(font, msg, x + GridMenu.GRID_X + GridMenu.COLUMNS * 9, y + GridMenu.GRID_Y + rows * 9 - 4, 0xFFE0E0E0);
+            g.fill(cx - mw, cy - 7, cx + mw, cy + 7, 0xC0303030);
+            g.centeredText(font, msg, cx, cy - 4, 0xFFE0E0E0);
         }
 
-        // Scrollbar
-        int trackH = rows * 18;
-        GuiUtil.inset(g, x + SCROLL_X, y + GridMenu.GRID_Y - 1, SCROLL_W, trackH + 1);
-        int thumbH = 15;
-        int max = maxScroll();
-        int thumbY = y + GridMenu.GRID_Y + (max == 0 ? 0 : (trackH - thumbH - 1) * scrollRow / max);
-        int thumbColor = max == 0 ? 0xFFA0A0A0 : 0xFFE0E0E0;
-        g.fill(x + SCROLL_X + 1, thumbY, x + SCROLL_X + SCROLL_W - 1, thumbY + thumbH, 0xFF555555);
-        g.fill(x + SCROLL_X + 1, thumbY, x + SCROLL_X + SCROLL_W - 2, thumbY + thumbH - 1, thumbColor);
-
+        extractScrollbar(g, x + layout.scrollX(), gy, rows * 18);
         GuiUtil.slots(g, menu, x, y);
-        if (crafting) {
-            int ax = x + CraftingTerminalMenu.RESULT_X - 24;
-            int ay = y + CraftingTerminalMenu.RESULT_Y + 4;
-            g.text(font, "→", ax + 4, ay, GuiUtil.LABEL, false);
-            // Large vanilla-style result slot
-            GuiUtil.inset(g, x + CraftingTerminalMenu.RESULT_X - 5, y + CraftingTerminalMenu.RESULT_Y - 5, 26, 26);
-        }
+        extractSection(g, mouseX, mouseY);
     }
 
-    @Override
-    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        // Long titles (e.g. "Crafting Terminal") are shortened so they never run under the search box.
-        int maxWidth = 81 - titleLabelX - 3;
-        String text = title.getString();
-        if (font.width(text) > maxWidth) text = font.plainSubstrByWidth(text, maxWidth - font.width("...")) + "...";
-        g.text(font, text, titleLabelX, titleLabelY, GuiUtil.LABEL, false);
-        g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, GuiUtil.LABEL, false);
+    private void extractScrollbar(GuiGraphicsExtractor g, int sx, int top, int trackH) {
+        int w = TerminalLayout.SCROLL_W;
+        int thumbH = 15;
+        int max = maxScroll();
+        int thumbY = top + (max == 0 ? 0 : (trackH - thumbH - 1) * scrollRow / max);
+        if (GuiUtil.system7()) {
+            // Classic Mac scroll bar: grey track, white thumb (hidden when there is nothing to scroll).
+            g.outline(sx, top - 1, w, trackH + 1, 0xFF000000);
+            g.fill(sx + 1, top, sx + w - 1, top + trackH - 1, max == 0 ? 0xFFFFFFFF : 0xFFBBBBBB);
+            if (max > 0) {
+                g.outline(sx, thumbY - 1, w, thumbH + 1, 0xFF000000);
+                g.fill(sx + 1, thumbY, sx + w - 1, thumbY + thumbH - 1, 0xFFFFFFFF);
+                for (int i = 0; i < 3; i++) g.fill(sx + 3, thumbY + 5 + i * 2, sx + w - 3, thumbY + 6 + i * 2, 0xFF000000);
+            }
+            return;
+        }
+        GuiUtil.inset(g, sx, top - 1, w, trackH + 1);
+        int thumbColor = max == 0 ? 0xFFA0A0A0 : 0xFFE0E0E0;
+        g.fill(sx + 1, thumbY, sx + w - 1, thumbY + thumbH, 0xFF555555);
+        g.fill(sx + 1, thumbY, sx + w - 2, thumbY + thumbH - 1, thumbColor);
     }
 
     @Override
@@ -368,7 +397,7 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
 
     // ----------------------------------------------------------------- input
 
-    private void sendAction(ItemResource resource, int action) {
+    protected void sendAction(ItemResource resource, int action) {
         ClientPacketDistributor.sendToServer(new GridActionPayload(menu.containerId, resource, action));
     }
 
@@ -423,7 +452,7 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
     }
 
     private void scrollTo(double mouseY) {
-        double rel = (mouseY - topPos - GridMenu.GRID_Y - 7) / (rows * 18 - 15.0);
+        double rel = (mouseY - topPos - TerminalLayout.GRID_Y - 7) / (layout.rows() * 18 - 15.0);
         scrollRow = Mth.clamp((int) Math.round(rel * maxScroll()), 0, maxScroll());
     }
 
