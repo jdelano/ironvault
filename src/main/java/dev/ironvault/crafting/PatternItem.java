@@ -1,13 +1,21 @@
 package dev.ironvault.crafting;
 
 import dev.ironvault.setup.ModComponents;
+import dev.ironvault.setup.ModItems;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.neoforged.neoforge.transfer.resource.Resource;
 import org.jspecify.annotations.Nullable;
@@ -23,6 +31,25 @@ public class PatternItem extends Item {
 
     public static @Nullable PatternData data(ItemStack stack) {
         return stack.get(ModComponents.PATTERN.get());
+    }
+
+    /** Sneak-using a pattern on a block does nothing, so it is only wiped when sneak-used in the air. */
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        return player != null && player.isSecondaryUseActive() ? InteractionResult.FAIL : InteractionResult.PASS;
+    }
+
+    /** Sneak-use in the air (pointing at no block) to wipe the pattern back to a Blank Pattern. */
+    @Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        if (!player.isSecondaryUseActive()) return InteractionResult.PASS;
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        ItemStack stack = player.getItemInHand(hand);
+        player.setItemInHand(hand, new ItemStack(ModItems.BLANK_PATTERN.get(), stack.getCount()));
+        player.sendOverlayMessage(Component.translatable("message.ironvault.pattern.cleared"));
+        level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.6f, 0.8f);
+        return InteractionResult.SUCCESS;
     }
 
     @Override
@@ -55,5 +82,6 @@ public class PatternItem extends Item {
                     : Component.literal("  " + e.getValue() + "x ").append(Resources.name(e.getKey()));
             builder.accept(line.withStyle(ChatFormatting.DARK_GRAY));
         }
+        builder.accept(Component.translatable("tooltip.ironvault.pattern.wipe_hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

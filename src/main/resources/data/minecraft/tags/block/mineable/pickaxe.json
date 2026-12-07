@@ -15,6 +15,7 @@
     "ironvault:universal_terminal",
     "ironvault:disk_drive",
     "ironvault:power_cell",
+    "ironvault:creative_power_cell",
     "ironvault:coal_generator",
     "ironvault:solar_panel",
     "ironvault:potato_battery",

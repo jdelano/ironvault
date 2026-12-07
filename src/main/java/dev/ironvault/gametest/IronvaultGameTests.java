@@ -59,6 +59,9 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("import_export", () -> IronvaultGameTests::importExport);
         TEST_FUNCTIONS.register("unpowered_network_is_offline", () -> IronvaultGameTests::unpoweredNetworkIsOffline);
         TEST_FUNCTIONS.register("upkeep_drains_power_cell", () -> IronvaultGameTests::upkeepDrainsPowerCell);
+        TEST_FUNCTIONS.register("creative_power_cell_runs_network", () -> IronvaultGameTests::creativePowerCellRunsNetwork);
+        TEST_FUNCTIONS.register("patterns_can_be_wiped", () -> IronvaultGameTests::patternsCanBeWiped);
+        TEST_FUNCTIONS.register("cable_bus_names_its_parts", () -> IronvaultGameTests::cableBusNamesItsParts);
         TEST_FUNCTIONS.register("coal_generator_charges_cell", () -> IronvaultGameTests::coalGeneratorChargesCell);
         TEST_FUNCTIONS.register("stack_upgrades_speed_up_importer", () -> IronvaultGameTests::stackUpgradesSpeedUpImporter);
         TEST_FUNCTIONS.register("copied_disk_counted_once", () -> IronvaultGameTests::copiedDiskCountedOnce);
@@ -135,7 +138,8 @@ public final class IronvaultGameTests {
                 case "exporter_keeps_tagged_items", "tag_and_mod_filters", "level_emitter_signals" -> 200;
                 case "crafting_status_shows_machine" -> 400;
                 case "job_requester_keeps_stock", "job_requester_stops_at_max" -> 600;
-                case "upkeep_drains_power_cell", "generator_charges_cell_through_cable", "potato_battery_charges_cell" -> 100;
+                case "upkeep_drains_power_cell", "generator_charges_cell_through_cable", "potato_battery_charges_cell",
+                     "creative_power_cell_runs_network" -> 100;
                 case "stack_upgrades_speed_up_importer" -> 40;
                 case "importer_placed_on_cable_faces_chest" -> 100;
                 case "autocraft_chests_from_logs", "autocraft_job_survives_reload", "processing_pattern_via_provider",
@@ -652,6 +656,43 @@ public final class IronvaultGameTests {
         });
     }
 
+    /**
+     * A Creative Power Cell runs a network for free: a real cell beside it is not drained, and the totals shown
+     * describe the real cells only. Take the creative cell away and the real cell pays the upkeep again.
+     */
+    private static void creativePowerCellRunsNetwork(GameTestHelper h) {
+        BlockPos chestPos = new BlockPos(0, 1, 0);
+        h.setBlock(chestPos, Blocks.CHEST);
+        h.getBlockEntity(chestPos, ChestBlockEntity.class).setItem(0, new ItemStack(Items.IRON_INGOT, 10));
+        part(h, new BlockPos(1, 1, 0), Direction.WEST, PartType.CHEST_LINK);
+        BlockPos terminal = new BlockPos(2, 1, 0);
+        h.setBlock(terminal, ModBlocks.TERMINAL.get());
+        BlockPos creativePos = new BlockPos(2, 1, 1);
+        h.setBlock(creativePos, ModBlocks.CREATIVE_POWER_CELL.get());
+        PowerCellBlockEntity creative = h.getBlockEntity(creativePos, PowerCellBlockEntity.class);
+        PowerCellBlockEntity real = powerCell(h, new BlockPos(3, 1, 0), 100);
+        StorageNetwork net = network(h, terminal);
+        h.assertTrue(creative.isCreative(), "creative cell is creative");
+        h.assertTrue(!real.isCreative(), "a plain cell is not");
+        h.assertTrue(net.isPowered() && net.hasCreativePower(), "creative cell powers the network");
+        h.assertValueEqual(net.storedEnergy(), 100L, "stored counts the real cell only");
+        h.assertValueEqual(net.energyCapacity(), (long) PowerCellBlockEntity.CAPACITY, "capacity counts the real cell only");
+        h.assertValueEqual(creative.getEnergyHandler().getAmountAsLong(), (long) PowerCellBlockEntity.CAPACITY, "reads full to other mods");
+        h.assertValueEqual(net.count(ItemResource.of(Items.IRON_INGOT)), 10L, "storage is online");
+        h.runAfterDelay(40, () -> {
+            StorageNetwork later = network(h, terminal);
+            h.assertTrue(later.isPowered(), "still powered after 40 ticks");
+            h.assertValueEqual(real.getEnergy(), 100, "real cell untouched while the creative cell runs the network");
+            h.assertValueEqual(h.getBlockState(creativePos).getValue(dev.ironvault.power.PowerCellBlock.CHARGE), 4, "gauge shows full");
+            h.setBlock(creativePos, Blocks.AIR);
+            h.succeedWhen(() -> {
+                StorageNetwork without = network(h, terminal);
+                h.assertTrue(!without.hasCreativePower(), "creative cell gone");
+                h.assertTrue(real.getEnergy() < 100, "real cell pays the upkeep again, has " + real.getEnergy());
+            });
+        });
+    }
+
     /** A Coal Generator burns fuel and pushes FE into an adjacent Power Cell. */
     private static void coalGeneratorChargesCell(GameTestHelper h) {
         PowerCellBlockEntity cell = powerCell(h, new BlockPos(0, 1, 0), 0);
@@ -1097,6 +1138,74 @@ public final class IronvaultGameTests {
                 "{\"inputs\":[{\"id\":\"minecraft:oak_log\"}],\"output\":{\"id\":\"minecraft:oak_planks\",\"count\":4}}").getAsJsonObject();
         dev.ironvault.crafting.PatternData legacy = dev.ironvault.crafting.PatternData.CODEC.parse(ops, old).getOrThrow();
         h.assertTrue(!legacy.processing() && legacy.outputCount() == 4 && legacy.inputs().size() == 9, "0.3 pattern loads");
+        h.succeed();
+    }
+
+    /**
+     * An encoded pattern goes back to a Blank Pattern: encode an empty grid over it in the Pattern Encoding
+     * Terminal, or sneak-use it in the air. A half-filled grid never wipes it, nor does sneak-using it on a block.
+     */
+    private static void patternsCanBeWiped(GameTestHelper h) {
+        BlockPos pos = new BlockPos(0, 1, 0);
+        h.setBlock(pos, ModBlocks.PATTERN_TERMINAL.get());
+        dev.ironvault.block.entity.TerminalBlockEntity terminal = h.getBlockEntity(pos, dev.ironvault.block.entity.TerminalBlockEntity.class);
+        dev.ironvault.crafting.PatternEncoder encoder = terminal.encoder();
+        net.minecraft.world.entity.player.Player player = h.makeMockServerPlayerInLevel();
+        var menu = new dev.ironvault.menu.PatternTerminalMenu(1, player.getInventory(), terminal, encoder);
+        int blankSlot = dev.ironvault.crafting.PatternEncoder.BLANK, encodedSlot = dev.ironvault.crafting.PatternEncoder.ENCODED;
+
+        menu.setGhost(dev.ironvault.menu.PatternTerminalMenu.INPUT_START, new ItemStack(Items.OAK_LOG));
+        encoder.patterns.setItem(blankSlot, new ItemStack(ModItems.BLANK_PATTERN.get(), 3));
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_ENCODE);
+        h.assertTrue(dev.ironvault.crafting.PatternItem.data(encoder.patterns.getItem(encodedSlot)) != null, "a pattern was encoded");
+        h.assertValueEqual(encoder.patterns.getItem(blankSlot).getCount(), 2, "one blank used");
+
+        // A grid with no recipe (a lone stick) is a mistake, not a wipe
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_CLEAR);
+        menu.setGhost(dev.ironvault.menu.PatternTerminalMenu.INPUT_START, new ItemStack(Items.STICK));
+        h.assertTrue(menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_ENCODE), "encode pressed");
+        h.assertTrue(dev.ironvault.crafting.PatternItem.data(encoder.patterns.getItem(encodedSlot)) != null, "incomplete grid keeps the pattern");
+
+        // An empty grid wipes it: the blank goes back on the blank stack
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_CLEAR);
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_ENCODE);
+        h.assertTrue(encoder.patterns.getItem(encodedSlot).isEmpty(), "encoded slot emptied");
+        h.assertValueEqual(encoder.patterns.getItem(blankSlot).getCount(), 3, "the wiped pattern is a blank again");
+
+        // Sneak-use: on a block nothing happens; in the air the pattern is wiped
+        ItemStack pattern = new ItemStack(ModItems.ENCODED_PATTERN.get());
+        pattern.set(dev.ironvault.setup.ModComponents.PATTERN.get(),
+                new dev.ironvault.crafting.PatternData(java.util.List.of(new ItemStack(Items.OAK_LOG)), new ItemStack(Items.OAK_PLANKS, 4)));
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, pattern);
+        player.setShiftKeyDown(true);
+        BlockPos clicked = h.absolutePos(pos);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(clicked), Direction.UP, clicked, false);
+        var onBlock = pattern.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+        h.assertTrue(onBlock == net.minecraft.world.InteractionResult.FAIL, "sneak-use on a block is refused");
+        h.assertTrue(player.getMainHandItem().is(ModItems.ENCODED_PATTERN.get()), "pattern kept after sneak-use on a block");
+        pattern.getItem().use(h.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(player.getMainHandItem().is(ModItems.BLANK_PATTERN.get()), "sneak-use in the air wipes the pattern");
+        h.succeed();
+    }
+
+    /**
+     * Pick block, and other mods naming a neighbour (Mekanism's side configuration asks getCloneItemStack),
+     * see the part facing a machine rather than "Cable".
+     */
+    private static void cableBusNamesItsParts(GameTestHelper h) {
+        net.minecraft.server.level.ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.setPos(h.absoluteVec(new net.minecraft.world.phys.Vec3(0.5, 1, 4.5)));
+        player.setXRot(-90); // looking at the sky, not at the bus
+        BlockPos busPos = new BlockPos(1, 1, 1);
+        h.setBlock(busPos, ModBlocks.CABLE.get());
+        BlockPos abs = h.absolutePos(busPos);
+        h.assertTrue(h.getBlockState(busPos).getCloneItemStack(abs, h.getLevel(), false, player).is(ModItems.CABLE.get()), "a bare cable is a Cable");
+
+        h.setBlock(new BlockPos(1, 1, 0), Blocks.FURNACE);
+        part(h, busPos, Direction.UP, PartType.TERMINAL);                 // faces air
+        part(h, busPos, Direction.NORTH, PartType.PATTERN_PROVIDER);     // faces the furnace
+        ItemStack named = h.getBlockState(busPos).getCloneItemStack(abs, h.getLevel(), false, player);
+        h.assertTrue(named.is(ModItems.SLIM_PATTERN_PROVIDER.get()), "the part facing the machine names the bus, got " + named);
         h.succeed();
     }
 

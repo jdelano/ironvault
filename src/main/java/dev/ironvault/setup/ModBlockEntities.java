@@ -41,7 +41,7 @@ public final class ModBlockEntities {
             () -> new BlockEntityType<>(DiskDriveBlockEntity::new, ModBlocks.DISK_DRIVE.get()));
 
     public static final Supplier<BlockEntityType<PowerCellBlockEntity>> POWER_CELL = BLOCK_ENTITIES.register("power_cell",
-            () -> new BlockEntityType<>(PowerCellBlockEntity::new, ModBlocks.POWER_CELL.get()));
+            () -> new BlockEntityType<>(PowerCellBlockEntity::new, ModBlocks.POWER_CELL.get(), ModBlocks.CREATIVE_POWER_CELL.get()));
     public static final Supplier<BlockEntityType<CoalGeneratorBlockEntity>> COAL_GENERATOR = BLOCK_ENTITIES.register("coal_generator",
             () -> new BlockEntityType<>(CoalGeneratorBlockEntity::new, ModBlocks.COAL_GENERATOR.get()));
     public static final Supplier<BlockEntityType<SolarPanelBlockEntity>> SOLAR_PANEL = BLOCK_ENTITIES.register("solar_panel",

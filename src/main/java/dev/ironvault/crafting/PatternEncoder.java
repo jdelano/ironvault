@@ -147,12 +147,13 @@ public class PatternEncoder {
 
     /**
      * Writes the grid onto a pattern: rewrites the pattern in the encoded slot if there is one, or uses up a
-     * Blank Pattern. Returns whether a pattern was written.
+     * Blank Pattern. An empty grid written over an encoded pattern wipes it: it goes back to the blank slot as a
+     * Blank Pattern. Returns whether a pattern was written (or wiped).
      */
     public boolean encode(ServerLevel level) {
         refresh(level);
         PatternData data = pattern();
-        if (data == null) return false;
+        if (data == null) return isEmpty() && wipe();
         ItemStack encoded = patterns.getItem(ENCODED);
         if (encoded.isEmpty()) {
             ItemStack blank = patterns.getItem(BLANK);
@@ -164,6 +165,27 @@ public class PatternEncoder {
         }
         encoded.set(ModComponents.PATTERN.get(), data);
         patterns.setItem(ENCODED, encoded);
+        patterns.setChanged();
+        return true;
+    }
+
+    /** Whether every ghost slot is empty. */
+    public boolean isEmpty() {
+        return inputs.isEmpty() && outputs.isEmpty();
+    }
+
+    /** Turns the pattern in the encoded slot back into a Blank Pattern in the blank slot, if there is room. */
+    private boolean wipe() {
+        if (patterns.getItem(ENCODED).isEmpty()) return false;
+        ItemStack blanks = patterns.getItem(BLANK);
+        if (blanks.isEmpty()) {
+            patterns.setItem(BLANK, new ItemStack(ModItems.BLANK_PATTERN.get()));
+        } else if (blanks.getCount() < blanks.getMaxStackSize()) {
+            blanks.grow(1);
+        } else {
+            return false;
+        }
+        patterns.setItem(ENCODED, ItemStack.EMPTY);
         patterns.setChanged();
         return true;
     }

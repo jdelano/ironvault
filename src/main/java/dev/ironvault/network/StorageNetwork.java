@@ -41,6 +41,7 @@ public class StorageNetwork {
     private long storedEnergy;
     private long energyCapacity;
     private List<PowerCellBlockEntity> cells = List.of();
+    private boolean creativePower;
 
     StorageNetwork(ServerLevel level, Map<ServerLevel, Set<BlockPos>> members) {
         this.level = level;
@@ -81,14 +82,21 @@ public class StorageNetwork {
     public void updatePower() {
         long now = level.getGameTime();
         if (now == lastPowerTick) return;
+        boolean fresh = lastPowerTick == Long.MIN_VALUE;
         lastPowerTick = now;
         int cost = 0;
         long stored = 0;
         long capacity = 0;
+        boolean creative = false;
         List<PowerCellBlockEntity> cells = new ArrayList<>();
         for (BlockEntity be : blockEntities()) {
             if (be instanceof PowerConsumer consumer) cost += consumer.energyUpkeep();
             if (be instanceof PowerCellBlockEntity cell) {
+                if (cell.isCreative()) {
+                    // Unlimited, and kept out of the totals so they still describe the real cells.
+                    creative = true;
+                    continue;
+                }
                 cells.add(cell);
                 stored += cell.getEnergy();
                 capacity += PowerCellBlockEntity.CAPACITY;
@@ -97,8 +105,15 @@ public class StorageNetwork {
         upkeep = cost;
         energyCapacity = capacity;
         this.cells = cells;
-        if (!Config.requirePower() || cost == 0) {
-            // Networks whose devices cost nothing (e.g. a lone Vault Chest) run without a Power Cell.
+        creativePower = creative;
+        if (fresh) {
+            // Networks are rebuilt whenever any network block in the level changes. The cells remember whether
+            // their network was running, so a rebuild neither stops a running network nor skips the restart wait.
+            for (PowerCellBlockEntity cell : cells) powered |= cell.networkRunning();
+        }
+        if (!Config.requirePower() || cost == 0 || creative) {
+            // Networks whose devices cost nothing (e.g. a lone Vault Chest) run without a Power Cell,
+            // and a Creative Power Cell runs any network for free.
             powered = true;
         } else if (cells.isEmpty() || stored < cost || (!powered && stored < (long) cost * RESTART_BUFFER_TICKS)) {
             // Once offline, wait for a second's worth of upkeep before restarting, so a network that
@@ -114,6 +129,7 @@ public class StorageNetwork {
             powered = true;
         }
         storedEnergy = stored;
+        for (PowerCellBlockEntity cell : cells) cell.setNetworkRunning(powered);
     }
 
     /** Whether the network has the energy to run. Always true when power is disabled in the config. */
@@ -138,7 +154,13 @@ public class StorageNetwork {
         return energyCapacity;
     }
 
-    /** The network's Power Cells, as of this tick. */
+    /** Whether a Creative Power Cell is on the network, so it runs for free. */
+    public boolean hasCreativePower() {
+        updatePower();
+        return creativePower;
+    }
+
+    /** The network's Power Cells, as of this tick (Creative Power Cells left out). */
     public List<PowerCellBlockEntity> powerCells() {
         updatePower();
         return cells;

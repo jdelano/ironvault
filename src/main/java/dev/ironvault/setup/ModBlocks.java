@@ -82,6 +82,9 @@ public final class ModBlocks {
     public static final DeferredBlock<DiskDriveBlock> DISK_DRIVE = BLOCKS.registerBlock("disk_drive", DiskDriveBlock::new, ModBlocks::machine);
 
     public static final DeferredBlock<PowerCellBlock> POWER_CELL = BLOCKS.registerBlock("power_cell", PowerCellBlock::new, ModBlocks::machine);
+    /** Unlimited power for testing; no recipe. */
+    public static final DeferredBlock<dev.ironvault.power.CreativePowerCellBlock> CREATIVE_POWER_CELL = BLOCKS.registerBlock("creative_power_cell",
+            dev.ironvault.power.CreativePowerCellBlock::new, p -> machine(p).lightLevel(s -> 7));
     public static final DeferredBlock<CoalGeneratorBlock> COAL_GENERATOR = BLOCKS.registerBlock("coal_generator", CoalGeneratorBlock::new,
             p -> machine(p).lightLevel(s -> s.getValue(CoalGeneratorBlock.LIT) ? 13 : 0));
     public static final DeferredBlock<SolarPanelBlock> SOLAR_PANEL = BLOCKS.registerBlock("solar_panel", SolarPanelBlock::new,

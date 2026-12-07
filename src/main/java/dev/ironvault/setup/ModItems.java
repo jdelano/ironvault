@@ -71,6 +71,8 @@ public final class ModItems {
     public static final DeferredItem<FacadeItem> FACADE = ITEMS.registerItem("facade", FacadeItem::new);
 
     public static final DeferredItem<BlockItem> POWER_CELL = ITEMS.registerSimpleBlockItem("power_cell", ModBlocks.POWER_CELL);
+    public static final DeferredItem<BlockItem> CREATIVE_POWER_CELL = ITEMS.registerSimpleBlockItem("creative_power_cell",
+            ModBlocks.CREATIVE_POWER_CELL, p -> p.rarity(Rarity.EPIC));
     public static final DeferredItem<BlockItem> COAL_GENERATOR = ITEMS.registerSimpleBlockItem("coal_generator", ModBlocks.COAL_GENERATOR);
     public static final DeferredItem<BlockItem> SOLAR_PANEL = ITEMS.registerSimpleBlockItem("solar_panel", ModBlocks.SOLAR_PANEL);
     public static final DeferredItem<BlockItem> POTATO_BATTERY = ITEMS.registerSimpleBlockItem("potato_battery", ModBlocks.POTATO_BATTERY);

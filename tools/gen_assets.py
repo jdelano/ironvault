@@ -390,6 +390,31 @@ def tex_power_cell():
     save(top, "block", "power_cell_top")
 
 
+CREATIVE_BARS = ["#7A2FC4", "#9A45E0", "#BC62F2", "#E08CFF"]
+CREATIVE_TRIM = "#8E3FD6"
+
+
+def tex_creative_power_cell():
+    # The Power Cell's case with a violet gauge that is always full, a violet light, and violet corner marks
+    side = new()
+    d = case(side)
+    inset(d, 5, 1, 10, 13)
+    for i in range(4):
+        y = 10 - i * 3
+        d.rectangle([6, y, 9, y + 1], fill=rgb(CREATIVE_BARS[i]))
+    d.line([8, 12, 9, 12], fill=rgb(STELLAR_GLOW))
+    for x in (1, 13):
+        d.line([x, 2, x + 1, 2], fill=rgb(CREATIVE_TRIM))
+        d.line([x, 11, x + 1, 11], fill=rgb(CREATIVE_TRIM))
+    save(side, "block", "creative_power_cell_side")
+    top = new()
+    d = case(top, top=True)
+    port(d, 5, 5)
+    for x, y in ((1, 1), (13, 1), (1, 13), (13, 13)):
+        d.rectangle([x, y, x + 1, y + 1], fill=rgb(CREATIVE_TRIM))
+    save(top, "block", "creative_power_cell_top")
+
+
 def tex_generator():
     side = new()
     d = case(side)
@@ -805,6 +830,7 @@ def textures():
     tex_disk("stellar_storage_disk", *DISK_COLORS["stellar"])
     tex_wireless()
     tex_power_cell()
+    tex_creative_power_cell()
     tex_vault_chest()
     tex_autocrafter()
     tex_job_requester()
@@ -1183,6 +1209,15 @@ def power_models():
     write_json(os.path.join(ASSETS, "blockstates", "power_cell.json"),
                {"variants": {f"charge={c}": {"model": m(f"block/power_cell_{c}")} for c in range(5)}})
     block_item("power_cell", m("block/power_cell_4"))
+    # The creative cell is always full: every gauge state uses the same model.
+    write_json(os.path.join(base, "creative_power_cell.json"), {
+        "parent": "minecraft:block/cube_bottom_top",
+        "textures": {"top": m("block/creative_power_cell_top"), "bottom": m("block/creative_power_cell_top"),
+                     "side": m("block/creative_power_cell_side")},
+    })
+    write_json(os.path.join(ASSETS, "blockstates", "creative_power_cell.json"),
+               {"variants": {f"charge={c}": {"model": m("block/creative_power_cell")} for c in range(5)}})
+    block_item("creative_power_cell")
 
     for suffix, front in (("", "coal_generator_front"), ("_on", "coal_generator_front_on")):
         write_json(os.path.join(base, f"coal_generator{suffix}.json"), {
@@ -1535,7 +1570,7 @@ def ferrite_data():
 # Blocks that drop themselves (the cable bus drops its pieces from code instead).
 BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "advanced_autocrafter", "job_requester", "terminal", "crafting_terminal", "pattern_terminal", "pattern_provider",
           "crafting_status_terminal", "pattern_access_terminal", "universal_terminal",
-          "disk_drive", "power_cell", "coal_generator", "solar_panel", "potato_battery",
+          "disk_drive", "power_cell", "creative_power_cell", "coal_generator", "solar_panel", "potato_battery",
           "wireless_hub", "advanced_wireless_hub", "wireless_client", "advanced_wireless_client"]
 # Blocks whose drop keeps data from the block: Wireless Clients keep their link.
 KEEPS_COMPONENTS = {"wireless_client": [m("wireless_link")], "advanced_wireless_client": [m("wireless_link")]}
@@ -2021,6 +2056,7 @@ def build_lang():
         "item.ironvault.copper_storage_chip": "Copper Storage Chip",
         "item.ironvault.copper_storage_disk": "Copper Storage Disk",
         "block.ironvault.power_cell": "Power Cell",
+        "block.ironvault.creative_power_cell": "Creative Power Cell",
         "block.ironvault.coal_generator": "Coal Generator",
         "block.ironvault.solar_panel": "Solar Panel",
         "block.ironvault.potato_battery": "Potato Battery",
@@ -2105,7 +2141,9 @@ def build_lang():
         "gui.ironvault.pattern.mode.processing": "Processing pattern",
         "gui.ironvault.pattern.mode.processing.tooltip": "Inputs and outputs with amounts, made by a machine next to a Pattern Provider",
         "gui.ironvault.pattern.encode": "Encode",
-        "gui.ironvault.pattern.encode.tooltip": "Writes the grid onto a Blank Pattern, or rewrites the pattern below",
+        "gui.ironvault.pattern.encode.tooltip": "Writes the grid onto a Blank Pattern, or rewrites the pattern below. With an empty grid, wipes the pattern below back to a Blank Pattern.",
+        "message.ironvault.pattern.cleared": "Pattern wiped: it is a Blank Pattern again",
+        "tooltip.ironvault.pattern.wipe_hint": "Sneak-use in the air to wipe it back to a Blank Pattern",
         "gui.ironvault.pattern.amount_hint": "Scroll or right-click to change the amount (shift: 8)",
         "gui.ironvault.pattern.fluid_amount_hint": "Scroll to change by a bucket (shift: 100 mB); right-click takes a bucket off",
         "gui.ironvault.pattern.clear_hint": "Click with an empty hand to clear",
@@ -2225,6 +2263,7 @@ def build_lang():
         "gui.ironvault.energy": "%s / %s FE",
         "message.ironvault.power.status": "Power: %s / %s FE \u00b7 network uses %s FE/t",
         "message.ironvault.power.disabled": "Power is disabled in the config: this network runs for free",
+        "message.ironvault.power.creative": "Power: unlimited (Creative Power Cell) \u00b7 network uses %s FE/t",
         "message.ironvault.solar.generating": "Generating %s FE/t",
         "message.ironvault.solar.idle": "Not generating: needs daylight and open sky above",
         "message.ironvault.potato_battery.generating": "Generating %s FE/t, day and night",
@@ -2304,6 +2343,10 @@ def build_lang():
                         "(half in rain). Place it on or beside a Power",
                         "Cell, or on a cable on the network.",
                         "One panel runs a small network day and night."],
+        "creative_power_cell": ["Creative only: no recipe.",
+                                "Powers the network it touches for free,",
+                                "however much it uses, and never runs down.",
+                                "Generators can't charge it."],
         "potato_battery": ["Makes 2 FE/t, day and night, forever.",
                            "Place it on or beside a Power Cell, or on",
                            "a cable on the network. Enough to keep a",

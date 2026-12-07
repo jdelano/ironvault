@@ -10,8 +10,13 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
+import net.neoforged.neoforge.transfer.TransferPreconditions;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
-/** Stores energy for the network it is part of. Accepts FE from any side; only the network draws from it. */
+/**
+ * Stores energy for the network it is part of. Accepts FE from any side; only the network draws from it.
+ * The same block entity serves the Creative Power Cell, which always reads full and never drains.
+ */
 public class PowerCellBlockEntity extends BlockEntity {
     public static final int CAPACITY = 100_000;
     public static final int MAX_INPUT = 1_000;
@@ -23,25 +28,67 @@ public class PowerCellBlockEntity extends BlockEntity {
         }
     };
 
+    /** What a Creative Power Cell shows to other mods: always full, takes nothing in, gives nothing out. */
+    private static final EnergyHandler ALWAYS_FULL = new EnergyHandler() {
+        @Override
+        public long getAmountAsLong() {
+            return CAPACITY;
+        }
+
+        @Override
+        public long getCapacityAsLong() {
+            return CAPACITY;
+        }
+
+        @Override
+        public int insert(int amount, TransactionContext transaction) {
+            TransferPreconditions.checkNonNegative(amount);
+            return 0;
+        }
+
+        @Override
+        public int extract(int amount, TransactionContext transaction) {
+            TransferPreconditions.checkNonNegative(amount);
+            return 0;
+        }
+    };
+
+    /** Whether this cell's network was running last tick; outlives the network object when it is rebuilt. */
+    private boolean networkRunning = true;
+
     public PowerCellBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.POWER_CELL.get(), pos, state);
     }
 
-    /** The handler exposed to cables and generators: insert only. */
+    /** Whether this is a Creative Power Cell: unlimited energy, never drained. */
+    public boolean isCreative() {
+        return getBlockState().getBlock() instanceof CreativePowerCellBlock;
+    }
+
+    /** The handler exposed to cables and generators: insert only (nothing at all for a creative cell). */
     public EnergyHandler getEnergyHandler() {
-        return energy;
+        return isCreative() ? ALWAYS_FULL : energy;
     }
 
     public int getEnergy() {
-        return energy.getAmountAsInt();
+        return isCreative() ? CAPACITY : energy.getAmountAsInt();
     }
 
     public void setEnergy(int amount) {
         energy.set(Math.max(0, Math.min(CAPACITY, amount)));
     }
 
+    public boolean networkRunning() {
+        return networkRunning;
+    }
+
+    public void setNetworkRunning(boolean running) {
+        networkRunning = running;
+    }
+
     /** Removes up to {@code amount} FE for network upkeep. @return the amount removed. */
     public int drain(int amount) {
+        if (isCreative()) return amount;
         int taken = Math.min(amount, getEnergy());
         if (taken > 0) energy.set(getEnergy() - taken);
         return taken;

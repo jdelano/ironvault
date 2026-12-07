@@ -218,6 +218,49 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
         return InteractionResult.PASS;
     }
 
+    /**
+     * The item for the piece of the bus you are looking at (pick block). Other mods ask the same question to name
+     * a neighbouring block (Mekanism's side configuration, for one): then nobody is aiming at the bus, so answer
+     * with the part that faces a machine, rather than calling every part "Cable".
+     */
+    @Override
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData, Player player) {
+        if (!(level.getBlockEntity(pos) instanceof CableBusBlockEntity bus)) return super.getCloneItemStack(level, pos, state, includeData, player);
+        if (player != null) {
+            HitResult ray = player.pick(player.blockInteractionRange(), 1.0f, false);
+            if (ray instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK && bhr.getBlockPos().equals(pos)) {
+                Component c = pick(bus, state, bhr.getLocation());
+                if (c != null) {
+                    ItemStack stack = switch (c.kind()) {
+                        case CORE -> new ItemStack(dev.ironvault.setup.ModItems.CABLE.get());
+                        case PART -> partItem(bus.getPart(c.side()));
+                        case FACADE -> {
+                            BlockState facade = bus.getFacade(c.side());
+                            yield facade == null ? ItemStack.EMPTY : FacadeItem.create(facade);
+                        }
+                    };
+                    if (!stack.isEmpty()) return stack;
+                }
+            }
+        }
+        Part fallback = null;
+        for (Direction side : Direction.values()) {
+            Part part = bus.getPart(side);
+            if (part == null) continue;
+            BlockPos neighbour = pos.relative(side);
+            if (level.getBlockEntity(neighbour) != null && !(level.getBlockState(neighbour).getBlock() instanceof NetworkBlock)) {
+                return partItem(part);
+            }
+            if (fallback == null) fallback = part;
+        }
+        if (fallback != null) return partItem(fallback);
+        return new ItemStack(dev.ironvault.setup.ModItems.CABLE.get());
+    }
+
+    private static ItemStack partItem(@Nullable Part part) {
+        return part == null ? ItemStack.EMPTY : new ItemStack(PartItem.itemFor(part.type()));
+    }
+
     /** Breaking a bus with several pieces removes only the piece you are looking at. */
     @Override
     public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, ItemStack toolStack,

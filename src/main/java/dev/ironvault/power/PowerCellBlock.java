@@ -66,6 +66,11 @@ public class PowerCellBlock extends NetworkEntityBlock {
                 player.sendOverlayMessage(Component.translatable("message.ironvault.power.disabled").withStyle(ChatFormatting.GREEN));
                 return InteractionResult.SUCCESS;
             }
+            if (network.hasCreativePower()) {
+                player.sendOverlayMessage(Component.translatable("message.ironvault.power.creative", network.upkeep())
+                        .withStyle(ChatFormatting.LIGHT_PURPLE));
+                return InteractionResult.SUCCESS;
+            }
             boolean powered = network.isPowered();
             player.sendOverlayMessage(Component.translatable("message.ironvault.power.status",
                     String.format("%,d", network.storedEnergy()), String.format("%,d", network.energyCapacity()), network.upkeep())

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "charge=0": {
+      "model": "ironvault:block/creative_power_cell"
+    },
+    "charge=1": {
+      "model": "ironvault:block/creative_power_cell"
+    },
+    "charge=2": {
+      "model": "ironvault:block/creative_power_cell"
+    },
+    "charge=3": {
+      "model": "ironvault:block/creative_power_cell"
+    },
+    "charge=4": {
+      "model": "ironvault:block/creative_power_cell"
+    }
+  }
+}
