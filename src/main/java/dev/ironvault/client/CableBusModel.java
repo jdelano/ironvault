@@ -42,15 +42,18 @@ import org.jspecify.annotations.Nullable;
 public class CableBusModel implements DynamicBlockStateModel {
     private final BlockStateModel core;
     private final Map<Direction, BlockStateModel> arms;
+    private final Map<Direction, BlockStateModel> shortArms;
     private final Map<String, Map<Direction, BlockStateModel>> parts;
     private final Map<FacadeKey, BlockStateModelPart> facadeCache = new ConcurrentHashMap<>();
 
     private record FacadeKey(BlockState state, Direction side) {
     }
 
-    public CableBusModel(BlockStateModel core, Map<Direction, BlockStateModel> arms, Map<String, Map<Direction, BlockStateModel>> parts) {
+    public CableBusModel(BlockStateModel core, Map<Direction, BlockStateModel> arms, Map<Direction, BlockStateModel> shortArms,
+                         Map<String, Map<Direction, BlockStateModel>> parts) {
         this.core = core;
         this.arms = arms;
+        this.shortArms = shortArms;
         this.parts = parts;
     }
 
@@ -63,10 +66,14 @@ public class CableBusModel implements DynamicBlockStateModel {
         CableBusBlockEntity.RenderState rs = renderState(level, pos);
         boolean hasCore = rs == null || rs.core();
         Map<Direction, PartType> mounted = rs == null ? Map.of() : rs.parts();
+        Map<Direction, BlockState> facades = rs == null ? Map.of() : rs.facades();
         if (hasCore) {
             core.collectParts(level, pos, state, random, out);
             for (Direction d : Direction.values()) {
-                if (CableBusBlock.isConnected(state, d) || mounted.containsKey(d)) arms.get(d).collectParts(level, pos, state, random, out);
+                // A part fills the space the arm would use (drawing both makes their faces flicker);
+                // behind a facade the arm stops short of the plate for the same reason.
+                if (mounted.containsKey(d) || !CableBusBlock.isConnected(state, d)) continue;
+                (facades.containsKey(d) ? shortArms : arms).get(d).collectParts(level, pos, state, random, out);
             }
         }
         mounted.forEach((side, type) -> {
@@ -161,12 +168,14 @@ public class CableBusModel implements DynamicBlockStateModel {
 
     /** JSON: {"type": "ironvault:cable_bus", "core": ..., "arms": {dir: ...}, "parts": {part: {dir: ...}}} */
     public record Unbaked(BlockStateModel.Unbaked core, Map<Direction, BlockStateModel.Unbaked> arms,
+                          Map<Direction, BlockStateModel.Unbaked> shortArms,
                           Map<String, Map<Direction, BlockStateModel.Unbaked>> parts) implements CustomUnbakedBlockStateModel {
         private static final Codec<Map<Direction, BlockStateModel.Unbaked>> BY_DIRECTION =
                 Codec.unboundedMap(Direction.CODEC, BlockStateModel.Unbaked.CODEC);
         public static final MapCodec<Unbaked> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 BlockStateModel.Unbaked.CODEC.fieldOf("core").forGetter(Unbaked::core),
                 BY_DIRECTION.fieldOf("arms").forGetter(Unbaked::arms),
+                BY_DIRECTION.fieldOf("short_arms").forGetter(Unbaked::shortArms),
                 Codec.unboundedMap(Codec.STRING, BY_DIRECTION).fieldOf("parts").forGetter(Unbaked::parts)
         ).apply(i, Unbaked::new));
 
@@ -174,19 +183,22 @@ public class CableBusModel implements DynamicBlockStateModel {
         public BlockStateModel bake(ModelBaker baker) {
             Map<Direction, BlockStateModel> bakedArms = new EnumMap<>(Direction.class);
             arms.forEach((d, m) -> bakedArms.put(d, m.bake(baker)));
+            Map<Direction, BlockStateModel> bakedShort = new EnumMap<>(Direction.class);
+            shortArms.forEach((d, m) -> bakedShort.put(d, m.bake(baker)));
             Map<String, Map<Direction, BlockStateModel>> bakedParts = new HashMap<>();
             parts.forEach((name, byDir) -> {
                 Map<Direction, BlockStateModel> map = new EnumMap<>(Direction.class);
                 byDir.forEach((d, m) -> map.put(d, m.bake(baker)));
                 bakedParts.put(name, map);
             });
-            return new CableBusModel(core.bake(baker), bakedArms, bakedParts);
+            return new CableBusModel(core.bake(baker), bakedArms, bakedShort, bakedParts);
         }
 
         @Override
         public void resolveDependencies(ResolvableModel.Resolver resolver) {
             core.resolveDependencies(resolver);
             arms.values().forEach(m -> m.resolveDependencies(resolver));
+            shortArms.values().forEach(m -> m.resolveDependencies(resolver));
             parts.values().forEach(byDir -> byDir.values().forEach(m -> m.resolveDependencies(resolver)));
         }
 

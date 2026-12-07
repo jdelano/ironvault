@@ -411,7 +411,7 @@ public final class IronvaultGameTests {
     private static void craftedVaultChestHasDisk(GameTestHelper h) {
         var level = h.getLevel();
         java.util.List<ItemStack> grid = new java.util.ArrayList<>();
-        for (int i = 0; i < 9; i++) grid.add(new ItemStack(i == 4 ? ModItems.COPPER_DISK.get() : Items.OAK_PLANKS.asItem()));
+        for (int i = 0; i < 9; i++) grid.add(new ItemStack(i == 4 ? ModItems.COPPER_DISK.get() : i == 1 ? Items.GLASS_PANE : Items.OAK_PLANKS.asItem()));
         var input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, grid);
         var recipe = level.getServer().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level);
         h.assertTrue(recipe.isPresent(), "vault chest recipe found");
@@ -555,14 +555,15 @@ public final class IronvaultGameTests {
         var level = h.getLevel();
         java.util.function.Function<Item, ItemStack> craft = block -> {
             java.util.List<ItemStack> grid = new java.util.ArrayList<>();
-            grid.add(new ItemStack(block));
-            grid.add(new ItemStack(ModItems.CABLE.get()));
-            var input = net.minecraft.world.item.crafting.CraftingInput.of(2, 1, grid);
+            for (int i = 0; i < 9; i++) {
+                grid.add(i == 4 ? new ItemStack(block) : (i % 2 == 1) ? new ItemStack(ModItems.CABLE.get()) : ItemStack.EMPTY);
+            }
+            var input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, grid);
             return level.getServer().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level)
                     .map(r -> r.value().assemble(input)).orElse(ItemStack.EMPTY);
         };
         ItemStack bricks = craft.apply(Items.STONE_BRICKS);
-        h.assertTrue(bricks.is(ModItems.FACADE.get()) && bricks.getCount() == 4, "stone bricks + cable = 4 facades");
+        h.assertTrue(bricks.is(ModItems.FACADE.get()) && bricks.getCount() == 4, "4 cables around stone bricks = 4 facades");
         h.assertTrue(dev.ironvault.bus.FacadeItem.stateOf(bricks).is(Blocks.STONE_BRICKS), "facade remembers its block");
         h.assertTrue(craft.apply(Items.TORCH).isEmpty(), "torches cannot become facades");
         h.succeed();

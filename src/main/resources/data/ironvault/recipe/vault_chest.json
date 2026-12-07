@@ -3,10 +3,11 @@
   "category": "misc",
   "key": {
     "P": "#minecraft:planks",
-    "D": "ironvault:copper_storage_disk"
+    "D": "ironvault:copper_storage_disk",
+    "G": "#c:glass_panes"
   },
   "pattern": [
-    "PPP",
+    "PGP",
     "PDP",
     "PPP"
   ],

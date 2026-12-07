@@ -483,6 +483,17 @@ CABLE_ARMS = {
 }
 
 
+# Arms that stop 2 px short of the block edge, used behind a facade so the two never overlap.
+SHORT_ARMS = {
+    "north": ([5, 5, 2], [11, 11, 5]),
+    "south": ([5, 5, 11], [11, 11, 14]),
+    "west": ([2, 5, 5], [5, 11, 11]),
+    "east": ([11, 5, 5], [14, 11, 11]),
+    "down": ([5, 2, 5], [11, 5, 11]),
+    "up": ([5, 11, 5], [11, 14, 11]),
+}
+
+
 def cube_element(frm, to, texture, cull=None):
     faces = {}
     for face in ["north", "south", "east", "west", "up", "down"]:
@@ -530,6 +541,11 @@ def cable():
         "textures": {"particle": m("block/cable"), "core": m("block/cable_core")},
         "elements": [cube_element([5, 5, 5], [11, 11, 11], "#core")],
     })
+    for d, (frm, to) in SHORT_ARMS.items():
+        write_json(os.path.join(base, f"cable_short_{d}.json"), {
+            "textures": {"particle": m("block/cable"), "cable": m("block/cable")},
+            "elements": [cube_element(frm, to, "#cable")],
+        })
     for d, (frm, to) in CABLE_ARMS.items():
         write_json(os.path.join(base, f"cable_{d}.json"), {
             "textures": {"particle": m("block/cable"), "cable": m("block/cable")},
@@ -554,6 +570,7 @@ def cable():
         "type": m("cable_bus"),
         "core": {"model": m("block/cable_core")},
         "arms": {d: {"model": m(f"block/cable_{d}")} for d in CABLE_ARMS},
+        "short_arms": {d: {"model": m(f"block/cable_short_{d}")} for d in SHORT_ARMS},
         "parts": part_models,
     }}})
     write_json(os.path.join(ASSETS, "models", "item", "cable.json"), {
@@ -730,8 +747,8 @@ def recipes():
     # Day-one storage: a vanilla chest recipe with a Copper Disk in the middle; the disk comes installed.
     write_json(os.path.join(DATA, "recipe", "vault_chest.json"), {
         "type": "minecraft:crafting_shaped", "category": "misc",
-        "key": {"P": "#minecraft:planks", "D": m("copper_storage_disk")},
-        "pattern": ["PPP", "PDP", "PPP"],
+        "key": {"P": "#minecraft:planks", "D": m("copper_storage_disk"), "G": "#c:glass_panes"},
+        "pattern": ["PGP", "PDP", "PPP"],
         "result": {"id": m("vault_chest"), "components": {
             "minecraft:container": [{"slot": 0, "item": {"id": m("copper_storage_disk")}}]}},
     })
@@ -782,7 +799,7 @@ GUIDE = [
     ("root", None, "terminal", ["minecraft:copper_ingot"], "Ironvault",
      "It all starts with copper. Pick some up to unlock every Ironvault recipe."),
     ("vault_chest", "root", "vault_chest", [m("vault_chest")], "Day One Storage",
-     "Craft a Vault Chest: a chest recipe with a Copper Disk inside. One block, searchable, no power needed."),
+     "Craft a Vault Chest: planks, a glass pane on top and a Copper Disk inside. Searchable, no power needed."),
     ("generator", "vault_chest", "coal_generator", [m("coal_generator"), m("solar_panel")], "Power Up",
      "Craft a Coal Generator or Solar Panel from copper. No redstone needed."),
     ("power_cell", "generator", "power_cell", [m("power_cell")], "Charged Up",
@@ -999,7 +1016,7 @@ def build_lang():
                      "into the inventory it faces. Sneak-use on",
                      "a furnace or machine, or on the side of a cable."],
         "facade": ["Covers one side of a cable or part.",
-                   "Craft any full block with a Cable for 4.",
+                   "Four Cables around any full block make 4.",
                    "Break it to take it off; parts behind keep working."],
         "cable": ["Connects network devices. Devices that touch",
                   "each other connect without cable, too.",

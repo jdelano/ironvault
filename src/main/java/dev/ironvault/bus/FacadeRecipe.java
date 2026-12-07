@@ -11,7 +11,7 @@ import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
-/** Any full solid block + one Cable = 4 facades of that block. */
+/** Four Cables around any full solid block (a plus shape) = 4 facades of that block. */
 public class FacadeRecipe extends CustomRecipe {
     public static final FacadeRecipe INSTANCE = new FacadeRecipe();
     public static final MapCodec<FacadeRecipe> MAP_CODEC = MapCodec.unit(INSTANCE);
@@ -19,17 +19,14 @@ public class FacadeRecipe extends CustomRecipe {
     public static final RecipeSerializer<FacadeRecipe> SERIALIZER = new RecipeSerializer<>(MAP_CODEC, STREAM_CODEC);
 
     private static ItemStack findBlock(CraftingInput input) {
-        if (input.ingredientCount() != 2) return ItemStack.EMPTY;
-        ItemStack block = ItemStack.EMPTY;
-        boolean cable = false;
-        for (int i = 0; i < input.size(); i++) {
-            ItemStack s = input.getItem(i);
-            if (s.isEmpty()) continue;
-            if (s.is(ModItems.CABLE.get())) cable = true;
-            else if (FacadeItem.canBeFacade(s)) block = s;
-            else return ItemStack.EMPTY;
+        if (input.width() != 3 || input.height() != 3 || input.ingredientCount() != 5) return ItemStack.EMPTY;
+        ItemStack center = input.getItem(1, 1);
+        if (!FacadeItem.canBeFacade(center)) return ItemStack.EMPTY;
+        int[][] cables = {{1, 0}, {0, 1}, {2, 1}, {1, 2}};
+        for (int[] c : cables) {
+            if (!input.getItem(c[0], c[1]).is(ModItems.CABLE.get())) return ItemStack.EMPTY;
         }
-        return cable ? block : ItemStack.EMPTY;
+        return center;
     }
 
     @Override

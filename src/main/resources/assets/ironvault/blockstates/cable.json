@@ -25,6 +25,26 @@
           "model": "ironvault:block/cable_up"
         }
       },
+      "short_arms": {
+        "north": {
+          "model": "ironvault:block/cable_short_north"
+        },
+        "south": {
+          "model": "ironvault:block/cable_short_south"
+        },
+        "west": {
+          "model": "ironvault:block/cable_short_west"
+        },
+        "east": {
+          "model": "ironvault:block/cable_short_east"
+        },
+        "down": {
+          "model": "ironvault:block/cable_short_down"
+        },
+        "up": {
+          "model": "ironvault:block/cable_short_up"
+        }
+      },
       "parts": {
         "chest_link": {
           "north": {

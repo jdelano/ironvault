@@ -161,7 +161,7 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
         if (core) {
             shape = BusShapes.CORE;
             for (Direction d : Direction.values()) {
-                if (CableBusBlock.isConnected(state, d) || parts.containsKey(d)) shape = Shapes.or(shape, BusShapes.arm(d));
+                if (CableBusBlock.isConnected(state, d) && !parts.containsKey(d)) shape = Shapes.or(shape, BusShapes.arm(d));
             }
         }
         for (Map.Entry<Direction, Part> e : parts.entrySet()) shape = Shapes.or(shape, e.getValue().type().shape(e.getKey()));
