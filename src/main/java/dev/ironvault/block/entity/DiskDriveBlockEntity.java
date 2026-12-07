@@ -16,6 +16,11 @@ import dev.ironvault.storage.ResourceInventory;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
@@ -29,10 +34,17 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.model.data.ModelData;
+import net.neoforged.neoforge.model.data.ModelProperty;
 import org.jspecify.annotations.Nullable;
 
 public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, StorageProvider, PowerConsumer {
     public static final int SLOTS = 8;
+    /** What the front shows: per slot, the disk kind ("iron", "gold_fluid"...) and its light, or null when empty. */
+    public static final ModelProperty<RenderState> RENDER_STATE = new ModelProperty<>();
+
+    public record RenderState(@Nullable String[] disks, @Nullable String[] lights) {
+    }
 
     private final SimpleContainer disks = new SimpleContainer(SLOTS) {
         @Override
@@ -55,9 +67,12 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
             super.setChanged();
             DiskDriveBlockEntity.this.setChanged();
             usageDirty = true;
+            syncDirty = true;
         }
     };
     private boolean usageDirty = true;
+    /** The front needs re-sending to clients (a disk went in or out, or a light changed). */
+    private boolean syncDirty;
 
     public DiskDriveBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.DISK_DRIVE.get(), pos, state);
@@ -109,9 +124,14 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         return id;
     }
 
-    /** Refreshes the fill level shown on each disk's tooltip, at most once a second. */
+    /** Refreshes the fill level shown on each disk's tooltip and light, at most once a second, and syncs the front. */
     public void serverTick() {
-        if (!usageDirty || !(level instanceof ServerLevel serverLevel) || serverLevel.getGameTime() % 20 != 0) return;
+        if (!(level instanceof ServerLevel serverLevel)) return;
+        if (syncDirty) {
+            syncDirty = false;
+            serverLevel.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+        if (!usageDirty || serverLevel.getGameTime() % 20 != 0) return;
         usageDirty = false;
         for (int i = 0; i < SLOTS; i++) {
             ItemStack stack = disks.getItem(i);
@@ -120,8 +140,10 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
                     : DiskSavedData.get(serverLevel.getServer()).getOrCreate(ensureId(stack));
             ModComponents.DiskUsage usage = new ModComponents.DiskUsage(inv.total(), inv.types());
             if (!usage.equals(stack.get(ModComponents.DISK_USAGE.get()))) {
+                String light = light(stack);
                 stack.set(ModComponents.DISK_USAGE.get(), usage);
                 setChanged();
+                if (!light.equals(light(stack))) syncDirty = true;
             }
         }
     }
@@ -137,6 +159,41 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         super.loadAdditional(input);
         disks.getItems().clear();
         net.minecraft.world.ContainerHelper.loadAllItems(input, disks.getItems());
+        if (level != null && level.isClientSide()) {
+            requestModelDataUpdate();
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 8);
+        }
+    }
+
+    // ------------------------------------------------------------------ front panel
+
+    /** Green under 75% full, amber under 95%, red above (as in the drive's window). */
+    private static String light(ItemStack stack) {
+        double fill = StorageDiskItem.fillFraction(stack);
+        return fill < 0.75 ? "green" : fill < 0.95 ? "amber" : "red";
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
+    }
+
+    @Override
+    public @Nullable Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public ModelData getModelData() {
+        String[] kinds = new String[SLOTS];
+        String[] lights = new String[SLOTS];
+        for (int i = 0; i < SLOTS; i++) {
+            ItemStack stack = disks.getItem(i);
+            if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
+            kinds[i] = disk.tier().getSerializedName() + (disk.isFluid() ? "_fluid" : "");
+            lights[i] = light(stack);
+        }
+        return ModelData.builder().with(RENDER_STATE, new RenderState(kinds, lights)).build();
     }
 
     @Override

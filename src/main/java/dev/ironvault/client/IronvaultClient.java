@@ -29,6 +29,8 @@ public class IronvaultClient {
         modBus.addListener(IronvaultClient::registerScreens);
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterBlockStateModels e) ->
                 e.registerModel(Ironvault.id("cable_bus"), CableBusModel.Unbaked.MAP_CODEC));
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterBlockStateModels e) ->
+                e.registerModel(Ironvault.id("disk_drive"), DiskDriveModel.Unbaked.MAP_CODEC));
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterItemModelsEvent e) ->
                 e.register(Ironvault.id("facade"), FacadeItemModel.Unbaked.MAP_CODEC));
         NeoForge.EVENT_BUS.addListener(IronvaultClient::onTooltip);

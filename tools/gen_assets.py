@@ -102,17 +102,47 @@ def tex_crafting_terminal_front():
     save(img, "block", "crafting_terminal_front")
 
 
+# Disk Drive bays: 2 columns x 4 rows on the front, each 5 px wide (4 px disk + 1 px light) and 2 px tall.
+# Pixel x of each column's left edge and pixel y of each row's top edge, in front-texture space.
+DRIVE_COLS = [2, 9]
+DRIVE_ROWS = [3, 6, 9, 12]
+# drive_disks.png palette: a 4x2 disk face per kind at ((k % 4) * 4, (k // 4) * 2); lights on row 12; casing at (15, 15).
+DRIVE_KINDS = [f"{t}{'_fluid' if f else ''}" for t in ["copper", "iron", "gold", "diamond", "netherite"] for f in (False, True)]
+DRIVE_LIGHTS = {"green": "#3FD14A", "amber": "#F0B030", "red": "#E8402F"}
+
+
 def tex_disk_drive_front():
     img = new()
     d = frame(img)
-    colors = ["#D8D8D8", "#F2C94C", "#4EE6D6", "#5A4848"]
-    for row in range(4):
-        y = 3 + row * 3
-        for col in range(2):
-            x = 3 + col * 6
-            d.rectangle([x, y, x + 4, y + 1], fill=rgb("#1C1D21"))
-            d.line([x + 1, y, x + 3, y], fill=rgb(colors[(row + col) % 4]))
+    for x0 in DRIVE_COLS:
+        for y0 in DRIVE_ROWS:
+            # A dark recessed bay with a lighter lip below it
+            d.rectangle([x0, y0, x0 + 4, y0 + 1], fill=rgb("#1C1D21"))
+            d.line([x0, y0 + 2, x0 + 4, y0 + 2], fill=rgb("#8E9096"))
+            img.putpixel((x0 + 4, y0), rgb("#2A2B30"))
     save(img, "block", "disk_drive_front")
+
+
+def tex_drive_disks():
+    img = new("#26282C")
+    for k, kind in enumerate(DRIVE_KINDS):
+        tier = kind.split("_")[0]
+        body, dark, light = DISK_COLORS[tier]
+        x0, y0 = (k % 4) * 4, (k // 4) * 2
+        for x in range(4):
+            img.putpixel((x0 + x, y0), rgb(light))
+            img.putpixel((x0 + x, y0 + 1), rgb(body))
+        if kind.endswith("_fluid"):
+            # Fluid disks carry their blue label
+            img.putpixel((x0 + 1, y0 + 1), rgb(FLUID_LABEL))
+            img.putpixel((x0 + 2, y0 + 1), rgb(FLUID_LABEL))
+        else:
+            img.putpixel((x0 + 1, y0 + 1), rgb("#F4F1E6"))
+            img.putpixel((x0 + 2, y0 + 1), rgb("#F4F1E6"))
+    for i, color in enumerate(DRIVE_LIGHTS.values()):
+        img.putpixel((i, 12), rgb(color))
+    img.putpixel((15, 15), rgb("#26282C"))
+    save(img, "block", "drive_disks")
 
 
 def tex_port(name, ring, center, arrow=None):
@@ -428,6 +458,7 @@ def textures():
     tex_terminal_front()
     tex_crafting_terminal_front()
     tex_disk_drive_front()
+    tex_drive_disks()
     tex_port("chest_link_front", "#D9A43A", "#5B3A1E")
     tex_port("storage_bus_front", "#4C6FA8", "#1B2A4A")
     tex_facade()
@@ -483,6 +514,56 @@ def horizontal_block(name, front):
                      for f, y in HORIZONTAL.items()}
     })
     block_item(name)
+
+
+def disk_drive():
+    """The drive's front shows each inserted disk and a fill light (client DiskDriveModel picks the parts)."""
+    horizontal_block("disk_drive", "disk_drive_front")
+    tex = m("block/drive_disks")
+
+    def bay(slot):
+        # Slots run down the left column, then the right (as in the drive's window)
+        x0, y0 = DRIVE_COLS[slot // 4], DRIVE_ROWS[slot % 4]
+        # Front texture pixel (x, y) maps to model x = 16 - x (the north face is seen mirrored) and y = 16 - y.
+        return x0, y0
+
+    def box(x_from_px, x_to_px, y0, face_uv, light=False):
+        side = {"texture": "#t", "uv": [15, 15, 16, 16]}
+        el = {
+            "from": [16 - x_to_px, 16 - (y0 + 2), -0.5],
+            "to": [16 - x_from_px, 16 - y0, 0],
+            "faces": {"north": {"texture": "#t", "uv": face_uv}, "east": side, "west": side, "up": side, "down": side},
+        }
+        if light:
+            el["shade"] = False
+            el["light_emission"] = 15
+        return el
+
+    for slot in range(8):
+        x0, y0 = bay(slot)
+        for k, kind in enumerate(DRIVE_KINDS):
+            ux, uy = (k % 4) * 4, (k // 4) * 2
+            write_json(os.path.join(ASSETS, "models", "block", "drive", f"disk_{kind}_{slot}.json"), {
+                "textures": {"t": tex, "particle": tex},
+                "elements": [box(x0, x0 + 4, y0, [ux, uy, ux + 4, uy + 2])],
+            })
+        for i, light in enumerate(DRIVE_LIGHTS):
+            write_json(os.path.join(ASSETS, "models", "block", "drive", f"light_{light}_{slot}.json"), {
+                "textures": {"t": tex, "particle": tex},
+                "elements": [box(x0 + 4, x0 + 5, y0, [i, 12, i + 1, 13], light=True)],
+            })
+
+    def variant(model, y):
+        return {"model": model, "y": y} if y else {"model": model}
+
+    write_json(os.path.join(ASSETS, "blockstates", "disk_drive.json"), {"variants": {
+        f"facing={f}": {
+            "type": m("disk_drive"),
+            "base": variant(m("block/disk_drive"), y),
+            "disks": {kind: [variant(m(f"block/drive/disk_{kind}_{slot}"), y) for slot in range(8)] for kind in DRIVE_KINDS},
+            "lights": {light: [variant(m(f"block/drive/light_{light}_{slot}"), y) for slot in range(8)] for light in DRIVE_LIGHTS},
+        } for f, y in HORIZONTAL.items()
+    }})
 
 
 # The model's "top" texture is the front; rotations as for the vanilla barrel.
@@ -723,7 +804,7 @@ def models():
     write_json(os.path.join(ASSETS, "blockstates", "wireless_antenna.json"), {"variants": {"": {"model": m("block/wireless_antenna")}}})
     block_item("wireless_antenna")
     horizontal_block("crafting_terminal", "crafting_terminal_front")
-    horizontal_block("disk_drive", "disk_drive_front")
+    disk_drive()
     cable()
     for item in ["vault_circuit", "copper_storage_disk", "copper_storage_chip", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
                  "netherite_storage_disk", "wireless_terminal"]:
