@@ -148,7 +148,8 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                           InteractionHand hand, BlockHitResult hit) {
         // Let part, facade and cable items place themselves instead of opening a part's screen.
-        if (stack.getItem() instanceof PartItem || stack.getItem() instanceof FacadeItem || stack.getItem() instanceof CableItem) {
+        if (stack.getItem() instanceof PartItem || stack.getItem() instanceof FacadeItem || stack.getItem() instanceof CableItem
+                || stack.getItem() instanceof TerminalItem) {
             return InteractionResult.PASS;
         }
         return super.useItemOn(stack, state, level, pos, player, hand, hit);

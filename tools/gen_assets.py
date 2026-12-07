@@ -675,6 +675,29 @@ def part_model(part, boxes):
     }
 
 
+# Terminals mounted on a cable: a screen panel facing out (north in the model) and a stem to the core.
+TERMINAL_PARTS = {"terminal": "terminal_front", "crafting_terminal": "crafting_terminal_front"}
+TERMINAL_PART_BOXES = [([2, 2, 0], [14, 14, 2]), ([4, 4, 2], [12, 12, 5])]
+
+
+def terminal_part_model(front):
+    side = {"texture": "#side"}
+    plate = {"from": [2, 2, 0], "to": [14, 14, 2], "faces": {
+        "north": {"texture": "#front", "uv": [2, 2, 14, 14]},
+        "south": {"texture": "#back"},
+        "east": side, "west": side, "up": side, "down": side,
+    }}
+    stem = {"from": [4, 4, 2], "to": [12, 12, 5], "faces": {
+        "east": side, "west": side, "up": side, "down": side, "south": side,
+    }}
+    return {
+        "parent": "minecraft:block/block",
+        "textures": {"particle": m("block/machine_side"), "front": m(f"block/{front}"),
+                     "back": m("block/machine_back"), "side": m("block/machine_side")},
+        "elements": [plate, stem],
+    }
+
+
 def cable():
     base = os.path.join(ASSETS, "models", "block")
     write_json(os.path.join(base, "cable_core.json"), {
@@ -706,6 +729,10 @@ def cable():
                         "firstperson_righthand": {"rotation": [0, 135, 0], "scale": [0.5, 0.5, 0.5]},
                         "thirdperson_righthand": {"rotation": [75, 135, 0], "translation": [0, 2.5, 0], "scale": [0.4, 0.4, 0.4]}},
         })
+    for part, front in TERMINAL_PARTS.items():
+        # The item stays the terminal block's; only the mounted model is needed.
+        write_json(os.path.join(base, f"part_{part}.json"), terminal_part_model(front))
+        part_models[part] = {d: dict({"model": m(f"block/part_{part}")}, **r) for d, r in NORTH_ROT.items()}
     write_json(os.path.join(ASSETS, "blockstates", "cable.json"), {"variants": {"": {
         "type": m("cable_bus"),
         "core": {"model": m("block/cable_core")},
@@ -1176,6 +1203,7 @@ def build_lang():
     info = {
         "vault_circuit": ["Crafting component used by every Ironvault device."],
         "terminal": ["Shows every item and fluid in the network.",
+                     "Use it on a cable to mount it as a thin panel.",
                      "Click to take, right-click for half,",
                      "shift-click to send to your inventory.",
                      "Click with an item to store it.",
@@ -1183,7 +1211,8 @@ def build_lang():
                      "right-click to empty into storage."],
         "crafting_terminal": ["A Terminal with a crafting grid. After each",
                               "craft the grid refills from storage, so",
-                              "shift-clicking the result crafts in bulk."],
+                              "shift-clicking the result crafts in bulk.",
+                              "Use it on a cable to mount it as a thin panel."],
         "disk_drive": ["Holds up to 8 Storage Disks.",
                        "Disks are filled before linked chests."],
         "chest_link": ["Adds the inventory it faces to the network.",

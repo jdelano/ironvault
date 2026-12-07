@@ -4,6 +4,7 @@ import dev.ironvault.Ironvault;
 import dev.ironvault.bus.CableItem;
 import dev.ironvault.bus.FacadeItem;
 import dev.ironvault.bus.PartItem;
+import dev.ironvault.bus.TerminalItem;
 import dev.ironvault.bus.PartType;
 import dev.ironvault.item.FluidDiskItem;
 import dev.ironvault.item.StorageDiskItem;
@@ -25,8 +26,10 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> VAULT_CHEST = ITEMS.registerSimpleBlockItem("vault_chest", ModBlocks.VAULT_CHEST);
     public static final DeferredItem<BlockItem> ANTENNA = ITEMS.registerSimpleBlockItem("wireless_antenna", ModBlocks.ANTENNA);
     public static final DeferredItem<BlockItem> AUTOCRAFTER = ITEMS.registerSimpleBlockItem("autocrafter", ModBlocks.AUTOCRAFTER);
-    public static final DeferredItem<BlockItem> TERMINAL = ITEMS.registerSimpleBlockItem("terminal", ModBlocks.TERMINAL);
-    public static final DeferredItem<BlockItem> CRAFTING_TERMINAL = ITEMS.registerSimpleBlockItem("crafting_terminal", ModBlocks.CRAFTING_TERMINAL);
+    public static final DeferredItem<TerminalItem> TERMINAL = ITEMS.registerItem("terminal",
+            p -> new TerminalItem(ModBlocks.TERMINAL.get(), p, PartType.TERMINAL), p -> p.useBlockDescriptionPrefix());
+    public static final DeferredItem<TerminalItem> CRAFTING_TERMINAL = ITEMS.registerItem("crafting_terminal",
+            p -> new TerminalItem(ModBlocks.CRAFTING_TERMINAL.get(), p, PartType.CRAFTING_TERMINAL), p -> p.useBlockDescriptionPrefix());
     public static final DeferredItem<BlockItem> DISK_DRIVE = ITEMS.registerSimpleBlockItem("disk_drive", ModBlocks.DISK_DRIVE);
     // Cable bus parts: use on a cable, or sneak-use on the face of a chest or machine.
     public static final DeferredItem<PartItem> CHEST_LINK = ITEMS.registerItem("chest_link", p -> new PartItem(p, PartType.CHEST_LINK));

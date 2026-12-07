@@ -60,7 +60,8 @@ The Cable is a *cable bus*: a cable core plus up to one part and one facade on e
 | **Storage Bus** | A Chest Link with settings: a filter (allow or block listed items), a priority (higher fills first), and an access mode (In & Out, In Only, Out Only). On a tank it stores fluids as well; a bucket in the filter lists its fluid. |
 | **Importer** | Pulls items from the inventory it faces into the network, 16 every half second. With an empty filter it imports everything. Facing a tank or cauldron, it pulls fluids too (2 buckets per transfer). |
 | **Exporter** | Pushes the items in its filter from the network into the inventory it faces, which is good for feeding furnaces and machines. A bucket in the filter exports that fluid into a tank. |
-| **Facade** | Covers one side with any full block's look (any full block + Cable = 4 facades). Parts behind a facade keep working. |
+| **Terminal / Crafting Terminal** | Use one on the side of a cable and it mounts as a thin screen panel facing out, instead of a full block. Same screen, same power use. Anywhere else it places as a full block. |
+| **Facade** | Covers one side with any full block's look (four Cables around any full block make 4 facades). Parts behind a facade keep working. |
 
 Importers and Exporters take **Speed** and **Stack** upgrade cards in a side panel.
 
@@ -110,7 +111,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Copper Storage Chip | ` C ` / `CGC` / ` C `: copper ingot, glass |
 | Disk Housing | `CPC` / `C C` / `CCC`: copper ingot, glass pane |
 | Copper Storage Disk | Disk Housing + Copper Storage Chip (shapeless) |
-| Vault Chest | `PPP` / `PDP` / `PPP`: planks around a Copper Storage Disk (comes with the disk installed) |
+| Vault Chest | `PGP` / `PDP` / `PPP`: planks, a glass pane top-centre and a Copper Storage Disk in the middle (comes with the disk installed) |
 | Solar Panel | `GGG` / `CCC`: glass, copper ingot |
 | Coal Generator | `CCC` / `CFC` / `SSS`: copper ingot, furnace, cobblestone |
 | Power Cell | `ICI` / `CBC` / `ICI`: iron, copper ingot, block of copper |
@@ -122,7 +123,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Chest Link | Cable + circuit + chest (shapeless) |
 | Storage Bus | Chest Link + circuit + 2 gold ingots (shapeless) |
 | Importer / Exporter | Cable + circuit + hopper / dropper (shapeless) |
-| Facade ×4 | Any full block + Cable (shapeless) |
+| Facade ×4 | ` C ` / `CBC` / ` C `: four Cables around any full block |
 | Iron Storage Chip | `IRI` / `XCX` / `IXI`: iron, redstone, circuit, **3 Copper Chips** |
 | Gold Storage Chip | `GRG` / `XCX` / `GXG`: gold, redstone, circuit, **3 Iron Chips** |
 | Diamond Storage Chip | `DRD` / `XCX` / `DXD`: diamond, redstone, circuit, **3 Gold Chips** |

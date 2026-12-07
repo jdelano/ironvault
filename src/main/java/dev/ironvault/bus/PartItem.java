@@ -10,7 +10,7 @@ import net.minecraft.world.item.context.UseOnContext;
 
 /** Item form of a cable bus part. Use it on a cable, or sneak-use it on the face of a chest or machine. */
 public class PartItem extends Item {
-    private static final Map<PartType, PartItem> BY_TYPE = new EnumMap<>(PartType.class);
+    private static final Map<PartType, Item> BY_TYPE = new EnumMap<>(PartType.class);
 
     private final PartType type;
 
@@ -26,6 +26,11 @@ public class PartItem extends Item {
 
     public static Item itemFor(PartType type) {
         return BY_TYPE.get(type);
+    }
+
+    /** Records the item a part drops when it is removed (for parts whose item is not a PartItem, such as terminals). */
+    static void register(PartType type, Item item) {
+        BY_TYPE.put(type, item);
     }
 
     @Override

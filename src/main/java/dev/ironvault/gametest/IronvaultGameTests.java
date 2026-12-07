@@ -71,6 +71,7 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("fluid_disk_storage", () -> IronvaultGameTests::fluidDiskStorage);
         TEST_FUNCTIONS.register("fluid_import_export", () -> IronvaultGameTests::fluidImportExport);
         TEST_FUNCTIONS.register("bucket_fill_and_empty", () -> IronvaultGameTests::bucketFillAndEmpty);
+        TEST_FUNCTIONS.register("terminal_part_on_cable", () -> IronvaultGameTests::terminalPartOnCable);
     }
 
     private IronvaultGameTests() {
@@ -657,6 +658,26 @@ public final class IronvaultGameTests {
         h.assertValueEqual(dev.ironvault.menu.GridMenu.empty(net, filled), 1_000L, "emptied the bucket");
         h.assertTrue(hand.getItem(0).is(Items.BUCKET), "the bucket is empty again");
         h.assertValueEqual(net.countFluid(water()), 1_500L, "water back in storage");
+        h.succeed();
+    }
+
+    /** A Terminal mounted on a cable sees the cable's network and drops the Terminal item when removed. */
+    private static void terminalPartOnCable(GameTestHelper h) {
+        BlockPos cable = new BlockPos(0, 1, 0);
+        h.setBlock(cable, ModBlocks.CABLE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.DISK_DRIVE.get());
+        powered(h, new BlockPos(0, 1, 1));
+        h.getBlockEntity(new BlockPos(1, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        CableBusBlockEntity bus = h.getBlockEntity(cable, CableBusBlockEntity.class);
+        Part part = bus.addPart(Direction.UP, PartType.CRAFTING_TERMINAL);
+        h.assertTrue(part instanceof dev.ironvault.bus.TerminalPart, "a Crafting Terminal part");
+        dev.ironvault.menu.GridHost host = (dev.ironvault.menu.GridHost) part;
+        StorageNetwork net = network(h, cable);
+        h.assertTrue(host.getNetwork() == net, "the panel uses the cable's network");
+        net.insert(ItemResource.of(Items.IRON_INGOT), 7, false);
+        h.assertValueEqual(host.getNetwork().count(ItemResource.of(Items.IRON_INGOT)), 7L, "the panel sees stored items");
+        h.assertTrue(part.drops().stream().anyMatch(st -> st.is(ModItems.CRAFTING_TERMINAL.get())), "drops the Crafting Terminal item");
+        h.assertTrue(part.energyUpkeep() == 2, "same upkeep as the block");
         h.succeed();
     }
 }
