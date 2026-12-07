@@ -6,6 +6,7 @@ import dev.ironvault.network.FluidStorage;
 import dev.ironvault.network.HandlerStorage;
 import dev.ironvault.network.ItemStorage;
 import dev.ironvault.storage.Fluids;
+import dev.ironvault.storage.TagFilter;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.Direction;
@@ -49,6 +50,7 @@ public class StorageBusPart extends Part implements MenuProvider {
         }
     };
     private boolean whitelist = true;
+    private TagFilter tags = TagFilter.EMPTY;
     private int priority;
     private Access access = Access.BOTH;
 
@@ -94,6 +96,15 @@ public class StorageBusPart extends Part implements MenuProvider {
         filter.setItem(slot, stack.copyWithCount(1));
     }
 
+    public TagFilter tags() {
+        return tags;
+    }
+
+    public void setTags(String text) {
+        tags = TagFilter.parse(text);
+        setChanged();
+    }
+
     public void toggleWhitelist() {
         whitelist = !whitelist;
         setChanged();
@@ -119,16 +130,13 @@ public class StorageBusPart extends Part implements MenuProvider {
         setChanged();
     }
 
-    /** An empty filter accepts everything. */
+    /** An empty filter (no slots, no tags or mods) accepts everything. */
     private boolean accepts(ItemResource resource) {
-        if (filter.isEmpty()) return true;
-        boolean listed = false;
-        for (int i = 0; i < FILTER_SLOTS; i++) {
+        if (filter.isEmpty() && tags.isEmpty()) return true;
+        boolean listed = tags.matches(resource);
+        for (int i = 0; i < FILTER_SLOTS && !listed; i++) {
             ItemStack f = filter.getItem(i);
-            if (!f.isEmpty() && resource.is(f.getItem())) {
-                listed = true;
-                break;
-            }
+            if (!f.isEmpty() && resource.is(f.getItem())) listed = true;
         }
         return whitelist == listed;
     }
@@ -168,13 +176,10 @@ public class StorageBusPart extends Part implements MenuProvider {
 
     /** Fluids go by the fluid inside each filter item (a lava bucket lists lava). An empty filter accepts every fluid. */
     private boolean accepts(FluidResource resource) {
-        if (filter.isEmpty()) return true;
-        boolean listed = false;
-        for (int i = 0; i < FILTER_SLOTS; i++) {
-            if (Fluids.filterMatches(filter.getItem(i), resource)) {
-                listed = true;
-                break;
-            }
+        if (filter.isEmpty() && tags.isEmpty()) return true;
+        boolean listed = tags.matches(resource);
+        for (int i = 0; i < FILTER_SLOTS && !listed; i++) {
+            if (Fluids.filterMatches(filter.getItem(i), resource)) listed = true;
         }
         return whitelist == listed;
     }
@@ -215,7 +220,7 @@ public class StorageBusPart extends Part implements MenuProvider {
 
     @Override
     public boolean onUse(Player player) {
-        if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> {});
+        if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> buf.writeUtf(tags.text(), TagFilter.MAX_LENGTH));
         return true;
     }
 
@@ -223,6 +228,7 @@ public class StorageBusPart extends Part implements MenuProvider {
     public void save(ValueOutput output) {
         ContainerHelper.saveAllItems(output.child("filter"), filter.getItems());
         output.putBoolean("whitelist", whitelist);
+        if (!tags.text().isEmpty()) output.putString("tags", tags.text());
         output.putInt("priority", priority);
         output.putString("access", access.name());
     }
@@ -232,6 +238,7 @@ public class StorageBusPart extends Part implements MenuProvider {
         filter.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("filter"), filter.getItems());
         whitelist = input.getBooleanOr("whitelist", true);
+        tags = TagFilter.parse(input.getStringOr("tags", ""));
         priority = input.getIntOr("priority", 0);
         try {
             access = Access.valueOf(input.getStringOr("access", "BOTH"));
@@ -247,6 +254,6 @@ public class StorageBusPart extends Part implements MenuProvider {
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new StorageBusMenu(id, inventory, filter, data, this);
+        return new StorageBusMenu(id, inventory, filter, data, this, tags.text());
     }
 }

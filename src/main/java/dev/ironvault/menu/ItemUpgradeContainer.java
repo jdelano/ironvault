@@ -14,15 +14,20 @@ public class ItemUpgradeContainer extends SimpleContainer {
     private final InteractionHand hand;
 
     public ItemUpgradeContainer(Player player, InteractionHand hand) {
-        super(UpgradeItem.SLOTS);
+        super(dev.ironvault.item.WirelessTerminalItem.SLOTS);
         this.player = player;
         this.hand = hand;
         ItemContainerContents contents = player.getItemInHand(hand).getOrDefault(ModComponents.UPGRADES.get(), ItemContainerContents.EMPTY);
         contents.copyInto(getItems());
     }
 
+    /** The terminal these slots belong to. */
+    public ItemStack stack() {
+        return player.getItemInHand(hand);
+    }
+
     public static SimpleContainer read(ItemStack stack) {
-        SimpleContainer c = new SimpleContainer(UpgradeItem.SLOTS);
+        SimpleContainer c = new SimpleContainer(dev.ironvault.item.WirelessTerminalItem.SLOTS);
         stack.getOrDefault(ModComponents.UPGRADES.get(), ItemContainerContents.EMPTY).copyInto(c.getItems());
         return c;
     }

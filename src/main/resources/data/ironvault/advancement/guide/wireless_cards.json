@@ -1,0 +1,64 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:magnet_card"
+    },
+    "title": {
+      "translate": "advancements.ironvault.wireless_cards.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.wireless_cards.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:magnet_card"
+          }
+        ]
+      }
+    },
+    "has_1": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:restock_card"
+          }
+        ]
+      }
+    },
+    "has_2": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:pick_block_card"
+          }
+        ]
+      }
+    },
+    "has_3": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:universal_card"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0",
+      "has_1",
+      "has_2",
+      "has_3"
+    ]
+  ],
+  "parent": "ironvault:guide/wireless"
+}

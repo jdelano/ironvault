@@ -147,13 +147,16 @@ public class JobRequesterMenu extends AbstractContainerMenu {
         if (be != null && job >= 0 && job < unlockedJobs()) be.edit(job, batch, max, keep);
     }
 
-    /** Clicking a job slot with an item picks that item; right-clicking it empty-handed clears the job. */
+    /**
+     * Clicking a job slot picks what is held: left-click with a filled bucket (or tank) picks its fluid, right-click
+     * the item itself. Right-clicking it empty-handed clears the job.
+     */
     @Override
     public void clicked(int slotIndex, int button, ContainerInput input, Player player) {
         if (slotIndex >= 0 && slotIndex < JobRequesterBlockEntity.MAX_JOBS) {
             if (input != ContainerInput.PICKUP && input != ContainerInput.QUICK_MOVE) return;
             ItemStack carried = getCarried();
-            if (!carried.isEmpty()) setTarget(slotIndex, carried);
+            if (!carried.isEmpty()) setTarget(slotIndex, GhostFluid.ghostFrom(carried, button == 0));
             else if (button == 1) setTarget(slotIndex, ItemStack.EMPTY);
             return;
         }

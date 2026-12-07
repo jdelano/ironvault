@@ -80,6 +80,16 @@ public abstract class Part {
         return 1;
     }
 
+    /** Redstone power the part gives off on its side (0 to 15). */
+    public int signal() {
+        return 0;
+    }
+
+    /** Whether the part draws its "on" model (such as a lit Level Emitter). */
+    public boolean lit() {
+        return false;
+    }
+
     public void provideStorages(Consumer<ItemStorage> consumer) {
     }
 

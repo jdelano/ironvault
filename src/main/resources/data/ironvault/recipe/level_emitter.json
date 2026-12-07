@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "ironvault:cable",
+    "ironvault:vault_circuit",
+    "minecraft:comparator",
+    "minecraft:redstone_torch"
+  ],
+  "result": {
+    "id": "ironvault:level_emitter"
+  }
+}

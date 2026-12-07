@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /** Settings for a Storage Bus: filter (ghost slots), filter mode, priority and access mode. */
-public class StorageBusMenu extends AbstractContainerMenu {
+public class StorageBusMenu extends AbstractContainerMenu implements TextMenu {
     public static final int FILTER_X = 8;
     public static final int FILTER_Y = 58;
     public static final int BUTTON_TOGGLE_MODE = 0;
@@ -25,16 +25,20 @@ public class StorageBusMenu extends AbstractContainerMenu {
     public static final int BUTTON_PRIORITY_PLUS_1 = 4;
     public static final int BUTTON_PRIORITY_PLUS_10 = 5;
     public static final int BUTTON_CLEAR = 6;
+    public static final int TAGS_Y = 92;
+    public static final int INVENTORY_Y = 120;
 
     private final Container filter;
     private final ContainerData data;
     private final @Nullable StorageBusPart part;
+    private final String tags;
 
-    public StorageBusMenu(int id, Inventory inventory, Container filter, ContainerData data, @Nullable StorageBusPart part) {
+    public StorageBusMenu(int id, Inventory inventory, Container filter, ContainerData data, @Nullable StorageBusPart part, String tags) {
         super(ModMenus.STORAGE_BUS.get(), id);
         this.filter = filter;
         this.data = data;
         this.part = part;
+        this.tags = tags;
         for (int i = 0; i < StorageBusPart.FILTER_SLOTS; i++) {
             addSlot(new Slot(filter, i, FILTER_X + i * 18, FILTER_Y) {
                 @Override
@@ -48,12 +52,23 @@ public class StorageBusMenu extends AbstractContainerMenu {
                 }
             });
         }
-        addStandardInventorySlots(inventory, 8, 102);
+        addStandardInventorySlots(inventory, 8, INVENTORY_Y);
         addDataSlots(data);
     }
 
-    public static StorageBusMenu client(int id, Inventory inventory) {
-        return new StorageBusMenu(id, inventory, new SimpleContainer(StorageBusPart.FILTER_SLOTS), new SimpleContainerData(3), null);
+    public static StorageBusMenu client(int id, Inventory inventory, net.minecraft.network.RegistryFriendlyByteBuf buf) {
+        return new StorageBusMenu(id, inventory, new SimpleContainer(StorageBusPart.FILTER_SLOTS), new SimpleContainerData(3), null,
+                buf.readUtf(dev.ironvault.storage.TagFilter.MAX_LENGTH));
+    }
+
+    /** The tag and mod filter when the window opened. */
+    public String tags() {
+        return tags;
+    }
+
+    @Override
+    public void setText(Player player, int field, String value) {
+        if (part != null && field == 0) part.setTags(value);
     }
 
     public boolean isWhitelist() {

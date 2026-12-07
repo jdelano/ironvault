@@ -36,7 +36,11 @@ import org.jspecify.annotations.Nullable;
  */
 public class CableBusBlockEntity extends BlockEntity implements StorageProvider, PowerConsumer {
     /** What the client-side model needs to draw this bus. */
-    public record RenderState(boolean core, Map<Direction, PartType> parts, Map<Direction, BlockState> facades) {
+    public record RenderState(boolean core, Map<Direction, PartType> parts, Map<Direction, BlockState> facades, int lit) {
+        /** Whether the part on {@code side} draws its "on" model. */
+        public boolean isLit(Direction side) {
+            return (lit & 1 << side.ordinal()) != 0;
+        }
     }
 
     public static final ModelProperty<RenderState> RENDER_STATE = new ModelProperty<>();
@@ -99,8 +103,31 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
 
     public @Nullable Part removePart(Direction side) {
         Part part = parts.remove(side);
-        if (part != null) changed(true);
+        if (part != null) {
+            changed(true);
+            if (part.signal() > 0) updateRedstone(side);
+        }
         return part;
+    }
+
+    /** Redstone power given off toward {@code side} by the part there. */
+    public int signal(Direction side) {
+        Part part = parts.get(side);
+        return part == null ? 0 : part.signal();
+    }
+
+    /** A part's redstone output changed: redraw it and tell the blocks it powers. */
+    public void signalChanged(Direction side) {
+        setChanged();
+        if (level == null) return;
+        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        updateRedstone(side);
+    }
+
+    private void updateRedstone(Direction side) {
+        if (level == null || level.isClientSide()) return;
+        level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+        level.updateNeighborsAt(worldPosition.relative(side), getBlockState().getBlock());
     }
 
     public boolean canAddFacade(Direction side) {
@@ -250,7 +277,11 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
     @Override
     public ModelData getModelData() {
         Map<Direction, PartType> partTypes = new EnumMap<>(Direction.class);
-        parts.forEach((d, p) -> partTypes.put(d, p.type()));
-        return ModelData.builder().with(RENDER_STATE, new RenderState(core, partTypes, new EnumMap<>(facades))).build();
+        int lit = 0;
+        for (Map.Entry<Direction, Part> e : parts.entrySet()) {
+            partTypes.put(e.getKey(), e.getValue().type());
+            if (e.getValue().lit()) lit |= 1 << e.getKey().ordinal();
+        }
+        return ModelData.builder().with(RENDER_STATE, new RenderState(core, partTypes, new EnumMap<>(facades), lit)).build();
     }
 }

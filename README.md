@@ -7,8 +7,9 @@ Ironvault is a full storage, management and retrieval system in the spirit of Ap
 - **Useful on day one.** A **Vault Chest** (planks, two Cables and a Copper Storage Chip) is searchable storage in one block, with no power and no redstone. Link several with **Cable** (copper and a Ferrite Ingot) and they share one inventory. Grow into a full network later.
 - **No channels.** Every connected cable and device is one network. Connect as many devices as you like.
 - **Simple power.** A copper Solar Panel, a Coal Generator or a Potato Battery feeding a Power Cell runs a starter network, and other mods' FE generators work too. Networks whose devices cost nothing to run need no power at all. Power can be turned off in the config.
-- **AE2-style parts.** Importers, Exporters, Chest Links and Storage Buses are thin plates on a cable bus: sneak-use one on a chest and it takes no extra block space. Facades cover cables with any block's look.
+- **AE2-style parts.** Importers, Exporters, Chest Links, Storage Buses and Level Emitters are thin plates on a cable bus: sneak-use one on a chest and it takes no extra block space. Filters take items, tags (`#minecraft:logs`) and mods (`@create`), to allow or to block. Exporters can keep a set amount in a machine and order what's missing from the Autocrafters, and a Redstone Card puts Importers and Exporters under redstone control. Facades cover cables with any block's look.
 - **Fluids too.** Fluid Disks store fluids alongside your items. Fill and empty buckets right in the Terminal, and Importers, Exporters and Storage Buses work on tanks. Processing patterns can take and make fluids.
+- **Wireless terminals with extras.** Plug expansion cards into a Wireless Terminal: a **Magnet** that pulls drops into your inventory or straight into storage, **Restock** to keep your hotbar full, **Pick Block** to pull blocks out of storage with a middle click, and **Universal** for all the crafting terminals' tabs in your pocket.
 - **Wireless links.** A **Wireless Hub** on your main network and **Wireless Clients** on outposts join them into one network, exactly as if a cable ran between them. Basic versions stay in their own dimension; Advanced versions link across any distance and between dimensions, and keep both ends' chunks loaded.
 - **End game.** Stellar Disks hold over a million items each, and the Advanced Autocrafter works on several steps of a job at once and takes Stack and Speed Upgrades for up to 45 patterns and five times the speed.
 - **Ferrite.** A new ore, about as common as iron, smelted into the Ferrite Ingots that Vault Circuits need. It uses the shared `c:` tags, so ferrite from another mod works in Ironvault recipes and Ironvault's works in theirs. With **Mystical Agriculture** installed, you can grow it too.
@@ -40,7 +41,7 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 | Terminal, Crafting Status Terminal, Chest Link | 1 |
 | Crafting Terminal, Pattern Encoding Terminal, Pattern Access Terminal, Storage Bus, Wireless Antenna | 2 |
 | Universal Terminal | 4 |
-| Pattern Provider, Slim Pattern Provider | 1 |
+| Pattern Provider, Slim Pattern Provider, Level Emitter | 1 |
 | Disk Drive | 1 + 1 per disk |
 | Importer, Exporter | 2 + 1 per upgrade |
 | Autocrafter | 2 (4 while crafting) |
@@ -71,13 +72,23 @@ The Cable is a *cable bus*: a cable core plus up to one part and one facade on e
 | Part | What it does |
 |---|---|
 | **Chest Link** | Adds the inventory it faces (any block with an item handler) to the network. |
-| **Storage Bus** | A Chest Link with settings: a filter (allow or block listed items), a priority (higher fills first), and an access mode (In & Out, In Only, Out Only). On a tank it stores fluids as well; a bucket in the filter lists its fluid. |
-| **Importer** | Pulls items from the inventory it faces into the network, 16 every half second. With an empty filter it imports everything. Facing a tank or cauldron, it pulls fluids too (2 buckets per transfer). |
-| **Exporter** | Pushes the items in its filter from the network into the inventory it faces, which is good for feeding furnaces and machines. A bucket in the filter exports that fluid into a tank. |
+| **Storage Bus** | A Chest Link with settings: a [filter](#filters) (allow or block listed items), a priority (higher fills first), and an access mode (In & Out, In Only, Out Only). On a tank it stores fluids as well; a bucket in the filter lists its fluid. |
+| **Importer** | Pulls items from the inventory it faces into the network, 16 every half second. With an empty filter it imports everything; a [filter](#filters) set to *Allow* imports only what it lists, set to *Block* everything else. Facing a tank or cauldron, it pulls fluids too (2 buckets per transfer). |
+| **Exporter** | Pushes what its [filter](#filters) allows from the network into the inventory it faces, which is good for feeding furnaces and machines: in *Allow* mode the listed items (the first slots first), in *Block* mode everything else. A bucket in the filter exports that fluid into a tank. **Keep** stops it once the target holds that many of each item (buckets for fluids), so a furnace gets topped up instead of filled. **Craft if missing** (Allow mode) asks the Autocrafters for an item in its slots when storage has none, one job at a time: enough to reach the Keep amount, or one transfer's worth. |
+| **Level Emitter** | Gives off a redstone signal from the cable side it's on, by how much of one item or fluid the network holds: set the item (click with it, or drag it from JEI; a bucket picks its fluid), an amount (buckets for fluids), and whether it lights at *at least* that many or *below* it. It also strongly powers the block it faces, the way a lever powers the block it's on, and its head glows red while it's on. Checks twice a second. |
 | **Terminals** (every kind) | Use one on the side of a cable and it mounts as a thin screen panel facing out, instead of a full block. Same screen, same power use. Anywhere else it places as a full block. |
 | **Facade** | Use it on a cable to cover that side with any full block's look (four Cables around any full block make 4 facades). A part on that side shows through the middle, framed by the facade, and keeps working. Facades only go on cables. |
 
-Importers and Exporters take **Speed** and **Stack** upgrade cards in a side panel.
+Importers and Exporters take **Speed**, **Stack** and **Redstone** cards in a side panel. With a Redstone Card a button appears under the cards: *always on*, *with a signal*, *without a signal*, or *once per pulse* (one transfer per rising edge). A signal into the block the part is in counts, from any side.
+
+### Filters
+
+Storage Buses, Importers and Exporters have 9 filter slots (click with an item to list it; a bucket lists its fluid) and a **Tags** field under them. In the field, list any of these, separated by spaces or commas:
+
+- `#namespace:path`: an item or fluid tag, such as `#minecraft:logs`, `#c:ingots` or `#c:water`.
+- `@modid`: everything from a mod, such as `@minecraft` or `@create`.
+
+The slots and the field add up to one list. **Allow** passes only what's on it; **Block** passes everything else. The field saves itself a moment after you stop typing (or when you press Enter or close the screen).
 
 ## Blocks and items
 
@@ -94,7 +105,7 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 | **Storage Disks** | Copper 1,024 items / 32 types · Iron 4,096 / 64 · Gold 16,384 / 64 · Diamond 65,536 / 128 · Netherite 262,144 / 256 · Stellar 1,048,576 / 512. Made from a Disk Housing plus a Storage Chip. Sneak-use a disk on a Disk Drive, Vault Chest or Autocrafter to put it in; sneak-use an empty disk in the air to get both parts back. |
 | **Fluid Disks** | Store fluids: one bucket per item the same chip holds, so Copper 1,024 buckets / 8 fluids · Iron 4,096 / 16 · Gold 16,384 / 16 · Diamond 65,536 / 32 · Netherite 262,144 / 64 · Stellar 1,048,576 / 128. Made from a Fluid Disk Housing plus a Storage Chip. They go in the same Disk Drive and Vault Chest slots as item disks. |
 | **Wireless Antenna** | Wireless terminals work within 64 blocks of an Antenna on their network. Range Upgrades add 64 each (up to 4); a Dimensional Upgrade removes the limit. |
-| **Wireless Terminal** / **Wireless Crafting Terminal** | Sneak-use on any network block to link it, then use it near an Antenna. Cards in its side panel add personal range. |
+| **Wireless Terminal** / **Wireless Crafting Terminal** | Sneak-use on any network block to link it, then use it near an Antenna. Its side panel has 6 card slots: Range and Dimensional Upgrades add personal range, and the [expansion cards](#wireless-terminal-expansion-cards) add features. The terminal stays put in your inventory while its screen is open. |
 | **Wireless Hub** | Goes on your main network. Wireless Clients linked to it join their networks to it as if a cable ran between them: one network, sharing storage, power, patterns and Antennas. It serves 8 clients (Link Upgrades add 8 each) within 64 blocks (Range Upgrades add 64 each), in its own dimension only. Its screen lists its clients with where they are and whether they're connected; ✕ unlinks one. |
 | **Wireless Client** | Goes on a remote network. Sneak-use it on a Wireless Hub to link it (the item remembers the hub), then place it. Right-click it to see its link; sneak-use it with an empty hand to unlink it. Broken, it keeps its link, so you can move it. Clients past the hub's places wait until one frees up. A basic client never links across dimensions, whatever the hub. Both ends' areas must be loaded. |
 | **Advanced Wireless Hub** / **Advanced Wireless Client** | Linked to each other, they reach any distance, in any dimension. An Advanced Hub also serves basic clients within its range in its own dimension, and an Advanced Client works with a basic hub the same way. **Chunk loading:** while linked (a hub with at least one client, a client with a hub), each keeps its own chunk loaded, then the chunks of the network cabled to it and the machines and storage that network touches, nearest first, up to 9 chunks each (`advancedWirelessChunks` in the config). The chunks run as if you were there, so a far outpost and its farms keep working while you're away, even after a restart. The hub's screen and the client's status show how many chunks each keeps loaded. Unlinking or breaking one lets its chunks go. |
@@ -103,7 +114,7 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 | **Autocrafter** | Holds 9 crafting patterns and crafts them on request. It also runs jobs that use processing patterns. More Autocrafters run more jobs at once (8 queued each). Its **crafting memory** holds the parts a job makes along the way; up to 4 empty item or fluid disks in its disk slots add their space to it. |
 | **Advanced Autocrafter** | An end-game Autocrafter: four times as fast (about 40 crafts a second), works on up to 4 steps of a job at once (while one step waits for a machine, steps that already have their ingredients carry on), 8,192 items and 256 buckets of built-in memory, and 32 queued jobs. Uses 8 FE/t idle and 32 FE/t while crafting. Its window has five rows of 9 pattern slots and an upgrade column on the right: the memory disks (one stack: click with a disk to add it, click to take the last one out), up to 4 **Stack Upgrades** (each opens another row of patterns; a row locked again keeps its patterns but doesn't use them) and up to 4 **Speed Upgrades** (each adds another 8 crafts per operation, up to 5× the speed, and 8 FE/t while crafting). |
 | **Autocrafter Upgrade Kit** | Sneak-use it on an Autocrafter to turn it into an Advanced Autocrafter where it stands, keeping its patterns, disks, memory and jobs. Or craft it together with an Autocrafter. |
-| **Pattern Provider** | Holds 9 processing patterns. When a job needs one, it pushes a batch of inputs into a machine next to it (only if the machine takes all of them) and takes the awaited outputs back out of it. It uses whichever faces of the machine suit, whatever side it is on: a furnace, smoker or blast furnace gets what it cooks in the top and fuel in the side, and gives up its results from the bottom. Other machines get inputs through the face the provider touches, and through their other faces only what that face refuses. Machines, hoppers and Importers can also send outputs back into it. Craft it on its own for a Slim Pattern Provider. |
+| **Pattern Provider** | Holds 9 processing patterns. Tick **Blocking** to send a new batch only once the machine's input slots are empty, so two recipes never mix in one machine. When a job needs one, it pushes a batch of inputs into a machine next to it (only if the machine takes all of them) and takes the awaited outputs back out of it. It uses whichever faces of the machine suit, whatever side it is on: a furnace, smoker or blast furnace gets what it cooks in the top and fuel in the side, and gives up its results from the bottom. Other machines get inputs through the face the provider touches, and through their other faces only what that face refuses. Machines, hoppers and Importers can also send outputs back into it. Craft it on its own for a Slim Pattern Provider. |
 | **Slim Pattern Provider** | A Pattern Provider that mounts on a cable as a thin plate facing one machine, so a cable and a provider share one block. Craft it on its own to get the block back. |
 | **Job Requester** | Keeps items in stock by asking the Autocrafters for jobs; it crafts nothing itself, so the network needs enough Autocrafters (and patterns) for everything it asks for. See [Keeping items in stock](#keeping-items-in-stock). |
 | **Power Cell, Solar Panel, Coal Generator, Potato Battery** | See [Power](#power). |
@@ -123,6 +134,8 @@ A **Job Requester** on the network asks for crafting jobs by itself to keep item
 
 - **Batch:** how many to ask for in one job.
 - **Stop at:** the most to keep. While storage holds fewer, the requester asks for a batch (or just enough to reach this, if that's less). Once storage holds this many it stops asking, and starts again when the count drops.
+Fluids work too: click a job slot with a filled bucket (or drag a fluid from JEI) and its amounts are in millibuckets (1,000 to a bucket).
+
 - **Keep each:** a safety stock for ingredients. A batch is only requested if every ingredient it takes from storage stays at or above this amount afterwards (buckets for fluids). With 10 logs and *Keep each* at 6, a requester making planks uses 4 logs and then waits for more. If a smaller batch would fit, it still waits for a full one.
 
 Tick a job's box to start it, untick to stop (a batch already running still finishes). Each job asks for one batch at a time and waits for it to finish before asking for another, and the jobs carry a tag so a world reload doesn't double them up. The light beside each box shows what the job is doing: green while crafting, blue when stocked, amber when it's waiting on ingredients it must keep or on busy Autocrafters, and red when something needs fixing (no pattern, missing ingredients, not enough crafting memory, no Autocrafter, or the network is offline). Select a job to see the reason in full. A job that can't start tries again after 1 second, then backs off to every 10 seconds. Right-click a job slot to clear it. Requested jobs show up in the Crafting Status Terminal like any other and can be cancelled there; untick the job first, or it will ask again.
@@ -144,7 +157,7 @@ The planner works on the recipe graph, not a tree: each distinct item is planned
 
 ## Upgrade cards
 
-Up to 4 per device, in the side panel of its screen (the Advanced Autocrafter's upgrade column; a Job Requester's one slot beside its inventory takes up to 4 Stack Upgrades). Shift-click fills every free slot, or sneak-use a card on the device (or on an Importer or Exporter on a cable) to put one in.
+Up to 4 per device (6 in a wireless terminal), in the side panel of its screen (the Advanced Autocrafter's upgrade column; a Job Requester's one slot beside its inventory takes up to 4 Stack Upgrades). Shift-click fills every free slot, or sneak-use a card on the device (or on an Importer or Exporter on a cable) to put one in.
 
 | Card | Goes in | Effect |
 |---|---|---|
@@ -156,6 +169,22 @@ Up to 4 per device, in the side panel of its screen (the Advanced Autocrafter's 
 | **Stack Upgrade** | Importer, Exporter | Doubles the items moved per transfer: 16 → 32 → 64 → 128 → 256 |
 | | Advanced Autocrafter | Another row of 9 pattern slots each: 9 → 18 → 27 → 36 → 45 |
 | | Job Requester | Another row of 8 jobs each: 8 → 16 → 24 → 32 → 40 |
+| **Redstone Card** | Importer, Exporter | Redstone control, with a mode button under the cards |
+| **Magnet Card** | Wireless terminal | See below |
+| **Restock Card** | Wireless terminal | See below |
+| **Pick Block Card** | Wireless terminal | See below |
+| **Universal Card** | Wireless terminal | See below |
+
+### Wireless terminal expansion cards
+
+These work while the terminal is anywhere in your inventory (hotbar, backpack slots or offhand), and anything that touches storage needs you in range of the network, as when you open the terminal.
+
+| Card | What it does | Recipe |
+|---|---|---|
+| **Magnet Card** | Pulls dropped items within 8 blocks to you. A button under the card slots switches between *into the inventory* (the default), *into the network* (straight into storage while you're in range, your inventory when you're not) and *off*. It leaves alone items that can't be picked up yet, such as ones you just threw. | `IRI` / `ECE` / `IRI`: iron, redstone, ender pearl, circuit |
+| **Restock Card** | Keeps the stackable stacks in your hotbar full from storage, so you never run out of the block you're building with. It pauses while a screen is open and in creative. | `IHI` / `RCR` / `IHI`: iron, hopper, redstone, circuit |
+| **Pick Block Card** | Pick block (middle click) on a block you have none of takes a stack of it out of storage into your hotbar. Survival only; creative pick block already makes items. | ` S ` / `RCR` / ` E `: spyglass, redstone, circuit, ender pearl |
+| **Universal Card** | The terminal opens as a Universal Terminal: Crafting, Pattern Encoding, Pattern Access and Crafting Status tabs. The tab it's on and the encoder's grid and patterns are kept on the item. Change cards in the Crafting tab. | ` U ` / `ECE` / ` R `: Universal Terminal, ender pearl, circuit, redstone |
 
 ## Recipes
 
@@ -212,6 +241,9 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Speed Upgrade | `RSR` / `SCS` / `RSR`: redstone, sugar, circuit |
 | Stack Upgrade | `RHR` / `ICI` / `RHR`: redstone, chest, iron, circuit |
 | Link Upgrade | `IEI` / `CRC` / `IEI`: iron, ender pearl, circuit, redstone |
+| Redstone Card | `RTR` / `QCQ` / `RTR`: redstone, redstone torch, quartz, circuit |
+| Level Emitter | Cable + circuit + comparator + redstone torch (shapeless) |
+| Magnet, Restock, Pick Block and Universal Cards | see [Wireless terminal expansion cards](#wireless-terminal-expansion-cards) |
 
 ## Screenshots
 

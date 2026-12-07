@@ -126,4 +126,77 @@ public final class Icons {
             "###.###",
             "##...##",
             ".#...#."};
+
+    /** Redstone ignored: a torch crossed out. */
+    public static final String[] REDSTONE_IGNORE = {
+            "#.......#",
+            ".#.###.#.",
+            "..#####..",
+            "...###...",
+            "...##....",
+            "...#.#...",
+            "..#.#.#..",
+            ".#..#..#.",
+            "#...#...#"};
+    /** Works with a signal: a lit torch. */
+    public static final String[] REDSTONE_HIGH = {
+            "#...#...#",
+            ".#.....#.",
+            "...###...",
+            "#..###..#",
+            "...###...",
+            "....#....",
+            "....#....",
+            "....#....",
+            "....#...."};
+    /** Works without a signal: an unlit torch. */
+    public static final String[] REDSTONE_LOW = {
+            ".........",
+            ".........",
+            "...###...",
+            "...#.#...",
+            "...###...",
+            "....#....",
+            "....#....",
+            "....#....",
+            "....#...."};
+    /** Magnet Card off: a plain horseshoe magnet. */
+    public static final String[] MAGNET_OFF = {
+            "##.....##",
+            "##.....##",
+            "##.....##",
+            "##.....##",
+            "##.....##",
+            ".##...##.",
+            "..#####..",
+            "...###..."};
+    /** Magnet Card pulling into the inventory: the magnet with sparks over its poles. */
+    public static final String[] MAGNET_INVENTORY = {
+            "#.#...#.#",
+            ".........",
+            "##.....##",
+            "##.....##",
+            "##.....##",
+            "##.....##",
+            ".##...##.",
+            "..#####..",
+            "...###..."};
+    /** Magnet Card pulling into the network: the magnet with sparks and a storage cell beside it. */
+    public static final String[] MAGNET_NETWORK = {
+            "#.#...#.#....",
+            ".............",
+            "##.....##....",
+            "##.....##.###",
+            "##.....##.#.#",
+            "##.....##.###",
+            ".##...##.....",
+            "..#####......",
+            "...###......."};
+    /** Once per pulse: one square pulse. */
+    public static final String[] REDSTONE_PULSE = {
+            "...###...",
+            "...#.#...",
+            "...#.#...",
+            "...#.#...",
+            "####.####"};
 }

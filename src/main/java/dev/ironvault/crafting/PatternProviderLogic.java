@@ -66,6 +66,8 @@ public class PatternProviderLogic {
     }
 
     private final Host host;
+    /** Blocking mode: don't feed a machine that still holds inputs of this provider's patterns. */
+    private boolean blocking;
 
     private final SimpleContainer patterns = new SimpleContainer(PATTERN_SLOTS) {
         @Override
@@ -279,6 +281,41 @@ public class PatternProviderLogic {
         return done;
     }
 
+    public boolean blocking() {
+        return blocking;
+    }
+
+    public void setBlocking(boolean blocking) {
+        if (this.blocking == blocking) return;
+        this.blocking = blocking;
+        host.markChanged();
+    }
+
+    /**
+     * Blocking mode: whether the machine on one side is still busy with an earlier batch, i.e. holds any input of any
+     * of this provider's patterns. For a furnace only what's cooking counts (leftover fuel doesn't hold it up).
+     */
+    private boolean busy(Direction dir) {
+        AbstractFurnaceBlockEntity furnace = furnace(dir);
+        if (furnace != null) return !furnace.getItem(0).isEmpty();
+        java.util.Set<Resource> inputs = new java.util.HashSet<>();
+        for (PatternData p : patternList()) inputs.addAll(p.ingredients().keySet());
+        Direction face = dir.getOpposite();
+        ResourceHandler<ItemResource> items = machine(dir, face);
+        if (items != null) {
+            for (int i = 0; i < items.size(); i++) {
+                if (items.getAmountAsLong(i) > 0 && inputs.contains(items.getResource(i))) return true;
+            }
+        }
+        ResourceHandler<FluidResource> fluids = tank(dir, face);
+        if (fluids != null) {
+            for (int i = 0; i < fluids.size(); i++) {
+                if (fluids.getAmountAsLong(i) > 0 && inputs.contains(fluids.getResource(i))) return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether there is something on that side to feed: an inventory, a tank or a furnace. */
     private boolean isMachine(Direction dir) {
         Direction face = dir.getOpposite();
@@ -294,7 +331,7 @@ public class PatternProviderLogic {
         for (int i = 0; i < sides.length; i++) {
             int index = (nextSide + i) % sides.length;
             Direction dir = sides[index];
-            if (!isMachine(dir)) continue;
+            if (!isMachine(dir) || blocking && busy(dir)) continue;
             try (Transaction tx = Transaction.openRoot()) {
                 boolean all = true;
                 for (Map.Entry<Resource, Long> in : pattern.ingredients().entrySet()) {
@@ -448,6 +485,7 @@ public class PatternProviderLogic {
         returns.serialize(output.child("returns"));
         fluidReturns.serialize(output.child("fluid_returns"));
         output.putInt("machine_sides", fedSides);
+        output.putBoolean("blocking", blocking);
     }
 
     public void load(ValueInput input) {
@@ -456,6 +494,7 @@ public class PatternProviderLogic {
         returns.deserialize(input.childOrEmpty("returns"));
         fluidReturns.deserialize(input.childOrEmpty("fluid_returns"));
         fedSides = input.getIntOr("machine_sides", 0);
+        blocking = input.getBooleanOr("blocking", false);
     }
 
     /** Patterns and buffered items, emptied out of the provider (for when it is broken). */

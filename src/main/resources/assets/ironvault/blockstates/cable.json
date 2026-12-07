@@ -171,6 +171,56 @@
             "x": 90
           }
         },
+        "level_emitter": {
+          "north": {
+            "model": "ironvault:block/part_level_emitter"
+          },
+          "south": {
+            "model": "ironvault:block/part_level_emitter",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_level_emitter",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_level_emitter",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_level_emitter",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_level_emitter",
+            "x": 90
+          }
+        },
+        "level_emitter_on": {
+          "north": {
+            "model": "ironvault:block/part_level_emitter_on"
+          },
+          "south": {
+            "model": "ironvault:block/part_level_emitter_on",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_level_emitter_on",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_level_emitter_on",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_level_emitter_on",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_level_emitter_on",
+            "x": 90
+          }
+        },
         "terminal": {
           "north": {
             "model": "ironvault:block/part_terminal"

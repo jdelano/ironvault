@@ -1,13 +1,18 @@
 package dev.ironvault.bus;
 
 import dev.ironvault.block.QuickInsertTarget;
+import dev.ironvault.crafting.AutocrafterBlockEntity;
+import dev.ironvault.crafting.CraftingJob;
+import dev.ironvault.crafting.JobRequesterBlockEntity;
 import dev.ironvault.item.UpgradeItem;
 import dev.ironvault.menu.TransferMenu;
 import dev.ironvault.network.StorageNetwork;
 import dev.ironvault.storage.Fluids;
+import dev.ironvault.storage.TagFilter;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.MenuProvider;
@@ -27,8 +32,13 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Importer (pulls from the faced inventory into the network) or Exporter (pushes filtered items
- * from the network into it). Has a 9-slot filter and 4 upgrade slots. Both also move fluids when
- * the faced block has a tank: a bucket (or other filled container) in the filter lists its fluid.
+ * from the network into it). Has a 9-slot filter, a text filter of tags and mods, an allow or block
+ * mode, and 4 upgrade slots. Both also move fluids when the faced block has a tank: a bucket (or other
+ * filled container) in the filter lists its fluid.
+ *
+ * <p>With a Redstone Card it runs only with a signal, only without one, or once per pulse. The Exporter
+ * can stop once the target holds a set amount of each item, and can ask the Autocrafters for an item
+ * the network has run out of (one job at a time).
  */
 public class TransferPart extends Part implements MenuProvider, QuickInsertTarget {
     public static final int FILTER_SLOTS = 9;
@@ -41,6 +51,21 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
     public static final int STATUS_NO_INVENTORY = 1;
     public static final int STATUS_NO_NETWORK = 2;
     public static final int STATUS_NO_POWER = 3;
+    public static final int STATUS_REDSTONE = 4;
+    public static final int STATUS_CRAFTING = 5;
+    public static final int MAX_KEEP = 999_999;
+    /** Job rows of exporter crafting jobs (one per side of the bus), apart from the Job Requester's. */
+    private static final int JOB_ROW = 1000;
+    private static final int CRAFT_CHECK = 20;
+
+    /** What a Redstone Card makes the part do. */
+    public enum Redstone {
+        IGNORE, HIGH, LOW, PULSE;
+
+        public Redstone next() {
+            return values()[(ordinal() + 1) % values().length];
+        }
+    }
 
     private final boolean importer;
     private final SimpleContainer filter = new SimpleContainer(FILTER_SLOTS) {
@@ -53,7 +78,7 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
     private final SimpleContainer upgrades = new SimpleContainer(UpgradeItem.SLOTS) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return stack.getItem() instanceof UpgradeItem u && !u.type().forWireless();
+            return stack.getItem() instanceof UpgradeItem u && u.type().forTransfer();
         }
 
         @Override
@@ -67,26 +92,46 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
             TransferPart.this.setChanged();
         }
     };
-    /** True: only filtered items. False: everything except filtered items (Importer only). */
+    /** True: only listed items. False: everything except listed items. */
     private boolean whitelist;
+    private TagFilter tags = TagFilter.EMPTY;
+    private Redstone redstone = Redstone.IGNORE;
+    private boolean wasPowered;
+    /** Exporter: stop once the target holds this many of each item (buckets of each fluid); 0 for no limit. */
+    private int keep;
+    /** Exporter: ask for a crafting job when a listed item runs out. */
+    private boolean craft;
+    private boolean crafting;
+    private long craftCheckAt;
     private int cooldown;
 
     private final ContainerData data = new ContainerData() {
         @Override
         public int get(int id) {
-            return id == 0 ? (whitelist ? 1 : 0) : status();
+            return switch (id) {
+                case 0 -> whitelist ? 1 : 0;
+                case 1 -> status();
+                case 2 -> redstone.ordinal();
+                default -> craft ? 1 : 0;
+            };
         }
 
         @Override
         public void set(int id, int value) {
-            if (id != 0) return;
-            whitelist = value != 0;
+            switch (id) {
+                case 0 -> whitelist = value != 0;
+                case 2 -> redstone = Redstone.values()[Math.floorMod(value, Redstone.values().length)];
+                case 3 -> craft = !importer && value != 0;
+                default -> {
+                    return;
+                }
+            }
             setChanged();
         }
 
         @Override
         public int getCount() {
-            return 2;
+            return 4;
         }
     };
 
@@ -117,6 +162,62 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
         filter.setItem(slot, stack.copyWithCount(1));
     }
 
+    public TagFilter tags() {
+        return tags;
+    }
+
+    public void setTags(String text) {
+        tags = TagFilter.parse(text);
+        setChanged();
+    }
+
+    public void setWhitelist(boolean whitelist) {
+        this.whitelist = whitelist;
+        setChanged();
+    }
+
+    public int keep() {
+        return keep;
+    }
+
+    public void setKeep(int keep) {
+        this.keep = importer ? 0 : Math.clamp(keep, 0, MAX_KEEP);
+        setChanged();
+    }
+
+    public void setCraft(boolean craft) {
+        this.craft = !importer && craft;
+        setChanged();
+    }
+
+    public void setRedstone(Redstone redstone) {
+        this.redstone = redstone;
+        setChanged();
+    }
+
+    public Redstone redstone() {
+        return redstone;
+    }
+
+    public boolean hasRedstoneCard() {
+        return UpgradeItem.count(upgrades, UpgradeItem.Type.REDSTONE) > 0;
+    }
+
+    private boolean powered() {
+        return level() != null && level().hasNeighborSignal(host.getBlockPos());
+    }
+
+    /** Whether redstone lets it work now (pulse mode works only on a pulse, in {@link #serverTick}). */
+    private boolean redstoneAllows() {
+        if (!hasRedstoneCard()) return true;
+        return switch (redstone) {
+            case IGNORE -> true;
+            case HIGH -> powered();
+            case LOW -> !powered();
+            case PULSE -> false;
+        };
+    }
+
     /** 2 FE/t, plus 1 FE/t per installed upgrade. */
     @Override
     public int energyUpkeep() {
@@ -136,40 +237,53 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
         if (target() == null && fluidTarget() == null) return STATUS_NO_INVENTORY;
         StorageNetwork network = network();
         if (network == null) return STATUS_NO_NETWORK;
-        return network.isPowered() ? STATUS_OK : STATUS_NO_POWER;
+        if (!network.isPowered()) return STATUS_NO_POWER;
+        if (hasRedstoneCard() && redstone != Redstone.PULSE && !redstoneAllows()) return STATUS_REDSTONE;
+        return crafting ? STATUS_CRAFTING : STATUS_OK;
     }
 
-    private boolean matchesFilter(ItemResource resource) {
-        if (!importer) return true;
-        boolean listed = false;
+    private boolean listed(ItemResource resource) {
         for (int i = 0; i < FILTER_SLOTS; i++) {
             ItemStack f = filter.getItem(i);
-            if (!f.isEmpty() && resource.is(f.getItem())) {
-                listed = true;
-                break;
-            }
+            if (!f.isEmpty() && resource.is(f.getItem())) return true;
         }
-        return whitelist == listed;
+        return tags.matches(resource);
     }
 
-    /** Whether a fluid passes the filter: the Importer's white/blacklist, or one the Exporter lists. */
-    private boolean matchesFluidFilter(FluidResource fluid) {
-        boolean listed = false;
+    private boolean listed(FluidResource fluid) {
         for (int i = 0; i < FILTER_SLOTS; i++) {
-            if (Fluids.filterMatches(filter.getItem(i), fluid)) {
-                listed = true;
-                break;
-            }
+            if (Fluids.filterMatches(filter.getItem(i), fluid)) return true;
         }
-        return importer ? whitelist == listed : listed;
+        return tags.matches(fluid);
+    }
+
+    /** Allow mode moves only what is listed; block mode moves everything else. */
+    private boolean matchesFilter(ItemResource resource) {
+        return whitelist == listed(resource);
+    }
+
+    private boolean matchesFluidFilter(FluidResource fluid) {
+        return whitelist == listed(fluid);
     }
 
     @Override
     public void serverTick() {
-        if (--cooldown > 0) return;
+        boolean pulse = false;
+        if (hasRedstoneCard() && redstone == Redstone.PULSE) {
+            boolean powered = powered();
+            pulse = powered && !wasPowered;
+            wasPowered = powered;
+        }
+        if (--cooldown > 0 && !pulse) return;
         cooldown = interval();
         StorageNetwork network = network();
         if (network == null || !network.isPowered()) return;
+        if (!pulse && !redstoneAllows()) return;
+        transfer(network);
+    }
+
+    /** One round of moving items and fluids. */
+    void transfer(StorageNetwork network) {
         ResourceHandler<ItemResource> target = target();
         if (target != null) {
             if (importer) importFrom(network, target);
@@ -179,6 +293,66 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
         if (tank != null) {
             if (importer) importFluids(network, tank);
             else exportFluids(network, tank);
+        }
+        if (!importer && target != null) craftMissing(network, target);
+    }
+
+    /** How many of an item the target holds. */
+    private static long held(ResourceHandler<ItemResource> target, ItemResource res) {
+        long n = 0;
+        for (int i = 0; i < target.size(); i++) if (res.equals(target.getResource(i))) n += target.getAmountAsLong(i);
+        return n;
+    }
+
+    private static long held(ResourceHandler<FluidResource> tank, FluidResource res) {
+        long n = 0;
+        for (int i = 0; i < tank.size(); i++) if (res.equals(tank.getResource(i))) n += tank.getAmountAsLong(i);
+        return n;
+    }
+
+    /** How much more of an item the target may get before it holds {@link #keep}; the whole budget without a limit. */
+    private int room(ResourceHandler<ItemResource> target, ItemResource res, int budget) {
+        return keep <= 0 ? budget : (int) Math.max(0, Math.min(budget, keep - held(target, res)));
+    }
+
+    /**
+     * Craft if missing: when a listed item has run out and the target would take some, asks the Autocrafters for
+     * it, one job at a time; with a keep amount set it asks for what the target is short of, otherwise for one
+     * transfer's worth.
+     */
+    private void craftMissing(StorageNetwork network, ResourceHandler<ItemResource> target) {
+        if (level() == null) return;
+        GlobalPos here = GlobalPos.of(level().dimension(), host.getBlockPos());
+        CraftingJob.Source source = new CraftingJob.Source(here, JOB_ROW + side.ordinal());
+        boolean running = false;
+        for (AutocrafterBlockEntity crafter : network.autocrafters()) {
+            for (CraftingJob job : crafter.jobs()) {
+                if (source.equals(job.source())) running = true;
+            }
+        }
+        crafting = running;
+        if (!craft || running || !whitelist) return;
+        long now = level().getGameTime();
+        if (now < craftCheckAt) return;
+        craftCheckAt = now + CRAFT_CHECK;
+        var patterns = network.patterns();
+        for (int i = 0; i < FILTER_SLOTS; i++) {
+            ItemStack f = filter.getItem(i);
+            if (f.isEmpty()) continue;
+            ItemResource res = ItemResource.of(f);
+            if (!patterns.containsKey(res) || network.count(res) > 0) continue;
+            int amount = room(target, res, itemsPerTransfer());
+            if (amount <= 0) continue;
+            int fits;
+            try (Transaction sim = Transaction.openRoot()) {
+                fits = target.insert(res, amount, sim);
+            }
+            if (fits <= 0) continue;
+            int result = JobRequesterBlockEntity.request(network, source, res, fits, 0, network.resourceSnapshot(), patterns);
+            if (result == JobRequesterBlockEntity.STATUS_CRAFTING) {
+                crafting = true;
+                return;
+            }
         }
     }
 
@@ -211,9 +385,11 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
         for (FluidResource res : network.fluidSnapshot().keySet()) {
             if (budget <= 0) break;
             if (!matchesFluidFilter(res)) continue;
+            int room = keep <= 0 ? budget : (int) Math.max(0, Math.min(budget, keep * 1000L - held(tank, res)));
+            if (room <= 0) continue;
             int accepted;
             try (Transaction sim = Transaction.openRoot()) {
-                accepted = tank.insert(res, budget, sim);
+                accepted = tank.insert(res, room, sim);
             }
             if (accepted <= 0) continue;
             int taken = (int) network.extractFluid(res, accepted, false);
@@ -253,36 +429,47 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
     }
 
     private void exportTo(StorageNetwork network, ResourceHandler<ItemResource> target) {
-        if (filter.isEmpty()) return;
+        if (whitelist && filter.isEmpty() && tags.isEmpty()) return;
         int budget = itemsPerTransfer();
         Map<ItemResource, Long> stock = network.snapshot();
-        for (int i = 0; i < FILTER_SLOTS && budget > 0; i++) {
-            ItemStack f = filter.getItem(i);
-            if (f.isEmpty()) continue;
-            for (ItemResource res : stock.keySet()) {
-                if (budget <= 0) break;
-                if (!res.is(f.getItem())) continue;
-                int accepted;
-                try (Transaction sim = Transaction.openRoot()) {
-                    accepted = target.insert(res, budget, sim);
-                }
-                if (accepted <= 0) continue;
-                int taken = (int) network.extract(res, accepted, false);
-                if (taken <= 0) continue;
-                int inserted;
-                try (Transaction tx = Transaction.openRoot()) {
-                    inserted = target.insert(res, taken, tx);
-                    tx.commit();
-                }
-                if (inserted < taken) network.insert(res, taken - inserted, false);
-                budget -= inserted;
+        // Listed items in filter order first, so the first slots get served first
+        List<ItemResource> order = new java.util.ArrayList<>();
+        if (whitelist) {
+            for (int i = 0; i < FILTER_SLOTS; i++) {
+                ItemStack f = filter.getItem(i);
+                if (f.isEmpty()) continue;
+                for (ItemResource res : stock.keySet()) if (res.is(f.getItem()) && !order.contains(res)) order.add(res);
             }
+        }
+        for (ItemResource res : stock.keySet()) if (!order.contains(res) && matchesFilter(res)) order.add(res);
+        for (ItemResource res : order) {
+            if (budget <= 0) break;
+            int room = room(target, res, budget);
+            if (room <= 0) continue;
+            int accepted;
+            try (Transaction sim = Transaction.openRoot()) {
+                accepted = target.insert(res, room, sim);
+            }
+            if (accepted <= 0) continue;
+            int taken = (int) network.extract(res, accepted, false);
+            if (taken <= 0) continue;
+            int inserted;
+            try (Transaction tx = Transaction.openRoot()) {
+                inserted = target.insert(res, taken, tx);
+                tx.commit();
+            }
+            if (inserted < taken) network.insert(res, taken - inserted, false);
+            budget -= inserted;
         }
     }
 
     @Override
     public boolean onUse(Player player) {
-        if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> buf.writeBoolean(importer));
+        if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> {
+            buf.writeBoolean(importer);
+            buf.writeUtf(tags.text(), TagFilter.MAX_LENGTH);
+            buf.writeVarInt(keep);
+        });
         return true;
     }
 
@@ -300,6 +487,13 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
         ContainerHelper.saveAllItems(output.child("filter"), filter.getItems());
         ContainerHelper.saveAllItems(output.child("upgrades"), upgrades.getItems());
         output.putBoolean("whitelist", whitelist);
+        if (!tags.text().isEmpty()) output.putString("tags", tags.text());
+        output.putString("redstone", redstone.name());
+        output.putBoolean("powered", wasPowered);
+        if (!importer) {
+            output.putInt("keep", keep);
+            output.putBoolean("craft", craft);
+        }
     }
 
     @Override
@@ -309,6 +503,15 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
         upgrades.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("upgrades"), upgrades.getItems());
         whitelist = input.getBooleanOr("whitelist", whitelist);
+        tags = TagFilter.parse(input.getStringOr("tags", ""));
+        try {
+            redstone = Redstone.valueOf(input.getStringOr("redstone", "IGNORE"));
+        } catch (IllegalArgumentException e) {
+            redstone = Redstone.IGNORE;
+        }
+        wasPowered = input.getBooleanOr("powered", false);
+        keep = importer ? 0 : Math.clamp(input.getIntOr("keep", 0), 0, MAX_KEEP);
+        craft = !importer && input.getBooleanOr("craft", false);
     }
 
     @Override
@@ -318,7 +521,7 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new TransferMenu(id, inventory, filter, upgrades, data, importer, this);
+        return new TransferMenu(id, inventory, filter, upgrades, data, importer, this, tags.text(), keep);
     }
     @Override
     public QuickInsertTarget.Result quickInsert(ItemStack stack, Player player) {

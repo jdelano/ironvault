@@ -100,10 +100,11 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
 
     /** Client-side constructor: the opener writes the wireless flag and the Universal Terminal tab. */
     public static CraftingStatusMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
-        buf.readBoolean();
+        boolean wireless = buf.readBoolean();
         TerminalKind tab = TerminalKind.readTab(buf);
         CraftingStatusMenu menu = new CraftingStatusMenu(id, inventory, null);
         menu.setUniversalTab(tab);
+        menu.setWireless(wireless);
         return menu;
     }
 
@@ -215,6 +216,18 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
     @Override
     public void setUniversalTab(@Nullable TerminalKind tab) {
         this.universalTab = tab;
+    }
+
+    private boolean wireless;
+
+    @Override
+    public boolean wireless() {
+        return wireless;
+    }
+
+    @Override
+    public void setWireless(boolean wireless) {
+        this.wireless = wireless;
     }
 
     @Override

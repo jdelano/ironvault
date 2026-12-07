@@ -1,12 +1,14 @@
 package dev.ironvault.menu;
 
 import dev.ironvault.item.UpgradeItem;
+import dev.ironvault.item.WirelessCards;
 import dev.ironvault.network.StorageNetwork;
 import dev.ironvault.packet.FluidActionPayload;
 import dev.ironvault.packet.FluidEntry;
 import dev.ironvault.packet.GridActionPayload;
 import dev.ironvault.packet.GridContentsPayload;
 import dev.ironvault.packet.GridEntry;
+import dev.ironvault.setup.ModComponents;
 import dev.ironvault.setup.ModMenus;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,10 +17,13 @@ import java.util.Objects;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -81,7 +86,7 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
 
     /** Client-side constructor; the opener writes whether this is a wireless terminal (with upgrade slots). */
     public static GridMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
-        GridMenu menu = new GridMenu(id, inventory, null, buf.readBoolean() ? new SimpleContainer(UpgradeItem.SLOTS) : null);
+        GridMenu menu = new GridMenu(id, inventory, null, buf.readBoolean() ? new SimpleContainer(dev.ironvault.item.WirelessTerminalItem.SLOTS) : null);
         menu.setUniversalTab(TerminalKind.readTab(buf));
         return menu;
     }
@@ -101,13 +106,81 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         this.universalTab = tab;
     }
 
+    private boolean wireless;
+
+    @Override
+    public boolean wireless() {
+        return wireless || upgrades != null;
+    }
+
+    @Override
+    public void setWireless(boolean wireless) {
+        this.wireless = wireless;
+    }
+
     protected void addUpgradeSlots(@Nullable Container upgrades) {
         if (upgrades == null) return;
+        this.upgrades = upgrades;
         sideSlotStart = slots.size();
         sideSlotCount = upgrades.getContainerSize();
         for (int i = 0; i < upgrades.getContainerSize(); i++) {
-            addSlot(new UpgradeSlot(upgrades, i, UPGRADE_X, UPGRADE_Y + i * 18, UpgradeItem.Type::forWireless));
+            addSlot(new UpgradeSlot(upgrades, i, UPGRADE_X, UPGRADE_Y + i * 18, UpgradeItem.Type::forTerminal));
         }
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return upgrades instanceof ItemUpgradeContainer c ? WirelessCards.magnetMode(c.stack()) : magnetMode;
+            }
+
+            @Override
+            public void set(int value) {
+                magnetMode = value;
+            }
+        });
+    }
+
+    /** A wireless terminal's cards (null for other terminals). */
+    private @Nullable Container upgrades;
+    /** The Magnet Card's mode, as the client last heard it. */
+    private int magnetMode;
+    /** Cycles the Magnet Card's mode on the terminal the player holds. */
+    public static final int BUTTON_MAGNET = 100;
+
+    public boolean hasCard(UpgradeItem.Type type) {
+        return upgrades != null && UpgradeItem.count(upgrades, type) > 0;
+    }
+
+    /** The Magnet Card's mode (see {@link WirelessCards#magnetMode}). */
+    public int magnetMode() {
+        return magnetMode;
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (id != BUTTON_MAGNET || !hasCard(UpgradeItem.Type.MAGNET)) return false;
+        if (upgrades instanceof ItemUpgradeContainer c) {
+            ItemStack terminal = c.stack();
+            terminal.set(ModComponents.MAGNET_MODE.get(), (WirelessCards.magnetMode(terminal) + 1) % WirelessCards.MAGNET_MODES);
+        }
+        return true;
+    }
+
+    /**
+     * Wireless terminals keep their cards and pattern slots on the item, so the terminal must not move while its
+     * screen is open: clicks on its slot, and hotbar swaps into it, are ignored.
+     */
+    @Override
+    public void clicked(int slotIndex, int button, ContainerInput input, Player player) {
+        InteractionHand hand = host == null ? null : host.heldIn();
+        if (hand != null) {
+            int held = hand == InteractionHand.MAIN_HAND ? playerInventory.getSelectedSlot() : Inventory.SLOT_OFFHAND;
+            if (input == ContainerInput.SWAP && button == held) return;
+            if (slotIndex >= 0 && slotIndex < slots.size()) {
+                Slot slot = slots.get(slotIndex);
+                if (slot.container == playerInventory && slot.getContainerSlot() == held) return;
+            }
+        }
+        super.clicked(slotIndex, button, input, player);
     }
 
     /** A single disk slot in the side panel (Vault Chest). */

@@ -23,6 +23,18 @@ public abstract class IronvaultScreen<T extends AbstractContainerMenu> extends A
         inventoryLabelY = height - 93;
     }
 
+    /** A fluid marker in a ghost slot (a Level Emitter's or a Job Requester's) draws as the fluid itself. */
+    @Override
+    protected void renderSlotContents(GuiGraphicsExtractor g, net.minecraft.world.item.ItemStack stack, net.minecraft.world.inventory.Slot slot,
+                                      @org.jspecify.annotations.Nullable String itemCount) {
+        net.neoforged.neoforge.transfer.fluid.FluidResource fluid = dev.ironvault.crafting.GhostFluid.resource(stack);
+        if (fluid.isEmpty()) {
+            super.renderSlotContents(g, stack, slot, itemCount);
+            return;
+        }
+        FluidRender.icon(g, fluid, slot.x, slot.y);
+    }
+
     /** Adds a Universal Terminal's mode tabs, if this screen is one of its tabs. Call from init. */
     protected void addTerminalTabs() {
         tabAreas = TerminalTabs.add(menu, leftPos, topPos, this::addRenderableWidget);

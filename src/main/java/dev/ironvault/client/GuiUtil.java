@@ -249,6 +249,38 @@ public final class GuiUtil {
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF2B2B2B);
     }
 
+    /**
+     * A tick box {@code size} pixels square. System 7 marks a ticked box with an X; the vanilla theme uses a light
+     * cross on a grey well. A box that can't be used is drawn in grey.
+     */
+    public static void checkbox(GuiGraphicsExtractor g, int x, int y, int size, boolean checked, boolean active) {
+        boolean s7 = system7();
+        int edge = active ? (s7 ? BLACK : 0xFF373737) : 0xFF999999;
+        g.outline(x, y, size, size, edge);
+        g.fill(x + 1, y + 1, x + size - 1, y + size - 1, s7 ? WHITE : (active ? 0xFF8B8B8B : 0xFFA8A8A8));
+        if (!checked || !active) return;
+        int mark = s7 ? BLACK : WHITE;
+        int n = size - 2;
+        for (int i = 0; i < n; i++) {
+            g.fill(x + 1 + i, y + 1 + i, x + 2 + i, y + 2 + i, mark);
+            g.fill(x + size - 2 - i, y + 1 + i, x + size - 1 - i, y + 2 + i, mark);
+        }
+    }
+
+    /**
+     * A group box: an etched frame around controls that belong together (a dark line with a light one
+     * inside it, like the Mac's). The frame's outer size is w x h.
+     */
+    public static void groupBox(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        int dark = system7() ? 0xFF888888 : 0xFF8B8B8B;
+        int light = 0xFFFFFFFF;
+        g.outline(x, y, w - 1, h - 1, dark);
+        g.fill(x + 1, y + 1, x + w - 2, y + 2, light);
+        g.fill(x + 1, y + 2, x + 2, y + h - 2, light);
+        g.fill(x, y + h - 1, x + w, y + h, light);
+        g.fill(x + w - 1, y, x + w, y + h, light);
+    }
+
     /** Frame for a borderless text box. The text itself starts about 2 px in. */
     public static void textField(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         if (system7()) {

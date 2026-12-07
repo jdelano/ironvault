@@ -51,10 +51,11 @@ public class PatternAccessMenu extends AbstractContainerMenu implements Terminal
 
     /** Client-side constructor: the opener writes the wireless flag, the Universal Terminal tab and the holders. */
     public static PatternAccessMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
-        buf.readBoolean();
+        boolean wireless = buf.readBoolean();
         TerminalKind tab = TerminalKind.readTab(buf);
         PatternAccessMenu menu = new PatternAccessMenu(id, inventory, null, PatternHolder.read(buf));
         menu.setUniversalTab(tab);
+        menu.setWireless(wireless);
         menu.showRows(0);
         return menu;
     }
@@ -109,6 +110,18 @@ public class PatternAccessMenu extends AbstractContainerMenu implements Terminal
     @Override
     public void setUniversalTab(@Nullable TerminalKind tab) {
         this.universalTab = tab;
+    }
+
+    private boolean wireless;
+
+    @Override
+    public boolean wireless() {
+        return wireless;
+    }
+
+    @Override
+    public void setWireless(boolean wireless) {
+        this.wireless = wireless;
     }
 
     @Override

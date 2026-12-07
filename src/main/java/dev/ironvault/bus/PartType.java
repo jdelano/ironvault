@@ -20,7 +20,9 @@ public enum PartType {
     CRAFTING_STATUS_TERMINAL("crafting_status_terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.STATUS), TerminalPart.BOXES),
     PATTERN_ACCESS_TERMINAL("pattern_access_terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.ACCESS), TerminalPart.BOXES),
     UNIVERSAL_TERMINAL("universal_terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.UNIVERSAL), TerminalPart.BOXES),
-    PATTERN_PROVIDER("slim_pattern_provider", PatternProviderPart::new, new double[][]{{2, 2, 0, 14, 14, 3}, {5, 5, 3, 11, 11, 5}});
+    PATTERN_PROVIDER("slim_pattern_provider", PatternProviderPart::new, new double[][]{{2, 2, 0, 14, 14, 3}, {5, 5, 3, 11, 11, 5}}),
+    /** A small redstone torch on a cable: the first box (the torch) is a little wider than the model, to be easy to hit. */
+    LEVEL_EMITTER("level_emitter", LevelEmitterPart::new, new double[][]{{6, 6, 0, 10, 10, 4}, {5.5, 5.5, 4, 10.5, 10.5, 5}});
 
     private final String id;
     private final BiFunction<CableBusBlockEntity, Direction, Part> factory;

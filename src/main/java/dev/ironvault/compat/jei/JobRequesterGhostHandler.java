@@ -13,12 +13,18 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
-/** Drag an item from JEI onto a Job Requester's job slot to pick it for that job. */
+/** Drag an item or a fluid from JEI onto a Job Requester's job slot to pick it for that job. */
 public class JobRequesterGhostHandler implements IGhostIngredientHandler<JobRequesterScreen> {
     @Override
     public <I> List<Target<I>> getTargetsTyped(JobRequesterScreen screen, ITypedIngredient<I> ingredient, boolean doStart) {
-        Optional<ItemStack> stack = ingredient.getItemStack();
+        Optional<ItemStack> stack = ingredient.getItemStack().map(s -> s.copyWithCount(1));
+        if (stack.isEmpty()) {
+            stack = ingredient.getIngredient(mezz.jei.api.neoforge.NeoForgeTypes.FLUID_STACK)
+                    .map(f -> dev.ironvault.crafting.GhostFluid.stack(net.neoforged.neoforge.transfer.fluid.FluidResource.of(f), 1000))
+                    .filter(s -> !s.isEmpty());
+        }
         if (stack.isEmpty()) return List.of();
+        ItemStack value = stack.get();
         JobRequesterMenu menu = screen.getMenu();
         List<Target<I>> targets = new ArrayList<>();
         for (int i = 0; i < menu.unlockedJobs(); i++) {
@@ -33,8 +39,8 @@ public class JobRequesterGhostHandler implements IGhostIngredientHandler<JobRequ
 
                 @Override
                 public void accept(I ignored) {
-                    menu.setTarget(job, stack.get());
-                    ClientPacketDistributor.sendToServer(new SetFilterPayload(menu.containerId, job, stack.get().copyWithCount(1)));
+                    menu.setTarget(job, value);
+                    ClientPacketDistributor.sendToServer(new SetFilterPayload(menu.containerId, job, value));
                 }
             });
         }

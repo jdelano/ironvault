@@ -69,6 +69,7 @@ public class IronvaultJeiPlugin implements IModPlugin {
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
         registration.addGenericGuiContainerHandler(GridScreen.class, new GridScreenHandler());
         registration.addGhostIngredientHandler(TransferScreen.class, new FilterGhostHandler());
+        registration.addGhostIngredientHandler(dev.ironvault.client.LevelEmitterScreen.class, new LevelEmitterGhostHandler());
         registration.addGhostIngredientHandler(dev.ironvault.client.PatternTerminalScreen.class, new PatternGhostHandler());
         registration.addGhostIngredientHandler(dev.ironvault.client.StorageBusScreen.class, new StorageBusGhostHandler());
         registration.addGhostIngredientHandler(dev.ironvault.client.JobRequesterScreen.class, new JobRequesterGhostHandler());

@@ -9,15 +9,29 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * An upgrade card. Wireless terminals and Antennas take Range and Dimensional cards; Wireless Hubs take Range and Link
- * cards; Importers/Exporters take Speed and Stack cards.
+ * An upgrade card. Wireless terminals and Antennas take Range and Dimensional cards; wireless terminals also take the
+ * Magnet, Restock, Pick Block and Universal expansion cards; Wireless Hubs take Range and Link cards;
+ * Importers/Exporters take Speed, Stack and Redstone cards.
  */
 public class UpgradeItem extends Item {
     public enum Type {
-        RANGE, DIMENSIONAL, SPEED, STACK, LINK;
+        RANGE, DIMENSIONAL, SPEED, STACK, LINK, REDSTONE,
+        /** Wireless terminal expansion cards. */
+        MAGNET, RESTOCK, PICK_BLOCK, UNIVERSAL;
 
+        /** Wireless range cards: Wireless Antennas and wireless terminals take them. */
         public boolean forWireless() {
             return this == RANGE || this == DIMENSIONAL;
+        }
+
+        /** Wireless terminals take the range cards and the expansion cards. */
+        public boolean forTerminal() {
+            return forWireless() || this == MAGNET || this == RESTOCK || this == PICK_BLOCK || this == UNIVERSAL;
+        }
+
+        /** Importers and Exporters take Speed, Stack and Redstone cards. */
+        public boolean forTransfer() {
+            return this == SPEED || this == STACK || this == REDSTONE;
         }
 
         /** Wireless Hubs take Range Upgrades (further reach) and Link Upgrades (more clients). */

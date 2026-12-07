@@ -67,6 +67,7 @@ public final class ModItems {
     public static final DeferredItem<PartItem> IMPORTER = ITEMS.registerItem("importer", p -> new PartItem(p, PartType.IMPORTER));
     public static final DeferredItem<PartItem> EXPORTER = ITEMS.registerItem("exporter", p -> new PartItem(p, PartType.EXPORTER));
     public static final DeferredItem<PartItem> SLIM_PATTERN_PROVIDER = ITEMS.registerItem("slim_pattern_provider", p -> new PartItem(p, PartType.PATTERN_PROVIDER));
+    public static final DeferredItem<PartItem> LEVEL_EMITTER = ITEMS.registerItem("level_emitter", p -> new PartItem(p, PartType.LEVEL_EMITTER));
     public static final DeferredItem<FacadeItem> FACADE = ITEMS.registerItem("facade", FacadeItem::new);
 
     public static final DeferredItem<BlockItem> POWER_CELL = ITEMS.registerSimpleBlockItem("power_cell", ModBlocks.POWER_CELL);
@@ -131,6 +132,16 @@ public final class ModItems {
             p -> new UpgradeItem(p, UpgradeItem.Type.SPEED), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> STACK_UPGRADE = ITEMS.registerItem("stack_upgrade",
             p -> new UpgradeItem(p, UpgradeItem.Type.STACK), p -> p.stacksTo(16));
+    public static final DeferredItem<UpgradeItem> REDSTONE_CARD = ITEMS.registerItem("redstone_card",
+            p -> new UpgradeItem(p, UpgradeItem.Type.REDSTONE), p -> p.stacksTo(16));
+    public static final DeferredItem<UpgradeItem> MAGNET_CARD = ITEMS.registerItem("magnet_card",
+            p -> new UpgradeItem(p, UpgradeItem.Type.MAGNET), p -> p.stacksTo(16));
+    public static final DeferredItem<UpgradeItem> RESTOCK_CARD = ITEMS.registerItem("restock_card",
+            p -> new UpgradeItem(p, UpgradeItem.Type.RESTOCK), p -> p.stacksTo(16));
+    public static final DeferredItem<UpgradeItem> PICK_BLOCK_CARD = ITEMS.registerItem("pick_block_card",
+            p -> new UpgradeItem(p, UpgradeItem.Type.PICK_BLOCK), p -> p.stacksTo(16));
+    public static final DeferredItem<UpgradeItem> UNIVERSAL_CARD = ITEMS.registerItem("universal_card",
+            p -> new UpgradeItem(p, UpgradeItem.Type.UNIVERSAL), p -> p.stacksTo(16).rarity(Rarity.UNCOMMON));
 
     public static final net.neoforged.neoforge.registries.DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
             net.neoforged.neoforge.registries.DeferredRegister.create(net.minecraft.core.registries.Registries.RECIPE_SERIALIZER, Ironvault.MODID);

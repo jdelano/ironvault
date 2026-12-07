@@ -259,9 +259,26 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
         };
     }
 
-    private Component statusText(JobRequesterMenu.JobView job) {
+    private Component statusText(int index, JobRequesterMenu.JobView job) {
         String key = "gui.ironvault.requester.status." + statusKey(job.status());
-        return job.status() == STATUS_CRAFTING ? Component.translatable(key, String.format("%,d", job.crafting())) : Component.translatable(key);
+        return job.status() == STATUS_CRAFTING ? Component.translatable(key, amount(index, job.crafting())) : Component.translatable(key);
+    }
+
+    /** Whether a job keeps a fluid in stock (its amounts are in mB). */
+    private boolean isFluid(int job) {
+        return dev.ironvault.crafting.GhostFluid.isFluid(menu.target(job));
+    }
+
+    /** An amount of a job's item ("1,234") or fluid ("1.5 B"). */
+    private String amount(int job, long n) {
+        return isFluid(job) ? dev.ironvault.crafting.Resources.fluidAmount(n) : String.format("%,d", n);
+    }
+
+    /** A job's item, or its fluid. */
+    private void drawTarget(GuiGraphicsExtractor g, ItemStack target, int x, int y) {
+        var fluid = dev.ironvault.crafting.GhostFluid.resource(target);
+        if (fluid.isEmpty()) g.item(target, x, y);
+        else FluidRender.icon(g, fluid, x, y);
     }
 
     @Override
@@ -332,7 +349,7 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
             int y = topPos + slotY(i);
             GuiUtil.slot(g, x - 1, y - 1);
             ItemStack target = menu.target(i);
-            if (!target.isEmpty()) g.item(target, x, y);
+            if (!target.isEmpty()) drawTarget(g, target, x, y);
             g.fill(x, y, x + 16, y + 16, shade);
             for (int r = 1; r < 16; r += 2) g.fill(x, y + r, x + 16, y + r + 1, stripe);
             if (!target.isEmpty()) {
@@ -357,17 +374,20 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
         } else {
             ItemStack target = menu.target(selected);
             JobRequesterMenu.JobView job = menu.job(selected);
-            g.item(target, x, 18);
+            drawTarget(g, target, x, 18);
             GuiUtil.fittedText(g, font, target.getHoverName(), x + 20, 22, EDITOR_W - 20, GuiUtil.label());
-            GuiUtil.fittedText(g, font, statusText(job), x, 37, EDITOR_W, statusColor(job.status()));
+            GuiUtil.fittedText(g, font, statusText(selected, job), x, 37, EDITOR_W, statusColor(job.status()));
             String[] keys = {"batch", "max", "keep"};
             for (int i = 0; i < keys.length; i++) {
-                g.text(font, Component.translatable("gui.ironvault.requester." + keys[i]), x, FIELD_Y[i] + 3, GuiUtil.label(), false);
+                Component label = Component.translatable("gui.ironvault.requester." + keys[i]);
+                g.text(font, label, x, FIELD_Y[i] + 3, GuiUtil.label(), false);
+                // A fluid job's batch and stop level are in mB
+                if (i < 2 && isFluid(selected)) g.text(font, " mB", x + font.width(label), FIELD_Y[i] + 3, GuiUtil.hint(), false);
             }
-            g.text(font, Component.translatable("gui.ironvault.requester.stock", String.format("%,d", job.stock())), x, 97, GuiUtil.label(), false);
+            g.text(font, Component.translatable("gui.ironvault.requester.stock", amount(selected, job.stock())), x, 97, GuiUtil.label(), false);
             int y = 110;
             for (var line : font.split(Component.translatable("gui.ironvault.requester.help." + statusKey(job.status()),
-                    String.format("%,d", job.max()), String.format("%,d", job.keep())), EDITOR_W)) {
+                    amount(selected, job.max()), String.format("%,d", job.keep())), EDITOR_W)) {
                 if (y > INVENTORY_Y - 16) break;
                 g.text(font, line, x, y, GuiUtil.hint(), false);
                 y += font.lineHeight + 1;
@@ -389,7 +409,7 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
             JobRequesterMenu.JobView job = menu.job(box);
             g.setComponentTooltipForNextFrame(font, List.of(
                     Component.translatable(job.enabled() ? "gui.ironvault.requester.untick" : "gui.ironvault.requester.tick"),
-                    statusText(job).copy().withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
+                    statusText(box, job).copy().withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
             return;
         }
         for (int i = 0; i < FIELD_Y.length; i++) {
@@ -417,9 +437,10 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
         if (hoveredSlot.index < MAX_JOBS) {
             JobRequesterMenu.JobView job = menu.job(hoveredSlot.index);
             lines = new ArrayList<>(lines.subList(0, 1));
-            lines.add(statusText(job).copy().withStyle(ChatFormatting.GRAY));
-            lines.add(Component.translatable("gui.ironvault.requester.slot.levels", String.format("%,d", job.stock()), String.format("%,d", job.max()),
-                    String.format("%,d", job.batch())).withStyle(ChatFormatting.GRAY));
+            int index = hoveredSlot.index;
+            lines.add(statusText(index, job).copy().withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("gui.ironvault.requester.slot.levels", amount(index, job.stock()), amount(index, job.max()),
+                    amount(index, job.batch())).withStyle(ChatFormatting.GRAY));
             if (job.keep() > 0) {
                 lines.add(Component.translatable("gui.ironvault.requester.slot.keep", String.format("%,d", job.keep())).withStyle(ChatFormatting.GRAY));
             }

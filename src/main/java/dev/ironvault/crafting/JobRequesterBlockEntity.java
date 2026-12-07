@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.resource.Resource;
 import org.jspecify.annotations.Nullable;
@@ -79,8 +80,12 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
                 Codec.INT.optionalFieldOf("max", 256).forGetter(Settings::max),
                 Codec.INT.optionalFieldOf("keep", 0).forGetter(Settings::keep)).apply(i, Settings::new));
 
-        /** The settings a newly picked item starts with: off, a stack per batch, stopping at four stacks. */
+        /**
+         * The settings a newly picked item starts with: off, a stack per batch, stopping at four stacks. A fluid
+         * (amounts in mB) starts with a bucket per batch, stopping at sixteen.
+         */
         public static Settings forItem(ItemStack stack) {
+            if (GhostFluid.isFluid(stack)) return new Settings(false, 1000, 16_000, 0);
             int stackSize = Math.max(1, stack.getMaxStackSize());
             return new Settings(false, stackSize, stackSize * 4, 0);
         }
@@ -162,7 +167,18 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
         return crafting[job];
     }
 
-    /** Picks the item a job keeps in stock; a new item starts with fresh settings (switched off). */
+    /** What a job slot stands for: the item, or the fluid of a fluid marker. */
+    public static Resource resource(ItemStack target) {
+        FluidResource fluid = GhostFluid.resource(target);
+        return fluid.isEmpty() ? ItemResource.of(target) : fluid;
+    }
+
+    /** How much of an item, or how many mB of a fluid, the network holds. */
+    static long stock(StorageNetwork network, Resource resource) {
+        return resource instanceof FluidResource fluid ? network.countFluid(fluid) : network.count((ItemResource) resource);
+    }
+
+    /** Picks the item (or fluid) a job keeps in stock; a new one starts with fresh settings (switched off). */
     public void setTarget(int job, ItemStack stack) {
         if (job < 0 || job >= MAX_JOBS) return;
         ItemStack old = targets.getItem(job);
@@ -250,8 +266,8 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
                 status[i] = STATUS_OFFLINE;
                 continue;
             }
-            ItemResource item = ItemResource.of(target);
-            long stock = network.count(item);
+            Resource item = resource(target);
+            long stock = stock(network, item);
             if (stock >= s.max()) {
                 status[i] = STATUS_STOCKED;
                 backoff[i] = 0;
@@ -288,7 +304,7 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
     }
 
     /** Asks for {@code amount} of {@code item}; returns {@link #STATUS_CRAFTING} if a job started, or why not. */
-    static int request(StorageNetwork network, CraftingJob.Source source, ItemResource item, int amount, int keep,
+    public static int request(StorageNetwork network, CraftingJob.Source source, Resource item, int amount, int keep,
                        Map<Resource, Long> snapshot, Map<Resource, List<PatternData>> patterns) {
         CraftingPlan plan = CraftingPlan.plan(item, amount, keep > 0 ? spare(snapshot, keep) : snapshot, patterns);
         if (!plan.isPossible()) {
@@ -374,7 +390,7 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
         List<JobRequesterMenu.JobView> views = new ArrayList<>(MAX_JOBS);
         for (int i = 0; i < MAX_JOBS; i++) {
             ItemStack target = targets.getItem(i);
-            long stock = !target.isEmpty() && network != null ? network.count(ItemResource.of(target)) : 0;
+            long stock = !target.isEmpty() && network != null ? stock(network, resource(target)) : 0;
             Settings s = settings[i];
             views.add(new JobRequesterMenu.JobView(s.enabled(), s.batch(), s.max(), s.keep(), status[i], stock, crafting[i]));
         }

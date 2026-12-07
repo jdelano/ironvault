@@ -6,22 +6,45 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
-/** Nine processing pattern slots and the player's inventory. */
+/** Nine processing pattern slots, the blocking-mode tick box and the player's inventory. */
 public class PatternProviderMenu extends AbstractContainerMenu {
     public static final int PATTERN_X = 62;
     public static final int PATTERN_Y = 18;
+    public static final int INVENTORY_Y = 104;
+    public static final int BUTTON_BLOCKING = 0;
 
     /** Server side: whether the provider (block or part) is still there and in reach. */
     private final @Nullable Predicate<Player> valid;
+    private final @Nullable PatternProviderLogic logic;
+    private final ContainerData data;
 
-    public PatternProviderMenu(int id, Inventory inventory, Container patterns, @Nullable Predicate<Player> valid) {
+    public PatternProviderMenu(int id, Inventory inventory, Container patterns, @Nullable PatternProviderLogic logic,
+                               @Nullable Predicate<Player> valid) {
         super(ModMenus.PATTERN_PROVIDER.get(), id);
         this.valid = valid;
+        this.logic = logic;
+        this.data = logic == null ? new SimpleContainerData(1) : new ContainerData() {
+            @Override
+            public int get(int index) {
+                return logic.blocking() ? 1 : 0;
+            }
+
+            @Override
+            public void set(int index, int value) {
+            }
+
+            @Override
+            public int getCount() {
+                return 1;
+            }
+        };
         for (int i = 0; i < PatternProviderLogic.PATTERN_SLOTS; i++) {
             addSlot(new Slot(patterns, i, PATTERN_X + (i % 3) * 18, PATTERN_Y + (i / 3) * 18) {
                 @Override
@@ -35,11 +58,23 @@ public class PatternProviderMenu extends AbstractContainerMenu {
                 }
             });
         }
-        addStandardInventorySlots(inventory, 8, 84);
+        addStandardInventorySlots(inventory, 8, INVENTORY_Y);
+        addDataSlots(data);
     }
 
     public static PatternProviderMenu client(int id, Inventory inventory) {
-        return new PatternProviderMenu(id, inventory, new SimpleContainer(PatternProviderLogic.PATTERN_SLOTS), null);
+        return new PatternProviderMenu(id, inventory, new SimpleContainer(PatternProviderLogic.PATTERN_SLOTS), null, null);
+    }
+
+    public boolean blocking() {
+        return data.get(0) != 0;
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (id != BUTTON_BLOCKING) return false;
+        if (logic != null) logic.setBlocking(!logic.blocking());
+        return true;
     }
 
     @Override

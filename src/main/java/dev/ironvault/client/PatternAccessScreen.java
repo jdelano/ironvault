@@ -35,7 +35,7 @@ public class PatternAccessScreen extends IronvaultScreen<PatternAccessMenu> {
     protected void init() {
         if (menu.universalTab() != null) {
             // Same window as the Universal Terminal's other tabs: the inventory where theirs is, the rows above it
-            var layout = GridScreen.universalLayout(width, height);
+            var layout = GridScreen.universalLayout(width, height, menu.wireless());
             imageWidth = layout.width();
             imageHeight = layout.height();
             dx = layout.sectionX() - SLOTS_X;

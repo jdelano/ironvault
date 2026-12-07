@@ -97,6 +97,6 @@ public class PatternProviderBlockEntity extends BlockEntity implements MenuProvi
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new PatternProviderMenu(id, inventory, logic.patterns(), this::stillValid);
+        return new PatternProviderMenu(id, inventory, logic.patterns(), logic, this::stillValid);
     }
 }

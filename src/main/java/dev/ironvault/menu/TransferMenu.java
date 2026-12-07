@@ -17,9 +17,13 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /** Filter screen for the Importer and Exporter. Filter slots hold "ghost" copies: nothing is consumed. */
-public class TransferMenu extends AbstractContainerMenu {
+public class TransferMenu extends AbstractContainerMenu implements TextMenu {
     public static final int FILTER_X = 8;
-    public static final int FILTER_Y = 40;
+    public static final int FILTER_Y = 37;
+    /** The tag and mod filter field, under the filter slots. */
+    public static final int TAGS_Y = 57;
+    /** The Exporter's keep amount and craft-if-missing row. */
+    public static final int EXPORT_Y = 74;
     /** Upgrade slots sit in a side panel to the right of the main window. */
     public static final int UPGRADE_X = 184;
     public static final int UPGRADE_Y = 8;
@@ -27,35 +31,90 @@ public class TransferMenu extends AbstractContainerMenu {
     public static final int PLAYER_START = UPGRADE_START + UpgradeItem.SLOTS;
     public static final int BUTTON_TOGGLE_MODE = 0;
     public static final int BUTTON_CLEAR = 1;
+    public static final int BUTTON_REDSTONE = 2;
+    public static final int BUTTON_CRAFT = 3;
+    public static final int FIELD_TAGS = 0;
+    public static final int FIELD_KEEP = 1;
 
     private final Container filter;
     private final ContainerData data;
     private final boolean importer;
+    private final Container upgrades;
     private final @Nullable TransferPart be;
+    /** What the client shows in the text fields when the window opens. */
+    private final String tags;
+    private final int keep;
 
-    public TransferMenu(int id, Inventory inventory, Container filter, Container upgrades, ContainerData data, boolean importer, @Nullable TransferPart be) {
+    public TransferMenu(int id, Inventory inventory, Container filter, Container upgrades, ContainerData data, boolean importer,
+                        @Nullable TransferPart be, String tags, int keep) {
         super(ModMenus.TRANSFER.get(), id);
         this.filter = filter;
+        this.upgrades = upgrades;
         this.data = data;
         this.importer = importer;
         this.be = be;
+        this.tags = tags;
+        this.keep = keep;
         for (int i = 0; i < TransferPart.FILTER_SLOTS; i++) {
             addSlot(new GhostSlot(filter, i, FILTER_X + i * 18, FILTER_Y));
         }
         for (int i = 0; i < UpgradeItem.SLOTS; i++) {
-            addSlot(new UpgradeSlot(upgrades, i, UPGRADE_X, UPGRADE_Y + i * 18, t -> !t.forWireless()));
+            addSlot(new UpgradeSlot(upgrades, i, UPGRADE_X, UPGRADE_Y + i * 18, UpgradeItem.Type::forTransfer));
         }
-        addStandardInventorySlots(inventory, 8, 84);
+        addStandardInventorySlots(inventory, 8, inventoryY(importer));
         addDataSlots(data);
     }
 
     public static TransferMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
+        boolean importer = buf.readBoolean();
+        String tags = buf.readUtf(dev.ironvault.storage.TagFilter.MAX_LENGTH);
+        int keep = buf.readVarInt();
         return new TransferMenu(id, inventory, new SimpleContainer(TransferPart.FILTER_SLOTS), new SimpleContainer(UpgradeItem.SLOTS),
-                new SimpleContainerData(2), buf.readBoolean(), null);
+                new SimpleContainerData(4), importer, null, tags, keep);
+    }
+
+    /** Where the player's inventory starts: the Exporter has one more row of settings. */
+    public static int inventoryY(boolean importer) {
+        return importer ? 98 : 113;
     }
 
     public boolean isImporter() {
         return importer;
+    }
+
+    public String tags() {
+        return tags;
+    }
+
+    public int keep() {
+        return keep;
+    }
+
+    public TransferPart.Redstone redstone() {
+        return TransferPart.Redstone.values()[Math.floorMod(data.get(2), TransferPart.Redstone.values().length)];
+    }
+
+    public boolean crafts() {
+        return data.get(3) != 0;
+    }
+
+    public boolean hasRedstoneCard() {
+        return UpgradeItem.count(upgrades, UpgradeItem.Type.REDSTONE) > 0;
+    }
+
+    @Override
+    public void setText(Player player, int field, String value) {
+        if (be == null) return;
+        if (field == FIELD_TAGS) be.setTags(value);
+        if (field == FIELD_KEEP && !importer) {
+            int n;
+            try {
+                n = value.isBlank() ? 0 : Integer.parseInt(value.trim());
+            } catch (NumberFormatException e) {
+                n = TransferPart.MAX_KEEP;
+            }
+            be.setKeep(n);
+        }
     }
 
     public int status() {
@@ -84,8 +143,16 @@ public class TransferMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (id == BUTTON_TOGGLE_MODE && importer) {
+        if (id == BUTTON_TOGGLE_MODE) {
             data.set(0, isWhitelist() ? 0 : 1);
+            return true;
+        }
+        if (id == BUTTON_REDSTONE && hasRedstoneCard()) {
+            data.set(2, redstone().next().ordinal());
+            return true;
+        }
+        if (id == BUTTON_CRAFT && !importer) {
+            data.set(3, crafts() ? 0 : 1);
             return true;
         }
         if (id == BUTTON_CLEAR) {

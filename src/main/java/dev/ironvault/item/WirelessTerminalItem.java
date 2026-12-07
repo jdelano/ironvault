@@ -1,30 +1,41 @@
 package dev.ironvault.item;
 
+import dev.ironvault.crafting.PatternEncoder;
 import dev.ironvault.menu.CraftingTerminalMenu;
 import dev.ironvault.menu.GridHost;
 import dev.ironvault.menu.GridMenu;
 import dev.ironvault.menu.ItemUpgradeContainer;
+import dev.ironvault.menu.PatternHolder;
+import dev.ironvault.menu.TerminalHost;
+import dev.ironvault.menu.TerminalKind;
 import dev.ironvault.network.NetworkBlock;
 import dev.ironvault.network.NetworkManager;
 import dev.ironvault.network.StorageNetwork;
 import dev.ironvault.setup.ModComponents;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -34,6 +45,8 @@ import org.jspecify.annotations.Nullable;
 public class WirelessTerminalItem extends Item {
     /** Extra range each Range Upgrade in the terminal itself adds on top of the antenna's range. */
     public static final int RANGE_PER_UPGRADE = 64;
+    /** Card slots: range cards and expansion cards (Magnet, Restock, Pick Block, Universal). */
+    public static final int SLOTS = 6;
 
     private final boolean crafting;
 
@@ -102,14 +115,33 @@ public class WirelessTerminalItem extends Item {
             player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.out_of_range").withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
-        ItemUpgradeContainer upgrades = new ItemUpgradeContainer(serverPlayer, hand);
+        TerminalHost universal = universalHost(serverPlayer, hand);
+        if (universal != null) {
+            universal.openFor(serverPlayer);
+        } else {
+            openPlain(serverPlayer, host);
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    /** The Universal Terminal a linked wireless terminal with a Universal Card opens as, or null. */
+    public static @Nullable TerminalHost universalHost(ServerPlayer player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        GlobalPos link = stack.get(ModComponents.WIRELESS_LINK.get());
+        if (!(stack.getItem() instanceof WirelessTerminalItem item) || link == null
+                || UpgradeItem.count(ItemUpgradeContainer.read(stack), UpgradeItem.Type.UNIVERSAL) == 0) return null;
+        return new UniversalHost(player, link, hand, item);
+    }
+
+    /** Opens the terminal's own screen (Terminal or Crafting Terminal) with its card slots. */
+    private void openPlain(ServerPlayer player, Host host) {
+        ItemUpgradeContainer upgrades = new ItemUpgradeContainer(player, host.hand);
         player.openMenu(new SimpleMenuProvider((id, inv, p) -> crafting
                 ? new CraftingTerminalMenu(id, inv, host, upgrades)
-                : new GridMenu(id, inv, host, upgrades), stack.getHoverName()), buf -> {
+                : new GridMenu(id, inv, host, upgrades), player.getItemInHand(host.hand).getHoverName()), buf -> {
                     buf.writeBoolean(true);
-                    dev.ironvault.menu.TerminalKind.writeTab(buf, null);
+                    TerminalKind.writeTab(buf, null);
                 });
-        return InteractionResult.SUCCESS;
     }
 
     @Override
@@ -129,7 +161,19 @@ public class WirelessTerminalItem extends Item {
     }
 
     /** Keeps the wireless menu open only while the item is held and the player is in range. */
-    private record Host(ServerPlayer player, GlobalPos link, InteractionHand hand, WirelessTerminalItem item) implements GridHost {
+    private static class Host implements GridHost {
+        final ServerPlayer player;
+        final GlobalPos link;
+        final InteractionHand hand;
+        final WirelessTerminalItem item;
+
+        Host(ServerPlayer player, GlobalPos link, InteractionHand hand, WirelessTerminalItem item) {
+            this.player = player;
+            this.link = link;
+            this.hand = hand;
+            this.item = item;
+        }
+
         boolean hasAntenna(StorageNetwork network) {
             for (net.minecraft.world.level.block.entity.BlockEntity be : network.blockEntities()) {
                 if (be instanceof dev.ironvault.block.entity.AntennaBlockEntity) return true;
@@ -142,7 +186,6 @@ public class WirelessTerminalItem extends Item {
             return network != null && canReach(player, network, upgrades);
         }
 
-
         @Override
         public @Nullable StorageNetwork getNetwork() {
             ServerLevel level = player.level().getServer().getLevel(link.dimension());
@@ -150,9 +193,95 @@ public class WirelessTerminalItem extends Item {
         }
 
         @Override
+        public @Nullable InteractionHand heldIn() {
+            return hand;
+        }
+
+        @Override
         public boolean isStillValid(Player p) {
             ItemStack held = p.getItemInHand(hand);
             return held.getItem() == item && inRange(ItemUpgradeContainer.read(held));
+        }
+    }
+
+    /**
+     * A terminal with a Universal Card: the Universal Terminal's tabs. Its tab and its pattern encoder (grid and
+     * pattern slots) are kept on the item. The Crafting tab also shows the card slots.
+     */
+    private static final class UniversalHost extends Host implements TerminalHost {
+        private final PatternEncoder encoder = new PatternEncoder(this::saveEncoder);
+
+        UniversalHost(ServerPlayer player, GlobalPos link, InteractionHand hand, WirelessTerminalItem item) {
+            super(player, link, hand, item);
+            CustomData data = stack().get(ModComponents.ENCODER.get());
+            if (data != null) {
+                encoder.load(TagValueInput.create(ProblemReporter.DISCARDING, player.registryAccess(), data.copyTag()));
+            }
+        }
+
+        private ItemStack stack() {
+            return player.getItemInHand(hand);
+        }
+
+        private void saveEncoder() {
+            ItemStack held = stack();
+            if (held.getItem() != item) return;
+            TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, player.registryAccess());
+            encoder.save(output);
+            held.set(ModComponents.ENCODER.get(), CustomData.of(output.buildResult()));
+        }
+
+        @Override
+        public TerminalKind kind() {
+            return TerminalKind.UNIVERSAL;
+        }
+
+        @Override
+        public @Nullable PatternEncoder encoder() {
+            return encoder;
+        }
+
+        @Override
+        public TerminalKind tab() {
+            TerminalKind tab = stack().getOrDefault(ModComponents.TERMINAL_TAB.get(), TerminalKind.CRAFTING);
+            return TerminalKind.TABS.contains(tab) ? tab : TerminalKind.CRAFTING;
+        }
+
+        @Override
+        public void setTab(TerminalKind tab) {
+            ItemStack held = stack();
+            if (held.getItem() == item) held.set(ModComponents.TERMINAL_TAB.get(), tab);
+        }
+
+        @Override
+        public Component getDisplayName() {
+            return stack().getHoverName();
+        }
+
+        @Override
+        public AbstractContainerMenu createShownMenu(int id, Inventory inventory, List<PatternHolder> holders) {
+            if (shownKind() != TerminalKind.CRAFTING) return TerminalHost.super.createShownMenu(id, inventory, holders);
+            CraftingTerminalMenu menu = new CraftingTerminalMenu(id, inventory, this, new ItemUpgradeContainer(player, hand));
+            menu.setUniversalTab(TerminalKind.CRAFTING);
+            return menu;
+        }
+
+        @Override
+        public void openFor(ServerPlayer p) {
+            // Taking the card out in the Crafting tab makes the next tab click open the plain terminal
+            if (UpgradeItem.count(ItemUpgradeContainer.read(stack()), UpgradeItem.Type.UNIVERSAL) == 0) {
+                item.openPlain(p, this);
+                return;
+            }
+            TerminalKind shown = shownKind();
+            List<PatternHolder> holders = shown == TerminalKind.ACCESS ? PatternHolder.collect(getNetwork()) : List.of();
+            p.openMenu(new SimpleMenuProvider((id, inventory, pl) -> createShownMenu(id, inventory, holders),
+                    Component.translatable("gui.ironvault.tab." + shown.getSerializedName())), buf -> {
+                        // Wireless: the Crafting tab has the card slots, and every tab leaves room for them
+                        buf.writeBoolean(true);
+                        TerminalKind.writeTab(buf, shown);
+                        if (shown == TerminalKind.ACCESS) PatternHolder.write(buf, holders);
+                    });
         }
     }
 }

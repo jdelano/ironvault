@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "minecraft:spyglass",
+    "R": "minecraft:redstone",
+    "C": "ironvault:vault_circuit",
+    "E": "minecraft:ender_pearl"
+  },
+  "pattern": [
+    " S ",
+    "RCR",
+    " E "
+  ],
+  "result": {
+    "id": "ironvault:pick_block_card"
+  }
+}

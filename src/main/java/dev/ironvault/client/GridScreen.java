@@ -2,6 +2,8 @@ package dev.ironvault.client;
 
 import dev.ironvault.client.widget.IconButton;
 import dev.ironvault.client.widget.Icons;
+import dev.ironvault.item.UpgradeItem;
+import dev.ironvault.item.WirelessCards;
 import dev.ironvault.menu.GridMenu;
 import dev.ironvault.menu.TerminalLayout;
 import dev.ironvault.packet.FluidActionPayload;
@@ -105,8 +107,13 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
 
     /** The layout for a height and width choice, shrunk to fit the game window. */
     protected TerminalLayout computeLayout(ClientConfig.TerminalWidth widthChoice, ClientConfig.TerminalHeight heightChoice) {
-        int sideRoom = menu.hasSidePanel() || menu.universalTab() != null ? 30 : 0;
-        return layoutFor(widthChoice, heightChoice, menu.sectionHeight(), sideRoom, width, height);
+        return layoutFor(widthChoice, heightChoice, menu.sectionHeight(),
+                sideRoom(menu.universalTab() != null, menu.hasSidePanel() || menu.wireless()), width, height);
+    }
+
+    /** Room the window needs on each side for the tab column and/or the card panel. */
+    private static int sideRoom(boolean tabs, boolean panel) {
+        return (tabs ? 30 : 0) + (panel ? (tabs ? TerminalTabs.PANEL_ROOM : 30) : 0);
     }
 
     /** The layout for a size choice and a section height, shrunk to fit a game window of {@code screenW} x {@code screenH}. */
@@ -125,9 +132,9 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
      * The window every tab of a Universal Terminal uses: the size its Crafting tab has, so switching tabs
      * never moves the tab column or resizes the window.
      */
-    public static TerminalLayout universalLayout(int screenW, int screenH) {
+    public static TerminalLayout universalLayout(int screenW, int screenH, boolean wireless) {
         return layoutFor(ClientConfig.terminalWidth(), ClientConfig.terminalHeight(),
-                dev.ironvault.menu.CraftingTerminalMenu.SECTION_H, 30, screenW, screenH);
+                dev.ironvault.menu.CraftingTerminalMenu.SECTION_H, sideRoom(true, wireless), screenW, screenH);
     }
 
     @Override
@@ -140,6 +147,16 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         menu.applyLayout(layout);
         super.init();
         addTerminalTabs();
+        if (menu.hasSidePanel()) {
+            magnetButton = addRenderableWidget(IconButton.tool(leftPos + GridMenu.UPGRADE_X - 1,
+                    topPos + GridMenu.UPGRADE_Y + menu.sideSlotCount() * 18 + 2, this::magnetIcon,
+                    () -> menu.magnetMode() != WirelessCards.MAGNET_OFF, this::magnetTooltip, b -> {
+                        if (menu.clickMenuButton(minecraft.player, GridMenu.BUTTON_MAGNET)) {
+                            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, GridMenu.BUTTON_MAGNET);
+                        }
+                    }));
+            magnetButton.visible = menu.hasCard(UpgradeItem.Type.MAGNET);
+        }
         draggingThumb = false;
         heldArrow = 0;
 
@@ -243,9 +260,35 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     protected void extractSection(GuiGraphicsExtractor g, int mouseX, int mouseY) {
     }
 
+    /** The Magnet Card's mode button, under the card slots (shown while a Magnet Card is in them). */
+    private @Nullable IconButton magnetButton;
+
+    private String[] magnetIcon() {
+        return switch (menu.magnetMode()) {
+            case WirelessCards.MAGNET_OFF -> Icons.MAGNET_OFF;
+            case WirelessCards.MAGNET_NETWORK -> Icons.MAGNET_NETWORK;
+            default -> Icons.MAGNET_INVENTORY;
+        };
+    }
+
+    private Component magnetTooltip() {
+        String mode = switch (menu.magnetMode()) {
+            case WirelessCards.MAGNET_OFF -> "off";
+            case WirelessCards.MAGNET_NETWORK -> "network";
+            default -> "inventory";
+        };
+        return Component.translatable("gui.ironvault.magnet." + mode).append("\n")
+                .append(Component.translatable("gui.ironvault.magnet." + mode + ".tooltip").withStyle(ChatFormatting.GRAY));
+    }
+
+    private boolean showsMagnet() {
+        return magnetButton != null && magnetButton.visible;
+    }
+
     @Override
     protected void containerTick() {
         super.containerTick();
+        if (magnetButton != null) magnetButton.visible = menu.hasCard(UpgradeItem.Type.MAGNET);
         if (heldArrow != 0 && ++heldTicks > REPEAT_DELAY) scrollRow = Mth.clamp(scrollRow + heldArrow, 0, maxScroll());
         // Pull changes made in JEI's search bar into the terminal while sync is on
         if (!ClientConfig.jeiSync() || !SearchSync.available()) return;
@@ -396,7 +439,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     private static final int PANEL_Y = 10;
 
     private int panelHeight() {
-        return menu.sideSlotCount() * 18 + 24;
+        return menu.sideSlotCount() * 18 + 24 + (showsMagnet() ? 20 : 0);
     }
 
     /** Areas outside the main window that the screen uses (the side panel), so JEI can avoid them. */

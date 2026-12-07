@@ -684,6 +684,39 @@ def tex_card(name, accent, symbol):
     elif symbol == "stack":
         for y in (6, 8, 10):
             d.line([9, y, 12, y], fill=rgb("#F4F1E6"))
+    elif symbol == "redstone":
+        # A small redstone torch: a stick with a glowing head
+        d.line([10, 8, 10, 11], fill=rgb("#A97B4F"))
+        d.rectangle([9, 5, 11, 7], fill=rgb("#FF3B2A"))
+        img.putpixel((10, 6), rgb("#FFD7C4"))
+    elif symbol == "magnet":
+        # A red horseshoe magnet with silver poles, opening upward
+        for y in range(5, 10):
+            img.putpixel((8, y), rgb("#D7372B"))
+            img.putpixel((12, y), rgb("#D7372B"))
+        d.line([9, 10, 11, 10], fill=rgb("#D7372B"))
+        img.putpixel((8, 10), rgb("#A3241B"))
+        img.putpixel((12, 10), rgb("#A3241B"))
+        for x in (8, 12):
+            img.putpixel((x, 5), rgb("#F4F1E6"))
+    elif symbol == "restock":
+        # Two stacked bars and an up arrow: topping a stack up
+        d.line([8, 10, 10, 10], fill=rgb("#F4F1E6"))
+        d.line([8, 8, 10, 8], fill=rgb("#F4F1E6"))
+        d.line([12, 6, 12, 10], fill=rgb("#F4F1E6"))
+        img.putpixel((11, 7), rgb("#F4F1E6"))
+        img.putpixel((13, 7), rgb("#F4F1E6"))
+    elif symbol == "pick":
+        # A crosshair over a small block
+        d.rectangle([9, 6, 11, 8], fill=rgb("#8B6A3E"), outline=rgb("#F4F1E6"))
+        img.putpixel((10, 5), rgb("#F4F1E6"))
+        img.putpixel((10, 10), rgb("#F4F1E6"))
+        img.putpixel((8, 7), rgb("#F4F1E6"))
+        img.putpixel((12, 7), rgb("#F4F1E6"))
+    elif symbol == "universal":
+        # Four tab squares in a 2x2 grid, like the Universal Terminal's tabs
+        for (x, y, c) in ((8, 5, "#4FD1E8"), (11, 5, "#E8C04A"), (8, 8, "#E87FB0"), (11, 8, "#F4F1E6")):
+            d.rectangle([x, y, x + 1, y + 1], fill=rgb(c))
     save(img, "item", name)
 
 
@@ -794,6 +827,11 @@ def textures():
     tex_upgrade_kit()
     tex_card("stack_upgrade", "#C8743F", "stack")
     tex_card("link_upgrade", "#E87FB0", "link")
+    tex_card("redstone_card", "#8E1B12", "redstone")
+    tex_card("magnet_card", "#C9CBD0", "magnet")
+    tex_card("restock_card", "#E8C04A", "restock")
+    tex_card("pick_block_card", "#4FD1E8", "pick")
+    tex_card("universal_card", "#7A3FB0", "universal")
     tex_wireless_blocks()
     tex_wireless_crafting()
     tex_generator()
@@ -1026,6 +1064,27 @@ def terminal_part_model(front):
     }
 
 
+def level_emitter_model(lit):
+    """A redstone torch on a cable: a casing collar on the core, a stick, and the torch head facing out."""
+    torch = "minecraft:block/redstone_torch" if lit else "minecraft:block/redstone_torch_off"
+    side = {"texture": "#side"}
+    collar = {"from": [6, 6, 4], "to": [10, 10, 5], "faces": {
+        "north": side, "east": side, "west": side, "up": side, "down": side, "south": {"texture": "#back"}}}
+    stick_uv = {"uv": [7, 8, 9, 14], "texture": "#torch"}
+    stick = {"from": [7, 7, 1.5], "to": [9, 9, 4], "faces": {
+        "east": dict(stick_uv, rotation=90), "west": dict(stick_uv, rotation=90),
+        "up": stick_uv, "down": stick_uv}}
+    head_uv = {"uv": [7, 6, 9, 8], "texture": "#torch"}
+    head = {"from": [6.5, 6.5, 0], "to": [9.5, 9.5, 1.5], "faces": {f: dict(head_uv) for f in ["north", "east", "west", "up", "down", "south"]}}
+    if lit:
+        head["light_emission"] = 15
+    return {
+        "parent": "minecraft:block/block",
+        "textures": {"particle": m("block/machine_side"), "side": m("block/machine_side"), "back": m("block/machine_back"), "torch": torch},
+        "elements": [collar, stick, head],
+    }
+
+
 def auto_uv(face, frm, to):
     """The UV a face gets from its element's position when it has none (as vanilla works it out)."""
     x1, y1, z1 = frm
@@ -1078,6 +1137,14 @@ def cable():
         write_json(os.path.join(ASSETS, "models", "item", f"part_{part}.json"),
                    centred_item_model(part_model(part, boxes),
                                       TERMINAL_ITEM_DISPLAY if part in OUTER_FRONT_PARTS else PART_ITEM_DISPLAY))
+    for lit in (False, True):
+        name = "level_emitter_on" if lit else "level_emitter"
+        write_json(os.path.join(base, f"part_{name}.json"), level_emitter_model(lit))
+        part_models[name] = {d: dict({"model": m(f"block/part_{name}")}, **r) for d, r in NORTH_ROT.items()}
+    write_json(os.path.join(ASSETS, "items", "level_emitter.json"),
+               {"model": {"type": "minecraft:model", "model": m("item/part_level_emitter")}})
+    write_json(os.path.join(ASSETS, "models", "item", "part_level_emitter.json"),
+               centred_item_model(level_emitter_model(True), PART_ITEM_DISPLAY))
     for part, front in TERMINAL_PARTS.items():
         write_json(os.path.join(base, f"part_{part}.json"), terminal_part_model(front))
         part_models[part] = {d: dict({"model": m(f"block/part_{part}")}, **r) for d, r in NORTH_ROT.items()}
@@ -1245,7 +1312,8 @@ def models():
     power_models()
     for item in ["disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
                  "stellar_storage_chip",
-                 "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "link_upgrade", "wireless_crafting_terminal",
+                 "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "link_upgrade", "redstone_card", "wireless_crafting_terminal",
+                 "magnet_card", "restock_card", "pick_block_card", "universal_card",
                  "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "autocrafter_upgrade_kit"]:
         flat_item(item)
     facade_item()
@@ -1534,6 +1602,7 @@ def recipes():
     write_json(os.path.join(DATA, "recipe", "facade.json"), {"type": m("facade")})
     shapeless("importer", [m("cable"), C, "minecraft:hopper"])
     shapeless("exporter", [m("cable"), C, "minecraft:dropper"])
+    shapeless("level_emitter", [m("cable"), C, "minecraft:comparator", "minecraft:redstone_torch"])
     # Disks: a housing plus a storage chip. Each chip tier needs three of the tier below.
     D, N = "minecraft:diamond", "minecraft:netherite_ingot"
     Cu = "minecraft:copper_ingot"
@@ -1607,8 +1676,16 @@ def recipes():
            {"E": "minecraft:ender_eye", "D": "minecraft:diamond", "X": m("range_upgrade")}, category="misc")
     shaped("speed_upgrade", ["RSR", "SCS", "RSR"], {"R": R, "S": "minecraft:sugar", "C": C}, category="misc")
     shaped("stack_upgrade", ["RHR", "ICI", "RHR"], {"R": R, "H": "#c:chests", "I": I, "C": C}, category="misc")
-    RECIPES.extend(["wireless_crafting_terminal", "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade"])
-    RECIPES.extend(["storage_bus"])
+    shaped("redstone_card", ["RTR", "QCQ", "RTR"], {"R": R, "T": "minecraft:redstone_torch", "Q": "minecraft:quartz", "C": C}, category="misc")
+    RECIPES.extend(["wireless_crafting_terminal", "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "redstone_card"])
+    # Wireless terminal expansion cards
+    E = "minecraft:ender_pearl"
+    shaped("magnet_card", ["IRI", "ECE", "IRI"], {"I": I, "R": R, "E": E, "C": C}, category="misc")
+    shaped("restock_card", ["IHI", "RCR", "IHI"], {"I": I, "H": "minecraft:hopper", "R": R, "C": C}, category="misc")
+    shaped("pick_block_card", [" S ", "RCR", " E "], {"S": "minecraft:spyglass", "R": R, "C": C, "E": E}, category="misc")
+    shaped("universal_card", [" U ", "ECE", " R "], {"U": m("universal_terminal"), "E": E, "C": C, "R": R}, category="misc")
+    RECIPES.extend(["magnet_card", "restock_card", "pick_block_card", "universal_card"])
+    RECIPES.extend(["storage_bus", "level_emitter"])
     RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "chest_link", "importer",
                     "exporter", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
                     "netherite_storage_disk", "wireless_terminal"])
@@ -1656,6 +1733,8 @@ GUIDE = [
      "A Million Little Things", "Craft a Stellar Storage Disk: over a million items in one disk."),
     ("automation", "terminal", "importer", [m("importer"), m("exporter")], "Hands Off",
      "Craft an Importer or Exporter to move items between the network and machines automatically."),
+    ("level_emitter", "automation", "level_emitter", [m("level_emitter")], "A Watched Pot",
+     "Craft a Level Emitter: a redstone signal when the network holds enough of something, or too little."),
     ("pattern_terminal", "crafting_terminal", "pattern_terminal", [m("pattern_terminal")], "Write It Down",
      "Craft a Pattern Encoding Terminal and encode a recipe onto a Blank Pattern. No ingredients needed."),
     ("autocrafting", "pattern_terminal", "autocrafter", [m("autocrafter")], "Let It Craft Itself",
@@ -1672,6 +1751,8 @@ GUIDE = [
      "Combine the Crafting, Pattern Encoding, Pattern Access and Crafting Status Terminals into a Universal Terminal."),
     ("wireless", "terminal", "wireless_terminal", [m("wireless_terminal")], "Pocket Vault",
      "Craft a Wireless Terminal and a Wireless Antenna. Sneak-use the terminal on the network to bind it."),
+    ("wireless_cards", "wireless", "magnet_card", [m("magnet_card"), m("restock_card"), m("pick_block_card"), m("universal_card")],
+     "Feature Creep", "Craft an expansion card for your Wireless Terminal: Magnet, Restock, Pick Block or Universal."),
     ("wireless_hub", "wireless", "wireless_hub", [m("wireless_hub"), m("advanced_wireless_hub")], "No Strings Attached",
      "Craft a Wireless Hub, then link Wireless Clients to it to join other networks to yours without cable."),
 ]
@@ -1758,6 +1839,20 @@ def build_lang():
         "item.ironvault.chest_link": "Chest Link",
         "item.ironvault.storage_bus": "Storage Bus",
         "item.ironvault.slim_pattern_provider": "Slim Pattern Provider",
+        "item.ironvault.level_emitter": "Level Emitter",
+        "gui.ironvault.level_emitter.at_least": "On at least",
+        "gui.ironvault.level_emitter.below": "On below",
+        "gui.ironvault.level_emitter.mode.tooltip": "On at least: gives a signal while the network holds the amount or more. On below: while it holds less.",
+        "gui.ironvault.level_emitter.threshold": "Amount",
+        "gui.ironvault.level_emitter.threshold.tooltip": "How many items (buckets for a fluid) switch the signal.",
+        "gui.ironvault.level_emitter.items": "items",
+        "gui.ironvault.level_emitter.buckets": "buckets",
+        "gui.ironvault.level_emitter.stored": "In the network: %s",
+        "gui.ironvault.level_emitter.empty": "Click with an item to watch it",
+        "gui.ironvault.level_emitter.slot": "Left-click: the item, or the fluid in a bucket. Right-click: the item itself. Empty hand: clear.",
+        "gui.ironvault.level_emitter.nothing": "Watching nothing: no signal",
+        "gui.ironvault.level_emitter.on": "Signal on",
+        "gui.ironvault.level_emitter.off": "Signal off",
         "item.ironvault.importer": "Importer",
         "item.ironvault.exporter": "Exporter",
         "item.ironvault.facade": "Facade",
@@ -1791,6 +1886,8 @@ def build_lang():
         "block.ironvault.autocrafter": "Autocrafter",
         "block.ironvault.advanced_autocrafter": "Advanced Autocrafter",
         "block.ironvault.job_requester": "Job Requester",
+        "gui.ironvault.provider.blocking": "Blocking mode",
+        "gui.ironvault.provider.blocking.tooltip": "Waits until a machine has used up the last batch before sending it another: nothing is sent while it still holds an ingredient of one of these patterns. Use it for machines that would mix two recipes' inputs.",
         "gui.ironvault.requester.batch": "Batch",
         "gui.ironvault.requester.max": "Stop at",
         "gui.ironvault.requester.keep": "Keep each",
@@ -1801,10 +1898,10 @@ def build_lang():
         "gui.ironvault.requester.upgrades": "Stack Upgrades",
         "gui.ironvault.requester.upgrades.hint": "Each one adds a row of 8 jobs (up to 4).",
         "gui.ironvault.requester.rows": "Rows: %s of %s",
-        "gui.ironvault.requester.empty": "Pick an item for this job: click its slot with the item, shift-click it in your inventory, or drag it in from JEI. Then tick the box under it.",
+        "gui.ironvault.requester.empty": "Pick an item for this job: click its slot with the item, shift-click it in your inventory, or drag it in from JEI. A bucket picks its fluid. Then tick the box under it.",
         "gui.ironvault.requester.locked": "Add a Stack Upgrade for another row of jobs.",
         "gui.ironvault.requester.slot": "Empty job",
-        "gui.ironvault.requester.slot.hint": "Click with an item to keep it in stock.",
+        "gui.ironvault.requester.slot.hint": "Click with an item to keep it in stock. Left-click with a bucket for its fluid, right-click for the bucket itself.",
         "gui.ironvault.requester.slot.levels": "%s in storage, stops at %s, batches of %s",
         "gui.ironvault.requester.slot.keep": "Keeps %s of each ingredient",
         "gui.ironvault.requester.slot.clear": "Right-click to clear",
@@ -1951,6 +2048,18 @@ def build_lang():
         "item.ironvault.dimensional_upgrade": "Dimensional Upgrade",
         "item.ironvault.speed_upgrade": "Speed Upgrade",
         "item.ironvault.stack_upgrade": "Stack Upgrade",
+        "item.ironvault.redstone_card": "Redstone Card",
+        "item.ironvault.magnet_card": "Magnet Card",
+        "item.ironvault.restock_card": "Restock Card",
+        "item.ironvault.pick_block_card": "Pick Block Card",
+        "item.ironvault.universal_card": "Universal Card",
+        "gui.ironvault.magnet.off": "Magnet: off",
+        "gui.ironvault.magnet.off.tooltip": "Click to pull items into your inventory.",
+        "gui.ironvault.magnet.inventory": "Magnet: into the inventory",
+        "gui.ironvault.magnet.inventory.tooltip": "Items within 8 blocks fly to you. Click to send them to the network.",
+        "gui.ironvault.magnet.network": "Magnet: into the network",
+        "gui.ironvault.magnet.network.tooltip": "Items within 8 blocks go straight into storage while you're in range (into your inventory when you're not). Click to turn the magnet off.",
+        "message.ironvault.pick_block.full": "No room in your inventory",
         "tooltip.ironvault.wireless.range": "Range: %s blocks",
         "tooltip.ironvault.wireless.range_unlimited": "Range: unlimited, any dimension",
         "message.ironvault.disk.not_empty": "Empty the disk before taking it apart",
@@ -2075,10 +2184,28 @@ def build_lang():
         "gui.ironvault.clear_grid": "Return the crafting grid to storage",
         "gui.ironvault.mode.whitelist": "Only listed items",
         "gui.ironvault.mode.blacklist": "All but listed",
-        "gui.ironvault.mode.tooltip": "With an empty filter in 'All except listed' mode, the Importer takes everything.",
+        "gui.ironvault.mode.tooltip": "Only listed items: moves what the filter slots and the tag field list. All but listed: moves everything else (with an empty filter, everything).",
         "gui.ironvault.clear_filter": "Clear",
-        "gui.ironvault.importer.hint": "Click with an item to filter it",
-        "gui.ironvault.exporter.hint": "Only filtered items are exported",
+        "gui.ironvault.transfer.hint": "Click with an item to list it",
+        "gui.ironvault.tags": "Tags and mods",
+        "gui.ironvault.tags.hint": "#tag or @mod, e.g. #c:ingots",
+        "gui.ironvault.tags.tooltip": "Lists whole groups of items besides the slots, separated by spaces: #c:ingots lists every ingot, #minecraft:logs every log, @create everything from Create. Tags list fluids too (#c:water).",
+        "gui.ironvault.exporter.keep": "Keep",
+        "gui.ironvault.exporter.keep.any": "no limit",
+        "gui.ironvault.exporter.keep.tooltip": "Stops once the target holds this many of each item (this many buckets of each fluid). Empty: no limit.",
+        "gui.ironvault.exporter.craft": "Craft if missing",
+        "gui.ironvault.exporter.craft.tooltip": "When the network runs out of an item in the filter slots and the target has room, asks the Autocrafters for more: enough to reach the keep amount, or one transfer's worth. One job at a time.",
+        "gui.ironvault.exporter.crafting": "Crafting a missing item",
+        "gui.ironvault.status.redstone": "Waiting for redstone",
+        "gui.ironvault.status.pulse": "Moves once per redstone pulse",
+        "gui.ironvault.redstone.ignore": "Redstone: ignored",
+        "gui.ironvault.redstone.ignore.tooltip": "Always works.",
+        "gui.ironvault.redstone.high": "Redstone: with a signal",
+        "gui.ironvault.redstone.high.tooltip": "Works only while the cable is powered.",
+        "gui.ironvault.redstone.low": "Redstone: without a signal",
+        "gui.ironvault.redstone.low.tooltip": "Works only while the cable is not powered.",
+        "gui.ironvault.redstone.pulse": "Redstone: once per pulse",
+        "gui.ironvault.redstone.pulse.tooltip": "Makes one transfer each time the signal turns on.",
         "gui.ironvault.no_power": "No power",
         "gui.ironvault.jei_sync.on": "JEI search sync: on",
         "gui.ironvault.jei_sync.off": "JEI search sync: off",
@@ -2132,6 +2259,10 @@ def build_lang():
                         "insert/extract modes. Sneak-use on a chest.",
                         "On a tank it stores fluids; a bucket in",
                         "the filter lists that fluid."],
+        "level_emitter": ["Gives a redstone signal when the network holds",
+                          "at least (or less than) a set amount of one",
+                          "item or fluid. Powers the block it faces.",
+                          "Use it on the side of a cable."],
         "importer": ["Pulls items and fluids from the block it faces into",
                      "the network. Sneak-use on a chest or machine,",
                      "or use it on the side of a cable.",
@@ -2139,7 +2270,9 @@ def build_lang():
         "exporter": ["Pushes the items in its filter from the network",
                      "into the inventory it faces. Sneak-use on",
                      "a furnace or machine, or on the side of a cable.",
-                     "A bucket in the filter exports its fluid to a tank."],
+                     "A bucket in the filter exports its fluid to a tank.",
+                     "Can keep a set amount in the target, and craft",
+                     "what runs out."],
         "facade": ["Use it on a cable to cover that side with",
                    "the block's look; a part there shows through",
                    "the middle. Four Cables around any full block",
@@ -2180,7 +2313,9 @@ def build_lang():
                              "each; a Dimensional Upgrade removes the limit."],
         "wireless_terminal": ["Sneak-use on any network block to link it,",
                               "then use it near a Wireless Antenna.",
-                              "Range Upgrades in its side panel add range."],
+                              "Range Upgrades in its side panel add range;",
+                              "Magnet, Restock, Pick Block and Universal",
+                              "Cards add features."],
         "wireless_crafting_terminal": ["A Wireless Terminal with a crafting grid",
                                        "that refills from storage.",
                                        "Sneak-use on a network block to link it."],
@@ -2290,6 +2425,28 @@ def build_lang():
                           "Up to 4. Each adds 1 FE/t upkeep.",
                           "Advanced Autocrafter: 8 more crafts per",
                           "operation each (8 FE/t while crafting).",
+                          "Sneak-use it on a device to insert it."],
+        "magnet_card": ["Wireless terminal: pulls dropped items within",
+                        "8 blocks into your inventory, or into the",
+                        "network. Pick which, or off, with the button",
+                        "under the terminal's card slots. Works while",
+                        "the terminal is anywhere in your inventory."],
+        "restock_card": ["Wireless terminal: keeps the stacks in your",
+                         "hotbar full from the network while you're in",
+                         "range. Works while the terminal is anywhere",
+                         "in your inventory."],
+        "pick_block_card": ["Wireless terminal: pick block (middle click)",
+                            "takes a stack of the block from the network",
+                            "when you have none. Works while the terminal",
+                            "is anywhere in your inventory."],
+        "universal_card": ["Wireless terminal: opens as a Universal",
+                           "Terminal, with Crafting, Pattern Encoding,",
+                           "Pattern Access and Crafting Status tabs.",
+                           "Change cards in its Crafting tab."],
+        "redstone_card": ["Importer/Exporter: lets a redstone signal",
+                          "control it. A button below the card slots",
+                          "picks: always on, with a signal, without",
+                          "one, or one transfer per pulse.",
                           "Sneak-use it on a device to insert it."],
         "stack_upgrade": ["Importer/Exporter: doubles the items moved",
                           "per transfer. Up to 4. Each adds 1 FE/t upkeep.",

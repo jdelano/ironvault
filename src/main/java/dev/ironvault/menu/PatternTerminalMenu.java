@@ -56,10 +56,11 @@ public class PatternTerminalMenu extends GridMenu {
     private final PatternEncoder encoder;
 
     public static PatternTerminalMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
-        buf.readBoolean();
+        boolean wireless = buf.readBoolean();
         TerminalKind tab = TerminalKind.readTab(buf);
         PatternTerminalMenu menu = new PatternTerminalMenu(id, inventory, null, new PatternEncoder(() -> { }));
         menu.setUniversalTab(tab);
+        menu.setWireless(wireless);
         return menu;
     }
 

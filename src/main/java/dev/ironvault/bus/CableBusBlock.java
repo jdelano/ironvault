@@ -61,6 +61,32 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
         return CODEC;
     }
 
+    // ------------------------------------------------------------------ redstone (Level Emitters)
+
+    @Override
+    protected boolean isSignalSource(BlockState state) {
+        return true;
+    }
+
+    /** {@code direction} points from the block asking toward this one, so the part facing it is on the opposite side. */
+    @Override
+    protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return level.getBlockEntity(pos) instanceof CableBusBlockEntity bus ? bus.signal(direction.getOpposite()) : 0;
+    }
+
+    /** A Level Emitter powers the block it faces strongly, like a lever its block. */
+    @Override
+    protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return getSignal(state, level, pos, direction);
+    }
+
+    /** Redstone dust connects only to a Level Emitter's side. */
+    @Override
+    public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
+        return direction != null && level.getBlockEntity(pos) instanceof CableBusBlockEntity bus
+                && bus.getPart(direction.getOpposite()) instanceof LevelEmitterPart;
+    }
+
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(PROPS.values().toArray(new BooleanProperty[0]));

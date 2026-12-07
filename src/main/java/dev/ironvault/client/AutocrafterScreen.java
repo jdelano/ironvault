@@ -31,6 +31,8 @@ import static dev.ironvault.crafting.AutocrafterMenu.*;
 public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
     private static final int SCROLL_W = 12;
     private static final int GRID_H = MEMORY_ROWS * 18;
+    /** Top of the job's corner (inside its frame). */
+    private static final int JOB_Y = 21;
 
     private final ListScroller scroller = new ListScroller(SCROLL_W, GRID_H);
     private final AutocrafterMenu.Layout l;
@@ -58,7 +60,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             if (menu.clickMenuButton(minecraft.player, BUTTON_CANCEL)) {
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId, BUTTON_CANCEL);
             }
-        }).bounds(leftPos + statusX + statusW - 48, topPos + 58, 48, 14).build());
+        }).bounds(leftPos + statusX + statusW - 48, topPos + JOB_Y + 40, 48, 14).build());
         scroller.place(leftPos + scrollX, topPos + memoryY - 1);
     }
 
@@ -89,6 +91,9 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         int dividerColor = GuiUtil.system7() ? 0xFF888888 : 0xFF8B8B8B;
         int divider = leftPos + memoryX - 7;
         g.fill(divider, topPos + 18, divider + 1, topPos + imageHeight - 6, dividerColor);
+        // The job's corner, framed even while idle, so it reads as the place a running job shows up
+        int boxBottom = menu.isAdvanced() ? l.memoryLabelY() - 3 : JOB_Y + 56;
+        GuiUtil.groupBox(g, leftPos + statusX - 3, topPos + JOB_Y - 4, statusW + 5, boxBottom - (JOB_Y - 4));
         if (menu.isAdvanced()) {
             int column = leftPos + COLUMN_X - 6;
             g.fill(column, topPos + 18, column + 1, topPos + imageHeight - 6, dividerColor);
@@ -96,7 +101,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         }
         if (menu.hasJob() && menu.stepCount() > 0) {
             int x = leftPos + statusX;
-            int y = topPos + 52;
+            int y = topPos + JOB_Y + 34;
             GuiUtil.inset(g, x - 1, y - 1, statusW + 2, 6);
             g.fill(x, y, x + statusW, y + 4, GuiUtil.well());
             double progress = (menu.step() + (menu.stepCrafts() == 0 ? 0 : (double) menu.stepDone() / menu.stepCrafts())) / menu.stepCount();
@@ -233,14 +238,14 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             var target = state.target();
             if (!target.isEmpty()) {
                 // A picture of what's being made, faded so it doesn't read as items sitting in a slot
-                if (target instanceof FluidResource fluid) FluidRender.icon(g, fluid, statusX, 18);
-                else g.item(Resources.icon(target), statusX, 18);
-                g.fill(statusX, 18, statusX + 16, 34, GuiUtil.system7() ? 0x88DDDDDD : 0x88C6C6C6);
+                if (target instanceof FluidResource fluid) FluidRender.icon(g, fluid, statusX, JOB_Y);
+                else g.item(Resources.icon(target), statusX, JOB_Y);
+                g.fill(statusX, JOB_Y, statusX + 16, JOB_Y + 16, GuiUtil.system7() ? 0x88DDDDDD : 0x88C6C6C6);
                 textX = statusX + 20;
             }
             String amount = target.isEmpty() ? GuiUtil.formatCount(menu.amount()) : Resources.amount(target, menu.amount());
-            g.text(font, Component.translatable("gui.ironvault.autocrafter.crafting", amount), textX, 18, GuiUtil.label(), false);
-            if (!target.isEmpty()) GuiUtil.fittedText(g, font, Resources.name(target), textX, 27, statusX + statusW - textX, GuiUtil.hint());
+            g.text(font, Component.translatable("gui.ironvault.autocrafter.crafting", amount), textX, JOB_Y, GuiUtil.label(), false);
+            if (!target.isEmpty()) GuiUtil.fittedText(g, font, Resources.name(target), textX, JOB_Y + 9, statusX + statusW - textX, GuiUtil.hint());
             Component status = switch (menu.status()) {
                 case CraftingJob.STATUS_WAITING_INPUT -> Component.translatable("gui.ironvault.autocrafter.waiting");
                 case CraftingJob.STATUS_OUTPUT_BLOCKED -> Component.translatable("gui.ironvault.autocrafter.blocked");
@@ -249,14 +254,14 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
                 default -> Component.translatable("gui.ironvault.autocrafter.step", Math.min(menu.step() + 1, menu.stepCount()), menu.stepCount());
             };
             boolean fine = menu.status() == CraftingJob.STATUS_RUNNING || menu.status() == CraftingJob.STATUS_WAITING_RESULTS;
-            GuiUtil.fittedText(g, font, status, statusX, 40, statusW, fine ? GuiUtil.hint() : GuiUtil.alert());
-            if (menu.queueSize() > 1) g.text(font, Component.translatable("gui.ironvault.autocrafter.queued", menu.queueSize() - 1), statusX, 61, GuiUtil.hint(), false);
+            GuiUtil.fittedText(g, font, status, statusX, JOB_Y + 22, statusW, fine ? GuiUtil.hint() : GuiUtil.alert());
+            if (menu.queueSize() > 1) g.text(font, Component.translatable("gui.ironvault.autocrafter.queued", menu.queueSize() - 1), statusX, JOB_Y + 43, GuiUtil.hint(), false);
         } else {
             boolean hasPatterns = false;
             for (int i = 0, n = menu.unlockedPatterns(); i < n; i++) hasPatterns |= menu.slots.get(i).hasItem();
-            g.text(font, Component.translatable("gui.ironvault.autocrafter.idle"), statusX, 22, GuiUtil.hint(), false);
+            g.text(font, Component.translatable("gui.ironvault.autocrafter.idle"), statusX, JOB_Y + 2, GuiUtil.hint(), false);
             Component hint = Component.translatable(hasPatterns ? "gui.ironvault.autocrafter.ready" : "gui.ironvault.autocrafter.hint");
-            int y = 34;
+            int y = JOB_Y + 14;
             for (var line : font.split(hint, statusW)) {
                 g.text(font, line, statusX, y, 0xFF808080, false);
                 y += 10;

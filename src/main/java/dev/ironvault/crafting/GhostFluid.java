@@ -59,6 +59,26 @@ public record GhostFluid(FluidResource fluid, int amount) {
         return stack.has(ModComponents.GHOST_FLUID.get());
     }
 
+    /**
+     * What a one-entry ghost slot shows when clicked with {@code carried}: with {@code fluid}, the fluid inside a
+     * filled container (a bucket of lava lists lava); otherwise, or for an item that holds no fluid, the item.
+     */
+    public static ItemStack ghostFrom(ItemStack carried, boolean fluid) {
+        if (carried.isEmpty()) return ItemStack.EMPTY;
+        if (isFluid(carried)) return carried.copyWithCount(1);
+        if (fluid) {
+            FluidResource contained = dev.ironvault.storage.Fluids.contained(carried);
+            if (!contained.isEmpty()) return stack(contained, 1000);
+        }
+        return carried.copyWithCount(1);
+    }
+
+    /** The fluid a ghost stack lists, or empty. */
+    public static FluidResource resource(ItemStack stack) {
+        GhostFluid ghost = stack.get(ModComponents.GHOST_FLUID.get());
+        return ghost == null ? FluidResource.EMPTY : ghost.fluid;
+    }
+
     /** The marker item: named after its fluid, with the amount underneath. Never in the creative tab or JEI. */
     public static class Marker extends Item {
         public Marker(Properties properties) {

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "U": "ironvault:universal_terminal",
+    "E": "minecraft:ender_pearl",
+    "C": "ironvault:vault_circuit",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " U ",
+    "ECE",
+    " R "
+  ],
+  "result": {
+    "id": "ironvault:universal_card"
+  }
+}

@@ -37,8 +37,11 @@ public final class ModMenus {
     public static final Supplier<MenuType<CoalGeneratorMenu>> COAL_GENERATOR = MENUS.register("coal_generator",
             () -> IMenuTypeExtension.create((id, inv, buf) -> CoalGeneratorMenu.client(id, inv)));
 
+    public static final Supplier<MenuType<dev.ironvault.menu.LevelEmitterMenu>> LEVEL_EMITTER = MENUS.register("level_emitter",
+            () -> IMenuTypeExtension.create(dev.ironvault.menu.LevelEmitterMenu::client));
+
     public static final Supplier<MenuType<StorageBusMenu>> STORAGE_BUS = MENUS.register("storage_bus",
-            () -> IMenuTypeExtension.create((id, inv, buf) -> StorageBusMenu.client(id, inv)));
+            () -> IMenuTypeExtension.create((id, inv, buf) -> StorageBusMenu.client(id, inv, buf)));
 
     public static final Supplier<MenuType<dev.ironvault.menu.VaultChestMenu>> VAULT_CHEST = MENUS.register("vault_chest",
             () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.menu.VaultChestMenu.client(id, inv)));

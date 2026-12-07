@@ -80,6 +80,7 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("processing_pattern_via_provider", () -> IronvaultGameTests::processingPatternViaProvider);
         TEST_FUNCTIONS.register("slim_pattern_provider_part", () -> IronvaultGameTests::slimPatternProviderPart);
         TEST_FUNCTIONS.register("pattern_providers_run_furnaces", () -> IronvaultGameTests::patternProvidersRunFurnaces);
+        TEST_FUNCTIONS.register("pattern_provider_blocking_mode", () -> IronvaultGameTests::patternProviderBlockingMode);
         TEST_FUNCTIONS.register("facades_only_on_cables", () -> IronvaultGameTests::facadesOnlyOnCables);
         TEST_FUNCTIONS.register("crafting_status_lists_and_cancels", () -> IronvaultGameTests::craftingStatusListsAndCancels);
         TEST_FUNCTIONS.register("pattern_access_terminal", () -> IronvaultGameTests::patternAccessTerminal);
@@ -111,6 +112,13 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("job_requester_settings", () -> IronvaultGameTests::jobRequesterSettings);
         TEST_FUNCTIONS.register("crafting_status_shows_machine", () -> IronvaultGameTests::craftingStatusShowsMachine);
         TEST_FUNCTIONS.register("cable_draws_no_arm_to_lone_part", () -> IronvaultGameTests::cableDrawsNoArmToLonePart);
+        TEST_FUNCTIONS.register("exporter_keeps_tagged_items", () -> IronvaultGameTests::exporterKeepsTaggedItems);
+        TEST_FUNCTIONS.register("tag_and_mod_filters", () -> IronvaultGameTests::tagAndModFilters);
+        TEST_FUNCTIONS.register("redstone_card_controls_exporter", () -> IronvaultGameTests::redstoneCardControlsExporter);
+        TEST_FUNCTIONS.register("level_emitter_signals", () -> IronvaultGameTests::levelEmitterSignals);
+        TEST_FUNCTIONS.register("exporter_crafts_missing", () -> IronvaultGameTests::exporterCraftsMissing);
+        TEST_FUNCTIONS.register("wireless_cards", () -> IronvaultGameTests::wirelessCards);
+        TEST_FUNCTIONS.register("wireless_universal_card", () -> IronvaultGameTests::wirelessUniversalCard);
     }
 
     private IronvaultGameTests() {
@@ -123,6 +131,8 @@ public final class IronvaultGameTests {
             int maxTicks = switch (id.getPath()) {
                 case "import_export", "coal_generator_charges_cell" -> 400;
                 case "pattern_providers_run_furnaces" -> 700;
+                case "pattern_provider_blocking_mode", "redstone_card_controls_exporter", "exporter_crafts_missing" -> 400;
+                case "exporter_keeps_tagged_items", "tag_and_mod_filters", "level_emitter_signals" -> 200;
                 case "crafting_status_shows_machine" -> 400;
                 case "job_requester_keeps_stock", "job_requester_stops_at_max" -> 600;
                 case "upkeep_drains_power_cell", "generator_charges_cell_through_cable", "potato_battery_charges_cell" -> 100;
@@ -299,6 +309,302 @@ public final class IronvaultGameTests {
             h.assertValueEqual(count(b, Items.COAL), 0, "coal is not in the exporter filter");
             h.assertValueEqual(network(h, new BlockPos(2, 1, 0)).count(ItemResource.of(Items.COAL)), 5L, "coal stored on disk");
         });
+    }
+
+    /** A survival player beside an antenna on a disk network, holding a wireless terminal linked to it with these cards. */
+    private static net.minecraft.server.level.ServerPlayer wirelessPlayer(GameTestHelper h, Item... cards) {
+        diskNetwork(h);
+        h.setBlock(new BlockPos(2, 1, 0), ModBlocks.ANTENNA.get());
+        net.minecraft.server.level.ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.getAbilities().instabuild = false;
+        player.setPos(h.absoluteVec(new net.minecraft.world.phys.Vec3(2.5, 2, 2.5)));
+        ItemStack terminal = new ItemStack(ModItems.WIRELESS_TERMINAL.get());
+        terminal.set(dev.ironvault.setup.ModComponents.WIRELESS_LINK.get(),
+                net.minecraft.core.GlobalPos.of(h.getLevel().dimension(), h.absolutePos(new BlockPos(0, 1, 0))));
+        java.util.List<ItemStack> list = new java.util.ArrayList<>();
+        for (Item card : cards) list.add(new ItemStack(card));
+        terminal.set(dev.ironvault.setup.ModComponents.UPGRADES.get(), net.minecraft.world.item.component.ItemContainerContents.fromItems(list));
+        player.getInventory().setSelectedSlot(4);
+        player.getInventory().setItem(4, terminal);
+        return player;
+    }
+
+    /** Restock keeps hotbar stacks full; the magnet pulls into the inventory or the network; pick block takes from it. */
+    private static void wirelessCards(GameTestHelper h) {
+        net.minecraft.server.level.ServerPlayer player = wirelessPlayer(h, ModItems.MAGNET_CARD.get(), ModItems.RESTOCK_CARD.get(),
+                ModItems.PICK_BLOCK_CARD.get());
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        ItemStack terminal = player.getInventory().getItem(4);
+        h.assertTrue(dev.ironvault.item.WirelessCards.network(player, terminal) != null, "the terminal reaches its network");
+
+        // Restock
+        net.insert(ItemResource.of(Items.COBBLESTONE), 100, false);
+        player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 10));
+        player.getInventory().setItem(1, new ItemStack(Items.DIAMOND_SWORD));
+        dev.ironvault.item.WirelessCards.restock(player, terminal);
+        h.assertValueEqual(player.getInventory().getItem(0).getCount(), 64, "the cobblestone stack is topped up");
+        h.assertValueEqual(net.count(ItemResource.of(Items.COBBLESTONE)), 46L, "from the network");
+        h.assertValueEqual(player.getInventory().getItem(1).getCount(), 1, "unstackable items are left alone");
+
+        // Magnet, inventory mode (a new card's default)
+        net.minecraft.world.phys.Vec3 at = player.position().add(3, 0, 0);
+        net.minecraft.world.entity.item.ItemEntity gold = new net.minecraft.world.entity.item.ItemEntity(h.getLevel(), at.x, at.y, at.z, new ItemStack(Items.GOLD_INGOT, 3));
+        gold.setNoPickUpDelay();
+        h.getLevel().addFreshEntity(gold);
+        dev.ironvault.item.WirelessCards.magnet(player, terminal);
+        h.assertTrue(gold.isRemoved(), "the gold was picked up");
+        h.assertValueEqual(player.getInventory().countItem(Items.GOLD_INGOT), 3, "into the inventory");
+
+        // Magnet, network mode
+        terminal.set(dev.ironvault.setup.ModComponents.MAGNET_MODE.get(), dev.ironvault.item.WirelessCards.MAGNET_NETWORK);
+        net.minecraft.world.entity.item.ItemEntity iron = new net.minecraft.world.entity.item.ItemEntity(h.getLevel(), at.x, at.y, at.z, new ItemStack(Items.IRON_INGOT, 5));
+        iron.setNoPickUpDelay();
+        h.getLevel().addFreshEntity(iron);
+        net.minecraft.world.entity.item.ItemEntity thrown = new net.minecraft.world.entity.item.ItemEntity(h.getLevel(), at.x, at.y, at.z, new ItemStack(Items.IRON_INGOT, 2));
+        thrown.setDefaultPickUpDelay();
+        h.getLevel().addFreshEntity(thrown);
+        dev.ironvault.item.WirelessCards.magnet(player, terminal);
+        h.assertTrue(iron.isRemoved(), "the iron was pulled in");
+        h.assertValueEqual(net.count(ItemResource.of(Items.IRON_INGOT)), 5L, "into the network");
+        h.assertTrue(!thrown.isRemoved(), "items that can't be picked up yet stay put");
+        thrown.discard();
+
+        // Off
+        terminal.set(dev.ironvault.setup.ModComponents.MAGNET_MODE.get(), dev.ironvault.item.WirelessCards.MAGNET_OFF);
+        net.minecraft.world.entity.item.ItemEntity left = new net.minecraft.world.entity.item.ItemEntity(h.getLevel(), at.x, at.y, at.z, new ItemStack(Items.IRON_INGOT, 1));
+        left.setNoPickUpDelay();
+        h.getLevel().addFreshEntity(left);
+        dev.ironvault.item.WirelessCards.magnet(player, terminal);
+        h.assertTrue(!left.isRemoved(), "the magnet can be switched off");
+        left.discard();
+
+        // Pick block
+        BlockPos shelf = new BlockPos(3, 1, 3);
+        h.setBlock(shelf, Blocks.BOOKSHELF);
+        net.insert(ItemResource.of(Items.BOOKSHELF), 80, false);
+        dev.ironvault.item.WirelessCards.pickFromNetwork(player, h.absolutePos(shelf));
+        ItemStack picked = player.getInventory().getSelectedItem();
+        h.assertTrue(picked.is(Items.BOOKSHELF), "pick block selected a bookshelf, got " + picked);
+        h.assertValueEqual(picked.getCount(), 64, "a full stack came from the network");
+        h.assertValueEqual(net.count(ItemResource.of(Items.BOOKSHELF)), 16L, "leaving the rest");
+        h.assertTrue(player.getInventory().findSlotMatchingItem(terminal) != -1, "the terminal it displaced is still in the inventory");
+        dev.ironvault.item.WirelessCards.pickFromNetwork(player, h.absolutePos(shelf));
+        h.assertValueEqual(net.count(ItemResource.of(Items.BOOKSHELF)), 16L, "nothing more while one is in the inventory");
+
+        // Out of range: nothing works
+        player.setPos(player.position().add(500, 0, 0));
+        player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 10));
+        dev.ironvault.item.WirelessCards.restock(player, terminal);
+        h.assertValueEqual(player.getInventory().getItem(0).getCount(), 10, "no restocking out of range");
+        h.succeed();
+    }
+
+    /** A Universal Card turns a wireless terminal into a Universal Terminal that keeps its tab and encoder on the item. */
+    @SuppressWarnings("removal")
+    private static void wirelessUniversalCard(GameTestHelper h) {
+        net.minecraft.server.level.ServerPlayer player = wirelessPlayer(h, ModItems.UNIVERSAL_CARD.get());
+        net.minecraft.world.InteractionHand hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        dev.ironvault.menu.TerminalHost host = dev.ironvault.item.WirelessTerminalItem.universalHost(player, hand);
+        h.assertTrue(host != null && host.kind() == dev.ironvault.menu.TerminalKind.UNIVERSAL, "the card makes it a Universal Terminal");
+        var crafting = host.createShownMenu(1, player.getInventory(), java.util.List.of());
+        h.assertTrue(crafting instanceof dev.ironvault.menu.CraftingTerminalMenu, "it opens on the Crafting tab");
+        var craftingMenu = (dev.ironvault.menu.CraftingTerminalMenu) crafting;
+        h.assertTrue(craftingMenu.hasSidePanel() && craftingMenu.sideSlotCount() == dev.ironvault.item.WirelessTerminalItem.SLOTS,
+                "...with the card slots");
+        h.assertValueEqual(craftingMenu.universalTab(), dev.ironvault.menu.TerminalKind.CRAFTING, "...as a tab");
+
+        // The terminal can't be moved while its screen is open
+        int held = craftingMenu.playerSlotStart() + 27 + 4;
+        craftingMenu.clicked(held, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        h.assertTrue(craftingMenu.getCarried().isEmpty() && player.getInventory().getItem(4).is(ModItems.WIRELESS_TERMINAL.get()),
+                "clicking the terminal's own slot does nothing");
+        craftingMenu.clicked(craftingMenu.playerSlotStart(), 4, net.minecraft.world.inventory.ContainerInput.SWAP, player);
+        h.assertTrue(player.getInventory().getItem(4).is(ModItems.WIRELESS_TERMINAL.get()), "nor does a hotbar swap into it");
+
+        host.setTab(dev.ironvault.menu.TerminalKind.PATTERN);
+        h.assertValueEqual(player.getMainHandItem().get(dev.ironvault.setup.ModComponents.TERMINAL_TAB.get()),
+                dev.ironvault.menu.TerminalKind.PATTERN, "the tab is kept on the item");
+        var pattern = host.createShownMenu(1, player.getInventory(), java.util.List.of());
+        h.assertTrue(pattern instanceof dev.ironvault.menu.PatternTerminalMenu, "the Pattern Encoding tab");
+        host.encoder().patterns.setItem(dev.ironvault.crafting.PatternEncoder.BLANK, new ItemStack(ModItems.BLANK_PATTERN.get(), 7));
+        host.encoder().inputs.setItem(0, new ItemStack(Items.OAK_LOG));
+
+        dev.ironvault.menu.TerminalHost reopened = dev.ironvault.item.WirelessTerminalItem.universalHost(player, hand);
+        h.assertValueEqual(reopened.tab(), dev.ironvault.menu.TerminalKind.PATTERN, "it reopens on the last tab");
+        h.assertValueEqual(reopened.encoder().patterns.getItem(dev.ironvault.crafting.PatternEncoder.BLANK).getCount(), 7,
+                "blank patterns are kept on the item");
+        h.assertTrue(reopened.encoder().inputs.getItem(0).is(Items.OAK_LOG), "so is the grid");
+
+        player.getMainHandItem().set(dev.ironvault.setup.ModComponents.UPGRADES.get(),
+                net.minecraft.world.item.component.ItemContainerContents.EMPTY);
+        h.assertTrue(dev.ironvault.item.WirelessTerminalItem.universalHost(player, hand) == null, "without the card it's a plain terminal");
+        h.succeed();
+    }
+
+    /** A disk drive with an Iron Disk at (0,1,0) and a charged Power Cell at (1,1,0). */
+    private static StorageNetwork diskNetwork(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        powered(h, new BlockPos(1, 1, 0));
+        h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        return network(h, new BlockPos(0, 1, 0));
+    }
+
+    /** An Exporter listing #minecraft:logs keeps 10 of each log in its chest and leaves everything else. */
+    private static void exporterKeepsTaggedItems(GameTestHelper h) {
+        StorageNetwork net = diskNetwork(h);
+        TransferPart exporter = (TransferPart) part(h, new BlockPos(0, 1, 1), Direction.SOUTH, PartType.EXPORTER);
+        h.setBlock(new BlockPos(0, 1, 2), Blocks.CHEST);
+        exporter.setTags("#minecraft:logs");
+        exporter.setKeep(10);
+        net.insert(ItemResource.of(Items.OAK_LOG), 30, false);
+        net.insert(ItemResource.of(Items.BIRCH_LOG), 30, false);
+        net.insert(ItemResource.of(Items.COBBLESTONE), 5, false);
+        ChestBlockEntity chest = h.getBlockEntity(new BlockPos(0, 1, 2), ChestBlockEntity.class);
+        h.startSequence()
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(count(chest, Items.OAK_LOG), 10, "oak logs kept in the chest");
+                    h.assertValueEqual(count(chest, Items.BIRCH_LOG), 10, "birch logs kept in the chest");
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    h.assertValueEqual(count(chest, Items.OAK_LOG), 10, "no more than 10 oak logs");
+                    h.assertValueEqual(count(chest, Items.BIRCH_LOG), 10, "no more than 10 birch logs");
+                    h.assertValueEqual(count(chest, Items.COBBLESTONE), 0, "cobblestone is no log");
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(n.count(ItemResource.of(Items.OAK_LOG)), 20L, "20 oak logs stay in the network");
+                    // Taking some out of the chest makes it top up again
+                    chest.removeItem(0, 4);
+                })
+                .thenWaitUntil(() -> h.assertValueEqual(count(chest, Items.OAK_LOG) + count(chest, Items.BIRCH_LOG), 20, "topped up again"))
+                .thenSucceed();
+    }
+
+    /**
+     * An Importer in block mode with #c:ingots leaves the iron behind; a Storage Bus allowing #minecraft:logs takes
+     * logs only, and in block mode with @minecraft takes nothing from vanilla.
+     */
+    private static void tagAndModFilters(GameTestHelper h) {
+        StorageNetwork net = diskNetwork(h);
+        BlockPos chestA = new BlockPos(0, 1, 2);
+        h.setBlock(chestA, Blocks.CHEST);
+        TransferPart importer = (TransferPart) part(h, new BlockPos(0, 1, 1), Direction.SOUTH, PartType.IMPORTER);
+        importer.setWhitelist(false);
+        importer.setTags("#c:ingots");
+        ChestBlockEntity a = h.getBlockEntity(chestA, ChestBlockEntity.class);
+        a.setItem(0, new ItemStack(Items.IRON_INGOT, 8));
+        a.setItem(1, new ItemStack(Items.COAL, 8));
+
+        BlockPos chestB = new BlockPos(0, 3, 0);
+        h.setBlock(chestB, Blocks.CHEST);
+        var bus = (dev.ironvault.bus.StorageBusPart) part(h, new BlockPos(0, 2, 0), Direction.UP, PartType.STORAGE_BUS);
+        bus.setPriority(20); // above the disk drive's 10
+        bus.setTags("#minecraft:logs");
+        ChestBlockEntity b = h.getBlockEntity(chestB, ChestBlockEntity.class);
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(count(a, Items.COAL), 0, "coal imported"))
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    h.assertValueEqual(count(a, Items.IRON_INGOT), 8, "ingots are blocked");
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(count(b, Items.COAL), 0, "the storage bus refuses coal");
+                    h.assertValueEqual(n.insert(ItemResource.of(Items.OAK_LOG), 16, false), 16L, "logs stored");
+                    h.assertValueEqual(count(b, Items.OAK_LOG), 16, "logs went to the storage bus first");
+                    bus.toggleWhitelist();
+                    bus.setTags("@minecraft");
+                    h.assertValueEqual(n.insert(ItemResource.of(Items.STONE), 4, false), 4L, "stone stored");
+                    h.assertValueEqual(count(b, Items.STONE), 0, "block mode with @minecraft keeps vanilla stone out");
+                    h.assertValueEqual(n.count(ItemResource.of(Items.STONE)), 4L, "...so it went on the disk");
+                })
+                .thenSucceed();
+    }
+
+    /** With a Redstone Card an Exporter runs only with a signal, and in pulse mode moves once per pulse. */
+    private static void redstoneCardControlsExporter(GameTestHelper h) {
+        StorageNetwork net = diskNetwork(h);
+        TransferPart exporter = (TransferPart) part(h, new BlockPos(0, 1, 1), Direction.SOUTH, PartType.EXPORTER);
+        h.setBlock(new BlockPos(0, 1, 2), Blocks.CHEST);
+        exporter.setFilter(0, new ItemStack(Items.IRON_INGOT));
+        exporter.getUpgrades().setItem(0, new ItemStack(ModItems.REDSTONE_CARD.get()));
+        exporter.setRedstone(TransferPart.Redstone.HIGH);
+        net.insert(ItemResource.of(Items.IRON_INGOT), 64, false);
+        ChestBlockEntity chest = h.getBlockEntity(new BlockPos(0, 1, 2), ChestBlockEntity.class);
+        BlockPos lever = new BlockPos(1, 1, 1);
+        h.startSequence()
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    h.assertValueEqual(count(chest, Items.IRON_INGOT), 0, "nothing without a signal");
+                    h.assertValueEqual(exporter.status(), TransferPart.STATUS_REDSTONE, "it says it waits for redstone");
+                    h.setBlock(lever, Blocks.REDSTONE_BLOCK);
+                })
+                .thenWaitUntil(() -> h.assertValueEqual(count(chest, Items.IRON_INGOT), 64, "exports with a signal"))
+                .thenExecute(() -> {
+                    h.setBlock(lever, Blocks.AIR);
+                    chest.clearContent();
+                    network(h, new BlockPos(0, 1, 0)).insert(ItemResource.of(Items.IRON_INGOT), 64, false);
+                    exporter.setRedstone(TransferPart.Redstone.PULSE);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> h.setBlock(lever, Blocks.REDSTONE_BLOCK))
+                .thenWaitUntil(() -> h.assertValueEqual(count(chest, Items.IRON_INGOT), TransferPart.BASE_ITEMS_PER_TRANSFER, "one transfer"))
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    h.assertValueEqual(count(chest, Items.IRON_INGOT), TransferPart.BASE_ITEMS_PER_TRANSFER, "only one per pulse");
+                    h.setBlock(lever, Blocks.AIR);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> h.setBlock(lever, Blocks.REDSTONE_BLOCK))
+                .thenWaitUntil(() -> h.assertValueEqual(count(chest, Items.IRON_INGOT), 2 * TransferPart.BASE_ITEMS_PER_TRANSFER, "a second pulse"))
+                .thenSucceed();
+    }
+
+    /** A Level Emitter lights the lamp it faces while the network holds at least 10 iron, or (switched) less. */
+    private static void levelEmitterSignals(GameTestHelper h) {
+        StorageNetwork network = diskNetwork(h);
+        var emitter = (dev.ironvault.bus.LevelEmitterPart) part(h, new BlockPos(0, 1, 1), Direction.SOUTH, PartType.LEVEL_EMITTER);
+        BlockPos lamp = new BlockPos(0, 1, 2);
+        h.setBlock(lamp, Blocks.REDSTONE_LAMP);
+        emitter.getFilter().setItem(0, new ItemStack(Items.IRON_INGOT));
+        emitter.setThreshold(10);
+        network.insert(ItemResource.of(Items.IRON_INGOT), 5, false);
+        var LIT = net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT;
+        h.startSequence()
+                .thenIdle(25)
+                .thenExecute(() -> {
+                    h.assertBlockProperty(lamp, LIT, false);
+                    network(h, new BlockPos(0, 1, 0)).insert(ItemResource.of(Items.IRON_INGOT), 5, false);
+                })
+                .thenWaitUntil(() -> h.assertBlockProperty(lamp, LIT, true))
+                .thenExecute(() -> {
+                    h.assertValueEqual(emitter.signal(), 15, "full signal");
+                    emitter.setBelow(true);
+                })
+                .thenWaitUntil(() -> h.assertBlockProperty(lamp, LIT, false))
+                .thenExecute(() -> {
+                    network(h, new BlockPos(0, 1, 0)).extract(ItemResource.of(Items.IRON_INGOT), 1, false);
+                })
+                .thenWaitUntil(() -> h.assertBlockProperty(lamp, LIT, true))
+                .thenSucceed();
+    }
+
+    /** An Exporter set to craft if missing asks for planks when there are none, and stops at its keep amount. */
+    private static void exporterCraftsMissing(GameTestHelper h) {
+        craftingSetup(h, 4);
+        TransferPart exporter = (TransferPart) part(h, new BlockPos(0, 1, 1), Direction.SOUTH, PartType.EXPORTER);
+        h.setBlock(new BlockPos(0, 1, 2), Blocks.CHEST);
+        exporter.setFilter(0, new ItemStack(Items.OAK_PLANKS));
+        exporter.setKeep(8);
+        exporter.setCraft(true);
+        ChestBlockEntity chest = h.getBlockEntity(new BlockPos(0, 1, 2), ChestBlockEntity.class);
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(count(chest, Items.OAK_PLANKS), 8, "planks crafted and exported"))
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(count(chest, Items.OAK_PLANKS), 8, "it stops at 8");
+                    h.assertValueEqual(n.count(ItemResource.of(Items.OAK_LOG)), 2L, "two logs made the 8 planks");
+                    h.assertValueEqual(n.count(ItemResource.of(Items.OAK_PLANKS)), 0L, "no planks left over");
+                })
+                .thenSucceed();
     }
 
     /** Without a charged Power Cell the network sees no storage; charging it brings everything back. */
@@ -848,6 +1154,61 @@ public final class IronvaultGameTests {
                     h.assertValueEqual(n.count(ItemResource.of(Items.COBBLESTONE)), 0L, "every cobblestone was processed");
                     h.assertValueEqual(count(chest, Items.STONE), 0, "the provider emptied the machine");
                 })
+                .thenSucceed();
+    }
+
+    /**
+     * In blocking mode a provider sends a machine nothing while it still holds an input of one of the provider's
+     * patterns: the next batch goes in only once the machine has used up the last one.
+     */
+    private static void patternProviderBlockingMode(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        powered(h, new BlockPos(2, 1, 0));
+        h.setBlock(new BlockPos(0, 1, 1), ModBlocks.PATTERN_PROVIDER.get());
+        h.setBlock(new BlockPos(0, 1, 2), Blocks.CHEST);
+        h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        var provider = h.getBlockEntity(new BlockPos(0, 1, 1), dev.ironvault.crafting.PatternProviderBlockEntity.class);
+        ChestBlockEntity chest = h.getBlockEntity(new BlockPos(0, 1, 2), ChestBlockEntity.class);
+        ItemStack smelt = new ItemStack(ModItems.ENCODED_PATTERN.get());
+        smelt.set(dev.ironvault.setup.ModComponents.PATTERN.get(), dev.ironvault.crafting.PatternData.processing(
+                java.util.List.of(new ItemStack(Items.COBBLESTONE)), java.util.List.of(new ItemStack(Items.STONE))));
+        provider.logic().patterns().setItem(0, smelt);
+        provider.logic().setBlocking(true);
+
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        net.insert(ItemResource.of(Items.COBBLESTONE), 3, false);
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.STONE), 3, net.resourceSnapshot(), net.patterns());
+        h.assertTrue(plan.isPossible(), "plan for stone");
+        crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, net, null));
+        Runnable process = () -> {
+            // The machine "cooks" what it holds and hands the stone back through the provider.
+            chest.clearContent();
+            try (var tx = Transaction.openRoot()) {
+                provider.logic().itemHandler().insert(ItemResource.of(Items.STONE), 1, tx);
+                tx.commit();
+            }
+        };
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(count(chest, Items.COBBLESTONE), 1, "one batch went in"))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    h.assertValueEqual(count(chest, Items.COBBLESTONE), 1, "no second batch while the first is still there");
+                    process.run();
+                })
+                .thenWaitUntil(() -> h.assertValueEqual(count(chest, Items.COBBLESTONE), 1, "the next batch once the machine was empty"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.STONE)), 1L, "the first stone came back");
+                    process.run();
+                })
+                .thenWaitUntil(() -> h.assertValueEqual(count(chest, Items.COBBLESTONE), 1, "the last batch"))
+                .thenExecute(() -> {
+                    process.run();
+                    provider.logic().setBlocking(false);
+                })
+                .thenWaitUntil(() -> h.assertValueEqual(crafter.queueSize(), 0, "the job finished"))
+                .thenExecute(() -> h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.STONE)), 3L, "all three stone"))
                 .thenSucceed();
     }
 
@@ -2186,6 +2547,11 @@ public final class IronvaultGameTests {
         requester.setTarget(4, new ItemStack(Items.CHEST));
         requester.toggle(4);                                     // no logs to make chests from
         requester.setTarget(5, new ItemStack(Items.CHEST));      // left unticked
+        requester.setTarget(6, dev.ironvault.crafting.GhostFluid.stack(water(), 1000)); // a fluid job
+        var f = requester.settings(6);
+        h.assertTrue(f.batch() == 1000 && f.max() == 16_000, "fluid jobs count in mB: " + f);
+        h.assertTrue(dev.ironvault.crafting.JobRequesterBlockEntity.resource(requester.targets().getItem(6)).equals(water()), "the job is for water");
+        requester.toggle(6);                                     // no pattern makes water
         requester.setTarget(9, new ItemStack(Items.OAK_PLANKS));
         requester.toggle(9);
         requester.setTarget(9, new ItemStack(Items.STICK));      // a new item starts over, switched off
@@ -2194,6 +2560,7 @@ public final class IronvaultGameTests {
             h.assertValueEqual(requester.status(3), dev.ironvault.crafting.JobRequesterBlockEntity.STATUS_NO_PATTERN, "pearls: no pattern");
             h.assertValueEqual(requester.status(4), dev.ironvault.crafting.JobRequesterBlockEntity.STATUS_MISSING, "chests: no logs");
             h.assertValueEqual(requester.status(5), dev.ironvault.crafting.JobRequesterBlockEntity.STATUS_OFF, "unticked: off");
+            h.assertValueEqual(requester.status(6), dev.ironvault.crafting.JobRequesterBlockEntity.STATUS_NO_PATTERN, "water: no pattern");
         });
     }
 }

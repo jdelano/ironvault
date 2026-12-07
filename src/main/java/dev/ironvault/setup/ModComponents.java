@@ -43,6 +43,20 @@ public final class ModComponents {
     public static final Supplier<DataComponentType<ItemContainerContents>> UPGRADES = COMPONENTS.registerComponentType("upgrades",
             b -> b.persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC));
 
+    /** A wireless terminal's Magnet Card mode: 0 off, 1 into the inventory, 2 into the network. */
+    public static final Supplier<DataComponentType<Integer>> MAGNET_MODE = COMPONENTS.registerComponentType("magnet_mode",
+            b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    /** The tab a wireless terminal with a Universal Card shows. */
+    public static final Supplier<DataComponentType<dev.ironvault.menu.TerminalKind>> TERMINAL_TAB = COMPONENTS.registerComponentType("terminal_tab",
+            b -> b.persistent(dev.ironvault.menu.TerminalKind.CODEC).networkSynchronized(
+                    ByteBufCodecs.idMapper(i -> dev.ironvault.menu.TerminalKind.values()[i], dev.ironvault.menu.TerminalKind::ordinal)));
+
+    /** A wireless terminal's pattern encoder (grid and pattern slots), for its Pattern Encoding tab. */
+    public static final Supplier<DataComponentType<net.minecraft.world.item.component.CustomData>> ENCODER = COMPONENTS.registerComponentType("encoder",
+            b -> b.persistent(net.minecraft.world.item.component.CustomData.CODEC)
+                    .networkSynchronized(net.minecraft.world.item.component.CustomData.STREAM_CODEC));
+
     /** The block a facade looks like. */
     public static final Supplier<DataComponentType<net.minecraft.world.level.block.state.BlockState>> FACADE_STATE = COMPONENTS.registerComponentType("facade_state",
             b -> b.persistent(net.minecraft.world.level.block.state.BlockState.CODEC)

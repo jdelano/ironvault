@@ -80,7 +80,7 @@ public class CableBusModel implements DynamicBlockStateModel {
             }
         }
         mounted.forEach((side, type) -> {
-            Map<Direction, BlockStateModel> byDir = parts.get(type.id());
+            Map<Direction, BlockStateModel> byDir = rs.isLit(side) && parts.containsKey(type.id() + "_on") ? parts.get(type.id() + "_on") : parts.get(type.id());
             if (byDir != null && byDir.containsKey(side)) byDir.get(side).collectParts(level, pos, state, random, out);
         });
         if (rs != null) {

@@ -49,7 +49,7 @@ public class CraftingStatusScreen extends IronvaultScreen<CraftingStatusMenu> {
     @Override
     protected void init() {
         if (menu.universalTab() != null) {
-            var layout = GridScreen.universalLayout(width, height);
+            var layout = GridScreen.universalLayout(width, height, menu.wireless());
             imageWidth = layout.width();
             imageHeight = layout.height();
         }

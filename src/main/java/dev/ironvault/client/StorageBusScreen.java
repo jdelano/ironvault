@@ -4,18 +4,23 @@ import dev.ironvault.menu.StorageBusMenu;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import dev.ironvault.client.widget.ThemedButton;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
 public class StorageBusScreen extends IronvaultScreen<StorageBusMenu> {
     private Button modeButton;
     private Button accessButton;
+    private final FieldSet fields;
 
     public StorageBusScreen(StorageBusMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, 176, 184);
-        this.inventoryLabelY = 91;
+        super(menu, inventory, title, 176, StorageBusMenu.INVENTORY_Y + 82);
+        fields = new FieldSet(menu.containerId);
     }
 
     @Override
@@ -32,6 +37,28 @@ public class StorageBusScreen extends IronvaultScreen<StorageBusMenu> {
         addRenderableWidget(ThemedButton.builder(Component.literal("+10"), b -> press(StorageBusMenu.BUTTON_PRIORITY_PLUS_10)).bounds(leftPos + 148, y, 22, 14).build());
         addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.clear_filter"), b -> press(StorageBusMenu.BUTTON_CLEAR))
                 .bounds(leftPos + 135, topPos + 77, 34, 12).build());
+        EditBox tags = addRenderableWidget(fields.add(font, leftPos + 7, topPos + StorageBusMenu.TAGS_Y, imageWidth - 14, 0,
+                menu.tags(), dev.ironvault.storage.TagFilter.MAX_LENGTH, s -> true, Component.translatable("gui.ironvault.tags")));
+        tags.setHint(Component.translatable("gui.ironvault.tags.hint").withStyle(ChatFormatting.GRAY));
+        tags.setTooltip(Tooltip.create(Component.translatable("gui.ironvault.tags.tooltip")));
+    }
+
+    @Override
+    public void removed() {
+        fields.flush();
+        super.removed();
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (fields.keyPressed(event, this)) return true;
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        fields.mouseClicked(event);
+        return super.mouseClicked(event, doubleClick);
     }
 
     private Component modeLabel() {
@@ -51,6 +78,7 @@ public class StorageBusScreen extends IronvaultScreen<StorageBusMenu> {
         super.containerTick();
         modeButton.setMessage(modeLabel());
         accessButton.setMessage(accessLabel());
+        fields.tick();
     }
 
     @Override
@@ -59,6 +87,7 @@ public class StorageBusScreen extends IronvaultScreen<StorageBusMenu> {
         extractWindow(g);
         GuiUtil.slots(g, menu, leftPos, topPos);
         GuiUtil.well(g, leftPos + 110, topPos + 36, 20, 14);
+        fields.drawFrames(g);
     }
 
     @Override

@@ -45,6 +45,7 @@ public class Ironvault {
         modBus.addListener(IronvaultGameTests::registerTests);
 
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> NetworkManager.clearAll());
+        NeoForge.EVENT_BUS.addListener(dev.ironvault.item.WirelessCards::onPlayerTick);
     }
 
     public static Identifier id(String path) {

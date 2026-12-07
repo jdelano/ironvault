@@ -44,7 +44,7 @@ public class CraftingTerminalMenu extends GridMenu {
 
     public static CraftingTerminalMenu client(int id, Inventory inventory, net.minecraft.network.RegistryFriendlyByteBuf buf) {
         CraftingTerminalMenu menu = new CraftingTerminalMenu(id, inventory, null,
-                buf.readBoolean() ? new net.minecraft.world.SimpleContainer(dev.ironvault.item.UpgradeItem.SLOTS) : null);
+                buf.readBoolean() ? new net.minecraft.world.SimpleContainer(dev.ironvault.item.WirelessTerminalItem.SLOTS) : null);
         menu.setUniversalTab(TerminalKind.readTab(buf));
         return menu;
     }

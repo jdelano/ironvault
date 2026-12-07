@@ -11,4 +11,12 @@ public interface TerminalMenu {
     @Nullable TerminalKind universalTab();
 
     void setUniversalTab(@Nullable TerminalKind tab);
+
+    /** Whether this was opened from a wireless terminal (its screens leave room for the card panel). */
+    default boolean wireless() {
+        return false;
+    }
+
+    default void setWireless(boolean wireless) {
+    }
 }

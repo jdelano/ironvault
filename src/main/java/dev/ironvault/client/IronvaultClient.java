@@ -39,6 +39,25 @@ public class IronvaultClient {
                 e.register(PatternTooltip.Data.class, PatternTooltip::new));
         NeoForge.EVENT_BUS.addListener(IronvaultClient::onTooltip);
         NeoForge.EVENT_BUS.addListener(IronvaultClient::onGatherTooltip);
+        NeoForge.EVENT_BUS.addListener(IronvaultClient::onPickBlock);
+    }
+
+    /**
+     * Pick block in survival with a Pick Block Card: when the block's item isn't in the inventory, ask the server to
+     * take it from the network. Vanilla pick block still runs and selects the stack once it arrives.
+     */
+    private static void onPickBlock(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!event.isPickBlock() || mc.player == null || mc.level == null || mc.player.hasInfiniteMaterials()) return;
+        if (!(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)
+                || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return;
+        if (dev.ironvault.item.WirelessCards.find(mc.player, dev.ironvault.item.UpgradeItem.Type.PICK_BLOCK).isEmpty()) return;
+        var pos = hit.getBlockPos();
+        var state = mc.level.getBlockState(pos);
+        if (state.isAir()) return;
+        net.minecraft.world.item.ItemStack wanted = state.getCloneItemStack(pos, mc.level, false, mc.player);
+        if (wanted.isEmpty() || mc.player.getInventory().findSlotMatchingItem(wanted) != -1) return;
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new dev.ironvault.packet.PickFromNetworkPayload(pos));
     }
 
     /** Holding Shift over an encoded pattern adds a picture of it: inputs, an arrow, outputs. */
@@ -57,6 +76,7 @@ public class IronvaultClient {
         event.register(ModMenus.TRANSFER.get(), TransferScreen::new);
         event.register(ModMenus.COAL_GENERATOR.get(), CoalGeneratorScreen::new);
         event.register(ModMenus.STORAGE_BUS.get(), StorageBusScreen::new);
+        event.register(ModMenus.LEVEL_EMITTER.get(), LevelEmitterScreen::new);
         event.register(ModMenus.ANTENNA.get(), AntennaScreen::new);
         event.register(ModMenus.WIRELESS_HUB.get(), WirelessHubScreen::new);
         event.register(ModMenus.AUTOCRAFTER.get(), AutocrafterScreen::new);
