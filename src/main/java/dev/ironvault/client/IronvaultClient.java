@@ -46,6 +46,7 @@ public class IronvaultClient {
         event.register(ModMenus.COAL_GENERATOR.get(), CoalGeneratorScreen::new);
         event.register(ModMenus.STORAGE_BUS.get(), StorageBusScreen::new);
         event.register(ModMenus.ANTENNA.get(), AntennaScreen::new);
+        event.register(ModMenus.WIRELESS_HUB.get(), WirelessHubScreen::new);
         event.register(ModMenus.AUTOCRAFTER.get(), AutocrafterScreen::new);
         event.register(ModMenus.CRAFTING_STATUS.get(), CraftingStatusScreen::new);
         event.register(ModMenus.PATTERN_ACCESS.get(), PatternAccessScreen::new);

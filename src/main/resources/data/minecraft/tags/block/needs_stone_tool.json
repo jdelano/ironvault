@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "ironvault:ferrite_ore",
+    "ironvault:deepslate_ferrite_ore",
+    "ironvault:raw_ferrite_block",
+    "ironvault:ferrite_block"
+  ]
+}

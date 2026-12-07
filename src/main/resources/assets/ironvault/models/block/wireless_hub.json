@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "ironvault:block/machine_top",
+    "side": "ironvault:block/wireless_hub_side"
+  }
+}

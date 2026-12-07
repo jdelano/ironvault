@@ -31,6 +31,9 @@ public final class ModMenus {
     public static final Supplier<MenuType<TransferMenu>> TRANSFER = MENUS.register("transfer",
             () -> IMenuTypeExtension.create(TransferMenu::client));
 
+    public static final Supplier<MenuType<dev.ironvault.wireless.WirelessHubMenu>> WIRELESS_HUB = MENUS.register("wireless_hub",
+            () -> IMenuTypeExtension.create(dev.ironvault.wireless.WirelessHubMenu::client));
+
     public static final Supplier<MenuType<CoalGeneratorMenu>> COAL_GENERATOR = MENUS.register("coal_generator",
             () -> IMenuTypeExtension.create((id, inv, buf) -> CoalGeneratorMenu.client(id, inv)));
 

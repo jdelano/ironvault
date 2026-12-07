@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "N": "minecraft:netherite_ingot",
+    "X": "ironvault:dimensional_upgrade",
+    "Y": "minecraft:ender_eye",
+    "W": "ironvault:wireless_client"
+  },
+  "pattern": [
+    " X ",
+    "NWN",
+    " Y "
+  ],
+  "result": {
+    "id": "ironvault:advanced_wireless_client"
+  }
+}

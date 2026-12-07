@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.7,
+  "group": "ferrite_ingot",
+  "ingredient": "#c:raw_materials/ferrite",
+  "result": {
+    "id": "ironvault:ferrite_ingot"
+  }
+}

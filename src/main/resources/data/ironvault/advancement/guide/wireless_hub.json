@@ -1,0 +1,42 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:wireless_hub"
+    },
+    "title": {
+      "translate": "advancements.ironvault.wireless_hub.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.wireless_hub.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:wireless_hub"
+          }
+        ]
+      }
+    },
+    "has_1": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:advanced_wireless_hub"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0",
+      "has_1"
+    ]
+  ],
+  "parent": "ironvault:guide/wireless"
+}

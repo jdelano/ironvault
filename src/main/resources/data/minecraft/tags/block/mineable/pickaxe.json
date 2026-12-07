@@ -16,6 +16,14 @@
     "ironvault:power_cell",
     "ironvault:coal_generator",
     "ironvault:solar_panel",
-    "ironvault:cable"
+    "ironvault:wireless_hub",
+    "ironvault:advanced_wireless_hub",
+    "ironvault:wireless_client",
+    "ironvault:advanced_wireless_client",
+    "ironvault:cable",
+    "ironvault:ferrite_ore",
+    "ironvault:deepslate_ferrite_ore",
+    "ironvault:raw_ferrite_block",
+    "ironvault:ferrite_block"
   ]
 }

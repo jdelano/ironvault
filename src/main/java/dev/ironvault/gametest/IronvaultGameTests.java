@@ -94,6 +94,11 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("results_reach_storage_as_made", () -> IronvaultGameTests::resultsReachStorageAsMade);
         TEST_FUNCTIONS.register("advanced_autocrafter_runs_steps_side_by_side", () -> IronvaultGameTests::advancedAutocrafterParallel);
         TEST_FUNCTIONS.register("stellar_disk_holds_a_million", () -> IronvaultGameTests::stellarDisk);
+        TEST_FUNCTIONS.register("wireless_hub_joins_networks", () -> IronvaultGameTests::wirelessHubJoinsNetworks);
+        TEST_FUNCTIONS.register("wireless_hub_capacity", () -> IronvaultGameTests::wirelessHubCapacity);
+        TEST_FUNCTIONS.register("advanced_wireless_crosses_dimensions", () -> IronvaultGameTests::advancedWirelessCrossesDimensions);
+        TEST_FUNCTIONS.register("ferrite_smelts_and_crafts", () -> IronvaultGameTests::ferriteSmeltsAndCrafts);
+        TEST_FUNCTIONS.register("ferrite_generates_in_overworld", () -> IronvaultGameTests::ferriteGeneratesInOverworld);
     }
 
     private IronvaultGameTests() {
@@ -240,7 +245,7 @@ public final class IronvaultGameTests {
         h.setBlock(b, ModBlocks.CABLE.get());
         StorageNetwork whole = network(h, a);
         h.assertTrue(whole == network(h, b), "connected cables share one network");
-        h.assertValueEqual(whole.members().size(), 3, "network size");
+        h.assertValueEqual(whole.size(), 3, "network size");
 
         h.setBlock(mid, Blocks.AIR);
         h.assertTrue(!whole.isValid(), "old network invalidated");
@@ -445,7 +450,10 @@ public final class IronvaultGameTests {
     private static void craftedVaultChestHasDisk(GameTestHelper h) {
         var level = h.getLevel();
         java.util.List<ItemStack> grid = new java.util.ArrayList<>();
-        for (int i = 0; i < 9; i++) grid.add(new ItemStack(i == 4 ? ModItems.COPPER_CHIP.get() : i == 1 ? Items.GLASS_PANE : Items.OAK_PLANKS.asItem()));
+        for (int i = 0; i < 9; i++) {
+            grid.add(new ItemStack(i == 4 ? ModItems.COPPER_CHIP.get() : i == 1 ? Items.GLASS_PANE
+                    : i == 3 || i == 5 ? ModItems.CABLE.get() : Items.OAK_PLANKS.asItem()));
+        }
         var input = CraftingInput.of(3, 3, grid);
         var recipe = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
         h.assertTrue(recipe.isPresent(), "vault chest recipe found");
@@ -1593,6 +1601,143 @@ public final class IronvaultGameTests {
         StorageNetwork storage = network(h, new BlockPos(1, 1, 0));
         h.assertValueEqual(storage.insert(ItemResource.of(Items.COBBLESTONE), 2_000_000, false), 1_048_576L, "a million items");
         h.assertValueEqual(storage.insertFluid(water(), 2_000_000_000L, false), 1_048_576_000L, "a million buckets");
+        h.succeed();
+    }
+
+    private static dev.ironvault.wireless.WirelessHubBlockEntity hub(GameTestHelper h, BlockPos rel, boolean advanced) {
+        h.setBlock(rel, advanced ? ModBlocks.ADVANCED_WIRELESS_HUB.get() : ModBlocks.WIRELESS_HUB.get());
+        return h.getBlockEntity(rel, dev.ironvault.wireless.WirelessHubBlockEntity.class);
+    }
+
+    private static dev.ironvault.wireless.WirelessClientBlockEntity client(GameTestHelper h, BlockPos rel, boolean advanced) {
+        h.setBlock(rel, advanced ? ModBlocks.ADVANCED_WIRELESS_CLIENT.get() : ModBlocks.WIRELESS_CLIENT.get());
+        return h.getBlockEntity(rel, dev.ironvault.wireless.WirelessClientBlockEntity.class);
+    }
+
+    /** A linked client joins its network to the hub's, as if by cable; unlinking or breaking it splits them again. */
+    private static void wirelessHubJoinsNetworks(GameTestHelper h) {
+        BlockPos hubAt = new BlockPos(0, 1, 0);
+        var hub = hub(h, hubAt, false);
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.DISK_DRIVE.get());
+        powered(h, new BlockPos(0, 1, 1));
+        h.getBlockEntity(new BlockPos(1, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        // The remote network: a client with a cable, not touching the main one
+        BlockPos clientAt = new BlockPos(4, 1, 3);
+        var client = client(h, clientAt, false);
+        h.setBlock(new BlockPos(4, 1, 4), ModBlocks.CABLE.get());
+        h.assertTrue(network(h, clientAt) != network(h, hubAt), "unlinked: separate networks");
+
+        client.setHub(hub.globalPos());
+        h.assertTrue(hub.clients().contains(client.globalPos()), "the hub lists the client");
+        h.assertValueEqual(client.status(), dev.ironvault.wireless.WirelessClientBlockEntity.Status.CONNECTED, "client status");
+        StorageNetwork remote = network(h, new BlockPos(4, 1, 4));
+        h.assertTrue(remote == network(h, hubAt), "linked: one network");
+        h.assertValueEqual(remote.insert(ItemResource.of(Items.COBBLESTONE), 10, false), 10L, "remote end stores into the main network");
+        h.assertValueEqual(network(h, hubAt).count(ItemResource.of(Items.COBBLESTONE)), 10L, "main network has it");
+
+        hub.unlink(client.globalPos());
+        h.assertTrue(client.hub() == null, "unlinking from the hub clears the client's link");
+        h.assertTrue(network(h, clientAt) != network(h, hubAt), "unlinked again: separate networks");
+
+        client.setHub(hub.globalPos());
+        h.assertTrue(network(h, clientAt) == network(h, hubAt), "relinked");
+        h.setBlock(clientAt, Blocks.AIR);
+        h.assertTrue(hub.clients().isEmpty(), "a broken client leaves the hub's list");
+        h.succeed();
+    }
+
+    /** A hub serves 8 clients; the 9th waits until a Link Upgrade adds places. */
+    private static void wirelessHubCapacity(GameTestHelper h) {
+        BlockPos hubAt = new BlockPos(0, 1, 0);
+        var hub = hub(h, hubAt, false);
+        java.util.List<dev.ironvault.wireless.WirelessClientBlockEntity> clients = new java.util.ArrayList<>();
+        for (int x = 0; x < 3; x++) {
+            for (int z = 0; z < 3; z++) {
+                var c = client(h, new BlockPos(x * 2, 1, 2 + z * 2), false);
+                c.setHub(hub.globalPos());
+                clients.add(c);
+            }
+        }
+        h.assertValueEqual(hub.clients().size(), 9, "all nine listed");
+        h.assertValueEqual(network(h, hubAt).size(), 1 + 8, "hub plus eight clients");
+        h.assertValueEqual(clients.get(8).status(), dev.ironvault.wireless.WirelessClientBlockEntity.Status.HUB_FULL, "ninth waits");
+        hub.getUpgrades().setItem(0, new ItemStack(ModItems.LINK_UPGRADE.get()));
+        h.assertValueEqual(hub.capacity(), 16, "a Link Upgrade adds eight places");
+        h.assertValueEqual(network(h, hubAt).size(), 1 + 9, "ninth joins");
+        h.assertValueEqual(clients.get(8).status(), dev.ironvault.wireless.WirelessClientBlockEntity.Status.CONNECTED, "ninth connected");
+        h.assertTrue(!hub.getUpgrades().canPlaceItem(1, new ItemStack(ModItems.DIMENSIONAL_UPGRADE.get())), "hubs take no Dimensional Upgrade");
+        h.succeed();
+    }
+
+    /** Advanced Hub to Advanced Client works across dimensions; a basic client in another dimension does not join. */
+    private static void advancedWirelessCrossesDimensions(GameTestHelper h) {
+        var server = h.getLevel().getServer();
+        net.minecraft.server.level.ServerLevel nether = server.getLevel(net.minecraft.world.level.Level.NETHER);
+        h.assertTrue(nether != null, "the test server has a Nether");
+        BlockPos hubAt = new BlockPos(0, 1, 0);
+        var hub = hub(h, hubAt, true);
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.DISK_DRIVE.get());
+        powered(h, new BlockPos(0, 1, 1));
+        h.getBlockEntity(new BlockPos(1, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        BlockPos far = new BlockPos(8, 100, 8);
+        nether.setChunkForced(0, 0, true);
+        try {
+            nether.setBlock(far, ModBlocks.ADVANCED_WIRELESS_CLIENT.get().defaultBlockState(), 3);
+            var client = (dev.ironvault.wireless.WirelessClientBlockEntity) nether.getBlockEntity(far);
+            client.setHub(hub.globalPos());
+            h.assertValueEqual(client.status(), dev.ironvault.wireless.WirelessClientBlockEntity.Status.CONNECTED, "advanced pair: connected");
+            StorageNetwork remote = NetworkManager.get(nether, far);
+            h.assertTrue(remote != null && remote == network(h, hubAt), "one network across dimensions");
+            h.assertValueEqual(remote.insert(ItemResource.of(Items.NETHERRACK), 5, false), 5L, "stored from the Nether");
+            h.assertValueEqual(network(h, hubAt).count(ItemResource.of(Items.NETHERRACK)), 5L, "arrives in the Overworld");
+
+            nether.setBlock(far, ModBlocks.WIRELESS_CLIENT.get().defaultBlockState(), 3);
+            var basic = (dev.ironvault.wireless.WirelessClientBlockEntity) nether.getBlockEntity(far);
+            basic.setHub(hub.globalPos());
+            h.assertValueEqual(basic.status(), dev.ironvault.wireless.WirelessClientBlockEntity.Status.OTHER_DIMENSION, "basic client: no");
+            h.assertTrue(NetworkManager.get(nether, far) != network(h, hubAt), "basic client stays apart");
+        } finally {
+            nether.setBlock(far, Blocks.AIR.defaultBlockState(), 3);
+            nether.setChunkForced(0, 0, false);
+        }
+        h.succeed();
+    }
+
+    /** Ferrite smelts from the shared tags, and Vault Circuits take any c:ingots/ferrite. */
+    private static void ferriteSmeltsAndCrafts(GameTestHelper h) {
+        var level = h.getLevel();
+        var recipes = level.getServer().getRecipeManager();
+        for (Item from : new Item[] {ModItems.RAW_FERRITE.get(), ModItems.FERRITE_ORE.get(), ModItems.DEEPSLATE_FERRITE_ORE.get()}) {
+            for (var type : java.util.List.of(RecipeType.SMELTING, RecipeType.BLASTING)) {
+                var input = new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(from));
+                var found = recipes.getRecipeFor(type, input, level);
+                h.assertTrue(found.isPresent() && found.get().value().assemble(input).is(ModItems.FERRITE_INGOT.get()),
+                        from + " cooks into a Ferrite Ingot");
+            }
+        }
+        var ingots = net.minecraft.tags.ItemTags.create(Identifier.fromNamespaceAndPath("c", "ingots/ferrite"));
+        h.assertTrue(new ItemStack(ModItems.FERRITE_INGOT.get()).is(ingots), "ingot is in c:ingots/ferrite");
+        java.util.List<ItemStack> grid = new java.util.ArrayList<>();
+        for (int i = 0; i < 9; i++) {
+            grid.add(i == 1 || i == 7 ? new ItemStack(Items.REDSTONE) : i == 3 || i == 5 ? new ItemStack(Items.IRON_INGOT)
+                    : i == 4 ? new ItemStack(ModItems.FERRITE_INGOT.get()) : ItemStack.EMPTY);
+        }
+        var input = CraftingInput.of(3, 3, grid);
+        var circuit = recipes.getRecipeFor(RecipeType.CRAFTING, input, level);
+        h.assertTrue(circuit.isPresent() && circuit.get().value().assemble(input).is(ModItems.VAULT_CIRCUIT.get()), "Vault Circuit from ferrite");
+        h.succeed();
+    }
+
+    /** The biome modifier adds both Ferrite ore features to Overworld biomes. */
+    private static void ferriteGeneratesInOverworld(GameTestHelper h) {
+        var biome = h.getLevel().getBiome(h.absolutePos(BlockPos.ZERO));
+        var features = biome.value().getGenerationSettings().features();
+        int step = net.minecraft.world.level.levelgen.GenerationStep.Decoration.UNDERGROUND_ORES.ordinal();
+        h.assertTrue(features.size() > step, "biome has an ores step");
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        features.get(step).forEach(f -> f.unwrapKey().ifPresent(k -> ids.add(k.identifier().toString())));
+        h.assertTrue(ids.contains("ironvault:ore_ferrite") && ids.contains("ironvault:ore_ferrite_small"),
+                "ferrite ore features in " + biome.unwrapKey().map(k -> k.identifier().toString()).orElse("?"));
         h.succeed();
     }
 }

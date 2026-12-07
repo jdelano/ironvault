@@ -4,12 +4,14 @@
 
 Ironvault is a full storage, management and retrieval system in the spirit of Applied Energistics 2, minus the parts that make AE2 hard to get into:
 
-- **Useful on day one.** A **Vault Chest** (planks plus a Copper Storage Chip) is searchable storage in one block, with no power and no redstone. Link several with **Cable** (just copper) and they share one inventory. Grow into a full network later.
+- **Useful on day one.** A **Vault Chest** (planks, two Cables and a Copper Storage Chip) is searchable storage in one block, with no power and no redstone. Link several with **Cable** (just copper) and they share one inventory. Grow into a full network later.
 - **No channels.** Every connected cable and device is one network. Connect as many devices as you like.
 - **Simple power.** A copper Solar Panel or Coal Generator feeding a Power Cell runs a starter network, and other mods' FE generators work too. Networks whose devices cost nothing to run need no power at all. Power can be turned off in the config.
 - **AE2-style parts.** Importers, Exporters, Chest Links and Storage Buses are thin plates on a cable bus: sneak-use one on a chest and it takes no extra block space. Facades cover cables with any block's look.
 - **Fluids too.** Fluid Disks store fluids alongside your items. Fill and empty buckets right in the Terminal, and Importers, Exporters and Storage Buses work on tanks. Processing patterns can take and make fluids.
+- **Wireless links.** A **Wireless Hub** on your main network and **Wireless Clients** on outposts join them into one network, exactly as if a cable ran between them. Advanced versions link across any distance and between dimensions.
 - **End game.** Stellar Disks hold over a million items each, and the Advanced Autocrafter works on several steps of a job at once.
+- **Ferrite.** A new ore, about as common as iron, smelted into the Ferrite Ingots that Vault Circuits need. It uses the shared `c:` tags, so ferrite from another mod works in Ironvault recipes and Ironvault's works in theirs.
 - **Autocrafting.** Encode patterns in a Pattern Encoding Terminal (no ingredients needed), put crafting patterns in an Autocrafter and processing patterns in a Pattern Provider next to a furnace or any mod's machine, then request items from any Terminal. Sub-ingredients are crafted or processed automatically, and you see a preview of what a craft will use first. Watch and cancel jobs in a Crafting Status Terminal, manage every pattern from a Pattern Access Terminal, or combine the crafting terminals into one tabbed Universal Terminal.
 - **A 90s desktop look.** Devices wear a platinum case with CRT screens, drive slots and copper cable ports, to match the System 7 windows.
 - **It teaches itself.** Hold Shift over any Ironvault item for a short how-to, and follow the *Ironvault* advancement tab for a guided path. Every recipe shows up in your recipe book once you pick up copper or iron.
@@ -19,11 +21,11 @@ Ironvault is a full storage, management and retrieval system in the spirit of Ap
 
 ## Getting started
 
-**Day one:** craft a **Vault Chest**. That's a vanilla chest recipe with a glass pane on top and a **Copper Storage Chip** (copper and glass) in the middle, and it comes with a Copper Storage Disk installed. Right-click it for a searchable terminal. Swap in a bigger disk any time. Link several Vault Chests with **Cable** (three copper ingots in a row, no redstone) and each one's screen shows them all. That needs no power, so it works before you've found any redstone, and the same cables join a full network later.
+**Day one:** craft a **Vault Chest**: planks with a glass pane on top, a **Copper Storage Chip** (copper and glass) in the middle and a **Cable** on each side of it. It comes with a Copper Storage Disk installed. Right-click it for a searchable terminal. Swap in a bigger disk any time. Link several Vault Chests with **Cable** (three copper ingots in a row, no redstone) and each one's screen shows them all. That needs no power, so it works before you've found any redstone, and the same cables join a full network later.
 
 **A real network:**
 1. **Power:** a **Solar Panel** or **Coal Generator** (copper, no redstone) next to a **Power Cell**.
-2. **Vault Circuits** (iron, gold, redstone): every network device uses one.
+2. **Vault Circuits** (iron, a Ferrite Ingot, redstone): every network device uses one. **Ferrite Ore** turns up about as often as iron, from the surface down into the deepslate; mine it with a stone pickaxe or better and smelt the raw ferrite.
 3. **Cable** (three copper ingots) connected to the Power Cell.
 4. **Chest Link:** sneak-use it on a chest you already own. That chest is now network storage.
 5. **Terminal:** connect it and open it to see everything in one searchable, sortable view.
@@ -42,6 +44,9 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 | Disk Drive | 1 + 1 per disk |
 | Importer, Exporter | 2 + 1 per upgrade |
 | Autocrafter | 2 (4 while crafting) |
+| Wireless Hub | 4 + 1 per upgrade |
+| Advanced Wireless Hub | 16 + 1 per Link Upgrade |
+| Wireless Client / Advanced Wireless Client | 2 / 8 |
 
 - **Power Cell:** stores 100,000 FE, accepts FE from any side (Ironvault generators or any mod's), and shows its charge as a battery gauge on its sides. Right-click it to see stored energy and the network's upkeep.
 - **Solar Panel:** 8 FE/tick in daylight with open sky (half in rain).
@@ -86,6 +91,10 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 | **Fluid Disks** | Store fluids: one bucket per item the same chip holds, so Copper 1,024 buckets / 8 fluids · Iron 4,096 / 16 · Gold 16,384 / 16 · Diamond 65,536 / 32 · Netherite 262,144 / 64 · Stellar 1,048,576 / 128. Made from a Fluid Disk Housing plus a Storage Chip. They go in the same Disk Drive and Vault Chest slots as item disks. |
 | **Wireless Antenna** | Wireless terminals work within 64 blocks of an Antenna on their network. Range Upgrades add 64 each (up to 4); a Dimensional Upgrade removes the limit. |
 | **Wireless Terminal** / **Wireless Crafting Terminal** | Sneak-use on any network block to link it, then use it near an Antenna. Cards in its side panel add personal range. |
+| **Wireless Hub** | Goes on your main network. Wireless Clients linked to it join their networks to it as if a cable ran between them: one network, sharing storage, power, patterns and Antennas. It serves 8 clients (Link Upgrades add 8 each) within 64 blocks (Range Upgrades add 64 each). Its screen lists its clients with where they are and whether they're connected; ✕ unlinks one. |
+| **Wireless Client** | Goes on a remote network. Sneak-use it on a Wireless Hub to link it (the item remembers the hub), then place it. Right-click it to see its link; sneak-use it with an empty hand to unlink it. Broken, it keeps its link, so you can move it. Clients past the hub's places wait until one frees up. |
+| **Advanced Wireless Hub** / **Advanced Wireless Client** | Linked to each other, they reach any distance, in any dimension. An Advanced Hub also serves basic clients within its range, and an Advanced Client works with a basic hub within range. Both ends' areas must be loaded (a chunk loader keeps a far outpost connected). |
+| **Ferrite Ore** / **Deepslate Ferrite Ore** | Drops Raw Ferrite (Fortune works; Silk Touch keeps the ore). Smelt or blast it, or the ore, into a **Ferrite Ingot**. Nuggets, ingots and raw ferrite pack into blocks. |
 | **Autocrafter** | Holds 9 crafting patterns and crafts them on request. It also runs jobs that use processing patterns. More Autocrafters run more jobs at once (8 queued each). Its **crafting memory** holds the parts a job makes along the way; up to 4 empty item or fluid disks in its disk slots add their space to it. |
 | **Advanced Autocrafter** | An end-game Autocrafter: four times as fast (about 40 crafts a second), works on up to 4 steps of a job at once (while one step waits for a machine, steps that already have their ingredients carry on), 8,192 items and 256 buckets of built-in memory, and 32 queued jobs. Uses 8 FE/t idle and 32 FE/t while crafting. |
 | **Pattern Provider** | Holds 9 processing patterns. When a job needs one, it pushes a batch of inputs into a machine next to it (only if the machine takes all of them) and takes the awaited outputs back out of it. It uses whichever faces of the machine suit, whatever side it is on: a furnace, smoker or blast furnace gets what it cooks in the top and fuel in the side, and gives up its results from the bottom. Other machines get inputs through the face the provider touches, and through their other faces only what that face refuses. Machines, hoppers and Importers can also send outputs back into it. Craft it on its own for a Slim Pattern Provider. |
@@ -122,25 +131,27 @@ Up to 4 per device, in the side panel of its screen. Shift-click fills every fre
 
 | Card | Goes in | Effect |
 |---|---|---|
-| **Range Upgrade** | Wireless Antenna (or a wireless terminal, for a personal bonus) | +64 blocks each |
+| **Range Upgrade** | Wireless Antenna or Wireless Hub (or a wireless terminal, for a personal bonus) | +64 blocks each |
+| **Link Upgrade** | Wireless Hub | 8 more clients each |
 | **Dimensional Upgrade** | Wireless Antenna or wireless terminal | Unlimited range, from any dimension. The network's area must stay loaded. |
 | **Speed Upgrade** | Importer, Exporter | Transfers more often: every 10 → 6 → 4 → 2 → 1 ticks |
 | **Stack Upgrade** | Importer, Exporter | Doubles the items moved per transfer: 16 → 32 → 64 → 128 → 256 |
 
 ## Recipes
 
-Day-one items use only copper, glass and wood. Power uses copper and cobblestone. Network devices use iron, gold and redstone, and the higher disk tiers ramp up.
+Day-one items use only copper, glass and wood. Power uses copper and cobblestone. Network devices use iron, ferrite, gold and redstone, and the higher disk tiers ramp up. Recipes that take ferrite accept any mod's (`c:ingots/ferrite`), and furnaces smelt any mod's ferrite ore and raw ferrite.
 
 | Item | Recipe |
 |---|---|
 | Copper Storage Chip | ` C ` / `CGC` / ` C `: copper ingot, glass |
 | Disk Housing | `CPC` / `C C` / `CCC`: copper ingot, glass pane |
 | Copper Storage Disk | Disk Housing + Copper Storage Chip (shapeless) |
-| Vault Chest | `PGP` / `PDP` / `PPP`: planks, a glass pane top-centre and a Copper Storage Chip in the middle (comes with a Copper Storage Disk installed) |
+| Vault Chest | `PGP` / `CDC` / `PPP`: planks, a glass pane top-centre, a Copper Storage Chip in the middle with a Cable either side (comes with a Copper Storage Disk installed) |
 | Solar Panel | `GGG` / `CCC`: glass, copper ingot |
 | Coal Generator | `CCC` / `CFC` / `SSS`: copper ingot, furnace, cobblestone |
 | Power Cell | `ICI` / `CBC` / `ICI`: iron, copper ingot, block of copper |
-| Vault Circuit ×2 | ` R ` / `IGI` / ` R `: iron ingot, gold ingot, redstone |
+| Ferrite Ingot | smelt or blast Ferrite Ore or Raw Ferrite |
+| Vault Circuit ×2 | ` R ` / `IFI` / ` R `: iron ingot, Ferrite Ingot, redstone |
 | Cable ×8 | `CCC`: three copper ingots in a row |
 | Terminal | `IGI` / `ICI` / `IRI`: iron, glass pane, circuit, redstone |
 | Crafting Terminal | Terminal + crafting table + circuit (shapeless) |
@@ -160,6 +171,10 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Wireless Antenna | ` E ` / `ICI` / `IGI`: ender pearl, iron, circuit, gold |
 | Wireless Terminal | ` E ` / `GTG` / ` G `: ender pearl, gold, Terminal |
 | Wireless Crafting Terminal | Wireless Terminal + crafting table + circuit (shapeless) |
+| Wireless Hub | `EAE` / `CRC` / `III`: ender pearl, Wireless Antenna, circuit, block of redstone, iron |
+| Wireless Client | `IEI` / `CRC` / `III`: iron, ender pearl, circuit, redstone |
+| Advanced Wireless Hub | `NXN` / `YHY` / `NXN`: netherite ingot, Dimensional Upgrade, eye of ender, Wireless Hub |
+| Advanced Wireless Client | ` X ` / `NWN` / ` Y `: Dimensional Upgrade, netherite ingot, Wireless Client, eye of ender |
 | Autocrafter | `ICI` / `RTR` / `ICI`: iron, circuit, redstone, crafting table |
 | Advanced Autocrafter | `NEN` / `ASA` / `NCN`: netherite ingot, end crystal, 2 Autocrafters, Nether Star, circuit |
 | Pattern Encoding Terminal | Terminal + Blank Pattern + circuit (shapeless) |
@@ -173,6 +188,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Dimensional Upgrade | `EDE` / `DXD` / `EDE`: eye of ender, diamond, Range Upgrade |
 | Speed Upgrade | `RSR` / `SCS` / `RSR`: redstone, sugar, circuit |
 | Stack Upgrade | `RHR` / `ICI` / `RHR`: redstone, chest, iron, circuit |
+| Link Upgrade | `IEI` / `CRC` / `IEI`: iron, ender pearl, circuit, redstone |
 
 ## Screenshots
 
@@ -188,7 +204,7 @@ A disk item carries only an ID and a small usage summary. Its contents live in t
 
 ## Upgrading from 0.4
 
-Worlds load as they are, and patterns and running jobs carry on. One recipe changed: **Cable** is now three copper ingots in a row (makes 8) and needs no redstone, so early Vault Chests can be linked; cable you already have is unchanged. Results of a job now reach storage as each one is made instead of all at the end.
+Worlds load as they are, and patterns and running jobs carry on. Ferrite Ore only appears in chunks generated after you update. Three recipes changed: **Cable** is now three copper ingots in a row (makes 8) and needs no redstone, so early Vault Chests can be linked; the **Vault Chest** takes two Cables beside its chip (`PGP` / `CDC` / `PPP`); and the **Vault Circuit** takes a Ferrite Ingot where it took gold. Results of a job now reach storage as each one is made instead of all at the end.
 
 ## Upgrading from 0.3
 
@@ -214,17 +230,18 @@ The mod jar is written to `build/libs/`. Useful tasks:
 
 ## How it works (for contributors)
 
-- `network/`: a network is found by flood-filling from any block that implements `NetworkBlock`. Results are cached per level and cleared whenever a network block is placed or removed. Storage is gathered fresh on each operation. Each network charges its total upkeep to its Power Cells once per tick (`StorageNetwork.updatePower`).
+- `network/`: a network is found by flood-filling from any block that implements `NetworkBlock`, and across wireless links: a block entity that implements `NetworkLink` (a Wireless Hub or Client) reports the blocks it is joined to, in any level, so one network can span dimensions. Results are cached per level and cleared whenever a network block is placed or removed or a link changes. Storage is gathered fresh on each operation. Each network charges its total upkeep to its Power Cells once per tick (`StorageNetwork.updatePower`).
 - `bus/`: the cable bus block entity holds the core, parts and facades. `CableBusModel` (client) draws them from model data, and facades are clipped from the covered block's own model.
 - `crafting/`: patterns (items and fluids alike: plans, jobs and memory are keyed by NeoForge `Resource`, see `Resources`), the `CraftingPlan` (a depth-first pass picks one pattern per item, then demand is pushed through the items in topological order, so each item becomes one step), the Autocrafter's `CraftingMemory` (its built-in inventory plus its disks), persistent `CraftingJob`s, the Autocrafter, the Pattern Provider (its `PatternProviderLogic` is shared with the slim cable part, and picks the machine faces it pushes into and pulls from) and the encoder state kept by Pattern Encoding Terminals. A processing step pushes inputs through a provider and records what it awaits; `StorageNetwork.insert` and `insertFluid` hand awaited items and fluid to the job before storage. `CraftingJob.tick` runs the current step and, on an Advanced Autocrafter, later steps whose ingredients are already in hand (steps that make an item always come before the steps that use it, so this can't deadlock). The encoder grid holds fluids as a hidden marker item (`GhostFluid`).
 - `storage/`: disk contents in world saved data, keyed by a UUID on the disk item.
 - `menu/` and `packet/`: the Terminal grid isn't made of real slots. The server sends contents when they change, and the client sends click and craft-request actions back. `TerminalKind` maps each terminal to its menu; a Universal Terminal remembers its tab and reopens as another kind's menu when a tab is clicked (`TerminalHost.switchTab`). The Crafting Status menu sends its job list when it changes, and the Pattern Access menu holds real slots for every holder, showing a few rows at a time.
 - `power/`: Power Cell, generators and the FE helpers.
+- `wireless/`: the Wireless Hub (its list of clients, in the order they linked, and its upgrades) and Client (the hub it links to). A link is live while both ends are loaded, the hub lists the client within its places, and they're in range or both advanced.
 - `compat/jei/`: optional JEI plugin, loaded only when JEI is installed.
 
 ## Not in this version
 
-Byproducts that a planner can rely on, splitting one big job across several Autocrafters (an Advanced Autocrafter runs a job's independent steps side by side, but each job stays on one Autocrafter), and EMI/REI integration.
+Chunk loading (a wireless link needs both ends loaded), byproducts that a planner can rely on, splitting one big job across several Autocrafters (an Advanced Autocrafter runs a job's independent steps side by side, but each job stays on one Autocrafter), and EMI/REI integration.
 
 ## License
 

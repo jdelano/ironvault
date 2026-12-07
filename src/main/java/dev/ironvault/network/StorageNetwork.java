@@ -15,6 +15,7 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
@@ -26,8 +27,10 @@ import net.neoforged.neoforge.transfer.resource.Resource;
  * Items and fluids are stored side by side; fluid amounts are in millibuckets.
  */
 public class StorageNetwork {
+    /** Where the network was first found; it keeps the game clock for power. */
     private final ServerLevel level;
-    private final Set<BlockPos> members;
+    /** Every block in the network, by level (wireless links can reach other dimensions). */
+    private final Map<ServerLevel, Set<BlockPos>> members;
     private boolean valid = true;
 
     private static final int RESTART_BUFFER_TICKS = 20;
@@ -38,9 +41,34 @@ public class StorageNetwork {
     private long storedEnergy;
     private long energyCapacity;
 
-    StorageNetwork(ServerLevel level, Set<BlockPos> members) {
+    StorageNetwork(ServerLevel level, Map<ServerLevel, Set<BlockPos>> members) {
         this.level = level;
         this.members = members;
+    }
+
+    /** The block entities of every loaded block in the network, whichever level they are in. */
+    public List<BlockEntity> blockEntities() {
+        List<BlockEntity> list = new ArrayList<>();
+        members.forEach((memberLevel, positions) -> {
+            for (BlockPos pos : positions) {
+                if (!memberLevel.isLoaded(pos)) continue;
+                BlockEntity be = memberLevel.getBlockEntity(pos);
+                if (be != null) list.add(be);
+            }
+        });
+        return list;
+    }
+
+    /** How many blocks the network spans. */
+    public int size() {
+        int n = 0;
+        for (Set<BlockPos> positions : members.values()) n += positions.size();
+        return n;
+    }
+
+    public boolean contains(Level at, BlockPos pos) {
+        Set<BlockPos> positions = at instanceof ServerLevel s ? members.get(s) : null;
+        return positions != null && positions.contains(pos);
     }
 
     // ------------------------------------------------------------------ power
@@ -57,9 +85,7 @@ public class StorageNetwork {
         long stored = 0;
         long capacity = 0;
         List<PowerCellBlockEntity> cells = new ArrayList<>();
-        for (BlockPos pos : members) {
-            if (!level.isLoaded(pos)) continue;
-            BlockEntity be = level.getBlockEntity(pos);
+        for (BlockEntity be : blockEntities()) {
             if (be instanceof PowerConsumer consumer) cost += consumer.energyUpkeep();
             if (be instanceof PowerCellBlockEntity cell) {
                 cells.add(cell);
@@ -110,14 +136,6 @@ public class StorageNetwork {
         return energyCapacity;
     }
 
-    public ServerLevel level() {
-        return level;
-    }
-
-    public Set<BlockPos> members() {
-        return members;
-    }
-
     public boolean isValid() {
         return valid;
     }
@@ -139,9 +157,7 @@ public class StorageNetwork {
     private <S extends ResourceStorage<?>> List<S> gather(BiConsumer<StorageProvider, Consumer<S>> provide) {
         List<S> list = new ArrayList<>();
         if (!isPowered()) return list;
-        for (BlockPos pos : members) {
-            if (!level.isLoaded(pos)) continue;
-            BlockEntity be = level.getBlockEntity(pos);
+        for (BlockEntity be : blockEntities()) {
             if (be instanceof StorageProvider provider) provide.accept(provider, list::add);
         }
         // A disk copied in creative shares its id with the original; count each disk's contents once.
@@ -155,8 +171,8 @@ public class StorageNetwork {
 
     public List<dev.ironvault.crafting.AutocrafterBlockEntity> autocrafters() {
         List<dev.ironvault.crafting.AutocrafterBlockEntity> list = new ArrayList<>();
-        for (BlockPos pos : members) {
-            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof dev.ironvault.crafting.AutocrafterBlockEntity a) list.add(a);
+        for (BlockEntity be : blockEntities()) {
+            if (be instanceof dev.ironvault.crafting.AutocrafterBlockEntity a) list.add(a);
         }
         return list;
     }
@@ -164,9 +180,7 @@ public class StorageNetwork {
     /** Every Pattern Provider on the network: blocks and cable parts. */
     public List<dev.ironvault.crafting.PatternProviderLogic> patternProviders() {
         List<dev.ironvault.crafting.PatternProviderLogic> list = new ArrayList<>();
-        for (BlockPos pos : members) {
-            if (!level.isLoaded(pos)) continue;
-            var be = level.getBlockEntity(pos);
+        for (BlockEntity be : blockEntities()) {
             if (be instanceof dev.ironvault.crafting.PatternProviderBlockEntity p) list.add(p.logic());
             else if (be instanceof dev.ironvault.bus.CableBusBlockEntity bus) {
                 for (dev.ironvault.bus.Part part : bus.parts().values()) {

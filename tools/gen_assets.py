@@ -6,6 +6,7 @@ Run from the repository root:  python3 tools/gen_assets.py
 Requires Pillow (pip install pillow).
 """
 import json
+import random
 import os
 from PIL import Image, ImageDraw
 
@@ -486,6 +487,31 @@ def tex_advanced_autocrafter():
     save(side, "block", "advanced_autocrafter_side")
 
 
+def wireless_face(name, arcs, dark=False):
+    """A Wireless Hub ((o)) or Client (o) side: a lamp on a mast with radio arcs either side."""
+    img = new()
+    d = case(img)
+    glow = STELLAR_GLOW if dark else PHOSPHOR
+    inset(d, 2, 2, 13, 13, fill="#1E1A2E" if dark else INSET)
+    pts = [(6, 5), (5, 6), (5, 7), (6, 8)]
+    if arcs > 1:
+        pts += [(5, 3), (4, 4), (3, 5), (3, 6), (3, 7), (3, 8), (4, 9), (5, 10)]
+    for x, y in pts:
+        img.putpixel((x, y), rgb(glow))
+        img.putpixel((15 - x, y), rgb(glow))
+    d.rectangle([7, 6, 8, 7], fill=rgb("#FFF3B0" if dark else LED_ON))
+    d.rectangle([7, 8, 8, 11], fill=rgb(PLAT_DARK))
+    d.line([6, 12, 9, 12], fill=rgb(PLAT_DARK))
+    save(img, "block", name)
+
+
+def tex_wireless_blocks():
+    wireless_face("wireless_hub_side", 2)
+    wireless_face("advanced_wireless_hub_side", 2, dark=True)
+    wireless_face("wireless_client_side", 1)
+    wireless_face("advanced_wireless_client_side", 1, dark=True)
+
+
 # Disk Drive bays: 2 columns x 4 rows on the front, each 5 px wide (4 px disk + 1 px light) and 2 px tall.
 # Pixel x of each column's left edge and pixel y of each row's top edge, in front-texture space.
 DRIVE_COLS = [2, 9]
@@ -614,6 +640,9 @@ def tex_card(name, accent, symbol):
     elif symbol == "speed":
         d.polygon([(9, 6), (12, 8), (9, 10)], fill=rgb("#F4F1E6"))
         d.line([8, 6, 8, 10], fill=rgb("#F4F1E6"))
+    elif symbol == "link":
+        d.rectangle([8, 5, 10, 8], outline=rgb("#F4F1E6"))
+        d.rectangle([10, 8, 12, 11], outline=rgb("#F4F1E6"))
     elif symbol == "stack":
         for y in (6, 8, 10):
             d.line([9, y, 12, y], fill=rgb("#F4F1E6"))
@@ -702,6 +731,8 @@ def textures():
     tex_card("dimensional_upgrade", "#7A3FB0", "dim")
     tex_card("speed_upgrade", "#E8C04A", "speed")
     tex_card("stack_upgrade", "#C8743F", "stack")
+    tex_card("link_upgrade", "#E87FB0", "link")
+    tex_wireless_blocks()
     tex_wireless_crafting()
     tex_generator()
     tex_solar()
@@ -1088,6 +1119,13 @@ def models():
     })
     write_json(os.path.join(ASSETS, "blockstates", "wireless_antenna.json"), {"variants": {"": {"model": m("block/wireless_antenna")}}})
     block_item("wireless_antenna")
+    for name in ["wireless_hub", "advanced_wireless_hub", "wireless_client", "advanced_wireless_client"]:
+        write_json(os.path.join(ASSETS, "models", "block", name + ".json"), {
+            "parent": "minecraft:block/cube_column",
+            "textures": {"end": m("block/machine_top"), "side": m("block/" + name + "_side")},
+        })
+        write_json(os.path.join(ASSETS, "blockstates", name + ".json"), {"variants": {"": {"model": m("block/" + name)}}})
+        block_item(name)
     horizontal_block("crafting_terminal", "crafting_terminal_front")
     horizontal_block("pattern_terminal", "pattern_terminal_front")
     for t in ["crafting_status_terminal", "pattern_access_terminal", "universal_terminal"]:
@@ -1104,7 +1142,7 @@ def models():
     power_models()
     for item in ["disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
                  "stellar_storage_chip",
-                 "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "wireless_crafting_terminal",
+                 "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "link_upgrade", "wireless_crafting_terminal",
                  "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing"]:
         flat_item(item)
     facade_item()
@@ -1113,12 +1151,211 @@ def models():
         flat_item(f"{tier}_fluid_disk")
 
 
+
+# --------------------------------------------------------------------------- ferrite
+
+FERRITE_DARK = "#2E3138"
+FERRITE_MID = "#4B515B"
+FERRITE_SHEEN = "#6E7C92"
+FERRITE_HI = "#9AA5B4"
+FERRITE_RUST = "#6B4A3C"
+FERRITE_ORES = ["ferrite_ore", "deepslate_ferrite_ore"]
+FERRITE_BLOCKS = FERRITE_ORES + ["raw_ferrite_block", "ferrite_block"]
+
+
+def tex_ferrite():
+    # Ore: only the specks, drawn over the game's own stone or deepslate by the model.
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    clusters = [[(3, 3), (4, 3), (3, 4), (4, 4), (5, 5)], [(10, 2), (11, 2), (11, 3), (12, 3)],
+                [(7, 7), (8, 7), (7, 8), (8, 8), (9, 8), (8, 9)], [(2, 10), (3, 10), (3, 11), (4, 12)],
+                [(11, 10), (12, 10), (12, 11), (13, 11), (12, 12)], [(6, 13), (7, 13), (7, 14)]]
+    for cluster in clusters:
+        for i, xy in enumerate(cluster):
+            img.putpixel(xy, rgb(FERRITE_HI if i == 0 else FERRITE_DARK if i == len(cluster) - 1 else
+                                 FERRITE_SHEEN if i == 1 else FERRITE_MID))
+    save(img, "block", "ferrite_ore_overlay")
+
+    # Ingot: a dark bar seen from above at an angle.
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.polygon([(2, 9), (9, 4), (14, 7), (7, 12)], fill=rgb("#666E7B"), outline=rgb("#25282D"))
+    d.polygon([(2, 9), (7, 12), (7, 14), (2, 11)], fill=rgb("#41464F"), outline=rgb("#25282D"))
+    d.polygon([(7, 12), (14, 7), (14, 9), (7, 14)], fill=rgb("#52596A"), outline=rgb("#25282D"))
+    d.line([(4, 8), (9, 5)], fill=rgb(FERRITE_HI))
+    d.line([(9, 5), (12, 7)], fill=rgb("#7F8999"))
+    save(img, "item", "ferrite_ingot")
+
+    # Nugget: a small rounded lump.
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.polygon([(5, 8), (8, 6), (11, 8), (10, 11), (6, 11)], fill=rgb(FERRITE_MID), outline=rgb("#25282D"))
+    img.putpixel((7, 7), rgb(FERRITE_HI))
+    img.putpixel((8, 8), rgb(FERRITE_SHEEN))
+    save(img, "item", "ferrite_nugget")
+
+    # Raw ferrite: a rough chunk with a little rust.
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.polygon([(3, 7), (6, 3), (11, 3), (13, 6), (13, 11), (9, 13), (4, 12)], fill=rgb("#4A4E55"), outline=rgb("#222429"))
+    for xy in [(6, 5), (7, 5), (5, 6)]:
+        img.putpixel(xy, rgb("#7C8590"))
+    for xy in [(9, 7), (10, 8), (7, 10), (11, 10), (5, 9)]:
+        img.putpixel(xy, rgb("#33363B"))
+    for xy in [(10, 5), (8, 11), (12, 8)]:
+        img.putpixel(xy, rgb(FERRITE_RUST))
+    save(img, "item", "raw_ferrite")
+
+    # Block of Ferrite: a riveted plate.
+    img = new(FERRITE_MID)
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, 15, 15], outline=rgb(FERRITE_DARK))
+    d.line([1, 1, 14, 1], fill=rgb("#7F8999"))
+    d.line([1, 1, 1, 14], fill=rgb("#6A7280"))
+    d.line([2, 14, 14, 14], fill=rgb("#3A3F47"))
+    d.line([14, 2, 14, 14], fill=rgb("#3A3F47"))
+    d.rectangle([4, 4, 11, 11], outline=rgb("#41464F"))
+    d.line([5, 5, 10, 5], fill=rgb(FERRITE_SHEEN))
+    for x, y in [(3, 3), (12, 3), (3, 12), (12, 12)]:
+        img.putpixel((x, y), rgb(FERRITE_HI))
+    save(img, "block", "ferrite_block")
+
+    # Block of Raw Ferrite: packed chunks.
+    rnd = random.Random(7)
+    img = new("#454950")
+    for y in range(16):
+        for x in range(16):
+            v = rnd.random()
+            if v < 0.18:
+                img.putpixel((x, y), rgb("#33363B"))
+            elif v < 0.30:
+                img.putpixel((x, y), rgb("#5C626B"))
+            elif v < 0.33:
+                img.putpixel((x, y), rgb(FERRITE_RUST))
+    d = ImageDraw.Draw(img)
+    for x0, y0 in [(1, 1), (8, 2), (3, 8), (10, 9)]:
+        d.line([x0, y0, x0 + 3, y0], fill=rgb("#7C8590"))
+    save(img, "block", "raw_ferrite_block")
+
+
+def ferrite_models():
+    faces = ["down", "up", "north", "south", "west", "east"]
+    for ore, base in (("ferrite_ore", "minecraft:block/stone"), ("deepslate_ferrite_ore", "minecraft:block/deepslate")):
+        # Two layers: the game's stone (or deepslate) and Ironvault's specks on top.
+        write_json(os.path.join(ASSETS, "models", "block", ore + ".json"), {
+            "parent": "minecraft:block/block",
+            "textures": {"particle": base, "base": base, "overlay": m("block/ferrite_ore_overlay")},
+            "elements": [
+                {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {f: {"texture": "#base", "cullface": f} for f in faces}},
+                {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {f: {"texture": "#overlay", "cullface": f} for f in faces}},
+            ],
+        })
+    for b in ("raw_ferrite_block", "ferrite_block"):
+        write_json(os.path.join(ASSETS, "models", "block", b + ".json"),
+                   {"parent": "minecraft:block/cube_all", "textures": {"all": m("block/" + b)}})
+    for b in FERRITE_BLOCKS:
+        write_json(os.path.join(ASSETS, "blockstates", b + ".json"), {"variants": {"": {"model": m("block/" + b)}}})
+        block_item(b)
+    for item in ("raw_ferrite", "ferrite_ingot", "ferrite_nugget"):
+        flat_item(item)
+
+
+def ferrite_data():
+    # Loot: ores drop raw ferrite (Fortune adds more; Silk Touch keeps the ore), storage blocks drop themselves.
+    for ore in FERRITE_ORES:
+        write_json(os.path.join(DATA, "loot_table", "blocks", ore + ".json"), {
+            "type": "minecraft:block",
+            "pools": [{"bonus_rolls": 0.0, "rolls": 1.0, "entries": [{"type": "minecraft:alternatives", "children": [
+                {"type": "minecraft:item", "name": m(ore), "conditions": [{"condition": "minecraft:match_tool", "predicate": {
+                    "predicates": {"minecraft:enchantments": [{"enchantments": "minecraft:silk_touch", "levels": {"min": 1}}]}}}]},
+                {"type": "minecraft:item", "name": m("raw_ferrite"), "functions": [
+                    {"enchantment": "minecraft:fortune", "formula": "minecraft:ore_drops", "function": "minecraft:apply_bonus"},
+                    {"function": "minecraft:explosion_decay"}]},
+            ]}]}],
+            "random_sequence": m("blocks/" + ore),
+        })
+    for b in ("raw_ferrite_block", "ferrite_block"):
+        write_json(os.path.join(DATA, "loot_table", "blocks", b + ".json"), {
+            "type": "minecraft:block",
+            "pools": [{"bonus_rolls": 0.0, "rolls": 1.0, "conditions": [{"condition": "minecraft:survives_explosion"}],
+                       "entries": [{"type": "minecraft:item", "name": m(b)}]}],
+            "random_sequence": m("blocks/" + b),
+        })
+
+    # Tags: the shared c: names, so recipes take ferrite from any mod and other mods can use Ironvault's.
+    def tag(kind, name, values, namespace="c"):
+        write_json(os.path.join(ROOT, "data", namespace, "tags", kind, name + ".json"), {"replace": False, "values": values})
+    ores = [m(o) for o in FERRITE_ORES]
+    for kind in ("block", "item"):
+        tag(kind, "ores", ores)
+        tag(kind, "ores/ferrite", ores)
+        tag(kind, "ores_in_ground/stone", [m("ferrite_ore")])
+        tag(kind, "ores_in_ground/deepslate", [m("deepslate_ferrite_ore")])
+        tag(kind, "storage_blocks", [m("ferrite_block"), m("raw_ferrite_block")])
+        tag(kind, "storage_blocks/ferrite", [m("ferrite_block")])
+        tag(kind, "storage_blocks/raw_ferrite", [m("raw_ferrite_block")])
+    tag("block", "ore_rates/singular", ores)
+    tag("item", "raw_materials", [m("raw_ferrite")])
+    tag("item", "raw_materials/ferrite", [m("raw_ferrite")])
+    tag("item", "ingots", [m("ferrite_ingot")])
+    tag("item", "ingots/ferrite", [m("ferrite_ingot")])
+    tag("item", "nuggets", [m("ferrite_nugget")])
+    tag("item", "nuggets/ferrite", [m("ferrite_nugget")])
+    tag("block", "needs_stone_tool", [m(b) for b in FERRITE_BLOCKS], namespace="minecraft")
+
+    # Recipes: smelt any mod's ferrite ore or raw ferrite; pack and unpack ingots, nuggets and raw ferrite.
+    for kind, time in (("smelting", 200), ("blasting", 100)):
+        for source, tag_name in (("ore", "#c:ores/ferrite"), ("raw", "#c:raw_materials/ferrite")):
+            write_json(os.path.join(DATA, "recipe", f"ferrite_ingot_from_{kind}_{source}.json"), {
+                "type": "minecraft:" + kind, "category": "misc", "cookingtime": time, "experience": 0.7,
+                "group": "ferrite_ingot", "ingredient": tag_name, "result": {"id": m("ferrite_ingot")},
+            })
+    shaped("ferrite_block", ["###", "###", "###"], {"#": "#c:ingots/ferrite"}, category="building")
+    shapeless("ferrite_ingot_from_block", [m("ferrite_block")], count=9, category="misc", result_id="ferrite_ingot")
+    write_json(os.path.join(DATA, "recipe", "ferrite_ingot_from_nuggets.json"), {
+        "type": "minecraft:crafting_shaped", "category": "misc", "group": "ferrite_ingot",
+        "key": {"#": "#c:nuggets/ferrite"}, "pattern": ["###", "###", "###"], "result": {"id": m("ferrite_ingot")},
+    })
+    shapeless("ferrite_nugget", [m("ferrite_ingot")], count=9, category="misc")
+    shaped("raw_ferrite_block", ["###", "###", "###"], {"#": "#c:raw_materials/ferrite"}, category="building")
+    shapeless("raw_ferrite", [m("raw_ferrite_block")], count=9, category="misc")
+    RECIPES.extend(["ferrite_block", "ferrite_ingot_from_block", "ferrite_ingot_from_nuggets", "ferrite_nugget", "raw_ferrite_block",
+                    "raw_ferrite"] + [f"ferrite_ingot_from_{k}_{s}" for k in ("smelting", "blasting") for s in ("ore", "raw")])
+
+    # World generation: about as much as iron, from the surface down into the deepslate.
+    for name, size in (("ore_ferrite", 9), ("ore_ferrite_small", 4)):
+        write_json(os.path.join(DATA, "worldgen", "configured_feature", name + ".json"), {
+            "type": "minecraft:ore",
+            "config": {"discard_chance_on_air_exposure": 0.0, "size": size, "targets": [
+                {"state": {"Name": m("ferrite_ore")},
+                 "target": {"predicate_type": "minecraft:tag_match", "tag": "minecraft:stone_ore_replaceables"}},
+                {"state": {"Name": m("deepslate_ferrite_ore")},
+                 "target": {"predicate_type": "minecraft:tag_match", "tag": "minecraft:deepslate_ore_replaceables"}},
+            ]},
+        })
+    placed = {
+        "ore_ferrite": (8, {"type": "minecraft:trapezoid", "min_inclusive": {"absolute": -24}, "max_inclusive": {"absolute": 56}}),
+        "ore_ferrite_small": (6, {"type": "minecraft:uniform", "min_inclusive": {"above_bottom": 0}, "max_inclusive": {"absolute": 72}}),
+    }
+    for name, (count, height) in placed.items():
+        write_json(os.path.join(DATA, "worldgen", "placed_feature", name + ".json"), {
+            "feature": m(name),
+            "placement": [{"type": "minecraft:count", "count": count}, {"type": "minecraft:in_square"},
+                          {"type": "minecraft:height_range", "height": height}, {"type": "minecraft:biome"}],
+        })
+    write_json(os.path.join(DATA, "neoforge", "biome_modifier", "ore_ferrite.json"), {
+        "type": "neoforge:add_features", "biomes": "#minecraft:is_overworld",
+        "features": [m("ore_ferrite"), m("ore_ferrite_small")], "step": "underground_ores",
+    })
+
 # --------------------------------------------------------------------------- data
 
 # Blocks that drop themselves (the cable bus drops its pieces from code instead).
 BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "advanced_autocrafter", "terminal", "crafting_terminal", "pattern_terminal", "pattern_provider",
           "crafting_status_terminal", "pattern_access_terminal", "universal_terminal",
-          "disk_drive", "power_cell", "coal_generator", "solar_panel"]
+          "disk_drive", "power_cell", "coal_generator", "solar_panel",
+          "wireless_hub", "advanced_wireless_hub", "wireless_client", "advanced_wireless_client"]
+# Blocks whose drop keeps data from the block: Wireless Clients keep their link.
+KEEPS_COMPONENTS = {"wireless_client": [m("wireless_link")], "advanced_wireless_client": [m("wireless_link")]}
 MINEABLE = BLOCKS + ["cable"]
 
 
@@ -1129,7 +1366,9 @@ def loot_tables():
             "pools": [{
                 "bonus_rolls": 0.0,
                 "conditions": [{"condition": "minecraft:survives_explosion"}],
-                "entries": [{"type": "minecraft:item", "name": m(b)}],
+                "entries": [{"type": "minecraft:item", "name": m(b), **({"functions": [{
+                    "function": "minecraft:copy_components", "source": "block_entity", "include": KEEPS_COMPONENTS[b]}]}
+                    if b in KEEPS_COMPONENTS else {})}],
                 "rolls": 1.0,
             }],
             "random_sequence": m("blocks/" + b),
@@ -1138,7 +1377,7 @@ def loot_tables():
 
 def tags():
     path = os.path.join(ROOT, "data", "minecraft", "tags", "block", "mineable", "pickaxe.json")
-    write_json(path, {"replace": False, "values": [m(b) for b in MINEABLE]})
+    write_json(path, {"replace": False, "values": [m(b) for b in MINEABLE + FERRITE_BLOCKS]})
 
 
 def shaped(name, pattern, key, count=1, category="redstone"):
@@ -1167,7 +1406,8 @@ RECIPES = []
 def recipes():
     I, G, R = "minecraft:iron_ingot", "minecraft:gold_ingot", "minecraft:redstone"
     C = m("vault_circuit")
-    shaped("vault_circuit", [" R ", "IGI", " R "], {"R": R, "I": I, "G": G}, count=2, category="misc")
+    # Ferrite from any mod (the c:ingots/ferrite tag) works.
+    shaped("vault_circuit", [" R ", "IFI", " R "], {"R": R, "I": I, "F": "#c:ingots/ferrite"}, count=2, category="misc")
     # Copper only, so Vault Chests can be linked before the player has found redstone.
     shaped("cable", ["CCC"], {"C": "minecraft:copper_ingot"}, count=8)
     shaped("terminal", ["IGI", "ICI", "IRI"], {"I": I, "G": "#c:glass_panes", "C": C, "R": R})
@@ -1184,12 +1424,12 @@ def recipes():
     shaped("disk_housing", ["CPC", "C C", "CCC"], {"C": Cu, "P": "#c:glass_panes"}, category="misc")
     shaped("copper_storage_chip", [" C ", "CGC", " C "], {"C": Cu, "G": "#c:glass_blocks"}, category="misc")
     shaped("iron_storage_chip", ["IRI", "XCX", "IXI"], {"R": R, "I": I, "C": C, "X": m("copper_storage_chip")}, category="misc")
-    # Day-one storage: a vanilla chest recipe with a Copper Storage Chip in the middle. The chest is the
-    # chip's housing, so it comes with a working Copper Disk installed.
+    # Day-one storage: a chest of planks around a Copper Storage Chip, with two Cables where it joins a network.
+    # The chest is the chip's housing, so it comes with a working Copper Disk installed.
     write_json(os.path.join(DATA, "recipe", "vault_chest.json"), {
         "type": "minecraft:crafting_shaped", "category": "misc",
-        "key": {"P": "#minecraft:planks", "D": m("copper_storage_chip"), "G": "#c:glass_panes"},
-        "pattern": ["PGP", "PDP", "PPP"],
+        "key": {"P": "#minecraft:planks", "D": m("copper_storage_chip"), "G": "#c:glass_panes", "C": m("cable")},
+        "pattern": ["PGP", "CDC", "PPP"],
         "result": {"id": m("vault_chest"), "components": {
             "minecraft:container": [{"slot": 0, "item": {"id": m("copper_storage_disk")}}]}},
     })
@@ -1216,6 +1456,14 @@ def recipes():
     RECIPES.extend(["coal_generator", "solar_panel", "power_cell"])
     shaped("wireless_antenna", [" E ", "ICI", "IGI"], {"E": "minecraft:ender_pearl", "I": I, "C": C, "G": G})
     RECIPES.extend(["wireless_antenna"])
+    # Wireless Hub and Client: the main network's end and the remote end of a cable-less link.
+    E, EYE = "minecraft:ender_pearl", "minecraft:ender_eye"
+    shaped("wireless_hub", ["EAE", "CRC", "III"], {"E": E, "A": m("wireless_antenna"), "C": C, "R": "minecraft:redstone_block", "I": I})
+    shaped("wireless_client", ["IEI", "CRC", "III"], {"E": E, "C": C, "R": R, "I": I})
+    shaped("advanced_wireless_hub", ["NXN", "YHY", "NXN"], {"N": N, "X": m("dimensional_upgrade"), "Y": EYE, "H": m("wireless_hub")})
+    shaped("advanced_wireless_client", [" X ", "NWN", " Y "], {"N": N, "X": m("dimensional_upgrade"), "Y": EYE, "W": m("wireless_client")})
+    shaped("link_upgrade", ["IEI", "CRC", "IEI"], {"I": I, "E": E, "C": C, "R": R}, category="misc")
+    RECIPES.extend(["wireless_hub", "wireless_client", "advanced_wireless_hub", "advanced_wireless_client", "link_upgrade"])
     shaped("autocrafter", ["ICI", "RTR", "ICI"], {"I": I, "C": C, "R": R, "T": "minecraft:crafting_table"})
     shaped("advanced_autocrafter", ["NEN", "ASA", "NCN"], {"N": N, "E": "minecraft:end_crystal", "A": m("autocrafter"),
                                                          "S": "minecraft:nether_star", "C": C})
@@ -1261,6 +1509,8 @@ GUIDE = [
     # id, parent, icon, criterion item(s), title, description
     ("root", None, "terminal", ["minecraft:copper_ingot"], "Ironvault",
      "It all starts with copper. Pick some up to unlock every Ironvault recipe."),
+    ("ferrite", "root", "ferrite_ingot", [m("ferrite_ingot")], "Magnetic Personality",
+     "Smelt Ferrite ore into a Ferrite Ingot. Vault Circuits are made with it."),
     ("vault_chest", "root", "vault_chest", [m("vault_chest")], "Day One Storage",
      "Craft a Vault Chest: planks, a glass pane on top and a Copper Storage Chip inside. Searchable, no power needed."),
     ("generator", "vault_chest", "coal_generator", [m("coal_generator"), m("solar_panel")], "Power Up",
@@ -1299,6 +1549,8 @@ GUIDE = [
      "Combine the Crafting, Pattern Encoding, Pattern Access and Crafting Status Terminals into a Universal Terminal."),
     ("wireless", "terminal", "wireless_terminal", [m("wireless_terminal")], "Pocket Vault",
      "Craft a Wireless Terminal and a Wireless Antenna. Sneak-use the terminal on the network to bind it."),
+    ("wireless_hub", "wireless", "wireless_hub", [m("wireless_hub"), m("advanced_wireless_hub")], "No Strings Attached",
+     "Craft a Wireless Hub, then link Wireless Clients to it to join other networks to yours without cable."),
 ]
 
 
@@ -1373,6 +1625,19 @@ def build_lang():
         "gui.ironvault.storage_bus.access_tooltip": "In Only: the network can store here but not see or take items. Out Only: the network never adds items.",
         "item.ironvault.vault_circuit": "Vault Circuit",
         "block.ironvault.vault_chest": "Vault Chest",
+        "block.ironvault.ferrite_ore": "Ferrite Ore",
+        "block.ironvault.deepslate_ferrite_ore": "Deepslate Ferrite Ore",
+        "block.ironvault.raw_ferrite_block": "Block of Raw Ferrite",
+        "block.ironvault.ferrite_block": "Block of Ferrite",
+        "item.ironvault.raw_ferrite": "Raw Ferrite",
+        "item.ironvault.ferrite_ingot": "Ferrite Ingot",
+        "item.ironvault.ferrite_nugget": "Ferrite Nugget",
+        "tag.item.c.ores.ferrite": "Ferrite Ores",
+        "tag.item.c.raw_materials.ferrite": "Raw Ferrite",
+        "tag.item.c.ingots.ferrite": "Ferrite Ingots",
+        "tag.item.c.nuggets.ferrite": "Ferrite Nuggets",
+        "tag.item.c.storage_blocks.ferrite": "Ferrite Storage Blocks",
+        "tag.item.c.storage_blocks.raw_ferrite": "Raw Ferrite Storage Blocks",
         "block.ironvault.autocrafter": "Autocrafter",
         "block.ironvault.advanced_autocrafter": "Advanced Autocrafter",
         "item.ironvault.blank_pattern": "Blank Pattern",
@@ -1418,6 +1683,39 @@ def build_lang():
         "message.ironvault.craft.started": "Crafting %s x %s",
         "message.ironvault.craft.done": "Finished crafting %s",
         "block.ironvault.wireless_antenna": "Wireless Antenna",
+        "block.ironvault.wireless_hub": "Wireless Hub",
+        "block.ironvault.advanced_wireless_hub": "Advanced Wireless Hub",
+        "block.ironvault.wireless_client": "Wireless Client",
+        "block.ironvault.advanced_wireless_client": "Advanced Wireless Client",
+        "item.ironvault.link_upgrade": "Link Upgrade",
+        "status.ironvault.wireless.not_linked": "Not linked",
+        "status.ironvault.wireless.hub_not_loaded": "Hub's area not loaded",
+        "status.ironvault.wireless.no_hub": "No Wireless Hub there",
+        "status.ironvault.wireless.hub_full": "Hub full: it needs a Link Upgrade",
+        "status.ironvault.wireless.other_dimension": "Other dimension: needs an Advanced Hub and Client",
+        "status.ironvault.wireless.out_of_range": "Out of range",
+        "status.ironvault.wireless.connected": "Connected",
+        "message.ironvault.wireless_client.status": "Hub at %s: %s",
+        "message.ironvault.wireless_client.linked": "Linked to the hub at %s",
+        "message.ironvault.wireless_client.unlinked": "Wireless Client unlinked",
+        "tooltip.ironvault.wireless_client.unlinked": "Not linked: sneak-use on a Wireless Hub",
+        "tooltip.ironvault.wireless_client.linked": "Linked to the hub at %s",
+        "gui.ironvault.wireless.where": "%s, %s, %s in %s",
+        "dimension.minecraft.overworld": "the Overworld",
+        "dimension.minecraft.the_nether": "the Nether",
+        "dimension.minecraft.the_end": "the End",
+        "gui.ironvault.wireless_hub.range": "Range: %s blocks",
+        "gui.ironvault.wireless_hub.range_advanced": "Range: %s; Advanced Clients: any",
+        "gui.ironvault.wireless_hub.clients": "%s connected, %s of %s places used",
+        "gui.ironvault.wireless_hub.near": "%s, %s, %s (%s blocks)",
+        "gui.ironvault.wireless_hub.upgrades": "Upgrade slot",
+        "gui.ironvault.wireless_hub.upgrades.tooltip": "Range Upgrade: +64 blocks. Link Upgrade: +8 clients.",
+        "gui.ironvault.wireless_hub.none": "Sneak-use a Wireless Client on this hub, then place it on another network",
+        "gui.ironvault.wireless_hub.waiting": "Waiting for a place",
+        "gui.ironvault.wireless_hub.not_loaded": "Area not loaded",
+        "gui.ironvault.wireless_hub.needs_advanced": "Other dimension: needs advanced",
+        "gui.ironvault.wireless_hub.unlink": "Unlink",
+        "gui.ironvault.wireless_hub.unlink.tooltip": "The client forgets this hub",
         "message.ironvault.wireless.no_antenna": "The linked network has no Wireless Antenna",
         "tooltip.ironvault.wireless.range_bonus": "Range bonus: +%s blocks",
         "gui.ironvault.antenna.range": "Wireless range: %s blocks",
@@ -1582,6 +1880,13 @@ def build_lang():
         "message.ironvault.solar.idle": "Not generating: needs daylight and open sky above",
     }
     info = {
+        "ferrite_ore": ["About as common as iron, from the surface",
+                        "down into the deepslate. Mine it with a",
+                        "stone pickaxe or better; smelt the raw ferrite."],
+        "deepslate_ferrite_ore": ["Mine it with a stone pickaxe or better,",
+                                  "then smelt the raw ferrite."],
+        "ferrite_ingot": ["Vault Circuits are made with it.",
+                          "Ferrite from other mods works too."],
         "vault_circuit": ["Crafting component used by every Ironvault device."],
         "terminal": ["Shows every item and fluid in the network.",
                      "Use it on a cable to mount it as a thin panel.",
@@ -1717,8 +2022,22 @@ def build_lang():
         "netherite_storage_chip": ["Combine with a Disk Housing: 262,144 items,", "or a Fluid Disk Housing: 262,144 buckets."],
         "stellar_storage_chip": ["Combine with a Disk Housing: 1,048,576 items,", "or a Fluid Disk Housing: 1,048,576 buckets."],
         "range_upgrade": ["+64 blocks wireless range each, up to 4.",
-                          "Goes in a Wireless Antenna (or a",
+                          "Goes in a Wireless Antenna or Hub (or a",
                           "wireless terminal for a personal bonus)."],
+        "link_upgrade": ["Wireless Hub: 8 more clients each, up to 4.",
+                         "Each adds 1 FE/t upkeep."],
+        "wireless_hub": ["Joins Wireless Clients' networks to this one,",
+                         "as if by cable. Reaches 64 blocks (+64 per",
+                         "Range Upgrade); serves 8 (+8 per Link Upgrade)."],
+        "advanced_wireless_hub": ["A Wireless Hub that reaches Advanced Clients",
+                                  "at any distance, in any dimension.",
+                                  "Both ends' areas must be loaded."],
+        "wireless_client": ["Sneak-use on a Wireless Hub to link it, then",
+                            "place it on another network to join the two.",
+                            "Use it to see its link; sneak-use to unlink."],
+        "advanced_wireless_client": ["Joins an Advanced Wireless Hub from any",
+                                     "distance or dimension. Sneak-use on a hub",
+                                     "to link it. Both areas must be loaded."],
         "dimensional_upgrade": ["Antenna or wireless terminal: unlimited range,",
                                 "even from other dimensions.",
                                 "The network's area must stay loaded."],
@@ -1735,10 +2054,13 @@ def build_lang():
 
 def main():
     textures()
+    tex_ferrite()
     models()
+    ferrite_models()
     loot_tables()
     tags()
     recipes()
+    ferrite_data()
     lang = build_lang()
     advancements(lang)
     write_json(os.path.join(ASSETS, "lang", "en_us.json"), lang)

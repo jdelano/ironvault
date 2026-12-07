@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "ironvault:raw_ferrite_block"
+  ],
+  "result": {
+    "id": "ironvault:raw_ferrite",
+    "count": 9
+  }
+}

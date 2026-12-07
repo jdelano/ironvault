@@ -1,0 +1,31 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:ferrite_ingot"
+    },
+    "title": {
+      "translate": "advancements.ironvault.ferrite.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.ferrite.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:ferrite_ingot"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0"
+    ]
+  ],
+  "parent": "ironvault:guide/root"
+}

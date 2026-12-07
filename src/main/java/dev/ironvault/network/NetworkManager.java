@@ -32,31 +32,54 @@ public final class NetworkManager {
         if (cached != null && cached.isValid()) return cached;
         if (!level.isLoaded(pos) || !(level.getBlockState(pos).getBlock() instanceof NetworkBlock)) return null;
 
-        Set<BlockPos> members = new HashSet<>();
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        // Members by level: a Wireless Hub and its Clients join blocks in other places, even other dimensions.
+        Map<ServerLevel, Set<BlockPos>> members = new IdentityHashMap<>();
+        ArrayDeque<Member> queue = new ArrayDeque<>();
+        int[] size = {1};
         BlockPos start = pos.immutable();
-        queue.add(start);
-        members.add(start);
-        while (!queue.isEmpty() && members.size() < MAX_NETWORK_SIZE) {
-            BlockPos current = queue.poll();
+        members.computeIfAbsent(serverLevel, l -> new HashSet<>()).add(start);
+        queue.add(new Member(serverLevel, start));
+        while (!queue.isEmpty() && size[0] < MAX_NETWORK_SIZE) {
+            Member current = queue.poll();
+            ServerLevel here = current.level();
+            Set<BlockPos> inLevel = members.get(here);
             for (Direction dir : Direction.values()) {
-                BlockPos next = current.relative(dir);
-                if (members.contains(next) || !level.isLoaded(next)) continue;
-                if (level.getBlockState(next).getBlock() instanceof NetworkBlock) {
-                    members.add(next);
-                    queue.add(next);
+                BlockPos next = current.pos().relative(dir);
+                if (inLevel.contains(next) || !here.isLoaded(next)) continue;
+                if (here.getBlockState(next).getBlock() instanceof NetworkBlock) {
+                    inLevel.add(next);
+                    size[0]++;
+                    queue.add(new Member(here, next));
                 }
+            }
+            if (here.getBlockEntity(current.pos()) instanceof NetworkLink link) {
+                link.linkedBlocks((otherLevel, other) -> {
+                    if (size[0] >= MAX_NETWORK_SIZE) return;
+                    if (members.computeIfAbsent(otherLevel, l -> new HashSet<>()).add(other.immutable())) {
+                        size[0]++;
+                        queue.add(new Member(otherLevel, other.immutable()));
+                    }
+                });
             }
         }
         StorageNetwork network = new StorageNetwork(serverLevel, members);
-        for (BlockPos member : members) {
-            StorageNetwork old = byPos.put(member, network);
-            if (old != null && old != network) old.invalidate();
-        }
+        members.forEach((memberLevel, positions) -> {
+            Map<BlockPos, StorageNetwork> cache = memberLevel == level ? byPos : CACHE.computeIfAbsent(memberLevel, l -> new HashMap<>());
+            for (BlockPos member : positions) {
+                StorageNetwork old = cache.put(member, network);
+                if (old != null && old != network) old.invalidate();
+            }
+        });
         return network;
     }
 
-    /** Called whenever a network block is placed or removed. */
+    private record Member(ServerLevel level, BlockPos pos) {
+    }
+
+    /**
+     * Called whenever a network block is placed or removed, or a wireless link changes. Networks reaching
+     * into this level from another (through a Wireless Hub) are cached here too, so they are cleared as well.
+     */
     public static void invalidate(Level level) {
         if (level.isClientSide()) return;
         Map<BlockPos, StorageNetwork> byPos = CACHE.remove(level);

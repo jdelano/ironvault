@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "E": "minecraft:ender_pearl",
+    "A": "ironvault:wireless_antenna",
+    "C": "ironvault:vault_circuit",
+    "R": "minecraft:redstone_block",
+    "I": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "EAE",
+    "CRC",
+    "III"
+  ],
+  "result": {
+    "id": "ironvault:wireless_hub"
+  }
+}

@@ -25,6 +25,11 @@ public final class ModBlockEntities {
             () -> new BlockEntityType<>(dev.ironvault.block.entity.VaultChestBlockEntity::new, ModBlocks.VAULT_CHEST.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.block.entity.AntennaBlockEntity>> ANTENNA = BLOCK_ENTITIES.register("wireless_antenna",
             () -> new BlockEntityType<>(dev.ironvault.block.entity.AntennaBlockEntity::new, ModBlocks.ANTENNA.get()));
+    public static final Supplier<BlockEntityType<dev.ironvault.wireless.WirelessHubBlockEntity>> WIRELESS_HUB = BLOCK_ENTITIES.register("wireless_hub",
+            () -> new BlockEntityType<>(dev.ironvault.wireless.WirelessHubBlockEntity::new, ModBlocks.WIRELESS_HUB.get(), ModBlocks.ADVANCED_WIRELESS_HUB.get()));
+    public static final Supplier<BlockEntityType<dev.ironvault.wireless.WirelessClientBlockEntity>> WIRELESS_CLIENT = BLOCK_ENTITIES.register("wireless_client",
+            () -> new BlockEntityType<>(dev.ironvault.wireless.WirelessClientBlockEntity::new, ModBlocks.WIRELESS_CLIENT.get(),
+                    ModBlocks.ADVANCED_WIRELESS_CLIENT.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.crafting.AutocrafterBlockEntity>> AUTOCRAFTER = BLOCK_ENTITIES.register("autocrafter",
             () -> new BlockEntityType<>(dev.ironvault.crafting.AutocrafterBlockEntity::new, ModBlocks.AUTOCRAFTER.get(),
                     ModBlocks.ADVANCED_AUTOCRAFTER.get()));

@@ -4,11 +4,11 @@
   "key": {
     "R": "minecraft:redstone",
     "I": "minecraft:iron_ingot",
-    "G": "minecraft:gold_ingot"
+    "F": "#c:ingots/ferrite"
   },
   "pattern": [
     " R ",
-    "IGI",
+    "IFI",
     " R "
   ],
   "result": {

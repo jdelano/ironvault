@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ironvault:block/advanced_wireless_client"
+    }
+  }
+}

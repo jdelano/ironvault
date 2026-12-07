@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "ferrite_ingot",
+  "key": {
+    "#": "#c:nuggets/ferrite"
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "ironvault:ferrite_ingot"
+  }
+}

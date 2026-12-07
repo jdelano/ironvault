@@ -55,13 +55,13 @@ public class WirelessTerminalItem extends Item {
     /** Whether a player is in range of any Wireless Antenna on the network (antenna range plus the terminal's bonus). */
     public static boolean canReach(Player player, StorageNetwork network, Container upgrades) {
         int bonus = bonusRange(upgrades);
-        boolean sameDimension = player.level().dimension() == network.level().dimension();
-        for (net.minecraft.core.BlockPos pos : network.members()) {
-            if (!(network.level().getBlockEntity(pos) instanceof dev.ironvault.block.entity.AntennaBlockEntity antenna)) continue;
+        for (net.minecraft.world.level.block.entity.BlockEntity be : network.blockEntities()) {
+            if (!(be instanceof dev.ironvault.block.entity.AntennaBlockEntity antenna)) continue;
             int range = antenna.range();
             if (range < 0 || bonus < 0) return true;
             double r = range + bonus;
-            if (sameDimension && player.distanceToSqr(pos.getCenter()) <= r * r) return true;
+            boolean sameDimension = player.level() == antenna.getLevel();
+            if (sameDimension && player.distanceToSqr(antenna.getBlockPos().getCenter()) <= r * r) return true;
         }
         return false;
     }
@@ -131,8 +131,8 @@ public class WirelessTerminalItem extends Item {
     /** Keeps the wireless menu open only while the item is held and the player is in range. */
     private record Host(ServerPlayer player, GlobalPos link, InteractionHand hand, WirelessTerminalItem item) implements GridHost {
         boolean hasAntenna(StorageNetwork network) {
-            for (net.minecraft.core.BlockPos pos : network.members()) {
-                if (network.level().getBlockEntity(pos) instanceof dev.ironvault.block.entity.AntennaBlockEntity) return true;
+            for (net.minecraft.world.level.block.entity.BlockEntity be : network.blockEntities()) {
+                if (be instanceof dev.ironvault.block.entity.AntennaBlockEntity) return true;
             }
             return false;
         }

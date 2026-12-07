@@ -47,12 +47,11 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
     /** Every pattern holder on the network: Autocrafters first, then providers, each group ordered by position. */
     public static List<PatternHolder> collect(@Nullable StorageNetwork network) {
         if (network == null) return List.of();
-        ServerLevel level = network.level();
         List<PatternHolder> crafters = new ArrayList<>();
         List<PatternHolder> providers = new ArrayList<>();
-        for (BlockPos pos : network.members()) {
-            if (!level.isLoaded(pos)) continue;
-            var be = level.getBlockEntity(pos);
+        for (var be : network.blockEntities()) {
+            if (!(be.getLevel() instanceof ServerLevel level)) continue;
+            BlockPos pos = be.getBlockPos();
             if (be instanceof AutocrafterBlockEntity crafter) {
                 crafters.add(new PatternHolder(be.getBlockState().getBlock().getName(), new ItemStack(ModItems.AUTOCRAFTER.get()), pos, false,
                         guard(crafter.getPatterns(), () -> !crafter.isRemoved() && level.getBlockEntity(pos) == crafter)));

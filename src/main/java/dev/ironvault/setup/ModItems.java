@@ -22,10 +22,26 @@ public final class ModItems {
 
     public static final DeferredItem<Item> VAULT_CIRCUIT = ITEMS.registerSimpleItem("vault_circuit");
 
+    public static final DeferredItem<BlockItem> FERRITE_ORE = ITEMS.registerSimpleBlockItem("ferrite_ore", ModBlocks.FERRITE_ORE);
+    public static final DeferredItem<BlockItem> DEEPSLATE_FERRITE_ORE = ITEMS.registerSimpleBlockItem("deepslate_ferrite_ore", ModBlocks.DEEPSLATE_FERRITE_ORE);
+    public static final DeferredItem<BlockItem> RAW_FERRITE_BLOCK = ITEMS.registerSimpleBlockItem("raw_ferrite_block", ModBlocks.RAW_FERRITE_BLOCK);
+    public static final DeferredItem<BlockItem> FERRITE_BLOCK = ITEMS.registerSimpleBlockItem("ferrite_block", ModBlocks.FERRITE_BLOCK);
+    public static final DeferredItem<Item> RAW_FERRITE = ITEMS.registerSimpleItem("raw_ferrite");
+    public static final DeferredItem<Item> FERRITE_INGOT = ITEMS.registerSimpleItem("ferrite_ingot");
+    public static final DeferredItem<Item> FERRITE_NUGGET = ITEMS.registerSimpleItem("ferrite_nugget");
+
     public static final DeferredItem<CableItem> CABLE = ITEMS.registerItem("cable", p -> new CableItem(ModBlocks.CABLE.get(), p), p -> p.useBlockDescriptionPrefix());
     public static final DeferredItem<BlockItem> VAULT_CHEST = ITEMS.registerSimpleBlockItem("vault_chest", ModBlocks.VAULT_CHEST);
     public static final DeferredItem<BlockItem> ANTENNA = ITEMS.registerSimpleBlockItem("wireless_antenna", ModBlocks.ANTENNA);
     public static final DeferredItem<BlockItem> AUTOCRAFTER = ITEMS.registerSimpleBlockItem("autocrafter", ModBlocks.AUTOCRAFTER);
+    public static final DeferredItem<BlockItem> WIRELESS_HUB = ITEMS.registerSimpleBlockItem("wireless_hub", ModBlocks.WIRELESS_HUB);
+    public static final DeferredItem<BlockItem> ADVANCED_WIRELESS_HUB = ITEMS.registerSimpleBlockItem("advanced_wireless_hub",
+            ModBlocks.ADVANCED_WIRELESS_HUB, p -> p.rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<dev.ironvault.wireless.WirelessClientItem> WIRELESS_CLIENT = ITEMS.registerItem("wireless_client",
+            p -> new dev.ironvault.wireless.WirelessClientItem(ModBlocks.WIRELESS_CLIENT.get(), p), p -> p.useBlockDescriptionPrefix());
+    public static final DeferredItem<dev.ironvault.wireless.WirelessClientItem> ADVANCED_WIRELESS_CLIENT = ITEMS.registerItem("advanced_wireless_client",
+            p -> new dev.ironvault.wireless.WirelessClientItem(ModBlocks.ADVANCED_WIRELESS_CLIENT.get(), p),
+            p -> p.useBlockDescriptionPrefix().rarity(Rarity.EPIC).fireResistant());
     public static final DeferredItem<BlockItem> ADVANCED_AUTOCRAFTER = ITEMS.registerSimpleBlockItem("advanced_autocrafter",
             ModBlocks.ADVANCED_AUTOCRAFTER, p -> p.rarity(Rarity.EPIC).fireResistant());
     public static final DeferredItem<TerminalItem> TERMINAL = ITEMS.registerItem("terminal",
@@ -105,6 +121,8 @@ public final class ModItems {
             p -> new UpgradeItem(p, UpgradeItem.Type.RANGE), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> DIMENSIONAL_UPGRADE = ITEMS.registerItem("dimensional_upgrade",
             p -> new UpgradeItem(p, UpgradeItem.Type.DIMENSIONAL), p -> p.stacksTo(16).rarity(Rarity.RARE));
+    public static final DeferredItem<UpgradeItem> LINK_UPGRADE = ITEMS.registerItem("link_upgrade",
+            p -> new UpgradeItem(p, UpgradeItem.Type.LINK), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> SPEED_UPGRADE = ITEMS.registerItem("speed_upgrade",
             p -> new UpgradeItem(p, UpgradeItem.Type.SPEED), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> STACK_UPGRADE = ITEMS.registerItem("stack_upgrade",

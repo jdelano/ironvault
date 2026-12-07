@@ -4,11 +4,12 @@
   "key": {
     "P": "#minecraft:planks",
     "D": "ironvault:copper_storage_chip",
-    "G": "#c:glass_panes"
+    "G": "#c:glass_panes",
+    "C": "ironvault:cable"
   },
   "pattern": [
     "PGP",
-    "PDP",
+    "CDC",
     "PPP"
   ],
   "result": {

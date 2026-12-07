@@ -21,6 +21,24 @@ public final class ModBlocks {
         return p.mapColor(MapColor.METAL).strength(1.5f, 6.0f).sound(SoundType.METAL);
     }
 
+    // Ferrite: Ironvault's ore, as common as iron. Its tags are the shared c: ones, so another mod's ferrite works too.
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> FERRITE_ORE = BLOCKS.registerBlock("ferrite_ore",
+            net.minecraft.world.level.block.Block::new, p -> p.mapColor(MapColor.STONE)
+                    .instrument(net.minecraft.world.level.block.state.properties.NoteBlockInstrument.BASEDRUM)
+                    .requiresCorrectToolForDrops().strength(3.0f, 3.0f));
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> DEEPSLATE_FERRITE_ORE = BLOCKS.registerBlock("deepslate_ferrite_ore",
+            net.minecraft.world.level.block.Block::new, p -> p.mapColor(MapColor.DEEPSLATE)
+                    .instrument(net.minecraft.world.level.block.state.properties.NoteBlockInstrument.BASEDRUM)
+                    .requiresCorrectToolForDrops().strength(4.5f, 3.0f).sound(SoundType.DEEPSLATE));
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> RAW_FERRITE_BLOCK = BLOCKS.registerBlock("raw_ferrite_block",
+            net.minecraft.world.level.block.Block::new, p -> p.mapColor(MapColor.COLOR_GRAY)
+                    .instrument(net.minecraft.world.level.block.state.properties.NoteBlockInstrument.BASEDRUM)
+                    .requiresCorrectToolForDrops().strength(5.0f, 6.0f));
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> FERRITE_BLOCK = BLOCKS.registerBlock("ferrite_block",
+            net.minecraft.world.level.block.Block::new, p -> p.mapColor(MapColor.COLOR_GRAY)
+                    .instrument(net.minecraft.world.level.block.state.properties.NoteBlockInstrument.IRON_XYLOPHONE)
+                    .requiresCorrectToolForDrops().strength(5.0f, 6.0f).sound(SoundType.METAL));
+
     /** Cable bus: cable core plus parts and facades. Drops are handled by the block entity (one item per piece). */
     public static final DeferredBlock<CableBusBlock> CABLE = BLOCKS.registerBlock("cable", CableBusBlock::new,
             p -> p.mapColor(MapColor.COLOR_ORANGE).strength(0.4f).sound(SoundType.COPPER).noOcclusion().noLootTable());
@@ -29,6 +47,15 @@ public final class ModBlocks {
             dev.ironvault.block.VaultChestBlock::new, p -> p.mapColor(MapColor.WOOD).strength(2.0f).sound(SoundType.WOOD));
     public static final DeferredBlock<dev.ironvault.block.AntennaBlock> ANTENNA = BLOCKS.registerBlock("wireless_antenna",
             dev.ironvault.block.AntennaBlock::new, p -> machine(p).noOcclusion());
+    /** The main network's end of a wireless link; Wireless Clients join its network from elsewhere. */
+    public static final DeferredBlock<dev.ironvault.wireless.WirelessHubBlock> WIRELESS_HUB = BLOCKS.registerBlock("wireless_hub",
+            dev.ironvault.wireless.WirelessHubBlock::new, ModBlocks::machine);
+    public static final DeferredBlock<dev.ironvault.wireless.WirelessHubBlock> ADVANCED_WIRELESS_HUB = BLOCKS.registerBlock("advanced_wireless_hub",
+            dev.ironvault.wireless.WirelessHubBlock::new, p -> machine(p).explosionResistance(1200f));
+    public static final DeferredBlock<dev.ironvault.wireless.WirelessClientBlock> WIRELESS_CLIENT = BLOCKS.registerBlock("wireless_client",
+            dev.ironvault.wireless.WirelessClientBlock::new, ModBlocks::machine);
+    public static final DeferredBlock<dev.ironvault.wireless.WirelessClientBlock> ADVANCED_WIRELESS_CLIENT = BLOCKS.registerBlock("advanced_wireless_client",
+            dev.ironvault.wireless.WirelessClientBlock::new, p -> machine(p).explosionResistance(1200f));
     public static final DeferredBlock<dev.ironvault.crafting.AutocrafterBlock> AUTOCRAFTER = BLOCKS.registerBlock("autocrafter",
             dev.ironvault.crafting.AutocrafterBlock::new, ModBlocks::machine);
     /** Faster, runs independent steps side by side, and has far more memory (see AutocrafterBlockEntity). */

@@ -1,0 +1,9 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": [
+    "ironvault:ore_ferrite",
+    "ironvault:ore_ferrite_small"
+  ],
+  "step": "underground_ores"
+}
