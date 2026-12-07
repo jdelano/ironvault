@@ -21,7 +21,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A running crafting job. Its ingredients were taken from storage when it started and are held in
- * the job's buffer, so other players can't use them up; every craft consumes from and adds to the buffer.
+ * the job's buffer, so other players can't use them up. Intermediates it crafts (everything but the
+ * target) go into the Autocrafter's {@link CraftingMemory} until a later step uses them; steps use what
+ * is in memory before the buffer. If memory is full, or there is none, they stay in the buffer.
  * A processing step hands its inputs to a Pattern Provider and then waits for the main output: items
  * entering the network are credited to the job until it has what it is waiting for.
  */
@@ -54,7 +56,9 @@ public class CraftingJob {
             Codec.INT.fieldOf("step").forGetter(j -> j.stepIndex),
             Entry.CODEC.listOf().fieldOf("buffer").forGetter(CraftingJob::bufferEntries),
             UUIDUtil.CODEC.optionalFieldOf("requester").forGetter(j -> Optional.ofNullable(j.requester)),
-            Entry.CODEC.listOf().optionalFieldOf("awaiting", List.of()).forGetter(CraftingJob::awaitingEntries)
+            Entry.CODEC.listOf().optionalFieldOf("awaiting", List.of()).forGetter(CraftingJob::awaitingEntries),
+            Codec.LONG.optionalFieldOf("memory_items", 0L).forGetter(j -> j.memoryItems),
+            Codec.INT.optionalFieldOf("memory_types", 0).forGetter(j -> j.memoryTypes)
     ).apply(i, CraftingJob::new));
 
     public final ItemResource target;
@@ -65,10 +69,13 @@ public class CraftingJob {
     /** Outputs of processing steps still to come back from machines. */
     private final Map<ItemResource, Long> awaiting = new LinkedHashMap<>();
     private final @Nullable UUID requester;
+    /** The crafting memory the plan said this job needs (most intermediate items, and kinds, held at once). */
+    private final long memoryItems;
+    private final int memoryTypes;
     private int status = STATUS_RUNNING;
 
     private CraftingJob(ItemResource target, int amount, List<StepState> steps, int stepIndex, List<Entry> buffer, Optional<UUID> requester,
-                        List<Entry> awaiting) {
+                        List<Entry> awaiting, long memoryItems, int memoryTypes) {
         this.target = target;
         this.amount = amount;
         this.steps = new ArrayList<>(steps);
@@ -76,6 +83,8 @@ public class CraftingJob {
         for (Entry e : buffer) this.buffer.merge(e.resource(), e.amount(), Long::sum);
         this.requester = requester.orElse(null);
         for (Entry e : awaiting) this.awaiting.merge(e.resource(), e.amount(), Long::sum);
+        this.memoryItems = memoryItems;
+        this.memoryTypes = memoryTypes;
     }
 
     /** Starts a job from a plan, taking its ingredients out of the network. Returns null if they are no longer there. */
@@ -93,7 +102,8 @@ public class CraftingJob {
         for (CraftingPlan.Step s : plan.steps) steps.add(new StepState(s.pattern(), s.crafts(), 0));
         List<Entry> entries = new ArrayList<>();
         taken.forEach((r, a) -> entries.add(new Entry(r, a)));
-        return new CraftingJob(plan.target, plan.amount, steps, 0, entries, Optional.ofNullable(requester), List.of());
+        return new CraftingJob(plan.target, plan.amount, steps, 0, entries, Optional.ofNullable(requester), List.of(),
+                plan.memoryItems(), plan.memoryTypes());
     }
 
     private List<Entry> bufferEntries() {
@@ -131,17 +141,25 @@ public class CraftingJob {
         return java.util.Collections.unmodifiableMap(awaiting);
     }
 
+    public long memoryItems() {
+        return memoryItems;
+    }
+
+    public int memoryTypes() {
+        return memoryTypes;
+    }
+
     /**
      * Takes up to {@code amount} of an item that is entering the network, if this job is waiting for it.
      * Returns how many it took (or would take, when simulating).
      */
-    public long credit(ItemResource resource, long amount, boolean simulate) {
+    public long credit(ItemResource resource, long amount, boolean simulate, CraftingMemory memory) {
         long want = awaiting.getOrDefault(resource, 0L);
         long taken = Math.min(want, amount);
         if (taken <= 0 || simulate) return Math.max(0, taken);
         if (taken == want) awaiting.remove(resource);
         else awaiting.put(resource, want - taken);
-        buffer.merge(resource, taken, Long::sum);
+        keep(resource, taken, memory);
         if (awaiting.isEmpty() && stepsDone()) status = STATUS_RUNNING;
         return taken;
     }
@@ -179,20 +197,28 @@ public class CraftingJob {
         return taken;
     }
 
-    private void give(ItemStack stack) {
-        if (!stack.isEmpty()) buffer.merge(ItemResource.of(stack), (long) stack.getCount(), Long::sum);
+    /** Uses up items for a craft: intermediates in memory first, then the buffer. */
+    private void consume(ItemResource res, long amount, CraftingMemory memory) {
+        long fromMemory = memory.extract(res, amount, false);
+        if (fromMemory < amount) take(res, amount - fromMemory);
+    }
+
+    /** Keeps something the job made: intermediates go to memory while there's room, the target and the rest to the buffer. */
+    private void keep(ItemResource res, long amount, CraftingMemory memory) {
+        long stored = res.equals(target) ? 0 : memory.insert(res, amount, false);
+        if (stored < amount) buffer.merge(res, amount - stored, Long::sum);
     }
 
     /** Performs up to {@code crafts} crafts (or processing batches) of the current step. */
-    public void tick(ServerLevel level, StorageNetwork network, int crafts) {
+    public void tick(ServerLevel level, StorageNetwork network, int crafts, CraftingMemory memory) {
         for (int n = 0; n < crafts && !stepsDone(); n++) {
             StepState step = steps.get(stepIndex);
             Map<ItemResource, Integer> need = step.pattern().inputCounts();
             // Top up the buffer from storage if something went missing (e.g. after a reload).
             for (Map.Entry<ItemResource, Integer> e : need.entrySet()) {
-                long short_ = e.getValue() - buffer.getOrDefault(e.getKey(), 0L);
+                long short_ = e.getValue() - buffer.getOrDefault(e.getKey(), 0L) - memory.amount(e.getKey());
                 if (short_ > 0) buffer.merge(e.getKey(), network.extract(e.getKey(), short_, false), Long::sum);
-                if (buffer.getOrDefault(e.getKey(), 0L) < e.getValue()) {
+                if (buffer.getOrDefault(e.getKey(), 0L) + memory.amount(e.getKey()) < e.getValue()) {
                     status = STATUS_WAITING_INPUT;
                     return;
                 }
@@ -209,7 +235,7 @@ public class CraftingJob {
                     status = STATUS_NO_MACHINE;
                     return;
                 }
-                need.forEach((res, count) -> take(res, count));
+                need.forEach((res, count) -> consume(res, count, memory));
                 awaiting.merge(step.pattern().outputResource(), (long) step.pattern().outputCount(), Long::sum);
             } else {
                 Optional<RecipeHolder<CraftingRecipe>> recipe = step.pattern().findRecipe(level);
@@ -220,9 +246,11 @@ public class CraftingJob {
                 CraftingInput input = step.pattern().craftingInput();
                 ItemStack result = recipe.get().value().assemble(input);
                 NonNullList<ItemStack> remainders = recipe.get().value().getRemainingItems(input);
-                need.forEach((res, count) -> take(res, count));
-                give(result);
-                for (ItemStack r : remainders) give(r);
+                need.forEach((res, count) -> consume(res, count, memory));
+                if (!result.isEmpty()) keep(ItemResource.of(result), result.getCount(), memory);
+                for (ItemStack r : remainders) {
+                    if (!r.isEmpty()) buffer.merge(ItemResource.of(r), (long) r.getCount(), Long::sum);
+                }
             }
             status = STATUS_RUNNING;
             int done = step.done() + 1;
@@ -231,16 +259,28 @@ public class CraftingJob {
         }
     }
 
-    /** Moves everything in the buffer into storage. Returns true once the buffer is empty. */
-    public boolean flush(StorageNetwork network) {
+    /** Moves everything in the buffer, and what is left in memory, into storage. Returns true once both are empty. */
+    public boolean flush(StorageNetwork network, CraftingMemory memory) {
         boolean all = true;
         for (Map.Entry<ItemResource, Long> e : List.copyOf(buffer.entrySet())) {
             long stored = network.insert(e.getKey(), e.getValue(), false);
             take(e.getKey(), stored);
             if (stored < e.getValue()) all = false;
         }
+        if (!emptyMemory(network, memory)) all = false;
         status = all ? STATUS_RUNNING : STATUS_OUTPUT_BLOCKED;
-        return buffer.isEmpty();
+        return buffer.isEmpty() && memory.isEmpty();
+    }
+
+    /** Moves what is in a crafting memory into storage. Returns true once it is empty. */
+    public static boolean emptyMemory(StorageNetwork network, CraftingMemory memory) {
+        for (Map.Entry<ItemResource, Long> e : memory.contents().entrySet()) {
+            long fits = network.insert(e.getKey(), e.getValue(), true);
+            long taken = memory.extract(e.getKey(), fits, false);
+            long stored = network.insert(e.getKey(), taken, false);
+            if (stored < taken) memory.insert(e.getKey(), taken - stored, false);
+        }
+        return memory.isEmpty();
     }
 
     /** Remaining items, e.g. to drop if the Autocrafter is broken mid-job. */

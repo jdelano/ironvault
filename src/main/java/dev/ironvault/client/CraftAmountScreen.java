@@ -175,18 +175,38 @@ public class CraftAmountScreen extends Screen {
                 }
             }
             boolean light = GuiUtil.system7();
+            CraftPlanPayload.Memory memory = plan.memory();
+            if (plan.state() == CraftPlanPayload.NO_MEMORY) {
+                ChatFormatting red = light ? ChatFormatting.DARK_RED : ChatFormatting.RED;
+                lines.add(Component.translatable("gui.ironvault.craft.no_memory").withStyle(red, ChatFormatting.BOLD));
+                lines.add(Component.translatable("gui.ironvault.craft.memory_needs", count(memory.items())).withStyle(red));
+                lines.add(Component.translatable("gui.ironvault.craft.memory_best", count(memory.bestItems())).withStyle(red));
+                if (memory.types() > memory.bestTypes()) {
+                    lines.add(Component.translatable("gui.ironvault.craft.memory_kinds", memory.types(), memory.bestTypes()).withStyle(red));
+                }
+                lines.add(Component.translatable("gui.ironvault.craft.memory_hint").withStyle(red));
+            } else if (memory.items() > 0 && plan.missing().isEmpty()) {
+                lines.add(Component.translatable("gui.ironvault.craft.memory", count(memory.items()))
+                        .withStyle(light ? ChatFormatting.DARK_GRAY : ChatFormatting.GRAY));
+            }
             addSection(lines, "gui.ironvault.craft.missing", plan.missing(), light ? ChatFormatting.DARK_RED : ChatFormatting.RED);
             addSection(lines, "gui.ironvault.craft.crafts", plan.crafted(), light ? ChatFormatting.DARK_GREEN : ChatFormatting.GREEN);
             addSection(lines, "gui.ironvault.craft.uses", plan.used(), light ? ChatFormatting.DARK_GRAY : ChatFormatting.GRAY);
         }
         int maxLines = (H - TOP - 106) / 10;
         int listY = y + TOP + 74;
-        for (int i = 0; i < Math.min(lines.size(), maxLines); i++) {
+        // When the list is too long, the last line says how many more there are instead
+        int shown = lines.size() > maxLines ? maxLines - 1 : lines.size();
+        for (int i = 0; i < shown; i++) {
             g.text(font, lines.get(i), x + 13, listY + i * 10, GuiUtil.fieldText(), false);
         }
         if (lines.size() > maxLines) {
-            g.text(font, Component.translatable("gui.ironvault.craft.more", lines.size() - maxLines + 1), x + 13, listY + (maxLines - 1) * 10, 0xFF888888, false);
+            g.text(font, Component.translatable("gui.ironvault.craft.more", lines.size() - shown), x + 13, listY + shown * 10, 0xFF888888, false);
         }
+    }
+
+    private static String count(long n) {
+        return String.format("%,d", n);
     }
 
     private static void addSection(List<Component> lines, String key, List<GridEntry> entries, ChatFormatting color) {

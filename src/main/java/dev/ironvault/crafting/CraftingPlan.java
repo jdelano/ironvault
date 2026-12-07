@@ -2,25 +2,33 @@ package dev.ironvault.crafting;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /**
  * The result of planning a crafting request: the crafting steps in order, the items to take from
- * storage, and anything missing. Sub-crafts are planned recursively from the available patterns.
+ * storage, and anything missing.
+ *
+ * <p>Planning works on the recipe graph rather than the recipe tree. Each item gets one pattern, picked
+ * so that no item ends up needing itself, and the graph is put in order with a depth-first search
+ * (ingredients before what they make). Demand then flows down that order once: every item's total is
+ * known before its own ingredients are worked out, so it is taken from storage once, rounded up to whole
+ * crafts once, and crafted in a single step. The work grows with the number of different items and
+ * patterns involved, not with the number of ways an ingredient can be reached: a recipe tree with
+ * thousands of shared sub-components plans in milliseconds.
  */
 public final class CraftingPlan {
     public record Step(PatternData pattern, int crafts) {
     }
 
-    private static final int MAX_DEPTH = 32;
+    /** Deeper chains than this are treated as uncraftable (a guard against absurd pattern sets). */
+    private static final int MAX_DEPTH = 512;
 
     public final ItemResource target;
     public final int amount;
+    /** Steps in the order they run: every step's ingredients are made by earlier steps (or come from storage). */
     public final List<Step> steps = new ArrayList<>();
     /** Items taken from network storage. */
     public final Map<ItemResource, Long> reserve = new LinkedHashMap<>();
@@ -28,21 +36,41 @@ public final class CraftingPlan {
     public final Map<ItemResource, Long> missing = new LinkedHashMap<>();
     /** Items the plan crafts (totals, including the target). */
     public final Map<ItemResource, Long> crafted = new LinkedHashMap<>();
+    /**
+     * The most crafted intermediate items the job holds at once (and the most kinds of them): what an
+     * Autocrafter's crafting memory needs room for. Ingredients from storage and the final result don't count.
+     */
+    private long memoryItems;
+    private int memoryTypes;
+    /** Some step would need more crafts than a job can count. */
+    private boolean tooLarge;
 
     private final Map<ItemResource, Long> stock;
-    private final Map<ItemResource, Long> surplus = new HashMap<>();
     private final Map<ItemResource, List<PatternData>> patterns;
-    private final Set<ItemResource> visiting = new HashSet<>();
+    /** The pattern used for each item that has one. */
+    private final Map<ItemResource, PatternData> chosen = new HashMap<>();
+    /** Every item looked at, each after all of its chosen pattern's ingredients. */
+    private final List<ItemResource> order = new ArrayList<>();
+    private final Map<ItemResource, Boolean> resolvable = new HashMap<>();
+    private final Map<ItemResource, Boolean> onPath = new HashMap<>();
 
     private CraftingPlan(ItemResource target, int amount, Map<ItemResource, Long> stock, Map<ItemResource, List<PatternData>> patterns) {
         this.target = target;
         this.amount = amount;
-        this.stock = new HashMap<>(stock);
+        this.stock = stock;
         this.patterns = patterns;
     }
 
     public boolean isPossible() {
-        return missing.isEmpty() && !steps.isEmpty();
+        return missing.isEmpty() && !steps.isEmpty() && !tooLarge;
+    }
+
+    public long memoryItems() {
+        return memoryItems;
+    }
+
+    public int memoryTypes() {
+        return memoryTypes;
     }
 
     /**
@@ -51,40 +79,151 @@ public final class CraftingPlan {
      */
     public static CraftingPlan plan(ItemResource target, int amount, Map<ItemResource, Long> stock, Map<ItemResource, List<PatternData>> patterns) {
         CraftingPlan plan = new CraftingPlan(target, amount, stock, patterns);
-        plan.craft(target, amount, 0);
+        plan.visit(target, 0);
+        plan.distribute();
+        plan.measureMemory();
         return plan;
     }
 
-    private void need(ItemResource res, long amount, int depth) {
-        long fromSurplus = Math.min(amount, surplus.getOrDefault(res, 0L));
-        if (fromSurplus > 0) surplus.merge(res, -fromSurplus, Long::sum);
-        long remaining = amount - fromSurplus;
-        long fromStock = Math.min(remaining, stock.getOrDefault(res, 0L));
-        if (fromStock > 0) {
-            stock.merge(res, -fromStock, Long::sum);
-            reserve.merge(res, fromStock, Long::sum);
+    // ------------------------------------------------------------------ 1. pick patterns, order the graph
+
+    /**
+     * Picks a pattern for {@code res} and orders everything it needs before it. Returns whether the item
+     * can be had at all: some in storage, or a pattern whose ingredients can all be had.
+     * Among several patterns the first whose ingredients can all be had wins; failing that, the first
+     * that doesn't loop back, so the preview can say what is missing. A pattern needing an item that is
+     * already being worked out further up (iron ingots from blocks from ingots...) is never picked.
+     */
+    private boolean visit(ItemResource res, int depth) {
+        Boolean known = resolvable.get(res);
+        if (known != null) return known;
+        onPath.put(res, true);
+        PatternData pick = null;
+        boolean ok = false;
+        List<PatternData> options = patterns.get(res);
+        if (options != null && depth < MAX_DEPTH) {
+            for (PatternData p : options) {
+                Map<ItemResource, Integer> inputs = p.inputCounts();
+                if (inputs.isEmpty() || loopsBack(inputs)) continue;
+                boolean all = true;
+                for (ItemResource in : inputs.keySet()) {
+                    if (!visit(in, depth + 1)) all = false;
+                }
+                if (pick == null) pick = p;
+                if (all) {
+                    pick = p;
+                    ok = true;
+                    break;
+                }
+            }
         }
-        remaining -= fromStock;
-        if (remaining > 0) craft(res, remaining, depth);
+        onPath.remove(res);
+        if (pick != null) chosen.put(res, pick);
+        boolean result = ok || stock.getOrDefault(res, 0L) > 0;
+        resolvable.put(res, result);
+        order.add(res);
+        return result;
     }
 
-    private void craft(ItemResource res, long amount, int depth) {
-        List<PatternData> options = patterns.get(res);
-        if (options == null || options.isEmpty() || depth > MAX_DEPTH || visiting.contains(res)) {
-            missing.merge(res, amount, Long::sum);
-            return;
+    private boolean loopsBack(Map<ItemResource, Integer> inputs) {
+        for (ItemResource in : inputs.keySet()) {
+            if (onPath.containsKey(in)) return true;
         }
-        PatternData pattern = options.getFirst();
-        int perCraft = Math.max(1, pattern.outputCount());
-        int crafts = (int) Math.min(Integer.MAX_VALUE, (amount + perCraft - 1) / perCraft);
-        visiting.add(res);
-        for (Map.Entry<ItemResource, Integer> in : pattern.inputCounts().entrySet()) {
-            need(in.getKey(), (long) in.getValue() * crafts, depth + 1);
+        return false;
+    }
+
+    // ------------------------------------------------------------------ 2. push demand down the graph
+
+    /** Works out, item by item from the target down, what comes from storage and how many crafts make the rest. */
+    private void distribute() {
+        Map<ItemResource, Long> demand = new HashMap<>();
+        Map<ItemResource, Long> crafts = new HashMap<>();
+        demand.put(target, (long) amount);
+        for (int i = order.size() - 1; i >= 0; i--) {
+            ItemResource res = order.get(i);
+            long need = demand.getOrDefault(res, 0L);
+            if (need <= 0) continue;
+            if (!res.equals(target)) {
+                long fromStock = Math.min(need, stock.getOrDefault(res, 0L));
+                if (fromStock > 0) {
+                    reserve.put(res, fromStock);
+                    need -= fromStock;
+                }
+            }
+            if (need <= 0) continue;
+            PatternData pattern = chosen.get(res);
+            if (pattern == null) {
+                missing.put(res, need);
+                continue;
+            }
+            long perCraft = Math.max(1, pattern.outputCount());
+            long n = need / perCraft + (need % perCraft == 0 ? 0 : 1);
+            if (n > Integer.MAX_VALUE) tooLarge = true;
+            crafts.put(res, n);
+            crafted.put(res, saturatedMultiply(n, perCraft));
+            for (Map.Entry<ItemResource, Integer> in : pattern.inputCounts().entrySet()) {
+                demand.merge(in.getKey(), saturatedMultiply(n, in.getValue()), CraftingPlan::saturatedAdd);
+            }
         }
-        visiting.remove(res);
-        steps.add(new Step(pattern, crafts));
-        long made = (long) crafts * perCraft;
-        crafted.merge(res, made, Long::sum);
-        if (made > amount) surplus.merge(res, made - amount, Long::sum);
+        for (ItemResource res : order) {
+            Long n = crafts.get(res);
+            if (n != null) steps.add(new Step(chosen.get(res), (int) Math.min(Integer.MAX_VALUE, n)));
+        }
+        // The previews list the target first, like before
+        if (crafted.containsKey(target)) {
+            Map<ItemResource, Long> sorted = new LinkedHashMap<>();
+            sorted.put(target, crafted.get(target));
+            for (int i = order.size() - 1; i >= 0; i--) {
+                ItemResource res = order.get(i);
+                if (crafted.containsKey(res)) sorted.putIfAbsent(res, crafted.get(res));
+            }
+            crafted.clear();
+            crafted.putAll(sorted);
+        }
+    }
+
+    // ------------------------------------------------------------------ 3. crafting memory
+
+    /**
+     * Runs the steps on paper. Crafted items other than the target are intermediates and wait in the
+     * Autocrafter's crafting memory until a later step uses them; steps use intermediates before items
+     * from storage, the same as {@link CraftingJob} does.
+     */
+    private void measureMemory() {
+        Map<ItemResource, Long> held = new HashMap<>();
+        long total = 0;
+        for (Step step : steps) {
+            ItemResource out = step.pattern().outputResource();
+            long made = saturatedMultiply(step.crafts(), Math.max(1, step.pattern().outputCount()));
+            boolean intermediate = !out.equals(target);
+            // Mid-step, the last ingredients and the first results are in memory together
+            int typesDuring = held.size() + (intermediate && !held.containsKey(out) ? 1 : 0);
+            memoryTypes = Math.max(memoryTypes, typesDuring);
+            for (Map.Entry<ItemResource, Integer> in : step.pattern().inputCounts().entrySet()) {
+                long want = saturatedMultiply(step.crafts(), in.getValue());
+                long have = held.getOrDefault(in.getKey(), 0L);
+                long used = Math.min(want, have);
+                if (used == 0) continue;
+                total -= used;
+                if (used == have) held.remove(in.getKey());
+                else held.put(in.getKey(), have - used);
+            }
+            if (intermediate) {
+                held.merge(out, made, CraftingPlan::saturatedAdd);
+                total = saturatedAdd(total, made);
+            }
+            memoryItems = Math.max(memoryItems, total);
+        }
+    }
+
+    static long saturatedMultiply(long a, long b) {
+        long high = Math.multiplyHigh(a, b);
+        long low = a * b;
+        return (high == 0 && low >= 0) ? low : Long.MAX_VALUE;
+    }
+
+    static long saturatedAdd(long a, long b) {
+        long r = a + b;
+        return ((a ^ r) & (b ^ r)) < 0 ? Long.MAX_VALUE : r;
     }
 }

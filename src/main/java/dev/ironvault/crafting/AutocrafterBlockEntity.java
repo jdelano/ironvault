@@ -1,16 +1,22 @@
 package dev.ironvault.crafting;
 
+import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.network.NetworkManager;
 import dev.ironvault.network.PowerConsumer;
 import dev.ironvault.network.StorageNetwork;
 import dev.ironvault.setup.ModBlockEntities;
+import dev.ironvault.setup.ModComponents;
+import dev.ironvault.storage.DiskInventory;
+import dev.ironvault.storage.DiskSavedData;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.ContainerHelper;
@@ -26,11 +32,21 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
+/**
+ * Holds crafting patterns and runs crafting jobs, one at a time, with more queued behind. A running job
+ * keeps the intermediates it crafts in the Autocrafter's crafting memory: a small built-in memory plus
+ * up to four empty item disks. Players can take items out of the memory but never put any in.
+ */
 public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider, PowerConsumer {
     public static final int PATTERN_SLOTS = 9;
+    public static final int DISK_SLOTS = 4;
     public static final int MAX_QUEUE = 8;
+    /** Built-in crafting memory: enough for everyday sub-crafts (a stack of pistons, a few chests). */
+    public static final long BUILTIN_CAPACITY = 512;
+    public static final int BUILTIN_TYPES = 16;
     private static final int INTERVAL = 4;
     private static final int CRAFTS_PER_OPERATION = 2;
 
@@ -51,9 +67,28 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
             AutocrafterBlockEntity.this.setChanged();
         }
     };
-    /** Shows the current job's result in the screen (read-only). */
-    private final SimpleContainer display = new SimpleContainer(1);
+    private final SimpleContainer disks = new SimpleContainer(DISK_SLOTS) {
+        @Override
+        public boolean canPlaceItem(int slot, ItemStack stack) {
+            return acceptsDisk(stack, level == null ? null : level.getServer());
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return 1;
+        }
+
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            AutocrafterBlockEntity.this.setChanged();
+            usageDirty = true;
+        }
+    };
+    private DiskInventory builtin = new DiskInventory();
     private final Deque<CraftingJob> jobs = new ArrayDeque<>();
+    /** The disks' tooltips (items stored) need refreshing. */
+    private boolean usageDirty = true;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -84,6 +119,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     public AutocrafterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.AUTOCRAFTER.get(), pos, state);
+        builtin.setOnChange(this::setChanged);
     }
 
     /** Only crafting patterns: processing patterns belong in a Pattern Provider. */
@@ -92,8 +128,28 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         return data != null && !data.processing();
     }
 
+    /**
+     * Memory slots take empty item disks: the memory is for a job's intermediates, so a disk can't bring
+     * items in with it. On the client (no server) the disk's own usage summary decides.
+     */
+    public static boolean acceptsDisk(ItemStack stack, @Nullable MinecraftServer server) {
+        if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.isFluid()) return false;
+        if (server == null) {
+            ModComponents.DiskUsage usage = stack.get(ModComponents.DISK_USAGE.get());
+            return usage == null || usage.used() == 0;
+        }
+        UUID id = stack.get(ModComponents.DISK_ID.get());
+        if (id == null) return true;
+        DiskInventory inv = DiskSavedData.get(server).find(id);
+        return inv == null || inv.total() == 0;
+    }
+
     public SimpleContainer getPatterns() {
         return patterns;
+    }
+
+    public SimpleContainer getDisks() {
+        return disks;
     }
 
     public List<PatternData> patternList() {
@@ -105,19 +161,102 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         return list;
     }
 
+    // ------------------------------------------------------------------ crafting memory
+
+    /** The built-in memory and every disk in the memory slots (disks only count on the server). */
+    public CraftingMemory memory() {
+        List<CraftingMemory.Part> parts = new ArrayList<>(1 + DISK_SLOTS);
+        parts.add(new CraftingMemory.Part(builtin, BUILTIN_CAPACITY, BUILTIN_TYPES));
+        if (level instanceof ServerLevel serverLevel) {
+            DiskSavedData data = DiskSavedData.get(serverLevel.getServer());
+            for (int i = 0; i < DISK_SLOTS; i++) {
+                ItemStack stack = disks.getItem(i);
+                if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.isFluid()) continue;
+                parts.add(new CraftingMemory.Part(data.getOrCreate(ensureId(stack)), disk.capacity(), disk.maxTypes()));
+            }
+        }
+        return new CraftingMemory(parts);
+    }
+
+    /** Whether a job needing this much memory fits here at all. */
+    public boolean hasMemoryFor(long items, int types) {
+        CraftingMemory memory = memory();
+        return memory.capacity() >= items && memory.maxTypes() >= types;
+    }
+
+    /**
+     * A disk can come out once it holds nothing and the jobs here still fit in the memory left without it.
+     * Queued jobs count: they were started on the promise of this much memory.
+     */
+    public boolean canRemoveDisk(int slot) {
+        ItemStack stack = disks.getItem(slot);
+        if (!(stack.getItem() instanceof StorageDiskItem disk)) return true;
+        if (level instanceof ServerLevel serverLevel) {
+            UUID id = stack.get(ModComponents.DISK_ID.get());
+            DiskInventory inv = id == null ? null : DiskSavedData.get(serverLevel.getServer()).find(id);
+            if (inv != null && inv.total() > 0) return false;
+        }
+        long items = 0;
+        int types = 0;
+        for (CraftingJob job : jobs) {
+            items = Math.max(items, job.memoryItems());
+            types = Math.max(types, job.memoryTypes());
+        }
+        CraftingMemory memory = memory();
+        return memory.capacity() - disk.capacity() >= items && memory.maxTypes() - disk.maxTypes() >= types;
+    }
+
+    /** Bit {@code i} set: the disk in memory slot i can't come out right now. */
+    public int lockedDisks() {
+        int mask = 0;
+        for (int i = 0; i < DISK_SLOTS; i++) {
+            if (!disks.getItem(i).isEmpty() && !canRemoveDisk(i)) mask |= 1 << i;
+        }
+        return mask;
+    }
+
+    private UUID ensureId(ItemStack stack) {
+        UUID id = stack.get(ModComponents.DISK_ID.get());
+        if (id == null) {
+            id = UUID.randomUUID();
+            stack.set(ModComponents.DISK_ID.get(), id);
+            setChanged();
+        }
+        return id;
+    }
+
+    /** Keeps the "Items: n / max" line on each disk's tooltip current. */
+    private void refreshDiskUsage(ServerLevel level) {
+        usageDirty = false;
+        for (int i = 0; i < DISK_SLOTS; i++) {
+            ItemStack stack = disks.getItem(i);
+            if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.isFluid()) continue;
+            DiskInventory inv = DiskSavedData.get(level.getServer()).getOrCreate(ensureId(stack));
+            ModComponents.DiskUsage usage = new ModComponents.DiskUsage(inv.total(), inv.types());
+            if (!usage.equals(stack.get(ModComponents.DISK_USAGE.get()))) {
+                stack.set(ModComponents.DISK_USAGE.get(), usage);
+                setChanged();
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ jobs
+
     /** Jobs in this Autocrafter, current first. */
     public java.util.Collection<CraftingJob> jobs() {
         return jobs;
     }
 
-    /** Offers an item entering the network to the jobs here that are waiting for it; returns how many they took. */
-    public long credit(net.neoforged.neoforge.transfer.item.ItemResource resource, long amount, boolean simulate) {
-        long taken = 0;
-        for (CraftingJob job : jobs) {
-            if (taken >= amount) break;
-            taken += job.credit(resource, amount - taken, simulate);
+    /** Offers an item entering the network to the job here that is waiting for it; returns how many it took. */
+    public long credit(ItemResource resource, long amount, boolean simulate) {
+        CraftingJob job = jobs.peek();
+        // Only the running job hands work to machines, so only it can be waiting for something
+        if (job == null || job.awaited(resource) <= 0) return 0;
+        long taken = job.credit(resource, amount, simulate, simulate ? CraftingMemory.NONE : memory());
+        if (taken > 0 && !simulate) {
+            usageDirty = true;
+            setChanged();
         }
-        if (taken > 0 && !simulate) setChanged();
         return taken;
     }
 
@@ -141,19 +280,34 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     public void serverTick() {
-        CraftingJob job = jobs.peek();
-        display.setItem(0, job == null ? ItemStack.EMPTY : job.target.toStack(Math.max(1, Math.min(64, job.amount))));
-        if (job == null || !(level instanceof ServerLevel serverLevel) || serverLevel.getGameTime() % INTERVAL != 0) return;
+        if (!(level instanceof ServerLevel serverLevel)) return;
+        long time = serverLevel.getGameTime();
+        if (usageDirty && time % 20 == 0) refreshDiskUsage(serverLevel);
+        if (time % INTERVAL != 0) return;
         StorageNetwork network = NetworkManager.get(serverLevel, worldPosition);
         if (network == null || !network.isPowered()) return;
+        CraftingJob job = jobs.peek();
+        if (job == null) {
+            // Leftovers of a job cancelled while storage was full or out of reach go home once there's room
+            if (time % 20 == 0) {
+                CraftingMemory memory = memory();
+                if (!memory.isEmpty()) {
+                    CraftingJob.emptyMemory(network, memory);
+                    usageDirty = true;
+                }
+            }
+            return;
+        }
+        CraftingMemory memory = memory();
         if (!job.stepsDone()) {
-            job.tick(serverLevel, network, CRAFTS_PER_OPERATION);
+            job.tick(serverLevel, network, CRAFTS_PER_OPERATION, memory);
         } else if (job.isAwaiting()) {
             job.setWaitingForResults();
-        } else if (job.flush(network)) {
+        } else if (job.flush(network, memory)) {
             jobs.poll();
             notifyRequester(serverLevel, job, Component.translatable("message.ironvault.craft.done", job.amount, job.target.getHoverName()));
         }
+        usageDirty = true;
         setChanged();
     }
 
@@ -169,13 +323,19 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         if (job != null) cancel(job);
     }
 
-    /** Cancels a job here, running or queued, and returns its items to storage (or drops what doesn't fit). */
+    /**
+     * Cancels a job here, running or queued, and returns its items to storage. What doesn't fit is dropped,
+     * except intermediates in memory: they wait there (and go to storage once there's room).
+     */
     public boolean cancel(CraftingJob job) {
-        if (level == null || !jobs.remove(job)) return false;
+        if (level == null) return false;
+        boolean running = jobs.peek() == job;
+        if (!jobs.remove(job)) return false;
         StorageNetwork network = NetworkManager.get(level, worldPosition);
-        if (network == null || !job.flush(network)) {
+        if (network == null || !job.flush(network, running ? memory() : CraftingMemory.NONE)) {
             for (ItemStack s : job.bufferStacks()) Containers.dropItemStack(level, worldPosition.getX() + 0.5, worldPosition.getY() + 1, worldPosition.getZ() + 0.5, s);
         }
+        usageDirty = true;
         setChanged();
         return true;
     }
@@ -184,6 +344,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         ContainerHelper.saveAllItems(output.child("patterns"), patterns.getItems());
+        ContainerHelper.saveAllItems(output.child("disks"), disks.getItems());
+        output.store("memory", DiskInventory.CODEC, builtin);
         output.store("jobs", CraftingJob.CODEC.listOf(), List.copyOf(jobs));
     }
 
@@ -192,19 +354,46 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         super.loadAdditional(input);
         patterns.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("patterns"), patterns.getItems());
+        disks.getItems().clear();
+        ContainerHelper.loadAllItems(input.childOrEmpty("disks"), disks.getItems());
+        builtin = input.read("memory", DiskInventory.CODEC).orElseGet(DiskInventory::new);
+        builtin.setOnChange(this::setChanged);
         jobs.clear();
         input.read("jobs", CraftingJob.CODEC.listOf()).ifPresent(jobs::addAll);
+        usageDirty = true;
     }
 
+    /**
+     * Broken: patterns and disks drop. Jobs' items and the memory's contents go back to storage while the
+     * network is up; what can't is dropped, except what is on disks, which stays on them.
+     */
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
         if (level == null) return;
-        Containers.dropContents(level, pos, patterns);
-        for (CraftingJob job : jobs) {
-            for (ItemStack s : job.bufferStacks()) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, s);
-        }
+        List<CraftingJob> all = new ArrayList<>(jobs);
         jobs.clear();
+        StorageNetwork network = NetworkManager.get(level, pos);
+        if (network != null && network.isPowered()) {
+            for (CraftingJob job : all) job.flush(network, CraftingMemory.NONE);
+            CraftingJob.emptyMemory(network, memory());
+        }
+        double x = pos.getX() + 0.5, y = pos.getY() + 0.5, z = pos.getZ() + 0.5;
+        for (CraftingJob job : all) {
+            for (ItemStack s : job.bufferStacks()) Containers.dropItemStack(level, x, y, z, s);
+        }
+        builtin.contents().forEach((res, amount) -> {
+            long left = amount;
+            while (left > 0) {
+                int n = (int) Math.min(left, res.getMaxStackSize());
+                Containers.dropItemStack(level, x, y, z, res.toStack(n));
+                left -= n;
+            }
+        });
+        builtin = new DiskInventory();
+        if (level instanceof ServerLevel serverLevel) refreshDiskUsage(serverLevel);
+        Containers.dropContents(level, pos, patterns);
+        Containers.dropContents(level, pos, disks);
     }
 
     public boolean stillValid(Player player) {
@@ -218,6 +407,6 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new AutocrafterMenu(id, inventory, patterns, display, data, this);
+        return new AutocrafterMenu(id, inventory, patterns, disks, data, this);
     }
 }

@@ -352,36 +352,53 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         broadcastChanges();
     }
 
-    /** Plans (and, if {@code start}, starts) crafting {@code amount} of {@code resource}; replies with a preview. */
+    /**
+     * Plans (and, if {@code start}, starts) crafting {@code amount} of {@code resource}; replies with a preview.
+     * The job goes to the least busy Autocrafter whose crafting memory can hold its intermediates.
+     */
     public void handleCraftRequest(ServerPlayer player, ItemResource resource, int amount, boolean start) {
         StorageNetwork network = network();
         if (network == null || !network.isPowered()) {
-            reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.NO_NETWORK, null);
+            reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.NO_NETWORK, null, dev.ironvault.packet.CraftPlanPayload.Memory.NONE);
             return;
         }
         dev.ironvault.crafting.CraftingPlan plan = dev.ironvault.crafting.CraftingPlan.plan(resource, amount, network.snapshot(), network.patterns());
+        List<dev.ironvault.crafting.AutocrafterBlockEntity> crafters = network.autocrafters();
+        long bestItems = 0;
+        int bestTypes = 0;
+        for (dev.ironvault.crafting.AutocrafterBlockEntity a : crafters) {
+            dev.ironvault.crafting.CraftingMemory m = a.memory();
+            bestItems = Math.max(bestItems, m.capacity());
+            bestTypes = Math.max(bestTypes, m.maxTypes());
+        }
+        var memory = new dev.ironvault.packet.CraftPlanPayload.Memory(plan.memoryItems(), plan.memoryTypes(), bestItems, bestTypes);
+        boolean fits = crafters.stream().anyMatch(a -> a.hasMemoryFor(plan.memoryItems(), plan.memoryTypes()));
         if (!plan.isPossible() || !start) {
-            reply(player, resource, amount, plan.isPossible() ? dev.ironvault.packet.CraftPlanPayload.OK : dev.ironvault.packet.CraftPlanPayload.MISSING, plan);
+            int state = !plan.isPossible() ? dev.ironvault.packet.CraftPlanPayload.MISSING
+                    : !crafters.isEmpty() && !fits ? dev.ironvault.packet.CraftPlanPayload.NO_MEMORY : dev.ironvault.packet.CraftPlanPayload.OK;
+            reply(player, resource, amount, state, plan, memory);
             return;
         }
         dev.ironvault.crafting.AutocrafterBlockEntity crafter = null;
-        for (dev.ironvault.crafting.AutocrafterBlockEntity a : network.autocrafters()) {
-            if (a.canAcceptJob() && (crafter == null || a.queueSize() < crafter.queueSize())) crafter = a;
+        for (dev.ironvault.crafting.AutocrafterBlockEntity a : crafters) {
+            if (!a.canAcceptJob() || !a.hasMemoryFor(plan.memoryItems(), plan.memoryTypes())) continue;
+            if (crafter == null || a.queueSize() < crafter.queueSize()) crafter = a;
         }
         if (crafter == null) {
-            reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.NO_CRAFTER, plan);
+            int state = crafters.isEmpty() || fits ? dev.ironvault.packet.CraftPlanPayload.NO_CRAFTER : dev.ironvault.packet.CraftPlanPayload.NO_MEMORY;
+            reply(player, resource, amount, state, plan, memory);
             return;
         }
         dev.ironvault.crafting.CraftingJob job = dev.ironvault.crafting.CraftingJob.start(plan, network, player.getUUID());
         if (job == null) {
-            reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.CHANGED, plan);
+            reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.CHANGED, plan, memory);
             return;
         }
         crafter.addJob(job);
         markDirty();
         player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.ironvault.craft.started", amount, resource.getHoverName())
                 .withStyle(net.minecraft.ChatFormatting.GREEN));
-        reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.STARTED, plan);
+        reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.STARTED, plan, memory);
     }
 
     private static List<GridEntry> entries(java.util.Map<ItemResource, Long> map) {
@@ -392,11 +409,12 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         return list;
     }
 
-    private static void reply(ServerPlayer player, ItemResource resource, int amount, int state, dev.ironvault.crafting.@Nullable CraftingPlan plan) {
+    private static void reply(ServerPlayer player, ItemResource resource, int amount, int state, dev.ironvault.crafting.@Nullable CraftingPlan plan,
+                              dev.ironvault.packet.CraftPlanPayload.Memory memory) {
         PacketDistributor.sendToPlayer(player, new dev.ironvault.packet.CraftPlanPayload(resource, amount, state,
                 plan == null ? List.of() : entries(plan.reserve),
                 plan == null ? List.of() : entries(plan.missing),
-                plan == null ? List.of() : entries(plan.crafted)));
+                plan == null ? List.of() : entries(plan.crafted), memory));
     }
 
     /** Shift-clicking an inventory item sends it into the network. */

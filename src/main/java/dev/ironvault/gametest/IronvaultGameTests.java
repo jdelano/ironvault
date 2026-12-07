@@ -84,6 +84,11 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("crafting_status_lists_and_cancels", () -> IronvaultGameTests::craftingStatusListsAndCancels);
         TEST_FUNCTIONS.register("pattern_access_terminal", () -> IronvaultGameTests::patternAccessTerminal);
         TEST_FUNCTIONS.register("universal_terminal_tabs", () -> IronvaultGameTests::universalTerminalTabs);
+        TEST_FUNCTIONS.register("planner_scales", () -> IronvaultGameTests::plannerScales);
+        TEST_FUNCTIONS.register("planner_avoids_loops", () -> IronvaultGameTests::plannerAvoidsLoops);
+        TEST_FUNCTIONS.register("crafting_memory_holds_intermediates", () -> IronvaultGameTests::craftingMemoryHoldsIntermediates);
+        TEST_FUNCTIONS.register("crafting_memory_disks", () -> IronvaultGameTests::craftingMemoryDisks);
+        TEST_FUNCTIONS.register("crafting_memory_is_read_only", () -> IronvaultGameTests::craftingMemoryIsReadOnly);
     }
 
     private IronvaultGameTests() {
@@ -101,6 +106,7 @@ public final class IronvaultGameTests {
                 case "importer_placed_on_cable_faces_chest" -> 100;
                 case "autocraft_chests_from_logs", "autocraft_job_survives_reload", "processing_pattern_via_provider",
                      "slim_pattern_provider_part", "crafting_status_lists_and_cancels" -> 200;
+                case "crafting_memory_disks" -> 1000;
                 default -> 20;
             };
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(env, Identifier.withDefaultNamespace("empty"),
@@ -1139,4 +1145,172 @@ public final class IronvaultGameTests {
         h.succeed();
     }
 
+
+    /** A made-up recipe graph shaped like a late-game modpack chain: layers of parts, each made from parts a few layers down. */
+    private record RecipeGraph(ItemResource target, java.util.Map<ItemResource, Long> stock,
+                               java.util.Map<ItemResource, java.util.List<dev.ironvault.crafting.PatternData>> patterns) {
+    }
+
+    private static ItemStack part(int id, int count) {
+        ItemStack s = new ItemStack(Items.PAPER, count);
+        s.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("part " + id));
+        return s;
+    }
+
+    private static RecipeGraph recipeGraph(long seed, int layers, int width, int raw) {
+        java.util.Random rnd = new java.util.Random(seed);
+        java.util.List<java.util.List<ItemStack>> byLayer = new java.util.ArrayList<>();
+        java.util.Map<ItemResource, Long> stock = new java.util.HashMap<>();
+        java.util.Map<ItemResource, java.util.List<dev.ironvault.crafting.PatternData>> patterns = new java.util.HashMap<>();
+        int id = 0;
+        java.util.List<ItemStack> base = new java.util.ArrayList<>();
+        for (int i = 0; i < raw; i++) {
+            ItemStack s = part(id++, 1);
+            base.add(s);
+            stock.put(ItemResource.of(s), 1_000_000_000_000L);
+        }
+        byLayer.add(base);
+        for (int k = 1; k <= layers + 1; k++) {
+            java.util.List<ItemStack> layer = new java.util.ArrayList<>();
+            int count = k == layers + 1 ? 1 : width;
+            for (int w = 0; w < count; w++) {
+                ItemStack out = part(id++, 1 + rnd.nextInt(4));
+                java.util.List<ItemStack> inputs = new java.util.ArrayList<>();
+                int n = k == layers + 1 ? 6 : 2 + rnd.nextInt(4);
+                for (int j = 0; j < n; j++) {
+                    java.util.List<ItemStack> from = byLayer.get(Math.max(0, k - 1 - rnd.nextInt(3)));
+                    inputs.add(from.get(rnd.nextInt(from.size())).copyWithCount(1 + rnd.nextInt(4)));
+                }
+                var pattern = dev.ironvault.crafting.PatternData.processing(inputs, java.util.List.of(out));
+                patterns.computeIfAbsent(pattern.outputResource(), r -> new java.util.ArrayList<>()).add(pattern);
+                layer.add(out.copyWithCount(1));
+            }
+            byLayer.add(layer);
+        }
+        return new RecipeGraph(ItemResource.of(byLayer.getLast().getFirst()), stock, patterns);
+    }
+
+    /** Runs a plan's steps on paper: every step must find its ingredients in what was reserved or made before it. */
+    private static boolean replays(dev.ironvault.crafting.CraftingPlan plan) {
+        java.util.Map<ItemResource, Long> have = new java.util.HashMap<>(plan.reserve);
+        for (var step : plan.steps) {
+            for (var in : step.pattern().inputCounts().entrySet()) {
+                long left = have.getOrDefault(in.getKey(), 0L) - (long) step.crafts() * in.getValue();
+                if (left < 0) return false;
+                have.put(in.getKey(), left);
+            }
+            have.merge(step.pattern().outputResource(), (long) step.crafts() * step.pattern().outputCount(), Long::sum);
+        }
+        return have.getOrDefault(plan.target, 0L) >= plan.amount;
+    }
+
+    /** A 20-layer graph of 800 parts plans quickly, one step per part, and the steps work in order. */
+    private static void plannerScales(GameTestHelper h) {
+        RecipeGraph g = recipeGraph(7, 20, 40, 30);
+        long start = System.nanoTime();
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(g.target(), 64, g.stock(), g.patterns());
+        long ms = (System.nanoTime() - start) / 1_000_000;
+        h.assertTrue(plan.isPossible(), "plan is possible");
+        h.assertTrue(ms < 2_000, "planned in " + ms + " ms");
+        java.util.Set<ItemResource> made = new java.util.HashSet<>();
+        for (var step : plan.steps) h.assertTrue(made.add(step.pattern().outputResource()), "one step per item");
+        h.assertTrue(replays(plan), "steps run in order with what was reserved");
+        h.assertTrue(plan.memoryItems() > 0, "intermediates need memory");
+        h.succeed();
+    }
+
+    /** Ingots from blocks and blocks from ingots: either way round, the plan uses what's stored instead of looping. */
+    private static void plannerAvoidsLoops(GameTestHelper h) {
+        Item I = Items.IRON_INGOT, A = Items.AIR;
+        var toBlock = dev.ironvault.crafting.PatternItem.data(pattern(Items.IRON_BLOCK, 1, I, I, I, I, I, I, I, I, I));
+        var toIngots = dev.ironvault.crafting.PatternItem.data(pattern(Items.IRON_INGOT, 9, Items.IRON_BLOCK, A, A, A, A, A, A, A, A));
+        java.util.Map<ItemResource, java.util.List<dev.ironvault.crafting.PatternData>> patterns = new java.util.HashMap<>();
+        patterns.put(ItemResource.of(Items.IRON_BLOCK), java.util.List.of(toBlock));
+        patterns.put(ItemResource.of(Items.IRON_INGOT), java.util.List.of(toIngots));
+        var blocks = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.IRON_BLOCK), 2,
+                java.util.Map.of(ItemResource.of(Items.IRON_INGOT), 18L), patterns);
+        h.assertTrue(blocks.isPossible(), "blocks from stored ingots");
+        h.assertValueEqual(blocks.reserve.get(ItemResource.of(Items.IRON_INGOT)), 18L, "18 ingots used");
+        var ingots = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.IRON_INGOT), 18,
+                java.util.Map.of(ItemResource.of(Items.IRON_BLOCK), 2L), patterns);
+        h.assertTrue(ingots.isPossible(), "ingots from stored blocks");
+        h.assertValueEqual(ingots.reserve.get(ItemResource.of(Items.IRON_BLOCK)), 2L, "2 blocks used");
+        var none = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.IRON_BLOCK), 1, java.util.Map.of(), patterns);
+        h.assertTrue(!none.isPossible(), "nothing stored: not possible");
+        h.assertValueEqual(none.missing.get(ItemResource.of(Items.IRON_INGOT)), 9L, "9 ingots missing");
+        h.succeed();
+    }
+
+    /** Planks crafted for chests wait in crafting memory, not in the job, and are used from there. */
+    private static void craftingMemoryHoldsIntermediates(GameTestHelper h) {
+        dev.ironvault.crafting.AutocrafterBlockEntity crafter = craftingSetup(h, 10);
+        StorageNetwork network = network(h, new BlockPos(0, 1, 0));
+        ItemResource planks = ItemResource.of(Items.OAK_PLANKS);
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 2, network.snapshot(), network.patterns());
+        h.assertValueEqual(plan.memoryItems(), 16L, "16 planks held at once");
+        h.assertValueEqual(plan.memoryTypes(), 1, "one kind");
+        var job = dev.ironvault.crafting.CraftingJob.start(plan, network, null);
+        var memory = crafter.memory();
+        job.tick(h.getLevel(), network, 4, memory);
+        h.assertValueEqual(memory.amount(planks), 16L, "planks in memory after the first step");
+        h.assertTrue(job.bufferStacks().stream().noneMatch(s -> s.is(Items.OAK_PLANKS)), "no planks in the job itself");
+        job.tick(h.getLevel(), network, 2, memory);
+        h.assertTrue(memory.isEmpty(), "chests used the planks from memory");
+        h.assertTrue(job.flush(network, memory), "job flushed");
+        h.assertValueEqual(network.count(ItemResource.of(Items.CHEST)), 2L, "chests in storage");
+        h.succeed();
+    }
+
+    /** Disks add memory; only empty ones go in, and one can't come out while the jobs here need it. */
+    private static void craftingMemoryDisks(GameTestHelper h) {
+        dev.ironvault.crafting.AutocrafterBlockEntity crafter = craftingSetup(h, 200);
+        StorageNetwork network = network(h, new BlockPos(0, 1, 0));
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CHEST), 100, network.snapshot(), network.patterns());
+        h.assertValueEqual(plan.memoryItems(), 800L, "800 planks at once");
+        h.assertTrue(!crafter.hasMemoryFor(plan.memoryItems(), plan.memoryTypes()), "built-in memory is too small");
+        var server = h.getLevel().getServer();
+        // A disk with items on it is refused
+        ItemStack used = new ItemStack(ModItems.IRON_DISK.get());
+        java.util.UUID id = java.util.UUID.randomUUID();
+        used.set(dev.ironvault.setup.ModComponents.DISK_ID.get(), id);
+        dev.ironvault.storage.DiskSavedData.get(server).getOrCreate(id).insert(ItemResource.of(Items.DIRT), 1, 4096, 64, false);
+        h.assertTrue(!dev.ironvault.crafting.AutocrafterBlockEntity.acceptsDisk(used, server), "disk with items refused");
+        h.assertTrue(!dev.ironvault.crafting.AutocrafterBlockEntity.acceptsDisk(new ItemStack(ModItems.IRON_FLUID_DISK.get()), server),
+                "fluid disk refused");
+        h.assertTrue(dev.ironvault.crafting.AutocrafterBlockEntity.acceptsDisk(new ItemStack(ModItems.IRON_DISK.get()), server), "empty disk taken");
+        crafter.getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        h.assertTrue(crafter.hasMemoryFor(plan.memoryItems(), plan.memoryTypes()), "4,608 items with the disk");
+        h.assertTrue(crafter.canRemoveDisk(0), "removable while idle");
+        crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, network, null));
+        h.assertTrue(!crafter.canRemoveDisk(0), "locked while a job needs it");
+        h.succeedWhen(() -> {
+            StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+            h.assertValueEqual(n.count(ItemResource.of(Items.CHEST)), 100L, "100 chests crafted");
+            h.assertValueEqual(crafter.queueSize(), 0, "job finished");
+            h.assertTrue(crafter.memory().isEmpty(), "memory empty afterwards");
+            h.assertTrue(crafter.canRemoveDisk(0), "disk free again");
+        });
+    }
+
+    /** Players can take items out of crafting memory (to the cursor or inventory) but not put any in. */
+    private static void craftingMemoryIsReadOnly(GameTestHelper h) {
+        dev.ironvault.crafting.AutocrafterBlockEntity crafter = craftingSetup(h, 0);
+        ItemResource planks = ItemResource.of(Items.OAK_PLANKS);
+        crafter.memory().insert(planks, 100, false);
+        net.minecraft.world.entity.player.Player player = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var menu = (dev.ironvault.crafting.AutocrafterMenu) crafter.createMenu(1, player.getInventory(), player);
+        menu.broadcastChanges();
+        int take = dev.ironvault.crafting.AutocrafterMenu.MEMORY_BUTTONS;
+        h.assertTrue(menu.clickMenuButton(player, take + dev.ironvault.crafting.AutocrafterMenu.TAKE_STACK), "took a stack");
+        h.assertTrue(menu.getCarried().is(Items.OAK_PLANKS) && menu.getCarried().getCount() == 64, "64 planks on the cursor");
+        h.assertValueEqual(crafter.memory().amount(planks), 36L, "36 left");
+        menu.setCarried(new ItemStack(Items.DIRT, 5));
+        h.assertTrue(!menu.clickMenuButton(player, take + dev.ironvault.crafting.AutocrafterMenu.TAKE_STACK), "nothing goes in");
+        h.assertTrue(crafter.memory().amount(ItemResource.of(Items.DIRT)) == 0, "no dirt in memory");
+        menu.setCarried(ItemStack.EMPTY);
+        h.assertTrue(menu.clickMenuButton(player, take + dev.ironvault.crafting.AutocrafterMenu.TAKE_TO_INVENTORY), "shift-click");
+        h.assertValueEqual(player.getInventory().countItem(Items.OAK_PLANKS), 36, "rest in the inventory");
+        h.assertTrue(crafter.memory().isEmpty(), "memory empty");
+        h.succeed();
+    }
 }

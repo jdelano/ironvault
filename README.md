@@ -85,7 +85,7 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 | **Fluid Disks** | Store fluids: one bucket per item the same chip holds, so Copper 1,024 buckets / 8 fluids · Iron 4,096 / 16 · Gold 16,384 / 16 · Diamond 65,536 / 32 · Netherite 262,144 / 64. Made from a Fluid Disk Housing plus a Storage Chip. They go in the same Disk Drive and Vault Chest slots as item disks. |
 | **Wireless Antenna** | Wireless terminals work within 64 blocks of an Antenna on their network. Range Upgrades add 64 each (up to 4); a Dimensional Upgrade removes the limit. |
 | **Wireless Terminal** / **Wireless Crafting Terminal** | Sneak-use on any network block to link it, then use it near an Antenna. Cards in its side panel add personal range. |
-| **Autocrafter** | Holds 9 crafting patterns and crafts them on request. It also runs jobs that use processing patterns. More Autocrafters run more jobs at once (8 queued each). |
+| **Autocrafter** | Holds 9 crafting patterns and crafts them on request. It also runs jobs that use processing patterns. More Autocrafters run more jobs at once (8 queued each). Its **crafting memory** holds the parts a job makes along the way; up to 4 empty item disks in its disk slots add their space to it. |
 | **Pattern Provider** | Holds 9 processing patterns. When a job needs one, it pushes a batch of inputs into a machine next to it (only if the machine takes all of them) and takes the awaited outputs back out of it. It uses whichever faces of the machine suit, whatever side it is on: a furnace, smoker or blast furnace gets what it cooks in the top and fuel in the side, and gives up its results from the bottom. Other machines get inputs through the face the provider touches, and through their other faces only what that face refuses. Machines, hoppers and Importers can also send outputs back into it. Craft it on its own for a Slim Pattern Provider. |
 | **Slim Pattern Provider** | A Pattern Provider that mounts on a cable as a thin plate facing one machine, so a cable and a provider share one block. Craft it on its own to get the block back. |
 | **Power Cell, Solar Panel, Coal Generator** | See [Power](#power). |
@@ -98,6 +98,19 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 4. In any Terminal the item now shows as craftable. Click it when none are stored (or Ctrl-click any time), choose an amount, check the preview (what it will craft, what it uses, anything missing), and press **Start**.
 
 Ingredients are reserved from storage when a job starts, intermediate items are made as needed (requesting chests from logs makes the planks first; requesting iron blocks from ore smelts the ingots first), and the results go back into storage. A job needs an Autocrafter on the network to run, even if all its steps are processing. A processing step waits for its main output to come back: any of that item entering the network goes to the waiting job first. Jobs survive a world reload. A **Crafting Status Terminal** (or the Universal Terminal's status tab) shows every job on the network with its progress and what it waits for, and cancels any of them; the Autocrafter's own screen shows its current job and has a **Cancel** button too. Cancelling returns everything to storage.
+
+### Crafting memory
+
+Each Autocrafter keeps the intermediate items a job crafts (the planks on the way to chests) in its own **crafting memory** until a later step uses them. Results and raw ingredients never go there. On its own the memory holds 512 items of up to 16 kinds. Put up to 4 **empty item Storage Disks** in the slots under the memory to add each disk's space; fluid disks and disks with items on them don't fit.
+
+- The preview shows how much memory a job needs at its peak. A job goes to the least busy Autocrafter with enough memory; if none has enough, the preview says so and shows the largest memory on the network.
+- The memory is read-only: click an item to take a stack (right-click for half, Shift-click straight to your inventory), but nothing can be put in. A job that loses items it was holding waits for more of them to reach the network.
+- A disk can't be removed while it holds items or while the jobs queued there need its space; a padlock marks it. Anything left in memory when the Autocrafter goes idle goes back to storage.
+- Breaking a powered Autocrafter returns its jobs and memory to the network. Items still on the built-in memory drop, and items on a disk stay on that disk.
+
+### How big a job can be
+
+The planner works on the recipe graph, not a tree: each distinct item is planned once, however many recipes use it, so a step list has one step per item. It takes a few milliseconds for jobs with over a thousand distinct items (the game tests plan a 20-layer graph of 801 craftable items and check the result). Recipe loops such as ingots ↔ blocks are skipped. What limits a big job in practice is crafting memory and time: an Autocrafter runs about 10 crafts a second.
 
 ![Requesting a craft](docs/images/craft_request.png)
 
@@ -195,7 +208,7 @@ The mod jar is written to `build/libs/`. Useful tasks:
 
 - `network/`: a network is found by flood-filling from any block that implements `NetworkBlock`. Results are cached per level and cleared whenever a network block is placed or removed. Storage is gathered fresh on each operation. Each network charges its total upkeep to its Power Cells once per tick (`StorageNetwork.updatePower`).
 - `bus/`: the cable bus block entity holds the core, parts and facades. `CableBusModel` (client) draws them from model data, and facades are clipped from the covered block's own model.
-- `crafting/`: patterns, the recursive `CraftingPlan`, persistent `CraftingJob`s, the Autocrafter, the Pattern Provider (its `PatternProviderLogic` is shared with the slim cable part, and picks the machine faces it pushes into and pulls from) and the encoder state kept by Pattern Encoding Terminals. A processing step pushes inputs through a provider and records what it awaits; `StorageNetwork.insert` hands awaited items to the job before storage.
+- `crafting/`: patterns, the `CraftingPlan` (a depth-first pass picks one pattern per item, then demand is pushed through the items in topological order, so each item becomes one step), the Autocrafter's `CraftingMemory` (its built-in inventory plus its disks), persistent `CraftingJob`s, the Autocrafter, the Pattern Provider (its `PatternProviderLogic` is shared with the slim cable part, and picks the machine faces it pushes into and pulls from) and the encoder state kept by Pattern Encoding Terminals. A processing step pushes inputs through a provider and records what it awaits; `StorageNetwork.insert` hands awaited items to the job before storage.
 - `storage/`: disk contents in world saved data, keyed by a UUID on the disk item.
 - `menu/` and `packet/`: the Terminal grid isn't made of real slots. The server sends contents when they change, and the client sends click and craft-request actions back. `TerminalKind` maps each terminal to its menu; a Universal Terminal remembers its tab and reopens as another kind's menu when a tab is clicked (`TerminalHost.switchTab`). The Crafting Status menu sends its job list when it changes, and the Pattern Access menu holds real slots for every holder, showing a few rows at a time.
 - `power/`: Power Cell, generators and the FE helpers.
@@ -203,7 +216,7 @@ The mod jar is written to `build/libs/`. Useful tasks:
 
 ## Not in this version
 
-Fluids in patterns (fluid inputs or outputs for processing), byproducts that a planner can rely on, and EMI/REI integration.
+Fluids in patterns (fluid inputs or outputs for processing), byproducts that a planner can rely on, splitting one big job across several Autocrafters, and EMI/REI integration.
 
 ## License
 

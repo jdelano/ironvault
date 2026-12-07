@@ -41,7 +41,7 @@ public class ResourceInventory<R extends Resource> {
     private long total;
     private Runnable onChange = () -> {};
 
-    void setOnChange(Runnable onChange) {
+    public void setOnChange(Runnable onChange) {
         this.onChange = onChange;
     }
 

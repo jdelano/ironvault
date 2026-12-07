@@ -20,5 +20,6 @@ public final class ModPayloads {
         registrar.playToClient(CraftPlanPayload.TYPE, CraftPlanPayload.STREAM_CODEC, CraftPlanPayload::handle);
         registrar.playToClient(JobListPayload.TYPE, JobListPayload.STREAM_CODEC, JobListPayload::handle);
         registrar.playToServer(SwitchTabPayload.TYPE, SwitchTabPayload.STREAM_CODEC, SwitchTabPayload::handle);
+        registrar.playToClient(AutocrafterMemoryPayload.TYPE, AutocrafterMemoryPayload.STREAM_CODEC, AutocrafterMemoryPayload::handle);
     }
 }
