@@ -62,7 +62,7 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 
 The Cable is a *cable bus*: a cable core plus up to one part and one facade on each side.
 
-- **Placing a part:** use it on the side of a cable, or **sneak-use it on the face of a chest or machine**. That mounts it as a thin plate in the space in front, with no cable needed. Devices that touch connect, so a cable can run right past.
+- **Placing a part:** use it on the side of a cable, or **sneak-use it on the face of a chest or machine**. That mounts it as a thin plate in the space in front, with no cable needed. Devices that touch connect, so a cable can run right past (no cable is drawn into the part's space, since there isn't one; use a Cable on that space to add one).
 - **Removing:** break the bus and only the piece you're looking at (part, facade or cable core) comes off.
 - **Part screens:** right-click a part with an empty hand.
 

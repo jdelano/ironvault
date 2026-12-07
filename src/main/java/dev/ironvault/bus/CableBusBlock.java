@@ -70,17 +70,41 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
         return state.hasProperty(PROPS.get(dir)) && state.getValue(PROPS.get(dir));
     }
 
-    /** Whether the cable draws an arm toward a neighbour in direction {@code dir}: network devices, and generators it can reach. */
-    private static boolean connectsTo(BlockState neighbour, Direction dir) {
+    /**
+     * Whether the cable draws an arm toward a neighbour in direction {@code dir}: network devices, and generators
+     * it can reach. Not toward a part mounted without a cable: the part still joins the network, but an arm
+     * would end in mid-air (the part sits against the far face), and a cable drawn in its space would be one
+     * that isn't there.
+     */
+    private static boolean connectsTo(BlockGetter level, BlockPos neighbourPos, BlockState neighbour, Direction dir) {
+        if (neighbour.getBlock() instanceof CableBusBlock) {
+            return !(level.getBlockEntity(neighbourPos) instanceof CableBusBlockEntity bus) || bus.hasCore();
+        }
         if (neighbour.getBlock() instanceof NetworkBlock) return true;
         return neighbour.getBlock() instanceof dev.ironvault.power.Generator generator && generator.cableReaches(dir.getOpposite());
     }
 
     public BlockState withConnections(BlockState state, BlockGetter level, BlockPos pos) {
         for (Direction dir : Direction.values()) {
-            state = state.setValue(PROPS.get(dir), connectsTo(level.getBlockState(pos.relative(dir)), dir));
+            BlockPos next = pos.relative(dir);
+            state = state.setValue(PROPS.get(dir), connectsTo(level, next, level.getBlockState(next), dir));
         }
         return state;
+    }
+
+    /** A bus gained or lost its cable: neighbouring cables draw or drop their arms toward it. */
+    public static void refreshNeighbours(Level level, BlockPos pos) {
+        if (level.isClientSide()) return;
+        BlockState self = level.getBlockState(pos);
+        for (Direction dir : Direction.values()) {
+            BlockPos next = pos.relative(dir);
+            if (!level.isLoaded(next)) continue;
+            BlockState state = level.getBlockState(next);
+            if (!(state.getBlock() instanceof CableBusBlock)) continue;
+            Direction back = dir.getOpposite();
+            BlockState updated = state.setValue(PROPS.get(back), connectsTo(level, pos, self, back));
+            if (updated != state) level.setBlock(next, updated, Block.UPDATE_ALL);
+        }
     }
 
     @Override
@@ -91,7 +115,7 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
     @Override
     protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos,
                                      Direction direction, BlockPos neighbourPos, BlockState neighbourState, RandomSource random) {
-        return state.setValue(PROPS.get(direction), connectsTo(neighbourState, direction));
+        return state.setValue(PROPS.get(direction), connectsTo(level, neighbourPos, neighbourState, direction));
     }
 
     @Override

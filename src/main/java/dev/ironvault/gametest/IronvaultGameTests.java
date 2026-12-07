@@ -106,6 +106,7 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("sneak_use_inserts_disks_and_cards", () -> IronvaultGameTests::sneakUseInsertsDisksAndCards);
         TEST_FUNCTIONS.register("generator_charges_cell_through_cable", () -> IronvaultGameTests::generatorChargesCellThroughCable);
         TEST_FUNCTIONS.register("crafting_status_shows_machine", () -> IronvaultGameTests::craftingStatusShowsMachine);
+        TEST_FUNCTIONS.register("cable_draws_no_arm_to_lone_part", () -> IronvaultGameTests::cableDrawsNoArmToLonePart);
     }
 
     private IronvaultGameTests() {
@@ -1080,6 +1081,28 @@ public final class IronvaultGameTests {
                     h.assertValueEqual(machine.apply(job).queued(), 2L, "two left to cook");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Reported bug: a Slim Pattern Provider mounted on a machine, next to a cable, showed a cable in its space
+     * that wasn't there (one could be placed into it). A part without a cable draws only itself and the cable
+     * next to it draws no arm toward it, but they're still on one network; adding a cable brings the arm back.
+     */
+    private static void cableDrawsNoArmToLonePart(GameTestHelper h) {
+        BlockPos cablePos = new BlockPos(1, 2, 1);
+        BlockPos busPos = new BlockPos(1, 1, 1);
+        h.setBlock(new BlockPos(1, 0, 1), Blocks.FURNACE);
+        h.setBlock(cablePos, ModBlocks.CABLE.get());
+        part(h, busPos, Direction.DOWN, PartType.PATTERN_PROVIDER);
+        java.util.function.BooleanSupplier arm = () -> dev.ironvault.bus.CableBusBlock.isConnected(h.getBlockState(cablePos), Direction.DOWN);
+        h.assertTrue(!arm.getAsBoolean(), "the cable above draws no arm down to a provider without a cable");
+        h.assertTrue(network(h, cablePos) == network(h, busPos), "...but they share a network");
+        CableBusBlockEntity bus = h.getBlockEntity(busPos, CableBusBlockEntity.class);
+        bus.setCore(true);
+        h.assertTrue(arm.getAsBoolean(), "a cable added to the provider's space brings the arm back");
+        bus.setCore(false);
+        h.assertTrue(!arm.getAsBoolean(), "...and taking it out removes it");
+        h.succeed();
     }
 
     private static void fuelled(GameTestHelper h, BlockPos pos, net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity furnace) {

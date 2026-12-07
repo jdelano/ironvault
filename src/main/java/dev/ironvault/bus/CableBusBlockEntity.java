@@ -42,6 +42,8 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
     public static final ModelProperty<RenderState> RENDER_STATE = new ModelProperty<>();
 
     private boolean core = true;
+    /** Neighbouring cables' arms toward this bus were checked since it loaded. */
+    private boolean neighboursChecked;
     private final EnumMap<Direction, Part> parts = new EnumMap<>(Direction.class);
     private final EnumMap<Direction, BlockState> facades = new EnumMap<>(Direction.class);
     private @Nullable VoxelShape shapeCache;
@@ -78,8 +80,10 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
     }
 
     public void setCore(boolean core) {
+        if (this.core == core) return;
         this.core = core;
         changed(true);
+        if (level != null) CableBusBlock.refreshNeighbours(level, worldPosition);
     }
 
     public boolean canAddPart(Direction side) {
@@ -123,6 +127,11 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
     // ------------------------------------------------------------------ behaviour
 
     public void serverTick() {
+        if (!neighboursChecked) {
+            // Worlds from before 0.5.0-beta.8 may have cables reaching for a part that has no cable of its own
+            neighboursChecked = true;
+            if (!core && level != null) CableBusBlock.refreshNeighbours(level, worldPosition);
+        }
         for (Part part : List.copyOf(parts.values())) part.serverTick();
     }
 
