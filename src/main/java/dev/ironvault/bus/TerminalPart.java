@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
 /** A terminal mounted on a cable: the same screen as the block, in a thin panel. */
 public class TerminalPart extends Part implements MenuProvider, TerminalHost {
     /** Collision boxes, facing north: the screen plate and a stem to the cable. */
-    static final double[][] BOXES = {{2, 2, 0, 14, 14, 2}, {4, 4, 2, 12, 12, 5}};
+    static final double[][] BOXES = {{2, 2, 0, 14, 14, 2}, {5, 5, 2, 11, 11, 5}};
 
     private final TerminalKind kind;
     private final @Nullable PatternEncoder encoder;

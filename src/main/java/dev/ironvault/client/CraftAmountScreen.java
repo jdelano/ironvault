@@ -15,6 +15,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.transfer.item.ItemResource;
@@ -156,7 +157,7 @@ public class CraftAmountScreen extends Screen {
         super.extractBackground(g, mouseX, mouseY, partialTick);
         int x = left();
         int y = top();
-        GuiUtil.window(g, font, x, y, W, H, title);
+        GuiUtil.window(g, font, x, y, W, H, title, false, mouseX, mouseY);
         GuiUtil.slot(g, x + 9, y + TOP + 4);
         g.item(icon, x + 10, y + TOP + 5);
         g.text(font, icon.getHoverName(), x + 32, y + TOP + 9, GuiUtil.label(), false);
@@ -171,6 +172,7 @@ public class CraftAmountScreen extends Screen {
             switch (plan.state()) {
                 case CraftPlanPayload.NO_NETWORK -> lines.add(Component.translatable("gui.ironvault.craft.no_network").withStyle(ChatFormatting.RED));
                 case CraftPlanPayload.NO_CRAFTER -> lines.add(Component.translatable("gui.ironvault.craft.no_crafter").withStyle(ChatFormatting.RED));
+                case CraftPlanPayload.NO_AUTOCRAFTER -> lines.add(Component.translatable("gui.ironvault.craft.no_autocrafter").withStyle(ChatFormatting.RED));
                 case CraftPlanPayload.CHANGED -> lines.add(Component.translatable("gui.ironvault.craft.changed").withStyle(ChatFormatting.RED));
                 default -> {
                 }
@@ -208,17 +210,28 @@ public class CraftAmountScreen extends Screen {
             addSection(lines, "gui.ironvault.craft.crafts", plan.crafted(), light ? ChatFormatting.DARK_GREEN : ChatFormatting.GREEN);
             addSection(lines, "gui.ironvault.craft.uses", plan.used(), light ? ChatFormatting.DARK_GRAY : ChatFormatting.GRAY);
         }
+        // Long lines wrap inside the box; a wrapped line keeps its indent
+        List<FormattedCharSequence> rows = new ArrayList<>();
+        int width = W - 26;
+        for (Component line : lines) {
+            List<FormattedCharSequence> parts = font.split(line, width);
+            for (int i = 0; i < parts.size(); i++) {
+                rows.add(i == 0 ? parts.get(i) : FormattedCharSequence.composite(INDENT, parts.get(i)));
+            }
+        }
         int maxLines = (H - TOP - 106) / 10;
         int listY = y + TOP + 74;
         // When the list is too long, the last line says how many more there are instead
-        int shown = lines.size() > maxLines ? maxLines - 1 : lines.size();
+        int shown = rows.size() > maxLines ? maxLines - 1 : rows.size();
         for (int i = 0; i < shown; i++) {
-            g.text(font, lines.get(i), x + 13, listY + i * 10, GuiUtil.fieldText(), false);
+            g.text(font, rows.get(i), x + 13, listY + i * 10, GuiUtil.fieldText(), false);
         }
-        if (lines.size() > maxLines) {
-            g.text(font, Component.translatable("gui.ironvault.craft.more", lines.size() - shown), x + 13, listY + shown * 10, 0xFF888888, false);
+        if (rows.size() > maxLines) {
+            g.text(font, Component.translatable("gui.ironvault.craft.more", rows.size() - shown), x + 13, listY + shown * 10, 0xFF888888, false);
         }
     }
+
+    private static final FormattedCharSequence INDENT = Component.literal("  ").getVisualOrderText();
 
     private static String count(long n) {
         return String.format("%,d", n);

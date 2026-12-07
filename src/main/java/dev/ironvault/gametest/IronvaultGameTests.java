@@ -101,6 +101,10 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("ferrite_generates_in_overworld", () -> IronvaultGameTests::ferriteGeneratesInOverworld);
         TEST_FUNCTIONS.register("basic_wireless_stays_in_its_dimension", () -> IronvaultGameTests::basicWirelessStaysInItsDimension);
         TEST_FUNCTIONS.register("advanced_wireless_loads_chunks", () -> IronvaultGameTests::advancedWirelessLoadsChunks);
+        TEST_FUNCTIONS.register("advanced_autocrafter_upgrades", () -> IronvaultGameTests::advancedAutocrafterUpgrades);
+        TEST_FUNCTIONS.register("upgrade_kit_keeps_contents", () -> IronvaultGameTests::upgradeKitKeepsContents);
+        TEST_FUNCTIONS.register("sneak_use_inserts_disks_and_cards", () -> IronvaultGameTests::sneakUseInsertsDisksAndCards);
+        TEST_FUNCTIONS.register("generator_charges_cell_through_cable", () -> IronvaultGameTests::generatorChargesCellThroughCable);
     }
 
     private IronvaultGameTests() {
@@ -113,7 +117,7 @@ public final class IronvaultGameTests {
             int maxTicks = switch (id.getPath()) {
                 case "import_export", "coal_generator_charges_cell" -> 400;
                 case "pattern_providers_run_furnaces" -> 700;
-                case "upkeep_drains_power_cell" -> 100;
+                case "upkeep_drains_power_cell", "generator_charges_cell_through_cable" -> 100;
                 case "stack_upgrades_speed_up_importer" -> 40;
                 case "importer_placed_on_cable_faces_chest" -> 100;
                 case "autocraft_chests_from_logs", "autocraft_job_survives_reload", "processing_pattern_via_provider",
@@ -1300,6 +1304,9 @@ public final class IronvaultGameTests {
         h.assertTrue(crafter.canRemoveDisk(0), "removable while idle");
         crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, network, null));
         h.assertTrue(!crafter.canRemoveDisk(0), "locked while a job needs it");
+        net.minecraft.world.entity.player.Player viewer = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var window = (dev.ironvault.crafting.AutocrafterMenu) crafter.createMenu(1, viewer.getInventory(), viewer);
+        h.assertTrue(!window.getSlot(dev.ironvault.crafting.AutocrafterMenu.DISK_START).mayPickup(viewer), "...and can't be picked up in the window");
         h.succeedWhen(() -> {
             StorageNetwork n = network(h, new BlockPos(0, 1, 0));
             h.assertValueEqual(n.count(ItemResource.of(Items.CHEST)), 100L, "100 chests crafted");
@@ -1860,5 +1867,135 @@ public final class IronvaultGameTests {
         h.assertTrue(ids.contains("ironvault:ore_ferrite") && ids.contains("ironvault:ore_ferrite_small"),
                 "ferrite ore features in " + biome.unwrapKey().map(k -> k.identifier().toString()).orElse("?"));
         h.succeed();
+    }
+
+    // ------------------------------------------------------------------ upgrades, the Upgrade Kit, sneak-use, generators on cables
+
+    private static net.minecraft.world.InteractionResult sneakUse(GameTestHelper h, net.minecraft.world.entity.player.Player player, ItemStack stack, BlockPos rel) {
+        player.setShiftKeyDown(true);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+        BlockPos clicked = h.absolutePos(rel);
+        net.minecraft.world.phys.BlockHitResult hit = new net.minecraft.world.phys.BlockHitResult(
+                net.minecraft.world.phys.Vec3.atCenterOf(clicked).add(0, 0.5, 0), Direction.UP, clicked, false);
+        return stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+    }
+
+    /**
+     * Stack Upgrades open rows of nine pattern slots on an Advanced Autocrafter (and in the Pattern Access
+     * Terminal); Speed Upgrades multiply its crafts per operation. A regular Autocrafter takes neither.
+     */
+    private static void advancedAutocrafterUpgrades(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.ADVANCED_AUTOCRAFTER.get());
+        powered(h, new BlockPos(2, 1, 0));
+        h.setBlock(new BlockPos(3, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        var adv = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        var regular = h.getBlockEntity(new BlockPos(3, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        Item A = Items.AIR;
+        ItemStack planks = pattern(Items.OAK_PLANKS, 4, Items.OAK_LOG, A, A, A, A, A, A, A, A);
+        var patterns = adv.getPatterns();
+        h.assertValueEqual(adv.unlockedPatterns(), 9, "one row without upgrades");
+        h.assertTrue(patterns.canPlaceItem(8, planks) && !patterns.canPlaceItem(9, planks), "only the first row takes patterns");
+        h.assertTrue(!regular.getUpgrades().canPlaceItem(0, new ItemStack(ModItems.STACK_UPGRADE.get())), "a regular Autocrafter takes no upgrades");
+        h.assertTrue(!adv.getUpgrades().canPlaceItem(0, new ItemStack(ModItems.SPEED_UPGRADE.get())), "Speed Upgrades don't go in the Stack slot");
+
+        // Through the window: shift-clicking six Stack Upgrades puts four in; the memory stack takes and gives back disks
+        net.minecraft.world.entity.player.Player player = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var menu = (dev.ironvault.crafting.AutocrafterMenu) adv.createMenu(1, player.getInventory(), player);
+        h.assertTrue(menu.isAdvanced(), "advanced layout");
+        int hotbar = menu.slots.size() - 9;
+        player.getInventory().setItem(0, new ItemStack(ModItems.STACK_UPGRADE.get(), 6));
+        menu.quickMoveStack(player, hotbar);
+        h.assertValueEqual(adv.getUpgrades().getItem(0).getCount(), 4, "four Stack Upgrades at most");
+        h.assertValueEqual(player.getInventory().getItem(0).getCount(), 2, "two left over");
+        h.assertValueEqual(adv.unlockedPatterns(), 45, "five rows with four Stack Upgrades");
+        menu.setCarried(new ItemStack(ModItems.IRON_DISK.get()));
+        h.assertTrue(menu.clickMenuButton(player, dev.ironvault.crafting.AutocrafterMenu.BUTTON_DISK_PUT), "disk put on the memory stack");
+        h.assertTrue(menu.getCarried().isEmpty() && adv.getDisks().getItem(0).is(ModItems.IRON_DISK.get()), "disk in the first disk slot");
+        h.assertTrue(menu.clickMenuButton(player, dev.ironvault.crafting.AutocrafterMenu.BUTTON_DISK_TAKE), "disk taken off the stack");
+        h.assertTrue(menu.getCarried().is(ModItems.IRON_DISK.get()) && adv.getDisks().isEmpty(), "disk back on the cursor");
+
+        adv.getUpgrades().setItem(0, new ItemStack(ModItems.STACK_UPGRADE.get(), 2));
+        h.assertValueEqual(adv.unlockedPatterns(), 27, "three rows with two");
+        h.assertTrue(patterns.canPlaceItem(26, planks) && !patterns.canPlaceItem(27, planks), "rows four and five stay locked");
+        patterns.setItem(20, planks);
+        h.assertTrue(network(h, new BlockPos(0, 1, 0)).patterns().containsKey(ItemResource.of(Items.OAK_PLANKS)), "a third-row pattern is craftable");
+        long rows = dev.ironvault.menu.PatternHolder.collect(network(h, new BlockPos(0, 1, 0))).stream()
+                .filter(holder -> holder.pos().equals(h.absolutePos(new BlockPos(1, 1, 0)))).count();
+        h.assertValueEqual(rows, 3L, "Pattern Access shows a row per unlocked row");
+
+        h.assertValueEqual(adv.craftsPerOperation(), 8, "8 crafts per operation without Speed Upgrades");
+        adv.getUpgrades().setItem(1, new ItemStack(ModItems.SPEED_UPGRADE.get(), 3));
+        h.assertValueEqual(adv.craftsPerOperation(), 32, "8 more per Speed Upgrade");
+
+        adv.getUpgrades().setItem(0, ItemStack.EMPTY);
+        h.assertTrue(patterns.getItem(20).is(ModItems.ENCODED_PATTERN.get()), "a locked row keeps its pattern");
+        h.assertTrue(adv.patternList().isEmpty(), "...but doesn't use it");
+        h.succeed();
+    }
+
+    /** Sneak-using the kit turns an Autocrafter into an Advanced one, keeping its block entity, patterns and disks. */
+    private static void upgradeKitKeepsContents(GameTestHelper h) {
+        dev.ironvault.crafting.AutocrafterBlockEntity crafter = craftingSetup(h, 0);
+        crafter.getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        net.minecraft.server.level.ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.getAbilities().instabuild = false;
+        ItemStack kit = new ItemStack(ModItems.AUTOCRAFTER_UPGRADE_KIT.get(), 2);
+        h.assertValueEqual(sneakUse(h, player, kit, new BlockPos(1, 1, 0)), net.minecraft.world.InteractionResult.SUCCESS, "kit used");
+        h.assertBlockPresent(ModBlocks.ADVANCED_AUTOCRAFTER.get(), new BlockPos(1, 1, 0));
+        var after = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        h.assertTrue(after == crafter && after.isAdvanced(), "same block entity, now advanced");
+        h.assertTrue(after.getPatterns().getItem(1).is(ModItems.ENCODED_PATTERN.get()), "patterns kept");
+        h.assertTrue(after.getDisks().getItem(0).is(ModItems.IRON_DISK.get()), "disk kept");
+        h.assertValueEqual(kit.getCount(), 1, "one kit used up");
+        h.assertTrue(network(h, new BlockPos(0, 1, 0)).patterns().containsKey(ItemResource.of(Items.CHEST)), "still crafts chests");
+        h.assertValueEqual(sneakUse(h, player, kit, new BlockPos(1, 1, 0)), net.minecraft.world.InteractionResult.FAIL, "already advanced");
+        h.assertValueEqual(kit.getCount(), 1, "no kit used the second time");
+        h.succeed();
+    }
+
+    /** Sneak-use puts a disk into a drive and cards into an Advanced Autocrafter; aimed at anything else, a disk does nothing. */
+    private static void sneakUseInsertsDisksAndCards(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        powered(h, new BlockPos(1, 1, 0));
+        h.setBlock(new BlockPos(2, 1, 0), ModBlocks.ADVANCED_AUTOCRAFTER.get());
+        h.setBlock(new BlockPos(1, 1, 1), ModBlocks.AUTOCRAFTER.get());
+        h.setBlock(new BlockPos(3, 1, 0), Blocks.STONE);
+        net.minecraft.server.level.ServerPlayer player = h.makeMockServerPlayerInLevel();
+        ItemStack disk = new ItemStack(ModItems.IRON_DISK.get());
+        h.assertValueEqual(sneakUse(h, player, disk, new BlockPos(0, 1, 0)), net.minecraft.world.InteractionResult.SUCCESS, "disk inserted");
+        h.assertTrue(disk.isEmpty(), "disk left the hand");
+        h.assertTrue(h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().getItem(0).is(ModItems.IRON_DISK.get()), "disk in the drive");
+
+        ItemStack cards = new ItemStack(ModItems.SPEED_UPGRADE.get(), 6);
+        for (int i = 0; i < 5; i++) sneakUse(h, player, cards, new BlockPos(2, 1, 0));
+        var adv = h.getBlockEntity(new BlockPos(2, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        h.assertValueEqual(adv.getUpgrades().getItem(dev.ironvault.crafting.AutocrafterBlockEntity.UPGRADE_SPEED).getCount(), 4, "four Speed Upgrades went in");
+        h.assertValueEqual(cards.getCount(), 2, "the fifth was refused");
+        ItemStack stackCard = new ItemStack(ModItems.STACK_UPGRADE.get());
+        h.assertValueEqual(sneakUse(h, player, stackCard, new BlockPos(1, 1, 1)), net.minecraft.world.InteractionResult.FAIL, "a regular Autocrafter refuses cards");
+        h.assertValueEqual(stackCard.getCount(), 1, "card kept");
+
+        ItemStack second = new ItemStack(ModItems.IRON_DISK.get());
+        h.assertValueEqual(sneakUse(h, player, second, new BlockPos(3, 1, 0)), net.minecraft.world.InteractionResult.FAIL, "aimed at stone: nothing happens");
+        h.assertValueEqual(second.getCount(), 1, "disk not taken apart");
+        h.assertValueEqual(sneakUse(h, player, second, new BlockPos(1, 1, 1)), net.minecraft.world.InteractionResult.SUCCESS, "empty disk into an Autocrafter's memory");
+        h.succeed();
+    }
+
+    /** A generator next to a cable charges the network's Power Cell through it, and the cable reaches out to it. */
+    private static void generatorChargesCellThroughCable(GameTestHelper h) {
+        PowerCellBlockEntity cell = powerCell(h, new BlockPos(0, 1, 0), 0);
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.CABLE.get());
+        h.setBlock(new BlockPos(2, 1, 0), ModBlocks.CABLE.get());
+        h.setBlock(new BlockPos(3, 1, 0), ModBlocks.COAL_GENERATOR.get());
+        h.setBlock(new BlockPos(2, 2, 0), ModBlocks.SOLAR_PANEL.get());
+        h.setBlock(new BlockPos(2, 1, 1), ModBlocks.SOLAR_PANEL.get());
+        h.getBlockEntity(new BlockPos(3, 1, 0), CoalGeneratorBlockEntity.class).getFuel().setItem(0, new ItemStack(Items.COAL, 1));
+        BlockState cable = h.getBlockState(new BlockPos(2, 1, 0));
+        h.assertTrue(dev.ironvault.bus.CableBusBlock.isConnected(cable, Direction.EAST), "the cable reaches out to the generator");
+        h.assertTrue(dev.ironvault.bus.CableBusBlock.isConnected(cable, Direction.UP), "...and to the solar panel on top of it");
+        h.assertTrue(!dev.ironvault.bus.CableBusBlock.isConnected(cable, Direction.SOUTH), "...but draws no arm over a low panel beside it");
+        h.succeedWhen(() -> h.assertTrue(cell.getEnergy() >= 1_000, "cell charged through the cable, has " + cell.getEnergy()));
     }
 }

@@ -38,9 +38,20 @@ public abstract class IronvaultScreen<T extends AbstractContainerMenu> extends A
         return super.hasClickedOutside(mx, my, xo, yo);
     }
 
+    /** Where the mouse is this frame, for the close and zoom boxes' hover look. */
+    private int windowMouseX = -1;
+    private int windowMouseY = -1;
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        windowMouseX = mouseX;
+        windowMouseY = mouseY;
+        super.extractBackground(g, mouseX, mouseY, partialTick);
+    }
+
     /** Draws the main window. */
     protected void extractWindow(GuiGraphicsExtractor g) {
-        GuiUtil.window(g, font, leftPos, topPos, imageWidth, imageHeight, title, hasZoomBox());
+        GuiUtil.window(g, font, leftPos, topPos, imageWidth, imageHeight, title, hasZoomBox(), windowMouseX, windowMouseY);
     }
 
     /** Whether the title bar has a zoom box (see {@link #zoom()}). */

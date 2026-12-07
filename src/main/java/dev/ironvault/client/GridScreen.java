@@ -41,7 +41,7 @@ import org.jspecify.annotations.Nullable;
  * Vault Chest). A column of tool buttons (sort, direction, JEI sync, height, width) runs down the
  * left. To its right: the "Storage" label with the search box, the item grid with its scrollbar,
  * an optional section added by subclasses, and the player's inventory. Height and width follow the
- * client config and change live; the zoom box and the grow box change them too.
+ * client config and change live; the zoom box changes them too.
  */
 public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     private enum SortMode {
@@ -98,11 +98,6 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     private int heldArrow;
     private int heldTicks;
 
-    /** Grow box drag and the size it would snap to. */
-    private boolean growing;
-    private ClientConfig.TerminalWidth growWidth = ClientConfig.TerminalWidth.NARROW;
-    private ClientConfig.TerminalHeight growHeight = ClientConfig.TerminalHeight.MEDIUM;
-
     public GridScreen(T menu, Inventory inventory, Component title) {
         super(menu, inventory, title, menu.defaultLayout().width(), menu.defaultLayout().height());
         this.layout = menu.defaultLayout();
@@ -145,7 +140,6 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         menu.applyLayout(layout);
         super.init();
         addTerminalTabs();
-        growing = false;
         draggingThumb = false;
         heldArrow = 0;
 
@@ -262,7 +256,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         }
     }
 
-    // ------------------------------------------------------------------ zoom and grow
+    // ------------------------------------------------------------------ zoom
 
     @Override
     protected boolean hasZoomBox() {
@@ -284,28 +278,6 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             ClientConfig.setTerminalHeight(ClientConfig.TerminalHeight.AUTO);
         }
         rebuildWidgets();
-    }
-
-    /** Snaps the grow box drag to the nearest width and height options. */
-    private void updateGrow(double mouseX, double mouseY) {
-        double wantW = mouseX - leftPos + GuiUtil.GROW_SIZE / 2.0;
-        double wantH = mouseY - topPos + GuiUtil.GROW_SIZE / 2.0;
-        double best = Double.MAX_VALUE;
-        for (ClientConfig.TerminalWidth w : ClientConfig.TerminalWidth.values()) {
-            double d = Math.abs(computeLayout(w, growHeight).width() - wantW);
-            if (d < best) {
-                best = d;
-                growWidth = w;
-            }
-        }
-        best = Double.MAX_VALUE;
-        for (ClientConfig.TerminalHeight h : ClientConfig.TerminalHeight.values()) {
-            double d = Math.abs(computeLayout(growWidth, h).height() - wantH);
-            if (d < best) {
-                best = d;
-                growHeight = h;
-            }
-        }
     }
 
     // ------------------------------------------------------------------ view
@@ -498,10 +470,9 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         if (layout.hasSection()) GuiUtil.sunken(g, x + layout.panelX(), y + layout.panelY(), layout.panelWidth(), layout.panelHeight());
         GuiUtil.slots(g, menu, x, y);
         extractSection(g, mouseX, mouseY);
-        GuiUtil.growBox(g, x, y, imageWidth, imageHeight);
     }
 
-    /** "No network", "No power", "Empty" or "No results", centred over the grid. */
+    /** "No network", "No power", "No storage", "Empty" or "No results", centred over the grid. */
     private void extractGridMessage(GuiGraphicsExtractor g, int gx, int gy, int columns, int rows) {
         int cx = gx + columns * 9 - 1;
         int cy = gy + rows * 9 - 1;
@@ -514,6 +485,12 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             if (power) {
                 GuiUtil.centeredText(g, font, Component.translatable("gui.ironvault.no_power.hint"), cx, cy + 2, s7 ? 0xFF000000 : 0xFFE0E0E0);
             }
+        } else if (view.isEmpty() && !menu.hasClientStorage()) {
+            // Nothing to show because there's nowhere to keep anything, not because the storage is empty
+            if (!s7) g.fill(gx, gy, gx + columns * 18 - 2, gy + rows * 18 - 2, 0xA0000000);
+            GuiUtil.centeredText(g, font, Component.translatable("gui.ironvault.no_storage"), cx, cy - 14, GuiUtil.alert());
+            GuiUtil.centeredWrapped(g, font, Component.translatable("gui.ironvault.no_storage.hint"), cx, cy + 4,
+                    columns * 18 - 12, s7 ? 0xFF000000 : 0xFFE0E0E0);
         } else if (view.isEmpty()) {
             Component msg = lastSearch.isBlank() ? Component.translatable("gui.ironvault.empty") : Component.translatable("gui.ironvault.no_results");
             if (!s7) {
@@ -534,20 +511,10 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         }
     }
 
-    /** Draws the dotted outline of the new size on top of everything while the grow box is dragged. */
-    @Override
-    public void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        super.extractContents(g, mouseX, mouseY, a);
-        if (growing) {
-            TerminalLayout target = computeLayout(growWidth, growHeight);
-            GuiUtil.dottedOutline(g, leftPos, topPos, target.width(), target.height());
-        }
-    }
-
     @Override
     protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractTooltip(g, mouseX, mouseY);
-        if (!menu.getCarried().isEmpty() || growing) return;
+        if (!menu.getCarried().isEmpty()) return;
         if (!menu.isClientConnected() || !menu.isClientPowered()) return;
         ViewEntry v = entryAt(mouseX, mouseY);
         if (v == null) return;
@@ -582,12 +549,6 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x();
         double my = event.y();
-        if (event.button() == 0 && GuiUtil.onGrowBox(mx, my, leftPos, topPos, imageWidth, imageHeight)) {
-            growing = true;
-            growWidth = ClientConfig.terminalWidth();
-            growHeight = ClientConfig.terminalHeight();
-            return true;
-        }
         if (search.isMouseOver(mx, my) && event.button() == 1) {
             search.setValue("");
             return true;
@@ -650,10 +611,6 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (growing) {
-            updateGrow(event.x(), event.y());
-            return true;
-        }
         if (draggingThumb) {
             int w = TerminalLayout.SCROLL_W;
             int min = GuiUtil.scrollThumbY(scrollTop(), w, scrollHeight(), 0);
@@ -669,15 +626,6 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     public boolean mouseReleased(MouseButtonEvent event) {
         draggingThumb = false;
         heldArrow = 0;
-        if (growing) {
-            growing = false;
-            if (growWidth != ClientConfig.terminalWidth() || growHeight != ClientConfig.terminalHeight()) {
-                ClientConfig.setTerminalWidth(growWidth);
-                ClientConfig.setTerminalHeight(growHeight);
-                rebuildWidgets();
-            }
-            return true;
-        }
         return super.mouseReleased(event);
     }
 

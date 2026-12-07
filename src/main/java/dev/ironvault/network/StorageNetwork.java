@@ -40,6 +40,7 @@ public class StorageNetwork {
     private int upkeep;
     private long storedEnergy;
     private long energyCapacity;
+    private List<PowerCellBlockEntity> cells = List.of();
 
     StorageNetwork(ServerLevel level, Map<ServerLevel, Set<BlockPos>> members) {
         this.level = level;
@@ -95,6 +96,7 @@ public class StorageNetwork {
         }
         upkeep = cost;
         energyCapacity = capacity;
+        this.cells = cells;
         if (!Config.requirePower() || cost == 0) {
             // Networks whose devices cost nothing (e.g. a lone Vault Chest) run without a Power Cell.
             powered = true;
@@ -134,6 +136,12 @@ public class StorageNetwork {
     public long energyCapacity() {
         updatePower();
         return energyCapacity;
+    }
+
+    /** The network's Power Cells, as of this tick. */
+    public List<PowerCellBlockEntity> powerCells() {
+        updatePower();
+        return cells;
     }
 
     public boolean isValid() {

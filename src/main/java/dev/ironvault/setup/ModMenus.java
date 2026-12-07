@@ -47,7 +47,7 @@ public final class ModMenus {
             () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.menu.AntennaMenu.client(id, inv)));
 
     public static final Supplier<MenuType<dev.ironvault.crafting.AutocrafterMenu>> AUTOCRAFTER = MENUS.register("autocrafter",
-            () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.crafting.AutocrafterMenu.client(id, inv)));
+            () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.crafting.AutocrafterMenu.client(id, inv, buf.readBoolean())));
 
     public static final Supplier<MenuType<dev.ironvault.crafting.PatternProviderMenu>> PATTERN_PROVIDER = MENUS.register("pattern_provider",
             () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.crafting.PatternProviderMenu.client(id, inv)));

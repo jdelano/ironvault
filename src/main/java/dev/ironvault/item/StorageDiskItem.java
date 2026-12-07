@@ -1,5 +1,7 @@
 package dev.ironvault.item;
 
+import net.minecraft.world.item.context.UseOnContext;
+import dev.ironvault.block.QuickInsertTarget;
 import dev.ironvault.setup.ModComponents;
 import dev.ironvault.setup.ModItems;
 import dev.ironvault.storage.DiskInventory;
@@ -77,7 +79,19 @@ public class StorageDiskItem extends Item {
         return Math.max(amount, types);
     }
 
-    /** Sneak-use an empty disk to take it apart into its housing and storage chip. */
+    /**
+     * Sneak-use on a Disk Drive, Vault Chest or Autocrafter to put the disk straight in. On any other block it
+     * does nothing, so a disk only comes apart when sneak-used in the air (see {@link #use}).
+     */
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player == null || !player.isSecondaryUseActive()) return InteractionResult.PASS;
+        InteractionResult result = QuickInsertTarget.use(context);
+        return result != null ? result : InteractionResult.FAIL;
+    }
+
+    /** Sneak-use an empty disk in the air (pointing at no block) to take it apart into its housing and storage chip. */
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (!player.isSecondaryUseActive()) return InteractionResult.PASS;

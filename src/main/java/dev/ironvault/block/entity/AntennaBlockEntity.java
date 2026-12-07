@@ -1,5 +1,6 @@
 package dev.ironvault.block.entity;
 
+import dev.ironvault.block.QuickInsertTarget;
 import dev.ironvault.item.UpgradeItem;
 import dev.ironvault.menu.AntennaMenu;
 import dev.ironvault.network.PowerConsumer;
@@ -22,7 +23,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /** Gives its network a wireless range; Range and Dimensional Upgrades extend it. */
-public class AntennaBlockEntity extends BlockEntity implements MenuProvider, PowerConsumer {
+public class AntennaBlockEntity extends BlockEntity implements MenuProvider, PowerConsumer, QuickInsertTarget {
     public static final int BASE_RANGE = 64;
     public static final int RANGE_PER_UPGRADE = 64;
 
@@ -100,4 +101,14 @@ public class AntennaBlockEntity extends BlockEntity implements MenuProvider, Pow
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
         return new AntennaMenu(id, inventory, upgrades, this);
     }
+    @Override
+    public QuickInsertTarget.Result quickInsert(ItemStack stack, Player player) {
+        return QuickInsertTarget.insertOne(upgrades, stack);
+    }
+
+    @Override
+    public Component quickInsertName() {
+        return getBlockState().getBlock().getName();
+    }
+
 }

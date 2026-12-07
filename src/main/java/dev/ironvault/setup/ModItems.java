@@ -44,6 +44,8 @@ public final class ModItems {
             p -> p.useBlockDescriptionPrefix().rarity(Rarity.EPIC).fireResistant());
     public static final DeferredItem<BlockItem> ADVANCED_AUTOCRAFTER = ITEMS.registerSimpleBlockItem("advanced_autocrafter",
             ModBlocks.ADVANCED_AUTOCRAFTER, p -> p.rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<dev.ironvault.crafting.AutocrafterUpgradeKitItem> AUTOCRAFTER_UPGRADE_KIT = ITEMS.registerItem(
+            "autocrafter_upgrade_kit", dev.ironvault.crafting.AutocrafterUpgradeKitItem::new, p -> p.stacksTo(16).rarity(Rarity.EPIC).fireResistant());
     public static final DeferredItem<TerminalItem> TERMINAL = ITEMS.registerItem("terminal",
             p -> new TerminalItem(ModBlocks.TERMINAL.get(), p, PartType.TERMINAL), p -> p.useBlockDescriptionPrefix());
     public static final DeferredItem<TerminalItem> CRAFTING_TERMINAL = ITEMS.registerItem("crafting_terminal",

@@ -58,6 +58,7 @@
       "ironvault:link_upgrade",
       "ironvault:autocrafter",
       "ironvault:advanced_autocrafter",
+      "ironvault:autocrafter_upgrade_kit",
       "ironvault:blank_pattern",
       "ironvault:pattern_terminal",
       "ironvault:pattern_provider",

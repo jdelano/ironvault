@@ -1,5 +1,6 @@
 package dev.ironvault.block.entity;
 
+import dev.ironvault.block.QuickInsertTarget;
 import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.menu.GridHost;
 import dev.ironvault.menu.VaultChestMenu;
@@ -39,7 +40,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /** A Vault Chest: one disk slot and a terminal. Its disk counts as network storage if connected. */
-public class VaultChestBlockEntity extends BlockEntity implements MenuProvider, GridHost, StorageProvider {
+public class VaultChestBlockEntity extends BlockEntity implements MenuProvider, GridHost, StorageProvider, QuickInsertTarget {
     private final SimpleContainer disk = new SimpleContainer(1) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
@@ -168,4 +169,14 @@ public class VaultChestBlockEntity extends BlockEntity implements MenuProvider, 
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
         return new VaultChestMenu(id, inventory, this, disk);
     }
+    @Override
+    public QuickInsertTarget.Result quickInsert(ItemStack stack, Player player) {
+        return stack.getItem() instanceof StorageDiskItem ? QuickInsertTarget.insertOne(disk, stack) : QuickInsertTarget.Result.REFUSED;
+    }
+
+    @Override
+    public Component quickInsertName() {
+        return getBlockState().getBlock().getName();
+    }
+
 }

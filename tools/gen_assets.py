@@ -653,6 +653,28 @@ def tex_card(name, accent, symbol):
     save(img, "item", name)
 
 
+def tex_upgrade_kit():
+    """A thin netherite plate seen from above at an angle, a gold 3x3 crafting grid on it and an end-crystal gem."""
+    img = new()
+    d = ImageDraw.Draw(img)
+    top = [(1, 8), (9, 4), (15, 7), (7, 11)]
+    d.polygon([(1, 8), (7, 11), (7, 13), (1, 10)], fill=rgb("#2B272A"))
+    d.polygon([(7, 11), (15, 7), (15, 9), (7, 13)], fill=rgb("#38333A"))
+    d.polygon(top, fill=rgb("#4E484F"), outline=rgb("#2B272A"))
+    d.line([2, 8, 9, 5], fill=rgb("#6A626B"))
+    # Gold grid: three rows of three dots along the plate's slant
+    for row in range(3):
+        for col in range(3):
+            x = 5 + col * 2 + row * 1
+            y = 7 - col + row
+            img.putpixel((x, y + 1), rgb("#E8C04A"))
+    # End-crystal gem at the near corner
+    img.putpixel((11, 8), rgb("#E07BFF"))
+    img.putpixel((12, 8), rgb("#B04FD9"))
+    img.putpixel((11, 9), rgb("#B04FD9"))
+    save(img, "item", "autocrafter_upgrade_kit")
+
+
 def tex_facade():
     img = new()
     d = ImageDraw.Draw(img)
@@ -734,6 +756,7 @@ def textures():
     tex_card("range_upgrade", "#4FD1E8", "range")
     tex_card("dimensional_upgrade", "#7A3FB0", "dim")
     tex_card("speed_upgrade", "#E8C04A", "speed")
+    tex_upgrade_kit()
     tex_card("stack_upgrade", "#C8743F", "stack")
     tex_card("link_upgrade", "#E87FB0", "link")
     tex_wireless_blocks()
@@ -897,7 +920,7 @@ def cube_element(frm, to, texture, cull=None):
 NORTH_ROT = {"north": {}, "south": {"y": 180}, "east": {"y": 90}, "west": {"y": 270}, "up": {"x": 270}, "down": {"x": 90}}
 PART_BOXES = {
     "chest_link": [([3, 3, 0], [13, 13, 2]), ([5, 5, 2], [11, 11, 5])],
-    "storage_bus": [([1, 1, 0], [15, 15, 2]), ([4, 4, 2], [12, 12, 5])],
+    "storage_bus": [([1, 1, 0], [15, 15, 2]), ([5, 5, 2], [11, 11, 5])],
     "slim_pattern_provider": [([2, 2, 0], [14, 14, 3]), ([5, 5, 3], [11, 11, 5])],
     "importer": [([3, 3, 0], [13, 13, 2]), ([5, 5, 2], [11, 11, 4]), ([6, 6, 4], [10, 10, 5])],
     "exporter": [([5, 5, 0], [11, 11, 2]), ([4, 4, 2], [12, 12, 4]), ([3, 3, 4], [13, 13, 5])],
@@ -941,10 +964,12 @@ PART_ITEM_DISPLAY = {"gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0],
 TERMINAL_ITEM_DISPLAY = dict(PART_ITEM_DISPLAY, gui={"rotation": [20, 200, 0], "translation": [0, 0, 0], "scale": [0.85, 0.85, 0.85]})
 
 # Terminals mounted on a cable: a screen panel facing out (north in the model) and a stem to the core.
+# Stems are no wider than the cable core (5..11), so parts on neighbouring faces of one cable never overlap
+# (overlapping faces flicker).
 TERMINAL_PARTS = {"terminal": "terminal_front", "crafting_terminal": "crafting_terminal_front",
                   "pattern_terminal": "pattern_terminal_front", "crafting_status_terminal": "crafting_status_terminal_front",
                   "pattern_access_terminal": "pattern_access_terminal_front", "universal_terminal": "universal_terminal_front"}
-TERMINAL_PART_BOXES = [([2, 2, 0], [14, 14, 2]), ([4, 4, 2], [12, 12, 5])]
+TERMINAL_PART_BOXES = [([2, 2, 0], [14, 14, 2]), ([5, 5, 2], [11, 11, 5])]
 
 
 def terminal_part_model(front):
@@ -954,7 +979,7 @@ def terminal_part_model(front):
         "south": {"texture": "#back"},
         "east": side, "west": side, "up": side, "down": side,
     }}
-    stem = {"from": [4, 4, 2], "to": [12, 12, 5], "faces": {
+    stem = {"from": [5, 5, 2], "to": [11, 11, 5], "faces": {
         "east": side, "west": side, "up": side, "down": side, "south": side,
     }}
     return {
@@ -1147,7 +1172,7 @@ def models():
     for item in ["disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
                  "stellar_storage_chip",
                  "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "link_upgrade", "wireless_crafting_terminal",
-                 "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing"]:
+                 "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "autocrafter_upgrade_kit"]:
         flat_item(item)
     facade_item()
     block_item("fluid_ghost", "minecraft:item/bucket")
@@ -1482,8 +1507,10 @@ def recipes():
     shaped("link_upgrade", ["IEI", "CRC", "IEI"], {"I": I, "E": E, "C": C, "R": R}, category="misc")
     RECIPES.extend(["wireless_hub", "wireless_client", "advanced_wireless_hub", "advanced_wireless_client", "link_upgrade"])
     shaped("autocrafter", ["ICI", "RTR", "ICI"], {"I": I, "C": C, "R": R, "T": "minecraft:crafting_table"})
-    shaped("advanced_autocrafter", ["NEN", "ASA", "NCN"], {"N": N, "E": "minecraft:end_crystal", "A": m("autocrafter"),
-                                                         "S": "minecraft:nether_star", "C": C})
+    # The kit turns an Autocrafter into an Advanced one: crafted together, or sneak-used on one already placed
+    shaped("autocrafter_upgrade_kit", ["NEN", "CSC", "NAN"], {"N": N, "E": "minecraft:end_crystal", "A": m("autocrafter"),
+                                                            "S": "minecraft:nether_star", "C": C})
+    shapeless("advanced_autocrafter", [m("autocrafter"), m("autocrafter_upgrade_kit")])
     shaped("blank_pattern", [" P ", "PCP", " P "], {"P": "minecraft:paper", "C": C}, count=4, category="misc")
     shapeless("pattern_terminal", [m("terminal"), m("blank_pattern"), C])
     shaped("pattern_provider", ["ICI", "PHP", "ICI"], {"I": I, "C": C, "P": m("blank_pattern"), "H": "minecraft:hopper"})
@@ -1495,7 +1522,7 @@ def recipes():
     # One terminal for every crafting job: the four job terminals combined
     shapeless("universal_terminal", [m("crafting_terminal"), m("pattern_terminal"), m("pattern_access_terminal"),
                                      m("crafting_status_terminal")])
-    RECIPES.extend(["autocrafter", "advanced_autocrafter", "blank_pattern", "pattern_terminal", "pattern_provider", "slim_pattern_provider",
+    RECIPES.extend(["autocrafter", "advanced_autocrafter", "autocrafter_upgrade_kit", "blank_pattern", "pattern_terminal", "pattern_provider", "slim_pattern_provider",
                     "pattern_provider_from_slim", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal"])
     shapeless("wireless_crafting_terminal", [m("wireless_terminal"), "minecraft:crafting_table", C])
     shaped("range_upgrade", [" E ", "GCG", " R "], {"E": "minecraft:ender_pearl", "G": G, "C": C, "R": R}, category="misc")
@@ -1658,6 +1685,7 @@ def build_lang():
         "tag.item.c.storage_blocks.raw_ferrite": "Raw Ferrite Storage Blocks",
         "block.ironvault.autocrafter": "Autocrafter",
         "block.ironvault.advanced_autocrafter": "Advanced Autocrafter",
+        "item.ironvault.autocrafter_upgrade_kit": "Autocrafter Upgrade Kit",
         "item.ironvault.blank_pattern": "Blank Pattern",
         "item.ironvault.encoded_pattern": "Encoded Pattern",
         "item.ironvault.encoded_pattern.of": "Pattern: %s",
@@ -1677,6 +1705,7 @@ def build_lang():
         "gui.ironvault.craft.more": "... and %s more",
         "gui.ironvault.craft.no_network": "No powered network",
         "gui.ironvault.craft.no_crafter": "Every Autocrafter is busy (8 jobs each)",
+        "gui.ironvault.craft.no_autocrafter": "No Autocrafter found: the network needs at least one to run crafting jobs",
         "gui.ironvault.craft.changed": "Storage changed; preview again",
         "gui.ironvault.craft.no_memory": "Not enough crafting memory",
         "gui.ironvault.craft.memory_needs": "  This job holds up to %s items at once",
@@ -1781,6 +1810,9 @@ def build_lang():
         "gui.ironvault.drive.no_disks": "Insert Storage Disks",
 
         "tooltip.ironvault.hold_shift": "Hold Shift for info",
+        "tooltip.ironvault.pattern_picture": "Hold Shift for a picture of the pattern",
+        "message.ironvault.quick_insert.full": "%s has no free slot for it",
+        "message.ironvault.quick_insert.refused": "%s doesn't take %s",
         "tooltip.ironvault.disk.items": "Items: %s / %s",
         "tooltip.ironvault.disk.types": "Types: %s / %s",
         "tooltip.ironvault.disk.buckets": "Buckets: %s / %s",
@@ -1855,6 +1887,22 @@ def build_lang():
         "gui.ironvault.autocrafter.disk_slot": "Memory disk slot",
         "gui.ironvault.autocrafter.disk_slot.hint": "An empty item or fluid disk adds its space to the memory",
         "gui.ironvault.autocrafter.disk_locked": "In use: the jobs here need this disk",
+        "gui.ironvault.autocrafter.disk_stack": "Memory disks (%s of %s)",
+        "gui.ironvault.autocrafter.disk_stack.take": "Click to take the last one out (Shift: to inventory)",
+        "gui.ironvault.autocrafter.row_locked": "Locked pattern row",
+        "gui.ironvault.autocrafter.row_locked.hint": "Each Stack Upgrade opens another row of 9",
+        "gui.ironvault.autocrafter.pattern_locked": "Not used: its row is locked. Add a Stack Upgrade or take it out.",
+        "gui.ironvault.autocrafter.stack_slot": "Stack Upgrades",
+        "gui.ironvault.autocrafter.stack_slot.hint": "Each opens another row of 9 pattern slots (up to 4)",
+        "gui.ironvault.autocrafter.stack_slot.now": "Pattern rows in use: %s of %s",
+        "gui.ironvault.autocrafter.speed_slot": "Speed Upgrades",
+        "gui.ironvault.autocrafter.speed_slot.hint": "Each adds another 8 crafts per operation (up to 4)",
+        "gui.ironvault.autocrafter.speed_slot.now": "Speed: x%s (+%s FE/t while crafting)",
+        "gui.ironvault.pattern_access.row": "%s, row %s",
+        "message.ironvault.autocrafter.disk_not_empty": "Only empty disks go in an Autocrafter's memory",
+        "message.ironvault.autocrafter.upgrades_advanced": "Only an Advanced Autocrafter takes upgrades: use an Autocrafter Upgrade Kit on it",
+        "message.ironvault.upgrade_kit.already": "This is already an Advanced Autocrafter",
+        "message.ironvault.upgrade_kit.done": "Upgraded to an Advanced Autocrafter",
         "gui.ironvault.height": "Height: %s",
         "gui.ironvault.height.small": "Small",
         "gui.ironvault.height.medium": "Medium",
@@ -1895,6 +1943,8 @@ def build_lang():
         "jei.ironvault.no_network": "The terminal has no powered network",
         "jei.ironvault.missing_items": "Missing items",
         "gui.ironvault.no_power.hint": "Connect a charged Power Cell",
+        "gui.ironvault.no_storage": "No storage found",
+        "gui.ironvault.no_storage.hint": "Connect a Disk Drive or Vault Chest with a disk in it",
         "gui.ironvault.generator.burning": "Burning",
         "gui.ironvault.generator.idle": "Needs fuel",
         "gui.ironvault.energy": "%s / %s FE",
@@ -1949,25 +1999,28 @@ def build_lang():
                   "each other connect without cable, too.",
                   "No channels: connect as many devices as you like.",
                   "Break a part or facade to remove just that piece."],
-        "iron_storage_disk": ["Stores 4,096 items of up to 64 types.", "Put it in a Disk Drive.",
-                                   "Sneak-use while empty to take it apart."],
-        "gold_storage_disk": ["Stores 16,384 items of up to 64 types.", "Put it in a Disk Drive.",
-                                   "Sneak-use while empty to take it apart."],
-        "diamond_storage_disk": ["Stores 65,536 items of up to 128 types.", "Put it in a Disk Drive.",
-                                   "Sneak-use while empty to take it apart."],
-        "netherite_storage_disk": ["Stores 262,144 items of up to 256 types.", "Put it in a Disk Drive.",
-                                   "Sneak-use while empty to take it apart."],
-        "stellar_storage_disk": ["Stores 1,048,576 items of up to 512 types.", "Put it in a Disk Drive.",
-                                 "Sneak-use while empty to take it apart."],
+        "iron_storage_disk": ["Stores 4,096 items of up to 64 types.", "Put it in a Disk Drive (or sneak-use it on one).",
+                                   "Sneak-use in the air while empty to take it apart."],
+        "gold_storage_disk": ["Stores 16,384 items of up to 64 types.", "Put it in a Disk Drive (or sneak-use it on one).",
+                                   "Sneak-use in the air while empty to take it apart."],
+        "diamond_storage_disk": ["Stores 65,536 items of up to 128 types.", "Put it in a Disk Drive (or sneak-use it on one).",
+                                   "Sneak-use in the air while empty to take it apart."],
+        "netherite_storage_disk": ["Stores 262,144 items of up to 256 types.", "Put it in a Disk Drive (or sneak-use it on one).",
+                                   "Sneak-use in the air while empty to take it apart."],
+        "stellar_storage_disk": ["Stores 1,048,576 items of up to 512 types.", "Put it in a Disk Drive (or sneak-use it on one).",
+                                 "Sneak-use in the air while empty to take it apart."],
         "power_cell": ["Stores 100,000 FE for the network it touches.",
                        "Every network needs one. Feed it from a",
-                       "generator, or any mod's FE source.",
+                       "generator or any mod's FE source, next to",
+                       "it or next to any cable on the network.",
                        "Right-click to see the network's power use."],
         "coal_generator": ["Burns any furnace fuel for 20 FE/t.",
-                           "Pushes power into adjacent blocks,",
-                           "such as a Power Cell. Hoppers can feed it."],
+                           "Pushes power into a Power Cell or cable next",
+                           "to it (a cable charges its network's Power",
+                           "Cells). Hoppers can feed it."],
         "solar_panel": ["Makes 8 FE/t in daylight with open sky",
-                        "(half in rain). Place it on a Power Cell.",
+                        "(half in rain). Place it on or beside a Power",
+                        "Cell, or on a cable on the network.",
                         "One panel runs a small network day and night."],
         "wireless_antenna": ["Wireless terminals linked to this network work",
                              "within 64 blocks of it. Range Upgrades add 64",
@@ -1983,25 +2036,33 @@ def build_lang():
         "fluid_disk_housing": ["Combine with a Storage Chip to make a",
                                "Fluid Disk: one bucket per item the chip holds.",
                                "Sneak-use an empty disk to get both back."],
-        "copper_fluid_disk": ["Stores 1,024 buckets of up to 8 fluids.", "Put it in a Vault Chest or Disk Drive.",
-                              "Sneak-use while empty to take it apart."],
-        "iron_fluid_disk": ["Stores 4,096 buckets of up to 16 fluids.", "Put it in a Disk Drive.",
-                            "Sneak-use while empty to take it apart."],
-        "gold_fluid_disk": ["Stores 16,384 buckets of up to 16 fluids.", "Put it in a Disk Drive.",
-                            "Sneak-use while empty to take it apart."],
-        "diamond_fluid_disk": ["Stores 65,536 buckets of up to 32 fluids.", "Put it in a Disk Drive.",
-                               "Sneak-use while empty to take it apart."],
-        "netherite_fluid_disk": ["Stores 262,144 buckets of up to 64 fluids.", "Put it in a Disk Drive.",
-                                 "Sneak-use while empty to take it apart."],
-        "stellar_fluid_disk": ["Stores 1,048,576 buckets of up to 128 fluids.", "Put it in a Disk Drive.",
-                               "Sneak-use while empty to take it apart."],
+        "copper_fluid_disk": ["Stores 1,024 buckets of up to 8 fluids.", "Put it in a Vault Chest or Disk Drive, or sneak-",
+                                "use it on one to insert it.",
+                              "Sneak-use in the air while empty to take it apart."],
+        "iron_fluid_disk": ["Stores 4,096 buckets of up to 16 fluids.", "Put it in a Disk Drive (or sneak-use it on one).",
+                            "Sneak-use in the air while empty to take it apart."],
+        "gold_fluid_disk": ["Stores 16,384 buckets of up to 16 fluids.", "Put it in a Disk Drive (or sneak-use it on one).",
+                            "Sneak-use in the air while empty to take it apart."],
+        "diamond_fluid_disk": ["Stores 65,536 buckets of up to 32 fluids.", "Put it in a Disk Drive (or sneak-use it on one).",
+                               "Sneak-use in the air while empty to take it apart."],
+        "netherite_fluid_disk": ["Stores 262,144 buckets of up to 64 fluids.", "Put it in a Disk Drive (or sneak-use it on one).",
+                                 "Sneak-use in the air while empty to take it apart."],
+        "stellar_fluid_disk": ["Stores 1,048,576 buckets of up to 128 fluids.", "Put it in a Disk Drive (or sneak-use it on one).",
+                               "Sneak-use in the air while empty to take it apart."],
         "copper_storage_chip": ["Combine with a Disk Housing: 1,024 items,", "or a Fluid Disk Housing: 1,024 buckets."],
-        "copper_storage_disk": ["Stores 1,024 items of up to 32 types.", "Put it in a Vault Chest or Disk Drive.",
-                                "Sneak-use while empty to take it apart."],
+        "copper_storage_disk": ["Stores 1,024 items of up to 32 types.", "Put it in a Vault Chest or Disk Drive, or sneak-",
+                                "use it on one to insert it.",
+                                "Sneak-use in the air while empty to take it apart."],
         "advanced_autocrafter": ["An Autocrafter for big jobs: 4x as fast,",
                                  "works on up to 4 steps of a job at once,",
                                  "and has 8,192 items and 256 buckets of",
-                                 "memory built in. Queues up to 32 jobs."],
+                                 "memory built in. Queues up to 32 jobs.",
+                                 "Stack Upgrades add rows of 9 pattern slots",
+                                 "and Speed Upgrades make it faster (4 each)."],
+        "autocrafter_upgrade_kit": ["Sneak-use it on an Autocrafter to make it",
+                                    "an Advanced Autocrafter. Its patterns, disks",
+                                    "and jobs stay where they are. Or craft it",
+                                    "together with an Autocrafter."],
         "autocrafter": ["Holds 9 crafting patterns. Items they make",
                         "show up in every Terminal: click to request.",
                         "Sub-ingredients are crafted automatically,",
@@ -2047,9 +2108,11 @@ def build_lang():
         "stellar_storage_chip": ["Combine with a Disk Housing: 1,048,576 items,", "or a Fluid Disk Housing: 1,048,576 buckets."],
         "range_upgrade": ["+64 blocks wireless range each, up to 4.",
                           "Goes in a Wireless Antenna or Hub (or a",
-                          "wireless terminal for a personal bonus)."],
+                          "wireless terminal for a personal bonus).",
+                          "Sneak-use it on a device to insert it."],
         "link_upgrade": ["Wireless Hub: 8 more clients each, up to 4.",
-                         "Each adds 1 FE/t upkeep."],
+                         "Each adds 1 FE/t upkeep.",
+                          "Sneak-use it on a device to insert it."],
         "wireless_hub": ["Joins Wireless Clients' networks to this one,",
                          "as if by cable. Reaches 64 blocks (+64 per",
                          "Range Upgrade); serves 8 (+8 per Link Upgrade)."],
@@ -2064,11 +2127,18 @@ def build_lang():
                                      "to link it. Both areas must be loaded."],
         "dimensional_upgrade": ["Antenna or wireless terminal: unlimited range,",
                                 "even from other dimensions.",
-                                "The network's area must stay loaded."],
+                                "The network's area must stay loaded.",
+                          "Sneak-use it on a device to insert it."],
         "speed_upgrade": ["Importer/Exporter: transfers more often.",
-                          "Up to 4. Each adds 1 FE/t upkeep."],
+                          "Up to 4. Each adds 1 FE/t upkeep.",
+                          "Advanced Autocrafter: 8 more crafts per",
+                          "operation each (8 FE/t while crafting).",
+                          "Sneak-use it on a device to insert it."],
         "stack_upgrade": ["Importer/Exporter: doubles the items moved",
-                          "per transfer. Up to 4. Each adds 1 FE/t upkeep."],
+                          "per transfer. Up to 4. Each adds 1 FE/t upkeep.",
+                          "Advanced Autocrafter: another row of 9",
+                          "pattern slots each.",
+                          "Sneak-use it on a device to insert it."],
     }
     for item, lines in info.items():
         for i, line in enumerate(lines):

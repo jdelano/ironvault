@@ -53,8 +53,14 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
             if (!(be.getLevel() instanceof ServerLevel level)) continue;
             BlockPos pos = be.getBlockPos();
             if (be instanceof AutocrafterBlockEntity crafter) {
-                crafters.add(new PatternHolder(be.getBlockState().getBlock().getName(), new ItemStack(ModItems.AUTOCRAFTER.get()), pos, false,
-                        guard(crafter.getPatterns(), () -> !crafter.isRemoved() && level.getBlockEntity(pos) == crafter)));
+                // An Advanced Autocrafter shows one holder per row in use (rows past the first named "row 2" and so on)
+                Component name = be.getBlockState().getBlock().getName();
+                ItemStack icon = new ItemStack(crafter.isAdvanced() ? ModItems.ADVANCED_AUTOCRAFTER.get() : ModItems.AUTOCRAFTER.get());
+                int rows = crafter.unlockedPatterns() / SLOTS;
+                for (int row = 0; row < rows; row++) {
+                    crafters.add(new PatternHolder(row == 0 ? name : Component.translatable("gui.ironvault.pattern_access.row", name, row + 1),
+                            icon, pos, false, guard(crafter.getPatterns(), row * SLOTS, () -> !crafter.isRemoved() && level.getBlockEntity(pos) == crafter)));
+                }
             } else if (be instanceof PatternProviderBlockEntity provider) {
                 Component machine = null;
                 for (Direction dir : Direction.values()) {
@@ -83,7 +89,7 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
 
     private static PatternHolder provider(@Nullable Component machine, ItemStack icon, BlockPos pos, PatternProviderLogic logic,
                                           BooleanSupplier valid, Component fallback) {
-        return new PatternHolder(machine == null ? fallback : machine, icon, pos, true, guard(logic.patterns(), valid));
+        return new PatternHolder(machine == null ? fallback : machine, icon, pos, true, guard(logic.patterns(), 0, valid));
     }
 
     /**
@@ -131,43 +137,48 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
         return list;
     }
 
-    private static Container guard(Container inner, BooleanSupplier valid) {
-        return new GuardedContainer(inner, valid);
+    private static Container guard(Container inner, int offset, BooleanSupplier valid) {
+        return new GuardedContainer(inner, offset, valid);
     }
 
     /**
-     * A holder's pattern slots, reached from afar: once the holder is broken or removed it reads as empty and
-     * takes nothing, so a pattern can't be put into something that no longer exists.
+     * A holder's nine pattern slots (from {@code offset} on in its container), reached from afar: once the holder
+     * is broken or removed it reads as empty and takes nothing, so a pattern can't be put into something that
+     * no longer exists.
      */
-    private record GuardedContainer(Container inner, BooleanSupplier valid) implements Container {
+    private record GuardedContainer(Container inner, int offset, BooleanSupplier valid) implements Container {
         @Override
         public int getContainerSize() {
-            return inner.getContainerSize();
+            return SLOTS;
         }
 
         @Override
         public boolean isEmpty() {
-            return !valid.getAsBoolean() || inner.isEmpty();
+            if (!valid.getAsBoolean()) return true;
+            for (int i = 0; i < SLOTS; i++) {
+                if (!inner.getItem(offset + i).isEmpty()) return false;
+            }
+            return true;
         }
 
         @Override
         public ItemStack getItem(int slot) {
-            return valid.getAsBoolean() ? inner.getItem(slot) : ItemStack.EMPTY;
+            return valid.getAsBoolean() ? inner.getItem(offset + slot) : ItemStack.EMPTY;
         }
 
         @Override
         public ItemStack removeItem(int slot, int count) {
-            return valid.getAsBoolean() ? inner.removeItem(slot, count) : ItemStack.EMPTY;
+            return valid.getAsBoolean() ? inner.removeItem(offset + slot, count) : ItemStack.EMPTY;
         }
 
         @Override
         public ItemStack removeItemNoUpdate(int slot) {
-            return valid.getAsBoolean() ? inner.removeItemNoUpdate(slot) : ItemStack.EMPTY;
+            return valid.getAsBoolean() ? inner.removeItemNoUpdate(offset + slot) : ItemStack.EMPTY;
         }
 
         @Override
         public void setItem(int slot, ItemStack stack) {
-            if (valid.getAsBoolean()) inner.setItem(slot, stack);
+            if (valid.getAsBoolean()) inner.setItem(offset + slot, stack);
         }
 
         @Override
@@ -187,7 +198,7 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
 
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return valid.getAsBoolean() && inner.canPlaceItem(slot, stack);
+            return valid.getAsBoolean() && inner.canPlaceItem(offset + slot, stack);
         }
 
         @Override

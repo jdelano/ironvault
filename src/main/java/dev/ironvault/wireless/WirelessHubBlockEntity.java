@@ -1,5 +1,6 @@
 package dev.ironvault.wireless;
 
+import dev.ironvault.block.QuickInsertTarget;
 import dev.ironvault.item.UpgradeItem;
 import dev.ironvault.network.NetworkLink;
 import dev.ironvault.network.NetworkManager;
@@ -31,7 +32,7 @@ import org.jspecify.annotations.Nullable;
  * client join only in the same dimension, unless both are advanced: an Advanced Hub reaches Advanced Clients
  * at any distance, in any dimension, and keeps its network's chunks loaded while it has clients.
  */
-public class WirelessHubBlockEntity extends BlockEntity implements PowerConsumer, NetworkLink {
+public class WirelessHubBlockEntity extends BlockEntity implements PowerConsumer, NetworkLink, QuickInsertTarget {
     public static final int BASE_RANGE = 64;
     public static final int RANGE_PER_UPGRADE = 64;
     public static final int BASE_CLIENTS = 8;
@@ -252,4 +253,14 @@ public class WirelessHubBlockEntity extends BlockEntity implements PowerConsumer
     public Component getDisplayName() {
         return getBlockState().getBlock().getName();
     }
+    @Override
+    public QuickInsertTarget.Result quickInsert(ItemStack stack, Player player) {
+        return QuickInsertTarget.insertOne(upgrades, stack);
+    }
+
+    @Override
+    public Component quickInsertName() {
+        return getBlockState().getBlock().getName();
+    }
+
 }

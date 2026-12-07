@@ -1,6 +1,10 @@
 package dev.ironvault.item;
 
+import dev.ironvault.block.QuickInsertTarget;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -37,6 +41,15 @@ public class UpgradeItem extends Item {
 
     public static boolean is(ItemStack stack, Type type) {
         return stack.getItem() instanceof UpgradeItem u && u.type == type;
+    }
+
+    /** Sneak-use on a device that takes this card (or on an Importer/Exporter on a cable) to install it. */
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player == null || !player.isSecondaryUseActive()) return InteractionResult.PASS;
+        InteractionResult result = QuickInsertTarget.use(context);
+        return result != null ? result : InteractionResult.PASS;
     }
 
     public static int count(Container upgrades, Type type) {

@@ -1,17 +1,9 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "minecraft:crafting_shapeless",
   "category": "redstone",
-  "key": {
-    "N": "minecraft:netherite_ingot",
-    "E": "minecraft:end_crystal",
-    "A": "ironvault:autocrafter",
-    "S": "minecraft:nether_star",
-    "C": "ironvault:vault_circuit"
-  },
-  "pattern": [
-    "NEN",
-    "ASA",
-    "NCN"
+  "ingredients": [
+    "ironvault:autocrafter",
+    "ironvault:autocrafter_upgrade_kit"
   ],
   "result": {
     "id": "ironvault:advanced_autocrafter"

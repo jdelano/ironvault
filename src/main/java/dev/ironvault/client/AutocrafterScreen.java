@@ -7,6 +7,7 @@ import dev.ironvault.crafting.CraftingJob;
 import dev.ironvault.packet.AutocrafterMemoryPayload;
 import dev.ironvault.crafting.Resources;
 import dev.ironvault.packet.ResourceEntry;
+import dev.ironvault.setup.ModItems;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,20 +24,31 @@ import static dev.ironvault.crafting.AutocrafterMenu.*;
 
 /**
  * The Autocrafter: patterns and the running job on the left; on the right, the crafting memory (what the
- * job is holding, read-only: click to take items out) with its four disk slots below.
+ * job is holding, read-only: click to take items out) with its four disk slots below. The Advanced
+ * Autocrafter has five rows of patterns on the left, the job above the memory, and an upgrade column on
+ * the right edge: the memory disks as one stack, then Stack and Speed Upgrades.
  */
 public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
-    private static final int STATUS_X = 70;
-    private static final int STATUS_W = 98;
     private static final int SCROLL_W = 12;
     private static final int GRID_H = MEMORY_ROWS * 18;
-    private static final int USAGE_Y = DISK_Y + 22;
 
     private final ListScroller scroller = new ListScroller(SCROLL_W, GRID_H);
+    private final AutocrafterMenu.Layout l;
+    private final int statusX;
+    private final int statusW;
+    private final int memoryX;
+    private final int memoryY;
+    private final int scrollX;
     private Button cancelButton;
 
     public AutocrafterScreen(AutocrafterMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, WIDTH, HEIGHT);
+        super(menu, inventory, title, menu.layout().width(), menu.layout().height());
+        l = menu.layout();
+        statusX = l.statusX();
+        statusW = l.statusW();
+        memoryX = l.memoryX();
+        memoryY = l.memoryY();
+        scrollX = l.scrollX();
     }
 
     @Override
@@ -46,8 +58,8 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             if (menu.clickMenuButton(minecraft.player, BUTTON_CANCEL)) {
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId, BUTTON_CANCEL);
             }
-        }).bounds(leftPos + STATUS_X + STATUS_W - 48, topPos + 58, 48, 14).build());
-        scroller.place(leftPos + SCROLL_X, topPos + MEMORY_Y - 1);
+        }).bounds(leftPos + statusX + statusW - 48, topPos + 58, 48, 14).build());
+        scroller.place(leftPos + scrollX, topPos + memoryY - 1);
     }
 
     @Override
@@ -73,35 +85,71 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         super.extractBackground(g, mouseX, mouseY, partialTick);
         extractWindow(g);
         GuiUtil.slots(g, menu, leftPos, topPos);
-        // Divider between the crafter and its memory
-        int divider = leftPos + MEMORY_X - 7;
-        g.fill(divider, topPos + 18, divider + 1, topPos + imageHeight - 6, GuiUtil.system7() ? 0xFF888888 : 0xFF8B8B8B);
+        // Divider between the crafter and its memory (and, on the Advanced Autocrafter, its upgrade column)
+        int dividerColor = GuiUtil.system7() ? 0xFF888888 : 0xFF8B8B8B;
+        int divider = leftPos + memoryX - 7;
+        g.fill(divider, topPos + 18, divider + 1, topPos + imageHeight - 6, dividerColor);
+        if (menu.isAdvanced()) {
+            int column = leftPos + COLUMN_X - 6;
+            g.fill(column, topPos + 18, column + 1, topPos + imageHeight - 6, dividerColor);
+            extractColumn(g, mouseX, mouseY);
+        }
         if (menu.hasJob() && menu.stepCount() > 0) {
-            int x = leftPos + STATUS_X;
+            int x = leftPos + statusX;
             int y = topPos + 52;
-            GuiUtil.inset(g, x - 1, y - 1, STATUS_W + 2, 6);
-            g.fill(x, y, x + STATUS_W, y + 4, GuiUtil.well());
+            GuiUtil.inset(g, x - 1, y - 1, statusW + 2, 6);
+            g.fill(x, y, x + statusW, y + 4, GuiUtil.well());
             double progress = (menu.step() + (menu.stepCrafts() == 0 ? 0 : (double) menu.stepDone() / menu.stepCrafts())) / menu.stepCount();
-            g.fill(x, y, x + (int) (STATUS_W * Math.min(1, progress)), y + 4, 0xFF3FD14A);
+            g.fill(x, y, x + (int) (statusW * Math.min(1, progress)), y + 4, 0xFF3FD14A);
         }
         extractMemory(g, mouseX, mouseY);
     }
 
+    /** What each column slot takes, drawn faded while it is empty. */
+    private final ItemStack[] columnGhosts = {
+            new ItemStack(ModItems.IRON_DISK.get()), new ItemStack(ModItems.STACK_UPGRADE.get()), new ItemStack(ModItems.SPEED_UPGRADE.get())};
+
+    /** The upgrade column: the memory disks (one stack standing for the four hidden disk slots), then the two upgrade slots. */
+    private void extractColumn(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        int x = leftPos + COLUMN_X;
+        GuiUtil.slot(g, x - 1, topPos + COLUMN_Y - 1);
+        List<ItemStack> disks = menu.memoryDisks();
+        if (!disks.isEmpty()) {
+            ItemStack top = disks.get(disks.size() - 1);
+            g.item(top, x, topPos + COLUMN_Y);
+            g.itemDecorations(font, top, x, topPos + COLUMN_Y, disks.size() > 1 ? Integer.toString(disks.size()) : null);
+        }
+        for (int i = 0; i < columnGhosts.length; i++) {
+            boolean empty = i == 0 ? disks.isEmpty() : !menu.slots.get(UPGRADE_START + i - 1).hasItem();
+            if (!empty) continue;
+            int y = topPos + COLUMN_Y + i * COLUMN_STEP;
+            g.item(columnGhosts[i], x, y);
+            g.fill(x, y, x + 16, y + 16, GuiUtil.system7() ? 0xAADDDDDD : 0xAA8B8B8B);
+        }
+        if (onDiskStack(mouseX, mouseY)) g.fill(x, topPos + COLUMN_Y, x + 16, topPos + COLUMN_Y + 16, 0x80FFFFFF);
+    }
+
+    /** Whether the mouse is over the memory-disk stack in the Advanced Autocrafter's upgrade column. */
+    private boolean onDiskStack(double mx, double my) {
+        return menu.isAdvanced() && isHovering(COLUMN_X, COLUMN_Y, 16, 16, mx, my);
+    }
+
     private void extractMemory(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         AutocrafterMemoryPayload.State state = menu.clientState();
-        int gx = leftPos + MEMORY_X;
-        int gy = topPos + MEMORY_Y;
+        int gx = leftPos + memoryX;
+        int gy = topPos + memoryY;
         GuiUtil.cellGrid(g, gx, gy, MEMORY_COLS, MEMORY_ROWS);
         scroller.draw(g);
         // Fill gauge beside the "Memory" label
         int labelW = font.width(Component.translatable("gui.ironvault.autocrafter.memory"));
         int bx = gx - 1 + labelW + 5;
-        int bw = leftPos + SCROLL_X + SCROLL_W - bx;
-        GuiUtil.well(g, bx, topPos + 20, bw, 7);
+        int bw = leftPos + scrollX + SCROLL_W - bx;
+        int by = topPos + l.memoryLabelY();
+        GuiUtil.well(g, bx, by, bw, 7);
         if (state.capacity() > 0 && state.used() > 0) {
             double fill = Math.min(1, (double) state.used() / state.capacity());
             int w = Math.max(1, (int) Math.round((bw - 2) * fill));
-            g.fill(bx + 1, topPos + 21, bx + 1 + w, topPos + 26, fill < 0.75 ? 0xFF3FD14A : fill < 0.95 ? 0xFFE8A33A : 0xFFD03A2E);
+            g.fill(bx + 1, by + 1, bx + 1 + w, by + 6, fill < 0.75 ? 0xFF3FD14A : fill < 0.95 ? 0xFFE8A33A : 0xFFD03A2E);
         }
         List<ResourceEntry> contents = contents();
         int first = scroller.offset() * MEMORY_COLS;
@@ -135,16 +183,41 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             "##.##",
             "#####"};
 
-    /** A padlock in the corner of each disk that can't come out right now (drawn over the items). */
+    /**
+     * A padlock in the corner of each disk that can't come out right now (on the Advanced Autocrafter, on the
+     * disk stack when none can), drawn over the items.
+     */
     private void extractDiskLocks(GuiGraphicsExtractor g) {
+        if (menu.isAdvanced()) {
+            if (!menu.memoryDisks().isEmpty() && menu.diskToTake() < 0) padlock(g, COLUMN_X + 9, COLUMN_Y);
+            return;
+        }
         int locked = menu.clientState().locked();
         for (int i = 0; i < AutocrafterBlockEntity.DISK_SLOTS; i++) {
-            if ((locked & (1 << i)) == 0) continue;
-            int x = DISK_X + i * 18 + 9;
-            int y = DISK_Y;
-            g.fill(x, y, x + 7, y + 8, 0xFFFFFFFF);
-            g.outline(x, y, 7, 8, 0xFF000000);
-            GuiUtil.icon(g, PADLOCK, x, y + 1, 7, 7, 0xFF000000);
+            if ((locked & (1 << i)) != 0) padlock(g, memoryX + i * 18 + 9, l.diskY());
+        }
+    }
+
+    private static void padlock(GuiGraphicsExtractor g, int x, int y) {
+        g.fill(x, y, x + 7, y + 8, 0xFFFFFFFF);
+        g.outline(x, y, 7, 8, 0xFF000000);
+        GuiUtil.icon(g, PADLOCK, x, y + 1, 7, 7, 0xFF000000);
+    }
+
+    /**
+     * Pattern rows a Stack Upgrade hasn't opened: shaded and striped like a disabled control (System 7's
+     * title-bar lines), with a padlock on any pattern left in them.
+     */
+    private void extractLockedRows(GuiGraphicsExtractor g) {
+        if (!menu.isAdvanced()) return;
+        boolean s7 = GuiUtil.system7();
+        int shade = s7 ? 0xA0DDDDDD : 0xA08B8B8B;
+        int stripe = s7 ? 0x40000000 : 0x40373737;
+        for (int i = menu.unlockedPatterns(); i < AutocrafterBlockEntity.MAX_PATTERN_SLOTS; i++) {
+            Slot slot = menu.slots.get(i);
+            g.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, shade);
+            for (int y = 1; y < 16; y += 2) g.fill(slot.x, slot.y + y, slot.x + 16, slot.y + y + 1, stripe);
+            if (slot.hasItem()) padlock(g, slot.x + 9, slot.y);
         }
     }
 
@@ -152,19 +225,22 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractLabels(g, mouseX, mouseY);
         AutocrafterMemoryPayload.State state = menu.clientState();
+        extractLockedRows(g);
+        int statusX = this.statusX;
+        int statusW = this.statusW;
         if (menu.hasJob()) {
-            int textX = STATUS_X;
+            int textX = statusX;
             var target = state.target();
             if (!target.isEmpty()) {
                 // A picture of what's being made, faded so it doesn't read as items sitting in a slot
-                if (target instanceof FluidResource fluid) FluidRender.icon(g, fluid, STATUS_X, 18);
-                else g.item(Resources.icon(target), STATUS_X, 18);
-                g.fill(STATUS_X, 18, STATUS_X + 16, 34, GuiUtil.system7() ? 0x88DDDDDD : 0x88C6C6C6);
-                textX = STATUS_X + 20;
+                if (target instanceof FluidResource fluid) FluidRender.icon(g, fluid, statusX, 18);
+                else g.item(Resources.icon(target), statusX, 18);
+                g.fill(statusX, 18, statusX + 16, 34, GuiUtil.system7() ? 0x88DDDDDD : 0x88C6C6C6);
+                textX = statusX + 20;
             }
             String amount = target.isEmpty() ? GuiUtil.formatCount(menu.amount()) : Resources.amount(target, menu.amount());
             g.text(font, Component.translatable("gui.ironvault.autocrafter.crafting", amount), textX, 18, GuiUtil.label(), false);
-            if (!target.isEmpty()) GuiUtil.fittedText(g, font, Resources.name(target), textX, 27, STATUS_X + STATUS_W - textX, GuiUtil.hint());
+            if (!target.isEmpty()) GuiUtil.fittedText(g, font, Resources.name(target), textX, 27, statusX + statusW - textX, GuiUtil.hint());
             Component status = switch (menu.status()) {
                 case CraftingJob.STATUS_WAITING_INPUT -> Component.translatable("gui.ironvault.autocrafter.waiting");
                 case CraftingJob.STATUS_OUTPUT_BLOCKED -> Component.translatable("gui.ironvault.autocrafter.blocked");
@@ -173,24 +249,24 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
                 default -> Component.translatable("gui.ironvault.autocrafter.step", Math.min(menu.step() + 1, menu.stepCount()), menu.stepCount());
             };
             boolean fine = menu.status() == CraftingJob.STATUS_RUNNING || menu.status() == CraftingJob.STATUS_WAITING_RESULTS;
-            GuiUtil.fittedText(g, font, status, STATUS_X, 40, STATUS_W, fine ? GuiUtil.hint() : GuiUtil.alert());
-            if (menu.queueSize() > 1) g.text(font, Component.translatable("gui.ironvault.autocrafter.queued", menu.queueSize() - 1), STATUS_X, 61, GuiUtil.hint(), false);
+            GuiUtil.fittedText(g, font, status, statusX, 40, statusW, fine ? GuiUtil.hint() : GuiUtil.alert());
+            if (menu.queueSize() > 1) g.text(font, Component.translatable("gui.ironvault.autocrafter.queued", menu.queueSize() - 1), statusX, 61, GuiUtil.hint(), false);
         } else {
             boolean hasPatterns = false;
-            for (int i = 0; i < AutocrafterBlockEntity.PATTERN_SLOTS; i++) hasPatterns |= menu.slots.get(i).hasItem();
-            g.text(font, Component.translatable("gui.ironvault.autocrafter.idle"), STATUS_X, 22, GuiUtil.hint(), false);
+            for (int i = 0, n = menu.unlockedPatterns(); i < n; i++) hasPatterns |= menu.slots.get(i).hasItem();
+            g.text(font, Component.translatable("gui.ironvault.autocrafter.idle"), statusX, 22, GuiUtil.hint(), false);
             Component hint = Component.translatable(hasPatterns ? "gui.ironvault.autocrafter.ready" : "gui.ironvault.autocrafter.hint");
             int y = 34;
-            for (var line : font.split(hint, STATUS_W)) {
-                g.text(font, line, STATUS_X, y, 0xFF808080, false);
+            for (var line : font.split(hint, statusW)) {
+                g.text(font, line, statusX, y, 0xFF808080, false);
                 y += 10;
             }
         }
         extractDiskLocks(g);
-        g.text(font, Component.translatable("gui.ironvault.autocrafter.memory"), MEMORY_X - 1, 20, GuiUtil.label(), false);
+        g.text(font, Component.translatable("gui.ironvault.autocrafter.memory"), memoryX - 1, l.memoryLabelY(), GuiUtil.label(), false);
         Component usage = Component.translatable("gui.ironvault.autocrafter.memory.usage", GuiUtil.formatCount(state.used()),
                 GuiUtil.formatCount(state.capacity()));
-        GuiUtil.fittedText(g, font, usage, MEMORY_X - 1, USAGE_Y, SCROLL_X + SCROLL_W - MEMORY_X + 1, GuiUtil.hint());
+        GuiUtil.fittedText(g, font, usage, memoryX - 1, l.usageY(), scrollX + SCROLL_W - memoryX + 1, GuiUtil.hint());
     }
 
     // ------------------------------------------------------------------ tooltips
@@ -216,8 +292,12 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             g.setTooltipForNextFrame(font, lines, stack.getTooltipImage(), stack, mouseX, mouseY);
             return;
         }
-        boolean overHeader = isHovering(MEMORY_X - 1, 18, SCROLL_X + SCROLL_W - MEMORY_X + 1, 10, mouseX, mouseY)
-                || isHovering(MEMORY_X - 1, USAGE_Y - 1, SCROLL_X + SCROLL_W - MEMORY_X + 1, 10, mouseX, mouseY);
+        if (onDiskStack(mouseX, mouseY)) {
+            g.setComponentTooltipForNextFrame(font, diskStackTooltip(), mouseX, mouseY);
+            return;
+        }
+        boolean overHeader = isHovering(memoryX - 1, l.memoryLabelY() - 2, scrollX + SCROLL_W - memoryX + 1, 10, mouseX, mouseY)
+                || isHovering(memoryX - 1, l.usageY() - 1, scrollX + SCROLL_W - memoryX + 1, 10, mouseX, mouseY);
         if (overHeader) {
             List<Component> lines = new ArrayList<>();
             lines.add(Component.translatable("gui.ironvault.autocrafter.memory.title"));
@@ -240,35 +320,91 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             return;
         }
         Slot slot = hoveredSlot;
-        if (slot != null && !slot.hasItem() && diskSlot(slot) >= 0) {
+        if (slot == null || slot.hasItem()) return;
+        if (diskSlot(slot) >= 0) {
             g.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.ironvault.autocrafter.disk_slot"),
                     Component.translatable("gui.ironvault.autocrafter.disk_slot.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
+        } else if (upgradeSlot(slot) >= 0) {
+            g.setComponentTooltipForNextFrame(font, upgradeTooltip(upgradeSlot(slot), List.of()), mouseX, mouseY);
+        } else if (patternSlot(slot) >= menu.unlockedPatterns()) {
+            g.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.ironvault.autocrafter.row_locked"),
+                    Component.translatable("gui.ironvault.autocrafter.row_locked.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
         }
     }
 
     @Override
     protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         List<Component> lines = super.getTooltipFromContainerItem(stack);
-        int disk = hoveredSlot == null ? -1 : diskSlot(hoveredSlot);
+        if (hoveredSlot == null) return lines;
+        int disk = diskSlot(hoveredSlot);
         if (disk >= 0 && (menu.clientState().locked() & (1 << disk)) != 0) {
             lines = new ArrayList<>(lines);
             lines.add(Component.translatable("gui.ironvault.autocrafter.disk_locked").withStyle(ChatFormatting.GOLD));
+        }
+        int upgrade = upgradeSlot(hoveredSlot);
+        if (upgrade >= 0) lines = upgradeTooltip(upgrade, lines);
+        int pattern = patternSlot(hoveredSlot);
+        if (pattern >= menu.unlockedPatterns()) {
+            lines = new ArrayList<>(lines);
+            lines.add(Component.translatable("gui.ironvault.autocrafter.pattern_locked").withStyle(ChatFormatting.GOLD));
+        }
+        return lines;
+    }
+
+    /** An upgrade slot's tooltip (after the card's own lines, if it holds any): what the cards do and what they do now. */
+    private List<Component> upgradeTooltip(int upgrade, List<Component> itemLines) {
+        List<Component> lines = new ArrayList<>(itemLines);
+        if (upgrade == AutocrafterBlockEntity.UPGRADE_STACK) {
+            if (lines.isEmpty()) lines.add(Component.translatable("gui.ironvault.autocrafter.stack_slot"));
+            lines.add(Component.translatable("gui.ironvault.autocrafter.stack_slot.hint").withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("gui.ironvault.autocrafter.stack_slot.now", menu.unlockedPatterns() / AutocrafterBlockEntity.PATTERN_SLOTS,
+                    AutocrafterBlockEntity.PATTERN_ROWS).withStyle(ChatFormatting.DARK_GRAY));
+        } else {
+            if (lines.isEmpty()) lines.add(Component.translatable("gui.ironvault.autocrafter.speed_slot"));
+            lines.add(Component.translatable("gui.ironvault.autocrafter.speed_slot.hint").withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("gui.ironvault.autocrafter.speed_slot.now", 1 + menu.speedUpgrades(),
+                    AutocrafterBlockEntity.SPEED_UPKEEP * menu.speedUpgrades()).withStyle(ChatFormatting.DARK_GRAY));
+        }
+        return lines;
+    }
+
+    /** The memory stack's tooltip: the disks in it and how to use it. */
+    private List<Component> diskStackTooltip() {
+        List<Component> lines = new ArrayList<>();
+        List<ItemStack> disks = menu.memoryDisks();
+        lines.add(Component.translatable("gui.ironvault.autocrafter.disk_stack", disks.size(), AutocrafterBlockEntity.DISK_SLOTS));
+        for (ItemStack disk : disks) lines.add(Component.literal("  ").append(disk.getHoverName()).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("gui.ironvault.autocrafter.disk_slot.hint").withStyle(ChatFormatting.GRAY));
+        if (!disks.isEmpty()) {
+            lines.add(Component.translatable(menu.diskToTake() < 0 ? "gui.ironvault.autocrafter.disk_locked" : "gui.ironvault.autocrafter.disk_stack.take")
+                    .withStyle(menu.diskToTake() < 0 ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY));
         }
         return lines;
     }
 
     /** The memory disk slot a menu slot is, or -1. */
     private int diskSlot(Slot slot) {
-        int index = menu.slots.indexOf(slot) - AutocrafterBlockEntity.PATTERN_SLOTS;
+        int index = slot.index - DISK_START;
         return index >= 0 && index < AutocrafterBlockEntity.DISK_SLOTS ? index : -1;
+    }
+
+    /** The upgrade slot a menu slot is, or -1. */
+    private int upgradeSlot(Slot slot) {
+        int index = slot.index - UPGRADE_START;
+        return index >= 0 && index < AutocrafterBlockEntity.UPGRADE_SLOTS ? index : -1;
+    }
+
+    /** The pattern slot a menu slot is, or -1. */
+    private int patternSlot(Slot slot) {
+        return slot.index < DISK_START ? slot.index : -1;
     }
 
     // ------------------------------------------------------------------ input
 
     /** The memory entry under the mouse, or -1. */
     private int entryAt(double mx, double my) {
-        int x = (int) Math.floor(mx) - leftPos - MEMORY_X;
-        int y = (int) Math.floor(my) - topPos - MEMORY_Y;
+        int x = (int) Math.floor(mx) - leftPos - memoryX;
+        int y = (int) Math.floor(my) - topPos - memoryY;
         if (x < 0 || y < 0 || x >= MEMORY_COLS * 18 || y >= GRID_H) return -1;
         if (x % 18 >= 16 || y % 18 >= 16) return -1;
         int index = (scroller.offset() + y / 18) * MEMORY_COLS + x / 18;
@@ -278,6 +414,11 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == 0 && scroller.clicked(event.x(), event.y())) return true;
+        if (onDiskStack(event.x(), event.y()) && (event.button() == 0 || event.button() == 1)) {
+            int id = !menu.getCarried().isEmpty() ? BUTTON_DISK_PUT : event.hasShiftDown() ? BUTTON_DISK_TO_INVENTORY : BUTTON_DISK_TAKE;
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
+            return true;
+        }
         int entry = entryAt(event.x(), event.y());
         if (entry >= 0 && (event.button() == 0 || event.button() == 1)) {
             int mode = event.hasShiftDown() ? TAKE_TO_INVENTORY : event.button() == 0 ? TAKE_STACK : TAKE_HALF;
@@ -300,8 +441,8 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        boolean overMemory = mouseX >= leftPos + MEMORY_X - 1 && mouseX < leftPos + SCROLL_X + SCROLL_W
-                && mouseY >= topPos + MEMORY_Y - 1 && mouseY < topPos + MEMORY_Y + GRID_H;
+        boolean overMemory = mouseX >= leftPos + memoryX - 1 && mouseX < leftPos + scrollX + SCROLL_W
+                && mouseY >= topPos + memoryY - 1 && mouseY < topPos + memoryY + GRID_H;
         return (overMemory && scroller.scrolled(scrollY)) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 }

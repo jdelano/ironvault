@@ -43,8 +43,6 @@ public final class GuiUtil {
     public static final int CLOSE_X = 8;
     public static final int CLOSE_Y = 3;
     public static final int CLOSE_SIZE = 11;
-    /** Size of the grow box in a window's bottom-right corner. */
-    public static final int GROW_SIZE = 13;
 
     private GuiUtil() {
     }
@@ -91,7 +89,7 @@ public final class GuiUtil {
     }
 
     public static void window(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, Component title) {
-        window(g, font, x, y, w, h, title, false);
+        window(g, font, x, y, w, h, title, false, -1, -1);
     }
 
     /**
@@ -99,6 +97,12 @@ public final class GuiUtil {
      * and optionally a zoom box. Vanilla: a plain panel with the title at the top left.
      */
     public static void window(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, Component title, boolean zoom) {
+        window(g, font, x, y, w, h, title, zoom, -1, -1);
+    }
+
+    /** As above; the close and zoom boxes light up (inverted) while the mouse is on them. */
+    public static void window(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, Component title, boolean zoom,
+                              double mouseX, double mouseY) {
         panel(g, x, y, w, h);
         if (!system7()) {
             g.text(font, title, x + 8, y + 6, LABEL, false);
@@ -108,22 +112,31 @@ public final class GuiUtil {
         g.fill(x + 1, y + TITLE_BAR - 1, x + w - 1, y + TITLE_BAR, BLACK);
         for (int row = 3; row <= 13; row += 2) g.fill(x + 2, y + row, x + w - 2, y + row + 1, S7_STRIPE);
 
-        // Close box with a cross, on a white gap
+        // Close box with a cross, on a white gap; black with a white cross under the mouse
         int cx = x + CLOSE_X;
         int cy = y + CLOSE_Y;
+        boolean closeLit = onCloseBox(mouseX, mouseY, x, y);
+        int ink = closeLit ? WHITE : BLACK;
         g.fill(cx - 1, y + 2, cx + CLOSE_SIZE + 1, y + TITLE_BAR - 2, WHITE);
         g.outline(cx, cy, CLOSE_SIZE, CLOSE_SIZE, BLACK);
+        if (closeLit) g.fill(cx + 1, cy + 1, cx + CLOSE_SIZE - 1, cy + CLOSE_SIZE - 1, BLACK);
         for (int i = 0; i < 5; i++) {
-            g.fill(cx + 3 + i, cy + 3 + i, cx + 4 + i, cy + 4 + i, BLACK);
-            g.fill(cx + 7 - i, cy + 3 + i, cx + 8 - i, cy + 4 + i, BLACK);
+            g.fill(cx + 3 + i, cy + 3 + i, cx + 4 + i, cy + 4 + i, ink);
+            g.fill(cx + 7 - i, cy + 3 + i, cx + 8 - i, cy + 4 + i, ink);
         }
 
-        // Zoom box: a box with a smaller box in its top-left corner
+        // Zoom box: a box with a smaller box in its top-left corner (inverted under the mouse)
         if (zoom) {
             int zx = x + w - CLOSE_X - CLOSE_SIZE;
+            boolean zoomLit = onZoomBox(mouseX, mouseY, x, y, w);
             g.fill(zx - 1, y + 2, zx + CLOSE_SIZE + 1, y + TITLE_BAR - 2, WHITE);
             g.outline(zx, cy, CLOSE_SIZE, CLOSE_SIZE, BLACK);
-            g.outline(zx, cy, 7, 7, BLACK);
+            if (zoomLit) {
+                g.fill(zx + 1, cy + 1, zx + CLOSE_SIZE - 1, cy + CLOSE_SIZE - 1, BLACK);
+                g.outline(zx + 1, cy + 1, 5, 5, WHITE);
+            } else {
+                g.outline(zx, cy, 7, 7, BLACK);
+            }
         }
 
         // Bold centred title on a white gap, shortened to fit between the boxes
@@ -142,55 +155,21 @@ public final class GuiUtil {
         g.text(font, text, tx, y + 4, BLACK, false);
     }
 
-    /** Whether (mx, my) is on a System 7 window's close box. */
+    /** How far past a close or zoom box a click still counts, so the edge of the box isn't a near miss. */
+    private static final int BOX_SLOP = 3;
+
+    /** Whether (mx, my) is on a System 7 window's close box (or close by it, anywhere down the title bar). */
     public static boolean onCloseBox(double mx, double my, int x, int y) {
-        return system7() && mx >= x + CLOSE_X && mx < x + CLOSE_X + CLOSE_SIZE && my >= y + CLOSE_Y && my < y + CLOSE_Y + CLOSE_SIZE;
+        return system7() && onTitleBox(mx, my, x + CLOSE_X, y);
     }
 
-    /** Whether (mx, my) is on a System 7 window's zoom box. */
+    /** Whether (mx, my) is on a System 7 window's zoom box (or close by it, anywhere down the title bar). */
     public static boolean onZoomBox(double mx, double my, int x, int y, int w) {
-        int zx = x + w - CLOSE_X - CLOSE_SIZE;
-        return system7() && mx >= zx && mx < zx + CLOSE_SIZE && my >= y + CLOSE_Y && my < y + CLOSE_Y + CLOSE_SIZE;
+        return system7() && onTitleBox(mx, my, x + w - CLOSE_X - CLOSE_SIZE, y);
     }
 
-    /** Grow box in the bottom-right corner of a window at (x, y) of size (w, h). */
-    public static void growBox(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        int gx = x + w - GROW_SIZE;
-        int gy = y + h - GROW_SIZE;
-        if (system7()) {
-            g.outline(gx, gy, GROW_SIZE, GROW_SIZE, BLACK);
-            g.fill(gx + 1, gy + 1, gx + GROW_SIZE - 1, gy + GROW_SIZE - 1, S7_BODY);
-            g.outline(gx + 3, gy + 3, 5, 5, BLACK);
-            g.fill(gx + 4, gy + 4, gx + 7, gy + 7, WHITE);
-            g.outline(gx + 5, gy + 5, 6, 6, BLACK);
-            g.fill(gx + 6, gy + 6, gx + 10, gy + 10, WHITE);
-            return;
-        }
-        // Diagonal grip lines
-        for (int i = 0; i < 3; i++) {
-            int o = 4 + i * 3;
-            for (int p = 0; p < GROW_SIZE - o - 2; p++) {
-                g.fill(gx + o + p, gy + GROW_SIZE - 3 - p, gx + o + p + 1, gy + GROW_SIZE - 2 - p, 0xFF555555);
-                g.fill(gx + o + p + 1, gy + GROW_SIZE - 3 - p, gx + o + p + 2, gy + GROW_SIZE - 2 - p, 0xFFFFFFFF);
-            }
-        }
-    }
-
-    public static boolean onGrowBox(double mx, double my, int x, int y, int w, int h) {
-        return mx >= x + w - GROW_SIZE && mx < x + w && my >= y + h - GROW_SIZE && my < y + h;
-    }
-
-    /** A 1 px dotted rectangle, e.g. the outline shown while resizing a window. */
-    public static void dottedOutline(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        int c = system7() ? BLACK : 0xFFFFFFFF;
-        for (int i = 0; i < w; i += 2) {
-            g.fill(x + i, y, x + i + 1, y + 1, c);
-            g.fill(x + i, y + h - 1, x + i + 1, y + h, c);
-        }
-        for (int i = 0; i < h; i += 2) {
-            g.fill(x, y + i, x + 1, y + i + 1, c);
-            g.fill(x + w - 1, y + i, x + w, y + i + 1, c);
-        }
+    private static boolean onTitleBox(double mx, double my, int bx, int y) {
+        return mx >= bx - BOX_SLOP && mx < bx + CLOSE_SIZE + BOX_SLOP && my >= y && my < y + TITLE_BAR;
     }
 
     /** A sunken area holding a section of controls (the crafting grid, the pattern encoder). */

@@ -1,5 +1,6 @@
 package dev.ironvault.bus;
 
+import dev.ironvault.block.QuickInsertTarget;
 import dev.ironvault.item.UpgradeItem;
 import dev.ironvault.menu.TransferMenu;
 import dev.ironvault.network.StorageNetwork;
@@ -29,7 +30,7 @@ import org.jspecify.annotations.Nullable;
  * from the network into it). Has a 9-slot filter and 4 upgrade slots. Both also move fluids when
  * the faced block has a tank: a bucket (or other filled container) in the filter lists its fluid.
  */
-public class TransferPart extends Part implements MenuProvider {
+public class TransferPart extends Part implements MenuProvider, QuickInsertTarget {
     public static final int FILTER_SLOTS = 9;
     private static final int[] INTERVALS = {10, 6, 4, 2, 1};
     public static final int BASE_ITEMS_PER_TRANSFER = 16;
@@ -319,4 +320,14 @@ public class TransferPart extends Part implements MenuProvider {
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
         return new TransferMenu(id, inventory, filter, upgrades, data, importer, this);
     }
+    @Override
+    public QuickInsertTarget.Result quickInsert(ItemStack stack, Player player) {
+        return QuickInsertTarget.insertOne(upgrades, stack);
+    }
+
+    @Override
+    public Component quickInsertName() {
+        return new ItemStack(PartItem.itemFor(type())).getHoverName();
+    }
+
 }

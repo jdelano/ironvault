@@ -68,7 +68,9 @@ public class CableBusModel implements DynamicBlockStateModel {
         boolean hasCore = rs == null || rs.core();
         Map<Direction, PartType> mounted = rs == null ? Map.of() : rs.parts();
         Map<Direction, BlockState> facades = rs == null ? Map.of() : rs.facades();
-        if (hasCore) {
+        // A part mounted without a cable still joins whatever network block it touches; draw a junction so the
+        // neighbour's cable visibly reaches the part instead of ending in mid-air.
+        if (hasCore || joinsNeighbour(state, mounted)) {
             core.collectParts(level, pos, state, random, out);
             for (Direction d : Direction.values()) {
                 // A part fills the space the arm would use (drawing both makes their faces flicker);
@@ -84,6 +86,15 @@ public class CableBusModel implements DynamicBlockStateModel {
         if (rs != null) {
             rs.facades().forEach((side, facade) -> out.add(facade(new FacadeKey(facade, side, mounted.get(side)))));
         }
+    }
+
+    /** Whether a cable-less bus has a part and touches a network block on a side without a part. */
+    private static boolean joinsNeighbour(BlockState state, Map<Direction, PartType> mounted) {
+        if (mounted.isEmpty()) return false;
+        for (Direction d : Direction.values()) {
+            if (!mounted.containsKey(d) && CableBusBlock.isConnected(state, d)) return true;
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ facades

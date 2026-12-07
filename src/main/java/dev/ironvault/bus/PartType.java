@@ -10,7 +10,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /** The kinds of part that can be mounted on a side of a cable bus. */
 public enum PartType {
     CHEST_LINK("chest_link", ChestLinkPart::new, new double[][]{{3, 3, 0, 13, 13, 2}, {5, 5, 2, 11, 11, 5}}),
-    STORAGE_BUS("storage_bus", StorageBusPart::new, new double[][]{{1, 1, 0, 15, 15, 2}, {4, 4, 2, 12, 12, 5}}),
+    STORAGE_BUS("storage_bus", StorageBusPart::new, new double[][]{{1, 1, 0, 15, 15, 2}, {5, 5, 2, 11, 11, 5}}),
     IMPORTER("importer", (host, side) -> new TransferPart(host, side, true), new double[][]{{3, 3, 0, 13, 13, 2}, {5, 5, 2, 11, 11, 4}, {6, 6, 4, 10, 10, 5}}),
     EXPORTER("exporter", (host, side) -> new TransferPart(host, side, false), new double[][]{{5, 5, 0, 11, 11, 2}, {4, 4, 2, 12, 12, 4}, {3, 3, 4, 13, 13, 5}}),
     /** A Terminal mounted on a cable: a screen panel facing out from the cable. */

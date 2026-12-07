@@ -27,6 +27,12 @@ public class AutocrafterBlock extends NetworkEntityBlock {
         return CODEC;
     }
 
+    /** Upgrading an Autocrafter to an Advanced one (with an Upgrade Kit) keeps its block entity: patterns, disks, memory and jobs. */
+    @Override
+    protected boolean shouldChangedStateKeepBlockEntity(BlockState oldState) {
+        return oldState.getBlock() instanceof AutocrafterBlock;
+    }
+
     @Override
     public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new AutocrafterBlockEntity(pos, state);
@@ -34,7 +40,7 @@ public class AutocrafterBlock extends NetworkEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof AutocrafterBlockEntity be) player.openMenu(be, buf -> {});
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof AutocrafterBlockEntity be) player.openMenu(be, buf -> buf.writeBoolean(be.isAdvanced()));
         return InteractionResult.SUCCESS;
     }
 

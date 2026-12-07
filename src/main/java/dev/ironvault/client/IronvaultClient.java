@@ -1,6 +1,8 @@
 package dev.ironvault.client;
 
 import dev.ironvault.Ironvault;
+import dev.ironvault.crafting.PatternData;
+import dev.ironvault.crafting.PatternItem;
 import dev.ironvault.menu.CraftingTerminalMenu;
 import dev.ironvault.menu.GridMenu;
 import dev.ironvault.setup.ModMenus;
@@ -33,7 +35,17 @@ public class IronvaultClient {
                 e.registerModel(Ironvault.id("disk_drive"), DiskDriveModel.Unbaked.MAP_CODEC));
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterItemModelsEvent e) ->
                 e.register(Ironvault.id("facade"), FacadeItemModel.Unbaked.MAP_CODEC));
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent e) ->
+                e.register(PatternTooltip.Data.class, PatternTooltip::new));
         NeoForge.EVENT_BUS.addListener(IronvaultClient::onTooltip);
+        NeoForge.EVENT_BUS.addListener(IronvaultClient::onGatherTooltip);
+    }
+
+    /** Holding Shift over an encoded pattern adds a picture of it: inputs, an arrow, outputs. */
+    private static void onGatherTooltip(net.neoforged.neoforge.client.event.RenderTooltipEvent.GatherComponents event) {
+        if (!Minecraft.getInstance().hasShiftDown()) return;
+        PatternData data = PatternItem.data(event.getItemStack());
+        if (data != null) event.getTooltipElements().add(com.mojang.datafixers.util.Either.right(new PatternTooltip.Data(data)));
     }
 
     private static void registerScreens(RegisterMenuScreensEvent event) {
@@ -60,6 +72,10 @@ public class IronvaultClient {
     private static void onTooltip(ItemTooltipEvent event) {
         Identifier id = BuiltInRegistries.ITEM.getKey(event.getItemStack().getItem());
         if (!Ironvault.MODID.equals(id.getNamespace())) return;
+        if (!Minecraft.getInstance().hasShiftDown() && PatternItem.data(event.getItemStack()) != null) {
+            event.getToolTip().add(Component.translatable("tooltip.ironvault.pattern_picture").withStyle(ChatFormatting.DARK_GRAY));
+            return;
+        }
         String base = "tooltip.ironvault." + id.getPath() + ".";
         if (!I18n.exists(base + "0")) return;
         List<Component> tooltip = event.getToolTip();

@@ -1,5 +1,6 @@
 package dev.ironvault.block.entity;
 
+import dev.ironvault.block.QuickInsertTarget;
 import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.menu.DiskDriveMenu;
 import dev.ironvault.network.FluidStorage;
@@ -38,7 +39,7 @@ import net.neoforged.neoforge.model.data.ModelData;
 import net.neoforged.neoforge.model.data.ModelProperty;
 import org.jspecify.annotations.Nullable;
 
-public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, StorageProvider, PowerConsumer {
+public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, StorageProvider, PowerConsumer, QuickInsertTarget {
     public static final int SLOTS = 8;
     /** What the front shows: per slot, the disk kind ("iron", "gold_fluid"...) and its light, or null when empty. */
     public static final ModelProperty<RenderState> RENDER_STATE = new ModelProperty<>();
@@ -211,4 +212,14 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
         return new DiskDriveMenu(id, inventory, disks);
     }
+    @Override
+    public QuickInsertTarget.Result quickInsert(ItemStack stack, Player player) {
+        return stack.getItem() instanceof StorageDiskItem ? QuickInsertTarget.insertOne(disks, stack) : QuickInsertTarget.Result.REFUSED;
+    }
+
+    @Override
+    public Component quickInsertName() {
+        return getBlockState().getBlock().getName();
+    }
+
 }

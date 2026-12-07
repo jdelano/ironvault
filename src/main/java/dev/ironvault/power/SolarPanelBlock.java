@@ -19,8 +19,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
-/** A slab-height panel. Place it on top of (or beside) a Power Cell. Right-click to see its output. */
-public class SolarPanelBlock extends BaseEntityBlock {
+/** A slab-height panel. Place it on or beside a Power Cell, or next to a cable. Right-click to see its output. */
+public class SolarPanelBlock extends BaseEntityBlock implements Generator {
     public static final MapCodec<SolarPanelBlock> CODEC = simpleCodec(SolarPanelBlock::new);
     private static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, 6, 16);
 
@@ -31,6 +31,12 @@ public class SolarPanelBlock extends BaseEntityBlock {
     @Override
     protected MapCodec<? extends BaseEntityBlock> codec() {
         return CODEC;
+    }
+
+    /** A cable under the panel meets it; one beside it would reach over its top, so it draws no arm (power still flows). */
+    @Override
+    public boolean cableReaches(net.minecraft.core.Direction side) {
+        return side == net.minecraft.core.Direction.DOWN;
     }
 
     @Override

@@ -54,6 +54,8 @@ public record CraftPlanPayload(ItemResource resource, int amount, int state, Lis
     public static final int CHANGED = 5;
     /** No Autocrafter has enough crafting memory for the job. */
     public static final int NO_MEMORY = 6;
+    /** The network has no Autocrafter at all, so nothing can run the job. */
+    public static final int NO_AUTOCRAFTER = 7;
 
     public static final Type<CraftPlanPayload> TYPE = new Type<>(Ironvault.id("craft_plan"));
     public static final StreamCodec<RegistryFriendlyByteBuf, CraftPlanPayload> STREAM_CODEC = StreamCodec.composite(

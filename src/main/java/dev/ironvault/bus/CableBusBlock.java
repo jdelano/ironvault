@@ -70,13 +70,15 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
         return state.hasProperty(PROPS.get(dir)) && state.getValue(PROPS.get(dir));
     }
 
-    private static boolean connectsTo(BlockState neighbour) {
-        return neighbour.getBlock() instanceof NetworkBlock;
+    /** Whether the cable draws an arm toward a neighbour in direction {@code dir}: network devices, and generators it can reach. */
+    private static boolean connectsTo(BlockState neighbour, Direction dir) {
+        if (neighbour.getBlock() instanceof NetworkBlock) return true;
+        return neighbour.getBlock() instanceof dev.ironvault.power.Generator generator && generator.cableReaches(dir.getOpposite());
     }
 
     public BlockState withConnections(BlockState state, BlockGetter level, BlockPos pos) {
         for (Direction dir : Direction.values()) {
-            state = state.setValue(PROPS.get(dir), connectsTo(level.getBlockState(pos.relative(dir))));
+            state = state.setValue(PROPS.get(dir), connectsTo(level.getBlockState(pos.relative(dir)), dir));
         }
         return state;
     }
@@ -89,7 +91,7 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
     @Override
     protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos,
                                      Direction direction, BlockPos neighbourPos, BlockState neighbourState, RandomSource random) {
-        return state.setValue(PROPS.get(direction), connectsTo(neighbourState));
+        return state.setValue(PROPS.get(direction), connectsTo(neighbourState, direction));
     }
 
     @Override

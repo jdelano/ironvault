@@ -51,6 +51,7 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
     private @Nullable Map<FluidResource, Long> lastFluids;
     private boolean lastConnected;
     private boolean lastPowered;
+    private boolean lastStorage;
     private java.util.Set<ItemResource> lastCraftables = java.util.Set.of();
     private int syncTimer;
     private boolean forceSync = true;
@@ -60,6 +61,7 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
     private List<FluidEntry> clientFluids = new ArrayList<>();
     private boolean clientConnected = true;
     private boolean clientPowered = true;
+    private boolean clientStorage = true;
     private java.util.Set<ItemResource> clientCraftables = java.util.Set.of();
     private int clientVersion;
 
@@ -203,6 +205,11 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         return clientPowered;
     }
 
+    /** Whether the network has anywhere to store things (a disk in a Disk Drive or Vault Chest, or a Storage Bus). */
+    public boolean hasClientStorage() {
+        return clientStorage;
+    }
+
     /** Bumped every time new contents arrive, so the screen knows to re-sort. */
     public int getClientVersion() {
         return clientVersion;
@@ -213,10 +220,11 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         return clientCraftables;
     }
 
-    public void setClientEntries(boolean connected, boolean powered, List<GridEntry> entries, List<FluidEntry> fluids, List<ItemResource> craftables) {
+    public void setClientEntries(boolean connected, boolean powered, boolean storage, List<GridEntry> entries, List<FluidEntry> fluids, List<ItemResource> craftables) {
         this.clientCraftables = new java.util.HashSet<>(craftables);
         this.clientConnected = connected;
         this.clientPowered = powered;
+        this.clientStorage = storage;
         this.clientEntries = entries;
         this.clientFluids = fluids;
         this.clientVersion++;
@@ -236,22 +244,24 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         Map<FluidResource, Long> fluids = network == null ? Map.of() : network.fluidSnapshot();
         boolean connected = network != null;
         boolean powered = network != null && network.isPowered();
+        boolean storage = powered && (!network.storages().isEmpty() || !network.fluidStorages().isEmpty());
         java.util.Set<ItemResource> craftables = new java.util.HashSet<>();
         if (network != null) {
             for (var key : network.patterns().keySet()) if (key instanceof ItemResource item) craftables.add(item);
         }
-        if (connected == lastConnected && powered == lastPowered && Objects.equals(snapshot, lastSent)
+        if (connected == lastConnected && powered == lastPowered && storage == lastStorage && Objects.equals(snapshot, lastSent)
                 && Objects.equals(fluids, lastFluids) && craftables.equals(lastCraftables)) return;
         lastCraftables = new java.util.HashSet<>(craftables);
         lastSent = snapshot;
         lastFluids = fluids;
         lastConnected = connected;
         lastPowered = powered;
+        lastStorage = storage;
         List<GridEntry> entries = new ArrayList<>(snapshot.size());
         snapshot.forEach((res, amount) -> entries.add(new GridEntry(res, amount)));
         List<FluidEntry> fluidEntries = new ArrayList<>(fluids.size());
         fluids.forEach((res, amount) -> fluidEntries.add(new FluidEntry(res, amount)));
-        PacketDistributor.sendToPlayer(player, new GridContentsPayload(containerId, connected, powered, entries, fluidEntries,
+        PacketDistributor.sendToPlayer(player, new GridContentsPayload(containerId, connected, powered, storage, entries, fluidEntries,
                 new ArrayList<>(craftables)));
     }
 
@@ -383,7 +393,8 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         boolean fits = crafters.stream().anyMatch(a -> a.hasMemoryFor(plan.memoryItems(), plan.memoryTypes(), plan.memoryFluid(), plan.memoryFluidTypes()));
         if (!plan.isPossible() || !start) {
             int state = !plan.isPossible() ? dev.ironvault.packet.CraftPlanPayload.MISSING
-                    : !crafters.isEmpty() && !fits ? dev.ironvault.packet.CraftPlanPayload.NO_MEMORY : dev.ironvault.packet.CraftPlanPayload.OK;
+                    : crafters.isEmpty() ? dev.ironvault.packet.CraftPlanPayload.NO_AUTOCRAFTER
+                    : !fits ? dev.ironvault.packet.CraftPlanPayload.NO_MEMORY : dev.ironvault.packet.CraftPlanPayload.OK;
             reply(player, resource, amount, state, plan, memory);
             return;
         }
@@ -393,7 +404,8 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
             if (crafter == null || a.queueSize() < crafter.queueSize()) crafter = a;
         }
         if (crafter == null) {
-            int state = crafters.isEmpty() || fits ? dev.ironvault.packet.CraftPlanPayload.NO_CRAFTER : dev.ironvault.packet.CraftPlanPayload.NO_MEMORY;
+            int state = crafters.isEmpty() ? dev.ironvault.packet.CraftPlanPayload.NO_AUTOCRAFTER
+                    : fits ? dev.ironvault.packet.CraftPlanPayload.NO_CRAFTER : dev.ironvault.packet.CraftPlanPayload.NO_MEMORY;
             reply(player, resource, amount, state, plan, memory);
             return;
         }

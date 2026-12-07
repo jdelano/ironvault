@@ -10,11 +10,11 @@ Ironvault is a full storage, management and retrieval system in the spirit of Ap
 - **AE2-style parts.** Importers, Exporters, Chest Links and Storage Buses are thin plates on a cable bus: sneak-use one on a chest and it takes no extra block space. Facades cover cables with any block's look.
 - **Fluids too.** Fluid Disks store fluids alongside your items. Fill and empty buckets right in the Terminal, and Importers, Exporters and Storage Buses work on tanks. Processing patterns can take and make fluids.
 - **Wireless links.** A **Wireless Hub** on your main network and **Wireless Clients** on outposts join them into one network, exactly as if a cable ran between them. Basic versions stay in their own dimension; Advanced versions link across any distance and between dimensions, and keep both ends' chunks loaded.
-- **End game.** Stellar Disks hold over a million items each, and the Advanced Autocrafter works on several steps of a job at once.
+- **End game.** Stellar Disks hold over a million items each, and the Advanced Autocrafter works on several steps of a job at once and takes Stack and Speed Upgrades for up to 45 patterns and five times the speed.
 - **Ferrite.** A new ore, about as common as iron, smelted into the Ferrite Ingots that Vault Circuits need. It uses the shared `c:` tags, so ferrite from another mod works in Ironvault recipes and Ironvault's works in theirs. With **Mystical Agriculture** installed, you can grow it too.
 - **Autocrafting.** Encode patterns in a Pattern Encoding Terminal (no ingredients needed), put crafting patterns in an Autocrafter and processing patterns in a Pattern Provider next to a furnace or any mod's machine, then request items from any Terminal. Sub-ingredients are crafted or processed automatically, and you see a preview of what a craft will use first. Watch and cancel jobs in a Crafting Status Terminal, manage every pattern from a Pattern Access Terminal, or combine the crafting terminals into one tabbed Universal Terminal.
 - **A 90s desktop look.** Devices wear a platinum case with CRT screens, drive slots and copper cable ports, to match the System 7 windows.
-- **It teaches itself.** Hold Shift over any Ironvault item for a short how-to, and follow the *Ironvault* advancement tab for a guided path. Every recipe shows up in your recipe book once you pick up copper or iron.
+- **It teaches itself.** Hold Shift over any Ironvault item for a short how-to (over an encoded pattern, a picture of what goes in and what comes out), and follow the *Ironvault* advancement tab for a guided path. Every recipe shows up in your recipe book once you pick up copper or iron.
 - **JEI support (optional).** Use JEI's "+" button to fill the Crafting Terminal from storage or to encode any recipe (crafting, smelting, or another mod's machine) in the Pattern Encoding Terminal, R/U on items in a Terminal, drag items into filters and pattern slots, and an optional search sync.
 
 ![Ironvault devices in a world](docs/images/overview.png)
@@ -24,7 +24,7 @@ Ironvault is a full storage, management and retrieval system in the spirit of Ap
 **Day one:** craft a **Vault Chest**: planks with a glass pane on top, a **Copper Storage Chip** (copper and glass) in the middle and a **Cable** on each side of it. It comes with a Copper Storage Disk installed. Right-click it for a searchable terminal. Swap in a bigger disk any time. Link several Vault Chests with **Cable** (a Ferrite Ingot between two copper ingots, no redstone) and each one's screen shows them all. That needs no power, so it works before you've found any redstone, and the same cables join a full network later.
 
 **A real network:**
-1. **Power:** a **Solar Panel** or **Coal Generator** (copper, no redstone) next to a **Power Cell**.
+1. **Power:** a **Solar Panel** or **Coal Generator** (copper, no redstone) next to a **Power Cell**, or next to any cable on a network that has one.
 2. **Vault Circuits** (iron, a Ferrite Ingot, redstone): every network device uses one. **Ferrite Ore** turns up about as often as iron, from the surface down into the deepslate; mine it with a stone pickaxe or better and smelt the raw ferrite.
 3. **Cable** (copper and ferrite) connected to the Power Cell.
 4. **Chest Link:** sneak-use it on a chest you already own. That chest is now network storage.
@@ -44,6 +44,7 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 | Disk Drive | 1 + 1 per disk |
 | Importer, Exporter | 2 + 1 per upgrade |
 | Autocrafter | 2 (4 while crafting) |
+| Advanced Autocrafter | 8 (32 while crafting, plus 8 per Speed Upgrade) |
 | Wireless Hub | 4 + 1 per upgrade |
 | Advanced Wireless Hub | 16 + 1 per Link Upgrade |
 | Wireless Client / Advanced Wireless Client | 2 / 8 |
@@ -51,6 +52,7 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 - **Power Cell:** stores 100,000 FE, accepts FE from any side (Ironvault generators or any mod's), and shows its charge as a battery gauge on its sides. Right-click it to see stored energy and the network's upkeep.
 - **Solar Panel:** 8 FE/tick in daylight with open sky (half in rain).
 - **Coal Generator:** 20 FE/tick from any furnace fuel. Hoppers can feed it.
+- **Generators on a cable:** a generator (Ironvault's or any mod's) beside a cable pushes its power into the cable, which charges the network's Power Cells. The cable reaches out to Ironvault generators (to a Solar Panel when the panel sits on top of it; a panel beside a cable still feeds it). A side with a part on it doesn't take power.
 - **Free networks:** a network whose devices cost nothing (for example a lone Vault Chest) runs without a Power Cell.
 - **Out of power:** the network goes offline. Terminals show "No power" and Importers/Exporters stop, but nothing is lost. It restarts once the cells hold a second's worth of upkeep.
 - **Config:** `config/ironvault-common.toml` has `requirePower` (default `true`), both generators' output, and `advancedWirelessChunks` (default `9`; `0` turns off chunk loading).
@@ -84,10 +86,10 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 | **Crafting Terminal** | A Terminal with a 3×3 grid that refills from storage, so one shift-click on the result crafts as many as your storage allows. ✕ returns the grid to storage. |
 | **Pattern Encoding Terminal** | A Terminal with a ghost grid for writing patterns: slots only record items, so you can encode recipes for things you don't have. **Crafting** mode is a 3×3 recipe; **Processing** mode takes up to 9 inputs and 3 outputs with amounts (scroll over a slot to change it). The ✓ button writes the grid onto a Blank Pattern; put an encoded pattern in the lower slot to load it back and edit it. The grid and patterns stay in the terminal. |
 | **Crafting Status Terminal** | Lists every crafting job on the network, Autocrafter by Autocrafter: what it makes, its progress, and what it is doing or waiting for (ingredients, a free machine, storage space, or a machine's results). Hover a job for details; click its ✕ to cancel it, and its items go back into storage. |
-| **Pattern Access Terminal** | The pattern slots of every Autocrafter and Pattern Provider on the network, a row each, so you can add, swap or take out patterns without walking to them. Providers are named after the machine they feed. Shift-click a pattern from your inventory to put it in the first holder that takes it. |
+| **Pattern Access Terminal** | The pattern slots of every Autocrafter and Pattern Provider on the network, a row each (an Advanced Autocrafter gets a row for each of its rows in use), so you can add, swap or take out patterns without walking to them. Providers are named after the machine they feed. Shift-click a pattern from your inventory to put it in the first holder that takes it. |
 | **Universal Terminal** | The Crafting, Pattern Encoding, Pattern Access and Crafting Status Terminals in one. Switch modes with the tabs on the left of its window; it opens on the tab you used last. |
 | **Disk Drive** | Holds 8 Storage or Fluid Disks, with a fill bar and a green/amber/red light per disk plus a drive total. Its front shows every inserted disk in its tier's colours, with the same fill light. New item types go to disks before linked chests. |
-| **Storage Disks** | Copper 1,024 items / 32 types · Iron 4,096 / 64 · Gold 16,384 / 64 · Diamond 65,536 / 128 · Netherite 262,144 / 256 · Stellar 1,048,576 / 512. Made from a Disk Housing plus a Storage Chip. Sneak-use an empty disk to get both back. |
+| **Storage Disks** | Copper 1,024 items / 32 types · Iron 4,096 / 64 · Gold 16,384 / 64 · Diamond 65,536 / 128 · Netherite 262,144 / 256 · Stellar 1,048,576 / 512. Made from a Disk Housing plus a Storage Chip. Sneak-use a disk on a Disk Drive, Vault Chest or Autocrafter to put it in; sneak-use an empty disk in the air to get both parts back. |
 | **Fluid Disks** | Store fluids: one bucket per item the same chip holds, so Copper 1,024 buckets / 8 fluids · Iron 4,096 / 16 · Gold 16,384 / 16 · Diamond 65,536 / 32 · Netherite 262,144 / 64 · Stellar 1,048,576 / 128. Made from a Fluid Disk Housing plus a Storage Chip. They go in the same Disk Drive and Vault Chest slots as item disks. |
 | **Wireless Antenna** | Wireless terminals work within 64 blocks of an Antenna on their network. Range Upgrades add 64 each (up to 4); a Dimensional Upgrade removes the limit. |
 | **Wireless Terminal** / **Wireless Crafting Terminal** | Sneak-use on any network block to link it, then use it near an Antenna. Cards in its side panel add personal range. |
@@ -97,7 +99,8 @@ Importers and Exporters take **Speed** and **Stack** upgrade cards in a side pan
 | **Ferrite Ore** / **Deepslate Ferrite Ore** | Drops Raw Ferrite (Fortune works; Silk Touch keeps the ore). Smelt or blast it, or the ore, into a **Ferrite Ingot**. Nuggets, ingots and raw ferrite pack into blocks. |
 | **Ferrite Seeds** / **Ferrite Essence** (with Mystical Agriculture) | A tier 3 resource crop, added through Mystical Agriculture's plugin API (Ironvault doesn't need the mod). Craft the seeds the way Mystical Agriculture's own are made, from any Ferrite Ingot (`c:ingots/ferrite`); 8 Ferrite Essence in a ring make 4 Ferrite Ingots. |
 | **Autocrafter** | Holds 9 crafting patterns and crafts them on request. It also runs jobs that use processing patterns. More Autocrafters run more jobs at once (8 queued each). Its **crafting memory** holds the parts a job makes along the way; up to 4 empty item or fluid disks in its disk slots add their space to it. |
-| **Advanced Autocrafter** | An end-game Autocrafter: four times as fast (about 40 crafts a second), works on up to 4 steps of a job at once (while one step waits for a machine, steps that already have their ingredients carry on), 8,192 items and 256 buckets of built-in memory, and 32 queued jobs. Uses 8 FE/t idle and 32 FE/t while crafting. |
+| **Advanced Autocrafter** | An end-game Autocrafter: four times as fast (about 40 crafts a second), works on up to 4 steps of a job at once (while one step waits for a machine, steps that already have their ingredients carry on), 8,192 items and 256 buckets of built-in memory, and 32 queued jobs. Uses 8 FE/t idle and 32 FE/t while crafting. Its window has five rows of 9 pattern slots and an upgrade column on the right: the memory disks (one stack: click with a disk to add it, click to take the last one out), up to 4 **Stack Upgrades** (each opens another row of patterns; a row locked again keeps its patterns but doesn't use them) and up to 4 **Speed Upgrades** (each adds another 8 crafts per operation, up to 5× the speed, and 8 FE/t while crafting). |
+| **Autocrafter Upgrade Kit** | Sneak-use it on an Autocrafter to turn it into an Advanced Autocrafter where it stands, keeping its patterns, disks, memory and jobs. Or craft it together with an Autocrafter. |
 | **Pattern Provider** | Holds 9 processing patterns. When a job needs one, it pushes a batch of inputs into a machine next to it (only if the machine takes all of them) and takes the awaited outputs back out of it. It uses whichever faces of the machine suit, whatever side it is on: a furnace, smoker or blast furnace gets what it cooks in the top and fuel in the side, and gives up its results from the bottom. Other machines get inputs through the face the provider touches, and through their other faces only what that face refuses. Machines, hoppers and Importers can also send outputs back into it. Craft it on its own for a Slim Pattern Provider. |
 | **Slim Pattern Provider** | A Pattern Provider that mounts on a cable as a thin plate facing one machine, so a cable and a provider share one block. Craft it on its own to get the block back. |
 | **Power Cell, Solar Panel, Coal Generator** | See [Power](#power). |
@@ -113,7 +116,7 @@ Ingredients are reserved from storage when a job starts, intermediate items are 
 
 ### Crafting memory
 
-Each Autocrafter keeps the intermediate items a job crafts (the planks on the way to chests) in its own **crafting memory** until a later step uses them. Results and raw ingredients never go there. On its own the memory holds 512 items of up to 16 kinds, and 16 buckets of up to 4 fluids for fluid patterns (an Advanced Autocrafter: 8,192 items of 64 kinds and 256 buckets of 16 fluids). Put up to 4 **empty Storage Disks or Fluid Disks** in the slots under the memory to add each disk's space; disks with something on them don't fit.
+Each Autocrafter keeps the intermediate items a job crafts (the planks on the way to chests) in its own **crafting memory** until a later step uses them. Results and raw ingredients never go there. On its own the memory holds 512 items of up to 16 kinds, and 16 buckets of up to 4 fluids for fluid patterns (an Advanced Autocrafter: 8,192 items of 64 kinds and 256 buckets of 16 fluids). Put up to 4 **empty Storage Disks or Fluid Disks** in the slots under the memory (on an Advanced Autocrafter, on the memory stack in its upgrade column) to add each disk's space; disks with something on them don't fit.
 
 - The preview shows how much memory a job needs at its peak. A job goes to the least busy Autocrafter with enough memory; if none has enough, the preview says so and shows the largest memory on the network.
 - The memory is read-only: click an item to take a stack (right-click for half, Shift-click straight to your inventory), but nothing can be put in. A job that loses items it was holding waits for more of them to reach the network.
@@ -128,7 +131,7 @@ The planner works on the recipe graph, not a tree: each distinct item is planned
 
 ## Upgrade cards
 
-Up to 4 per device, in the side panel of its screen. Shift-click fills every free slot.
+Up to 4 per device, in the side panel of its screen (the Advanced Autocrafter's upgrade column). Shift-click fills every free slot, or sneak-use a card on the device (or on an Importer or Exporter on a cable) to put one in.
 
 | Card | Goes in | Effect |
 |---|---|---|
@@ -136,7 +139,9 @@ Up to 4 per device, in the side panel of its screen. Shift-click fills every fre
 | **Link Upgrade** | Wireless Hub | 8 more clients each |
 | **Dimensional Upgrade** | Wireless Antenna or wireless terminal | Unlimited range, from any dimension. The network's area must stay loaded. |
 | **Speed Upgrade** | Importer, Exporter | Transfers more often: every 10 → 6 → 4 → 2 → 1 ticks |
+| | Advanced Autocrafter | 8 more crafts per operation each: 8 → 16 → 24 → 32 → 40 |
 | **Stack Upgrade** | Importer, Exporter | Doubles the items moved per transfer: 16 → 32 → 64 → 128 → 256 |
+| | Advanced Autocrafter | Another row of 9 pattern slots each: 9 → 18 → 27 → 36 → 45 |
 
 ## Recipes
 
@@ -177,7 +182,8 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Advanced Wireless Hub | `NXN` / `YHY` / `NXN`: netherite ingot, Dimensional Upgrade, eye of ender, Wireless Hub |
 | Advanced Wireless Client | ` X ` / `NWN` / ` Y `: Dimensional Upgrade, netherite ingot, Wireless Client, eye of ender |
 | Autocrafter | `ICI` / `RTR` / `ICI`: iron, circuit, redstone, crafting table |
-| Advanced Autocrafter | `NEN` / `ASA` / `NCN`: netherite ingot, end crystal, 2 Autocrafters, Nether Star, circuit |
+| Autocrafter Upgrade Kit | `NEN` / `CSC` / `NAN`: netherite ingot, end crystal, circuit, Nether Star, Autocrafter |
+| Advanced Autocrafter | Autocrafter + Autocrafter Upgrade Kit (shapeless), or sneak-use the kit on a placed Autocrafter |
 | Pattern Encoding Terminal | Terminal + Blank Pattern + circuit (shapeless) |
 | Crafting Status Terminal | Terminal + circuit + clock (shapeless) |
 | Pattern Access Terminal | Terminal + Blank Pattern + ender pearl (shapeless) |
@@ -205,7 +211,7 @@ A disk item carries only an ID and a small usage summary. Its contents live in t
 
 ## Upgrading from 0.4
 
-Worlds load as they are, and patterns and running jobs carry on. Ferrite Ore only appears in chunks generated after you update. Advanced Wireless Hubs and Clients start keeping their chunks loaded as soon as the world loads. Three recipes changed: **Cable** is now a Ferrite Ingot between two copper ingots (makes 8) and needs no redstone, so early Vault Chests can be linked; the **Vault Chest** takes two Cables beside its chip (`PGP` / `CDC` / `PPP`); and the **Vault Circuit** takes a Ferrite Ingot where it took gold. Results of a job now reach storage as each one is made instead of all at the end.
+Worlds load as they are, and patterns and running jobs carry on. Ferrite Ore only appears in chunks generated after you update. Advanced Wireless Hubs and Clients start keeping their chunks loaded as soon as the world loads. Three recipes changed: **Cable** is now a Ferrite Ingot between two copper ingots (makes 8) and needs no redstone, so early Vault Chests can be linked; the **Vault Chest** takes two Cables beside its chip (`PGP` / `CDC` / `PPP`); and the **Vault Circuit** takes a Ferrite Ingot where it took gold. Results of a job now reach storage as each one is made instead of all at the end. The **Advanced Autocrafter** is now an Autocrafter plus an **Autocrafter Upgrade Kit** (the kit takes what the old recipe did, less one Autocrafter, plus a circuit); Advanced Autocrafters already placed keep everything and gain the upgrade column.
 
 ## Upgrading from 0.3
 

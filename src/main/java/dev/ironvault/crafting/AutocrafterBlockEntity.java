@@ -1,6 +1,8 @@
 package dev.ironvault.crafting;
 
+import dev.ironvault.block.QuickInsertTarget;
 import dev.ironvault.item.StorageDiskItem;
+import dev.ironvault.item.UpgradeItem;
 import dev.ironvault.network.NetworkManager;
 import dev.ironvault.network.PowerConsumer;
 import dev.ironvault.network.StorageNetwork;
@@ -43,10 +45,24 @@ import org.jspecify.annotations.Nullable;
  * keeps the intermediates it crafts in the Autocrafter's crafting memory: a small built-in memory plus
  * up to four empty disks (item disks add room for items, fluid disks for fluids). Players can take items
  * out of the memory but never put any in.
+ *
+ * <p>The Advanced Autocrafter also takes upgrades: each Stack Upgrade (up to four) opens another row of nine
+ * pattern slots, and each Speed Upgrade (up to four) adds another helping of crafts per operation. Rows
+ * locked again by taking a Stack Upgrade out keep their patterns, unused, until they are taken out.
  */
-public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider, PowerConsumer {
+public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider, PowerConsumer, QuickInsertTarget {
+    /** Pattern slots in a row; a regular Autocrafter has just the one row. */
     public static final int PATTERN_SLOTS = 9;
+    public static final int PATTERN_ROWS = 5;
+    public static final int MAX_PATTERN_SLOTS = PATTERN_SLOTS * PATTERN_ROWS;
     public static final int DISK_SLOTS = 4;
+    /** Upgrade slots (Advanced only): Stack Upgrades, then Speed Upgrades, up to four of each. */
+    public static final int UPGRADE_STACK = 0;
+    public static final int UPGRADE_SPEED = 1;
+    public static final int UPGRADE_SLOTS = 2;
+    public static final int MAX_UPGRADES = 4;
+    /** FE/t each Speed Upgrade adds while crafting. */
+    public static final int SPEED_UPKEEP = 8;
     public static final int MAX_QUEUE = 8;
     /** Built-in crafting memory: enough for everyday sub-crafts (a stack of pistons, a few chests). */
     public static final long BUILTIN_CAPACITY = 512;
@@ -69,10 +85,10 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     public static final long ADVANCED_FLUID = 256_000;
     public static final int ADVANCED_FLUID_TYPES = 16;
 
-    private final SimpleContainer patterns = new SimpleContainer(PATTERN_SLOTS) {
+    private final SimpleContainer patterns = new SimpleContainer(MAX_PATTERN_SLOTS) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return accepts(stack);
+            return slot < unlockedPatterns() && accepts(stack);
         }
 
         @Override
@@ -102,6 +118,23 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
             super.setChanged();
             AutocrafterBlockEntity.this.setChanged();
             usageDirty = true;
+        }
+    };
+    private final SimpleContainer upgrades = new SimpleContainer(UPGRADE_SLOTS) {
+        @Override
+        public boolean canPlaceItem(int slot, ItemStack stack) {
+            return isAdvanced() && acceptsUpgrade(slot, stack);
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return MAX_UPGRADES;
+        }
+
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            AutocrafterBlockEntity.this.setChanged();
         }
     };
     private DiskInventory builtin = new DiskInventory();
@@ -163,6 +196,29 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         return inv == null || inv.total() == 0;
     }
 
+    /** Upgrade slot 0 takes Stack Upgrades, slot 1 Speed Upgrades. */
+    public static boolean acceptsUpgrade(int slot, ItemStack stack) {
+        return UpgradeItem.is(stack, slot == UPGRADE_STACK ? UpgradeItem.Type.STACK : UpgradeItem.Type.SPEED);
+    }
+
+    /** How many upgrades of a slot's kind count (a stack can't hold more than four, but saves are trusted no further). */
+    public static int upgradeCount(ItemStack stack, int slot) {
+        return acceptsUpgrade(slot, stack) ? Math.min(MAX_UPGRADES, stack.getCount()) : 0;
+    }
+
+    /** Pattern slots in use: nine, plus nine per Stack Upgrade on an Advanced Autocrafter. */
+    public static int unlockedPatterns(boolean advanced, ItemStack stackUpgrades) {
+        return advanced ? PATTERN_SLOTS * (1 + upgradeCount(stackUpgrades, UPGRADE_STACK)) : PATTERN_SLOTS;
+    }
+
+    public int unlockedPatterns() {
+        return unlockedPatterns(isAdvanced(), upgrades.getItem(UPGRADE_STACK));
+    }
+
+    public int speedUpgrades() {
+        return isAdvanced() ? upgradeCount(upgrades.getItem(UPGRADE_SPEED), UPGRADE_SPEED) : 0;
+    }
+
     /** What is on a disk (null if it has never been used). */
     private static @Nullable ResourceInventory<?> diskContents(ItemStack stack, MinecraftServer server) {
         UUID id = stack.get(ModComponents.DISK_ID.get());
@@ -178,9 +234,14 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         return disks;
     }
 
+    public SimpleContainer getUpgrades() {
+        return upgrades;
+    }
+
+    /** The patterns it can craft: those in unlocked slots. */
     public List<PatternData> patternList() {
         List<PatternData> list = new ArrayList<>();
-        for (int i = 0; i < PATTERN_SLOTS; i++) {
+        for (int i = 0, n = unlockedPatterns(); i < n; i++) {
             PatternData data = PatternItem.data(patterns.getItem(i));
             if (data != null && !data.processing()) list.add(data);
         }
@@ -194,9 +255,9 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         return getBlockState().is(dev.ironvault.setup.ModBlocks.ADVANCED_AUTOCRAFTER.get());
     }
 
-    /** Crafts (or batches) per step each operation (every {@value #INTERVAL} ticks). */
+    /** Crafts (or batches) per step each operation (every {@value #INTERVAL} ticks); each Speed Upgrade adds as many again. */
     public int craftsPerOperation() {
-        return isAdvanced() ? ADVANCED_CRAFTS : CRAFTS_PER_OPERATION;
+        return isAdvanced() ? ADVANCED_CRAFTS * (1 + speedUpgrades()) : CRAFTS_PER_OPERATION;
     }
 
     /** How many steps of a job it works on at once. */
@@ -326,10 +387,10 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         setChanged();
     }
 
-    /** 2 FE/t idle, 4 FE/t while crafting; the Advanced Autocrafter 8 and 32. */
+    /** 2 FE/t idle, 4 FE/t while crafting; the Advanced Autocrafter 8 and 32, plus 8 per Speed Upgrade while crafting. */
     @Override
     public int energyUpkeep() {
-        if (isAdvanced()) return jobs.isEmpty() ? 8 : 32;
+        if (isAdvanced()) return jobs.isEmpty() ? 8 : 32 + SPEED_UPKEEP * speedUpgrades();
         return jobs.isEmpty() ? 2 : 4;
     }
 
@@ -399,6 +460,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         super.saveAdditional(output);
         ContainerHelper.saveAllItems(output.child("patterns"), patterns.getItems());
         ContainerHelper.saveAllItems(output.child("disks"), disks.getItems());
+        ContainerHelper.saveAllItems(output.child("upgrades"), upgrades.getItems());
         output.store("memory", DiskInventory.CODEC, builtin);
         output.store("fluid_memory", FluidDiskInventory.CODEC, builtinFluid);
         output.store("jobs", CraftingJob.CODEC.listOf(), List.copyOf(jobs));
@@ -411,6 +473,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         ContainerHelper.loadAllItems(input.childOrEmpty("patterns"), patterns.getItems());
         disks.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("disks"), disks.getItems());
+        upgrades.getItems().clear();
+        ContainerHelper.loadAllItems(input.childOrEmpty("upgrades"), upgrades.getItems());
         builtin = input.read("memory", DiskInventory.CODEC).orElseGet(DiskInventory::new);
         builtin.setOnChange(this::setChanged);
         builtinFluid = input.read("fluid_memory", FluidDiskInventory.CODEC).orElseGet(FluidDiskInventory::new);
@@ -421,7 +485,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     /**
-     * Broken: patterns and disks drop. Jobs' items and the memory's contents go back to storage while the
+     * Broken: patterns, disks and upgrades drop. Jobs' items and the memory's contents go back to storage while the
      * network is up; what can't is dropped, except what is on disks, which stays on them.
      */
     @Override
@@ -452,6 +516,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         if (level instanceof ServerLevel serverLevel) refreshDiskUsage(serverLevel);
         Containers.dropContents(level, pos, patterns);
         Containers.dropContents(level, pos, disks);
+        Containers.dropContents(level, pos, upgrades);
     }
 
     public boolean stillValid(Player player) {
@@ -465,6 +530,34 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new AutocrafterMenu(id, inventory, patterns, disks, data, this);
+        return new AutocrafterMenu(id, inventory, patterns, disks, upgrades, data, this, isAdvanced());
+    }
+
+    // ------------------------------------------------------------------ sneak-use insertion
+
+    /** Empty disks go into the memory; Stack and Speed Upgrades into an Advanced Autocrafter's upgrade slots. */
+    @Override
+    public Result quickInsert(ItemStack stack, Player player) {
+        if (stack.getItem() instanceof StorageDiskItem) {
+            return acceptsDisk(stack, level == null ? null : level.getServer()) ? QuickInsertTarget.insertOne(disks, stack) : Result.REFUSED;
+        }
+        if (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.SPEED)) {
+            return isAdvanced() ? QuickInsertTarget.insertOne(upgrades, stack) : Result.REFUSED;
+        }
+        return Result.REFUSED;
+    }
+
+    @Override
+    public Component quickInsertName() {
+        return getDisplayName();
+    }
+
+    @Override
+    public @Nullable Component refusal(ItemStack stack) {
+        if (stack.getItem() instanceof StorageDiskItem) return Component.translatable("message.ironvault.autocrafter.disk_not_empty");
+        if (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.SPEED)) {
+            return Component.translatable("message.ironvault.autocrafter.upgrades_advanced");
+        }
+        return null;
     }
 }
