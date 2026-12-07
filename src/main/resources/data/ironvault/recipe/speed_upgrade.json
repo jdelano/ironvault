@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": "minecraft:redstone",
+    "S": "minecraft:sugar",
+    "C": "ironvault:vault_circuit"
+  },
+  "pattern": [
+    "RSR",
+    "SCS",
+    "RSR"
+  ],
+  "result": {
+    "id": "ironvault:speed_upgrade"
+  }
+}

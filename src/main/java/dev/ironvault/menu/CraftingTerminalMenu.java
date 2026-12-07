@@ -39,7 +39,12 @@ public class CraftingTerminalMenu extends GridMenu {
     private final ResultContainer resultSlots = new ResultContainer();
     private final Player player;
 
-    public CraftingTerminalMenu(int id, Inventory inventory, @Nullable GridHost host) {
+    public static CraftingTerminalMenu client(int id, Inventory inventory, net.minecraft.network.RegistryFriendlyByteBuf buf) {
+        return new CraftingTerminalMenu(id, inventory, null,
+                buf.readBoolean() ? new net.minecraft.world.SimpleContainer(dev.ironvault.item.UpgradeItem.SLOTS) : null);
+    }
+
+    public CraftingTerminalMenu(int id, Inventory inventory, @Nullable GridHost host, @Nullable Container upgrades) {
         super(ModMenus.CRAFTING_TERMINAL.get(), id, inventory, host, ROWS);
         this.player = inventory.player;
         addSlot(new RefillResultSlot(player, craftSlots, resultSlots, 0, RESULT_X, RESULT_Y));
@@ -49,6 +54,7 @@ public class CraftingTerminalMenu extends GridMenu {
             }
         }
         addPlayerSlots(CRAFT_Y + 3 * 18 + 14);
+        addUpgradeSlots(upgrades);
     }
 
     @Override
@@ -100,6 +106,38 @@ public class CraftingTerminalMenu extends GridMenu {
         slotsChanged(craftSlots);
     }
 
+    /**
+     * Fills the grid for a recipe: first returns whatever is in the grid, then takes one of the first
+     * available option for each slot, from the network or else the player's inventory.
+     */
+    public void fillGrid(ServerPlayer player, java.util.List<java.util.List<ItemStack>> options) {
+        returnGrid(player);
+        StorageNetwork network = network();
+        for (int i = 0; i < Math.min(options.size(), craftSlots.getContainerSize()); i++) {
+            for (ItemStack option : options.get(i)) {
+                if (option.isEmpty()) continue;
+                ItemStack got = network == null ? ItemStack.EMPTY : network.extractStack(ItemResource.of(option), 1);
+                if (got.isEmpty()) got = takeFromInventory(player, option);
+                if (!got.isEmpty()) {
+                    craftSlots.setItem(i, got);
+                    break;
+                }
+            }
+        }
+        slotsChanged(craftSlots);
+        markDirty();
+        broadcastChanges();
+    }
+
+    private static ItemStack takeFromInventory(Player player, ItemStack wanted) {
+        Inventory inv = player.getInventory();
+        for (int i = 0; i < 36; i++) {
+            ItemStack s = inv.getItem(i);
+            if (ItemStack.isSameItemSameComponents(s, wanted)) return s.split(1);
+        }
+        return ItemStack.EMPTY;
+    }
+
     @Override
     public void removed(Player player) {
         super.removed(player);
@@ -123,7 +161,7 @@ public class CraftingTerminalMenu extends GridMenu {
             player.drop(stack, false);
             return original;
         }
-        if (slotIndex > RESULT_SLOT && slotIndex < playerSlotStart()) {
+        if (slotIndex > RESULT_SLOT && slotIndex <= 9) {
             Slot slot = slots.get(slotIndex);
             if (!slot.hasItem() || player.level().isClientSide()) return ItemStack.EMPTY;
             StorageNetwork network = network();

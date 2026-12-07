@@ -10,6 +10,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -37,6 +38,10 @@ public final class ModComponents {
     /** The network block a Wireless Terminal is bound to. */
     public static final Supplier<DataComponentType<GlobalPos>> WIRELESS_LINK = COMPONENTS.registerComponentType("wireless_link",
             b -> b.persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC));
+
+    /** Upgrade cards installed in a wireless terminal. */
+    public static final Supplier<DataComponentType<ItemContainerContents>> UPGRADES = COMPONENTS.registerComponentType("upgrades",
+            b -> b.persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC));
 
     private ModComponents() {
     }

@@ -9,7 +9,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import dev.ironvault.item.UpgradeItem;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -49,9 +53,33 @@ public class GridMenu extends AbstractContainerMenu {
     private boolean clientPowered = true;
     private int clientVersion;
 
-    public GridMenu(int id, Inventory inventory, @Nullable GridHost host) {
+    /** Item-area x of the upgrade slots, in a side panel left of the screen (wireless terminals only). */
+    public static final int UPGRADE_X = -19;
+    public static final int UPGRADE_Y = 18;
+
+    private int upgradeSlotStart = -1;
+
+    public GridMenu(int id, Inventory inventory, @Nullable GridHost host, @Nullable Container upgrades) {
         this(ModMenus.TERMINAL.get(), id, inventory, host, TERMINAL_ROWS);
         addPlayerSlots(GRID_Y + TERMINAL_ROWS * 18 + 14);
+        addUpgradeSlots(upgrades);
+    }
+
+    /** Client-side constructor; the opener writes whether this is a wireless terminal (with upgrade slots). */
+    public static GridMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
+        return new GridMenu(id, inventory, null, buf.readBoolean() ? new SimpleContainer(UpgradeItem.SLOTS) : null);
+    }
+
+    protected void addUpgradeSlots(@Nullable Container upgrades) {
+        if (upgrades == null) return;
+        upgradeSlotStart = slots.size();
+        for (int i = 0; i < upgrades.getContainerSize(); i++) {
+            addSlot(new UpgradeSlot(upgrades, i, UPGRADE_X, UPGRADE_Y + i * 18, UpgradeItem.Type::forWireless));
+        }
+    }
+
+    public boolean hasUpgradeSlots() {
+        return upgradeSlotStart >= 0;
     }
 
     protected GridMenu(MenuType<?> type, int id, Inventory inventory, @Nullable GridHost host, int rows) {
@@ -175,6 +203,21 @@ public class GridMenu extends AbstractContainerMenu {
     public ItemStack quickMoveStack(Player player, int slotIndex) {
         if (slotIndex < playerSlotStart || slotIndex >= slots.size()) return ItemStack.EMPTY;
         Slot slot = slots.get(slotIndex);
+        if (hasUpgradeSlots()) {
+            int playerEnd = playerSlotStart + 36;
+            if (slotIndex >= upgradeSlotStart) {
+                // Upgrade card back to the inventory
+                ItemStack stack = slot.getItem();
+                moveItemStackTo(stack, playerSlotStart, playerEnd, true);
+                slot.setChanged();
+                return ItemStack.EMPTY;
+            }
+            if (slot.getItem().getItem() instanceof UpgradeItem u && u.type().forWireless()
+                    && moveItemStackTo(slot.getItem(), upgradeSlotStart, upgradeSlotStart + UpgradeItem.SLOTS, false)) {
+                slot.setChanged();
+                return ItemStack.EMPTY;
+            }
+        }
         StorageNetwork network = network();
         if (network == null || !slot.hasItem()) return ItemStack.EMPTY;
         slot.set(network.insertStack(slot.getItem()));

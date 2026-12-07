@@ -1,0 +1,31 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:power_cell"
+    },
+    "title": {
+      "translate": "advancements.ironvault.power_cell.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.power_cell.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:power_cell"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0"
+    ]
+  ],
+  "parent": "ironvault:guide/generator"
+}

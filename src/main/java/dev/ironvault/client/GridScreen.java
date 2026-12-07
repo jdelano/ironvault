@@ -173,6 +173,41 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
         return x >= 0 && x < SCROLL_W && y >= 0 && y < rows * 18;
     }
 
+    // ------------------------------------------------------- JEI integration
+
+    /** The item shown in the grid cell under the mouse, if any (used for JEI's R/U lookup). */
+    public @Nullable ItemStack getStackUnderMouse(double mouseX, double mouseY) {
+        ViewEntry v = entryAt(mouseX, mouseY);
+        return v == null ? null : v.stack();
+    }
+
+    /** Screen-space origin (top-left) of the grid cell under the mouse. */
+    public int[] getCellOrigin(double mouseX, double mouseY) {
+        int cx = (int) (mouseX - leftPos - GridMenu.GRID_X) / 18;
+        int cy = (int) (mouseY - topPos - GridMenu.GRID_Y) / 18;
+        return new int[]{leftPos + GridMenu.GRID_X + cx * 18, topPos + GridMenu.GRID_Y + cy * 18};
+    }
+
+    /** Upgrade side panel (wireless terminals only), left of the window. */
+    private static final int PANEL_X = GridMenu.UPGRADE_X - 7;
+    private static final int PANEL_W = 28;
+    private static final int PANEL_H = 4 * 18 + 24;
+
+    /** Areas outside the main window that the screen uses (sort buttons, upgrade panel), so JEI can avoid them. */
+    public java.util.List<net.minecraft.client.renderer.Rect2i> getExtraAreas() {
+        java.util.List<net.minecraft.client.renderer.Rect2i> areas = new java.util.ArrayList<>();
+        areas.add(new net.minecraft.client.renderer.Rect2i(leftPos + imageWidth, topPos + 16, 50, 42));
+        if (menu.hasUpgradeSlots()) areas.add(new net.minecraft.client.renderer.Rect2i(leftPos + PANEL_X, topPos + 10, PANEL_W, PANEL_H));
+        return areas;
+    }
+
+    @Override
+    protected boolean hasClickedOutside(double mx, double my, int xo, int yo) {
+        boolean inPanel = menu.hasUpgradeSlots() && mx >= xo + PANEL_X && mx < xo + PANEL_X + PANEL_W
+                && my >= yo + 10 && my < yo + 10 + PANEL_H;
+        return !inPanel && super.hasClickedOutside(mx, my, xo, yo);
+    }
+
     // --------------------------------------------------------------- drawing
 
     @Override
@@ -181,6 +216,7 @@ public class GridScreen<T extends GridMenu> extends AbstractContainerScreen<T> {
         if (viewVersion != menu.getClientVersion()) rebuildView();
         int x = leftPos;
         int y = topPos;
+        if (menu.hasUpgradeSlots()) GuiUtil.panel(g, x + PANEL_X, y + 10, PANEL_W, PANEL_H);
         GuiUtil.panel(g, x, y, imageWidth, imageHeight);
 
         // Search field

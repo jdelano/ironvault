@@ -1,15 +1,9 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "minecraft:crafting_shapeless",
   "category": "misc",
-  "key": {
-    "D": "minecraft:diamond",
-    "R": "minecraft:redstone",
-    "C": "ironvault:vault_circuit"
-  },
-  "pattern": [
-    "DRD",
-    "DCD",
-    "DDD"
+  "ingredients": [
+    "ironvault:disk_housing",
+    "ironvault:diamond_storage_chip"
   ],
   "result": {
     "id": "ironvault:diamond_storage_disk"

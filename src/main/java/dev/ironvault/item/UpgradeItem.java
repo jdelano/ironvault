@@ -1,0 +1,41 @@
+package dev.ironvault.item;
+
+import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+/** An upgrade card. Wireless terminals take Range and Dimensional cards; Importers/Exporters take Speed and Stack cards. */
+public class UpgradeItem extends Item {
+    public enum Type {
+        RANGE, DIMENSIONAL, SPEED, STACK;
+
+        public boolean forWireless() {
+            return this == RANGE || this == DIMENSIONAL;
+        }
+    }
+
+    public static final int SLOTS = 4;
+
+    private final Type type;
+
+    public UpgradeItem(Properties properties, Type type) {
+        super(properties);
+        this.type = type;
+    }
+
+    public Type type() {
+        return type;
+    }
+
+    public static boolean is(ItemStack stack, Type type) {
+        return stack.getItem() instanceof UpgradeItem u && u.type == type;
+    }
+
+    public static int count(Container upgrades, Type type) {
+        int n = 0;
+        for (int i = 0; i < upgrades.getContainerSize(); i++) {
+            if (is(upgrades.getItem(i), type)) n += upgrades.getItem(i).getCount();
+        }
+        return n;
+    }
+}

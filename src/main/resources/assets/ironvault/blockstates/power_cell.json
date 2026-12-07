@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ironvault:block/power_cell"
+    }
+  }
+}

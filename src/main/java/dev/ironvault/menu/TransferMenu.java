@@ -1,6 +1,7 @@
 package dev.ironvault.menu;
 
 import dev.ironvault.block.entity.TransferBlockEntity;
+import dev.ironvault.item.UpgradeItem;
 import dev.ironvault.setup.ModMenus;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.Container;
@@ -19,6 +20,11 @@ import org.jspecify.annotations.Nullable;
 public class TransferMenu extends AbstractContainerMenu {
     public static final int FILTER_X = 8;
     public static final int FILTER_Y = 40;
+    /** Upgrade slots sit in a side panel to the right of the main window. */
+    public static final int UPGRADE_X = 184;
+    public static final int UPGRADE_Y = 8;
+    public static final int UPGRADE_START = TransferBlockEntity.FILTER_SLOTS;
+    public static final int PLAYER_START = UPGRADE_START + UpgradeItem.SLOTS;
     public static final int BUTTON_TOGGLE_MODE = 0;
     public static final int BUTTON_CLEAR = 1;
 
@@ -27,7 +33,7 @@ public class TransferMenu extends AbstractContainerMenu {
     private final boolean importer;
     private final @Nullable TransferBlockEntity be;
 
-    public TransferMenu(int id, Inventory inventory, Container filter, ContainerData data, boolean importer, @Nullable TransferBlockEntity be) {
+    public TransferMenu(int id, Inventory inventory, Container filter, Container upgrades, ContainerData data, boolean importer, @Nullable TransferBlockEntity be) {
         super(ModMenus.TRANSFER.get(), id);
         this.filter = filter;
         this.data = data;
@@ -36,12 +42,16 @@ public class TransferMenu extends AbstractContainerMenu {
         for (int i = 0; i < TransferBlockEntity.FILTER_SLOTS; i++) {
             addSlot(new GhostSlot(filter, i, FILTER_X + i * 18, FILTER_Y));
         }
+        for (int i = 0; i < UpgradeItem.SLOTS; i++) {
+            addSlot(new UpgradeSlot(upgrades, i, UPGRADE_X, UPGRADE_Y + i * 18, t -> !t.forWireless()));
+        }
         addStandardInventorySlots(inventory, 8, 84);
         addDataSlots(data);
     }
 
     public static TransferMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
-        return new TransferMenu(id, inventory, new SimpleContainer(TransferBlockEntity.FILTER_SLOTS), new SimpleContainerData(1), buf.readBoolean(), null);
+        return new TransferMenu(id, inventory, new SimpleContainer(TransferBlockEntity.FILTER_SLOTS), new SimpleContainer(UpgradeItem.SLOTS),
+                new SimpleContainerData(1), buf.readBoolean(), null);
     }
 
     public boolean isImporter() {
@@ -62,6 +72,12 @@ public class TransferMenu extends AbstractContainerMenu {
         super.clicked(slotIndex, buttonNum, input, player);
     }
 
+    /** Sets a filter slot to a one-item copy of {@code stack} (or clears it). */
+    public void setFilter(int slot, ItemStack stack) {
+        if (slot < 0 || slot >= TransferBlockEntity.FILTER_SLOTS) return;
+        filter.setItem(slot, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+    }
+
     @Override
     public boolean clickMenuButton(Player player, int id) {
         if (id == BUTTON_TOGGLE_MODE && importer) {
@@ -79,8 +95,19 @@ public class TransferMenu extends AbstractContainerMenu {
     @Override
     public ItemStack quickMoveStack(Player player, int slotIndex) {
         if (slotIndex < TransferBlockEntity.FILTER_SLOTS) return ItemStack.EMPTY;
-        ItemStack stack = slots.get(slotIndex).getItem();
+        Slot clicked = slots.get(slotIndex);
+        ItemStack stack = clicked.getItem();
         if (stack.isEmpty()) return ItemStack.EMPTY;
+        if (slotIndex < PLAYER_START) {
+            // Upgrade card back to the inventory
+            moveItemStackTo(stack, PLAYER_START, PLAYER_START + 36, true);
+            clicked.setChanged();
+            return ItemStack.EMPTY;
+        }
+        if (stack.getItem() instanceof UpgradeItem u && !u.type().forWireless()) {
+            if (moveItemStackTo(stack, UPGRADE_START, PLAYER_START, false)) clicked.setChanged();
+            return ItemStack.EMPTY;
+        }
         int free = -1;
         for (int i = 0; i < TransferBlockEntity.FILTER_SLOTS; i++) {
             ItemStack f = filter.getItem(i);

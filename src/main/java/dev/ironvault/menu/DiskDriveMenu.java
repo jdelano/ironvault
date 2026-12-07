@@ -12,15 +12,17 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 public class DiskDriveMenu extends AbstractContainerMenu {
-    public static final int DISK_X = 53;
-    public static final int DISK_Y = 26;
+    /** Item-area x of the first disk slot in each column; rows are 18 px apart starting at DISK_Y. */
+    public static final int[] COLUMN_X = {15, 99};
+    public static final int DISK_Y = 19;
+    public static final int INVENTORY_Y = 125;
     private final Container disks;
 
     public DiskDriveMenu(int id, Inventory inventory, Container disks) {
         super(ModMenus.DISK_DRIVE.get(), id);
         this.disks = disks;
         for (int i = 0; i < DiskDriveBlockEntity.SLOTS; i++) {
-            addSlot(new Slot(disks, i, DISK_X + (i % 4) * 18, DISK_Y + (i / 4) * 18) {
+            addSlot(new Slot(disks, i, COLUMN_X[i / 4], DISK_Y + (i % 4) * 18) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
                     return stack.getItem() instanceof StorageDiskItem;
@@ -32,7 +34,7 @@ public class DiskDriveMenu extends AbstractContainerMenu {
                 }
             });
         }
-        addStandardInventorySlots(inventory, 8, 84);
+        addStandardInventorySlots(inventory, 8, INVENTORY_Y);
     }
 
     public static DiskDriveMenu client(int id, Inventory inventory) {

@@ -189,6 +189,131 @@ def tex_wireless():
     save(img, "item", "wireless_terminal")
 
 
+def tex_power_cell():
+    side = new()
+    d = frame(side)
+    d.rectangle([5, 3, 10, 12], fill=rgb("#1C1D21"), outline=rgb("#C8743F"))
+    for i, c in enumerate(["#FF6A3D", "#FF8A4A", "#FFAA5A", "#FFC86A"]):
+        d.line([6, 11 - i * 2, 9, 11 - i * 2], fill=rgb(c))
+    d.line([2, 6, 3, 6], fill=rgb("#C8743F"))
+    d.line([12, 6, 13, 6], fill=rgb("#C8743F"))
+    d.line([2, 9, 3, 9], fill=rgb("#C8743F"))
+    d.line([12, 9, 13, 9], fill=rgb("#C8743F"))
+    save(side, "block", "power_cell_side")
+    top = new()
+    d = frame(top)
+    d.rectangle([4, 4, 11, 11], fill=rgb("#C8743F"), outline=rgb("#8E4A25"))
+    d.rectangle([6, 6, 9, 9], fill=rgb("#F0B07A"))
+    d.line([7, 7, 8, 7], fill=rgb("#8E4A25"))
+    save(top, "block", "power_cell_top")
+
+
+def tex_generator():
+    side = new()
+    d = frame(side)
+    for y in (4, 7, 10):
+        d.rectangle([4, y, 11, y + 1], fill=rgb("#C8743F"))
+        d.line([4, y, 11, y], fill=rgb("#F0B07A"))
+    save(side, "block", "generator_side")
+    for lit in (False, True):
+        img = new()
+        d = frame(img)
+        d.rectangle([3, 6, 12, 12], fill=rgb("#1C1D21"), outline=rgb("#3B3D43"))
+        for x in range(4, 12, 2):
+            d.line([x, 7, x, 11], fill=rgb("#4A4C52"))
+        if lit:
+            d.rectangle([5, 9, 10, 11], fill=rgb("#FF9A2E"))
+            d.rectangle([6, 10, 9, 11], fill=rgb("#FFE07A"))
+            for x in range(4, 12, 2):
+                d.line([x, 7, x, 11], fill=rgb("#6A3A1A"))
+        d.rectangle([5, 3, 10, 4], fill=rgb("#C8743F"))
+        save(img, "block", "coal_generator_front_on" if lit else "coal_generator_front")
+
+
+def tex_solar():
+    top = new("#C8743F")
+    d = ImageDraw.Draw(top)
+    d.rectangle([1, 1, 14, 14], fill=rgb("#1B2A4A"))
+    for x in (1, 5, 9, 13):
+        pass
+    for i in range(1, 15):
+        for j in range(1, 15):
+            if i % 5 == 0 or j % 5 == 0:
+                top.putpixel((i, j), rgb("#9AA8C0"))
+    for (x, y) in [(2, 2), (6, 2), (10, 2), (2, 6), (6, 6), (10, 6), (2, 10), (6, 10), (10, 10)]:
+        top.putpixel((x, y), rgb("#4C6FA8"))
+    save(top, "block", "solar_panel_top")
+    side = new()
+    d = ImageDraw.Draw(side)
+    d.rectangle([0, 0, 15, 15], fill=rgb("#7A7C82"))
+    d.rectangle([0, 10, 15, 15], fill=rgb("#C8743F"))
+    d.line([0, 10, 15, 10], fill=rgb("#F0B07A"))
+    d.line([0, 15, 15, 15], fill=rgb("#8E4A25"))
+    save(side, "block", "solar_panel_side")
+
+
+def tex_housing():
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.rectangle([2, 2, 13, 13], outline=rgb("#5C5E64"), fill=rgb("#3B3D43"))
+    d.line([3, 3, 12, 3], fill=rgb("#A3A6AD"))
+    d.rectangle([5, 2, 10, 6], fill=rgb("#B9BCC2"), outline=rgb("#6A6D73"))
+    d.rectangle([5, 8, 10, 12], outline=rgb("#6A6D73"))
+    save(img, "item", "disk_housing")
+
+
+def tex_chip(name, body, light):
+    img = new()
+    d = ImageDraw.Draw(img)
+    for x in (4, 7, 10):
+        d.line([x, 2, x, 3], fill=rgb("#C0C0C0"))
+        d.line([x, 12, x, 13], fill=rgb("#C0C0C0"))
+        d.line([2, x, 3, x], fill=rgb("#C0C0C0"))
+        d.line([12, x, 13, x], fill=rgb("#C0C0C0"))
+    d.rectangle([4, 4, 11, 11], fill=rgb(body), outline=rgb("#1E1A1B"))
+    d.line([5, 5, 10, 5], fill=rgb(light))
+    d.rectangle([6, 7, 9, 9], fill=rgb("#26282C"))
+    save(img, "item", name)
+
+
+def tex_card(name, accent, symbol):
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.rectangle([2, 3, 13, 12], fill=rgb("#2F7D3A"), outline=rgb("#1C4D24"))
+    d.line([3, 4, 12, 4], fill=rgb("#3E9A4A"))
+    for x in range(4, 12, 2):
+        img.putpixel((x, 12), rgb("#E8C04A"))
+    d.rectangle([3, 6, 7, 10], fill=rgb(accent), outline=rgb("#1C4D24"))
+    if symbol == "range":
+        for r in (2, 4):
+            d.arc([10 - r, 8 - r, 10 + r, 8 + r], 300, 60, fill=rgb("#F4F1E6"))
+    elif symbol == "dim":
+        d.ellipse([8, 5, 12, 10], outline=rgb("#C77DFF"))
+        img.putpixel((10, 7), rgb("#F4F1E6"))
+    elif symbol == "speed":
+        d.polygon([(9, 6), (12, 8), (9, 10)], fill=rgb("#F4F1E6"))
+        d.line([8, 6, 8, 10], fill=rgb("#F4F1E6"))
+    elif symbol == "stack":
+        for y in (6, 8, 10):
+            d.line([9, y, 12, y], fill=rgb("#F4F1E6"))
+    save(img, "item", name)
+
+
+def tex_wireless_crafting():
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.line([11, 1, 11, 4], fill=rgb("#D9A43A"))
+    img.putpixel((11, 0), rgb("#F5D27A"))
+    d.rectangle([4, 4, 12, 15], fill=rgb("#5A4632"), outline=rgb("#26282C"))
+    d.rectangle([5, 5, 11, 11], fill=rgb("#0E1A24"))
+    for y in (6, 8, 10):
+        for x in (6, 8, 10):
+            img.putpixel((x, y), rgb("#E89A4A"))
+    for x in (6, 8, 10):
+        img.putpixel((x, 13), rgb("#A3A6AD"))
+    save(img, "item", "wireless_crafting_terminal")
+
+
 def textures():
     tex_machine_side()
     tex_machine_top()
@@ -206,6 +331,19 @@ def textures():
     tex_disk("diamond_storage_disk", "#4EE6D6", "#1C7F78", "#B8FFF6")
     tex_disk("netherite_storage_disk", "#4A3F42", "#1E1A1B", "#7A6A6E")
     tex_wireless()
+    tex_power_cell()
+    tex_housing()
+    tex_chip("iron_storage_chip", "#C9CBD0", "#EDEEF0")
+    tex_chip("gold_storage_chip", "#F2C94C", "#FFF0A8")
+    tex_chip("diamond_storage_chip", "#4EE6D6", "#B8FFF6")
+    tex_chip("netherite_storage_chip", "#4A3F42", "#7A6A6E")
+    tex_card("range_upgrade", "#4FD1E8", "range")
+    tex_card("dimensional_upgrade", "#7A3FB0", "dim")
+    tex_card("speed_upgrade", "#E8C04A", "speed")
+    tex_card("stack_upgrade", "#C8743F", "stack")
+    tex_wireless_crafting()
+    tex_generator()
+    tex_solar()
 
 
 # --------------------------------------------------------------------------- models & blockstates
@@ -306,6 +444,50 @@ def cable():
     block_item("cable", m("item/cable"))
 
 
+def power_models():
+    base = os.path.join(ASSETS, "models", "block")
+    write_json(os.path.join(base, "power_cell.json"), {
+        "parent": "minecraft:block/cube_bottom_top",
+        "textures": {"top": m("block/power_cell_top"), "bottom": m("block/power_cell_top"), "side": m("block/power_cell_side")},
+    })
+    write_json(os.path.join(ASSETS, "blockstates", "power_cell.json"), {"variants": {"": {"model": m("block/power_cell")}}})
+    block_item("power_cell")
+
+    for suffix, front in (("", "coal_generator_front"), ("_on", "coal_generator_front_on")):
+        write_json(os.path.join(base, f"coal_generator{suffix}.json"), {
+            "parent": "minecraft:block/orientable",
+            "textures": {"front": m("block/" + front), "side": m("block/generator_side"), "top": m("block/machine_top")},
+        })
+    variants = {}
+    for f, y in HORIZONTAL.items():
+        for lit in ("false", "true"):
+            v = {"model": m("block/coal_generator" + ("_on" if lit == "true" else ""))}
+            if y:
+                v["y"] = y
+            variants[f"facing={f},lit={lit}"] = v
+    write_json(os.path.join(ASSETS, "blockstates", "coal_generator.json"), {"variants": variants})
+    block_item("coal_generator")
+
+    write_json(os.path.join(base, "solar_panel.json"), {
+        "parent": "minecraft:block/block",
+        "textures": {"particle": m("block/solar_panel_side"), "top": m("block/solar_panel_top"),
+                     "side": m("block/solar_panel_side"), "bottom": m("block/machine_side")},
+        "elements": [{
+            "from": [0, 0, 0], "to": [16, 6, 16],
+            "faces": {
+                "up": {"texture": "#top"},
+                "down": {"texture": "#bottom", "cullface": "down"},
+                "north": {"texture": "#side", "uv": [0, 10, 16, 16], "cullface": "north"},
+                "south": {"texture": "#side", "uv": [0, 10, 16, 16], "cullface": "south"},
+                "west": {"texture": "#side", "uv": [0, 10, 16, 16], "cullface": "west"},
+                "east": {"texture": "#side", "uv": [0, 10, 16, 16], "cullface": "east"},
+            },
+        }],
+    })
+    write_json(os.path.join(ASSETS, "blockstates", "solar_panel.json"), {"variants": {"": {"model": m("block/solar_panel")}}})
+    block_item("solar_panel")
+
+
 def models():
     horizontal_block("terminal", "terminal_front")
     horizontal_block("crafting_terminal", "crafting_terminal_front")
@@ -317,11 +499,16 @@ def models():
     for item in ["vault_circuit", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
                  "netherite_storage_disk", "wireless_terminal"]:
         flat_item(item)
+    power_models()
+    for item in ["disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
+                 "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "wireless_crafting_terminal"]:
+        flat_item(item)
 
 
 # --------------------------------------------------------------------------- data
 
-BLOCKS = ["cable", "terminal", "crafting_terminal", "disk_drive", "chest_link", "importer", "exporter"]
+BLOCKS = ["cable", "terminal", "crafting_terminal", "disk_drive", "chest_link", "importer", "exporter",
+          "power_cell", "coal_generator", "solar_panel"]
 
 
 def loot_tables():
@@ -377,12 +564,29 @@ def recipes():
     shapeless("chest_link", [m("cable"), C, "#c:chests"])
     shapeless("importer", [m("cable"), C, "minecraft:hopper"])
     shapeless("exporter", [m("cable"), C, "minecraft:dropper"])
-    shaped("iron_storage_disk", ["IRI", "ICI", "III"], {"I": I, "R": R, "C": C}, category="misc")
-    shaped("gold_storage_disk", ["GRG", "GCG", "GGG"], {"G": G, "R": R, "C": C}, category="misc")
-    shaped("diamond_storage_disk", ["DRD", "DCD", "DDD"], {"D": "minecraft:diamond", "R": R, "C": C}, category="misc")
-    shaped("netherite_storage_disk", ["DND", "RCR", "DDD"],
-           {"D": "minecraft:diamond", "N": "minecraft:netherite_ingot", "R": R, "C": C}, category="misc")
+    # Disks: a housing plus a storage chip. Each chip tier needs three of the tier below.
+    D, N = "minecraft:diamond", "minecraft:netherite_ingot"
+    shaped("disk_housing", ["IPI", "I I", "III"], {"I": I, "P": "#c:glass_panes"}, category="misc")
+    shaped("iron_storage_chip", ["RIR", "ICI", "RIR"], {"R": R, "I": I, "C": C}, category="misc")
+    shaped("gold_storage_chip", ["GRG", "XCX", "GXG"], {"G": G, "R": R, "C": C, "X": m("iron_storage_chip")}, category="misc")
+    shaped("diamond_storage_chip", ["DRD", "XCX", "DXD"], {"D": D, "R": R, "C": C, "X": m("gold_storage_chip")}, category="misc")
+    shaped("netherite_storage_chip", ["DND", "XCX", "DXD"], {"D": D, "N": N, "C": C, "X": m("diamond_storage_chip")}, category="misc")
+    for tier in ("iron", "gold", "diamond", "netherite"):
+        shapeless(f"{tier}_storage_disk", [m("disk_housing"), m(f"{tier}_storage_chip")], category="misc")
+    RECIPES.extend(["disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip"])
     shaped("wireless_terminal", [" E ", "GTG", " G "], {"E": "minecraft:ender_pearl", "G": G, "T": m("terminal")})
+    Cu = "minecraft:copper_ingot"
+    shaped("coal_generator", ["CCC", "CFC", "SSS"], {"C": Cu, "F": "minecraft:furnace", "S": "#minecraft:stone_crafting_materials"})
+    shaped("solar_panel", ["GGG", "CCC"], {"G": "#c:glass_blocks", "C": Cu})
+    shaped("power_cell", ["ICI", "CBC", "ICI"], {"I": I, "C": Cu, "B": "minecraft:copper_block"})
+    RECIPES.extend(["coal_generator", "solar_panel", "power_cell"])
+    shapeless("wireless_crafting_terminal", [m("wireless_terminal"), "minecraft:crafting_table", C])
+    shaped("range_upgrade", [" E ", "GCG", " R "], {"E": "minecraft:ender_pearl", "G": G, "C": C, "R": R}, category="misc")
+    shaped("dimensional_upgrade", ["EDE", "DXD", "EDE"],
+           {"E": "minecraft:ender_eye", "D": "minecraft:diamond", "X": m("range_upgrade")}, category="misc")
+    shaped("speed_upgrade", ["RSR", "SCS", "RSR"], {"R": R, "S": "minecraft:sugar", "C": C}, category="misc")
+    shaped("stack_upgrade", ["RHR", "ICI", "RHR"], {"R": R, "H": "#c:chests", "I": I, "C": C}, category="misc")
+    RECIPES.extend(["wireless_crafting_terminal", "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade"])
     RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "chest_link", "importer",
                     "exporter", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
                     "netherite_storage_disk", "wireless_terminal"])
@@ -402,9 +606,13 @@ def recipes():
 
 GUIDE = [
     # id, parent, icon, criterion item(s), title, description
-    ("root", None, "terminal", ["minecraft:iron_ingot"], "Ironvault",
-     "Grab some iron, gold, copper and redstone: that is all a basic storage network needs."),
-    ("circuit", "root", "vault_circuit", [m("vault_circuit")], "The Brains",
+    ("root", None, "terminal", ["minecraft:copper_ingot"], "Ironvault",
+     "Copper, iron, gold and redstone: that is all a storage network needs. Start with power."),
+    ("generator", "root", "coal_generator", [m("coal_generator"), m("solar_panel")], "Power Up",
+     "Craft a Coal Generator or Solar Panel from copper. No redstone needed."),
+    ("power_cell", "generator", "power_cell", [m("power_cell")], "Charged Up",
+     "Craft a Power Cell and put your generator next to it. Every network needs one to run."),
+    ("circuit", "power_cell", "vault_circuit", [m("vault_circuit")], "The Brains",
      "Craft Vault Circuits from iron, gold and redstone. Every Ironvault device uses one."),
     ("cable", "circuit", "cable", [m("cable")], "Wired Up",
      "Craft Cable from copper and redstone. Touching blocks connect too: no channels, no limits."),
@@ -461,11 +669,29 @@ def build_lang():
         "block.ironvault.importer": "Importer",
         "block.ironvault.exporter": "Exporter",
         "item.ironvault.vault_circuit": "Vault Circuit",
+        "block.ironvault.power_cell": "Power Cell",
+        "block.ironvault.coal_generator": "Coal Generator",
+        "block.ironvault.solar_panel": "Solar Panel",
         "item.ironvault.iron_storage_disk": "Iron Storage Disk",
         "item.ironvault.gold_storage_disk": "Gold Storage Disk",
         "item.ironvault.diamond_storage_disk": "Diamond Storage Disk",
         "item.ironvault.netherite_storage_disk": "Netherite Storage Disk",
         "item.ironvault.wireless_terminal": "Wireless Terminal",
+        "item.ironvault.wireless_crafting_terminal": "Wireless Crafting Terminal",
+        "item.ironvault.disk_housing": "Disk Housing",
+        "item.ironvault.iron_storage_chip": "Iron Storage Chip",
+        "item.ironvault.gold_storage_chip": "Gold Storage Chip",
+        "item.ironvault.diamond_storage_chip": "Diamond Storage Chip",
+        "item.ironvault.netherite_storage_chip": "Netherite Storage Chip",
+        "item.ironvault.range_upgrade": "Range Upgrade",
+        "item.ironvault.dimensional_upgrade": "Dimensional Upgrade",
+        "item.ironvault.speed_upgrade": "Speed Upgrade",
+        "item.ironvault.stack_upgrade": "Stack Upgrade",
+        "tooltip.ironvault.wireless.range": "Range: %s blocks",
+        "tooltip.ironvault.wireless.range_unlimited": "Range: unlimited, any dimension",
+        "message.ironvault.disk.not_empty": "Empty the disk before taking it apart",
+        "gui.ironvault.drive.total": "Total: %s / %s items (%s%%)",
+        "gui.ironvault.drive.no_disks": "Insert Storage Disks",
 
         "tooltip.ironvault.hold_shift": "Hold Shift for info",
         "tooltip.ironvault.disk.items": "Items: %s / %s",
@@ -496,6 +722,17 @@ def build_lang():
         "gui.ironvault.clear_filter": "Clear",
         "gui.ironvault.importer.hint": "Click with an item to filter it",
         "gui.ironvault.exporter.hint": "Only filtered items are exported",
+        "gui.ironvault.no_power": "No power",
+        "jei.ironvault.no_network": "The terminal has no powered network",
+        "jei.ironvault.missing_items": "Missing items",
+        "gui.ironvault.no_power.hint": "Connect a charged Power Cell",
+        "gui.ironvault.generator.burning": "Burning",
+        "gui.ironvault.generator.idle": "Needs fuel",
+        "gui.ironvault.energy": "%s / %s FE",
+        "message.ironvault.power.status": "Power: %s / %s FE \u00b7 network uses %s FE/t",
+        "message.ironvault.power.disabled": "Power is disabled in the config: this network runs for free",
+        "message.ironvault.solar.generating": "Generating %s FE/t",
+        "message.ironvault.solar.idle": "Not generating: needs daylight and open sky above",
     }
     info = {
         "vault_circuit": ["Crafting component used by every Ironvault device."],
@@ -516,17 +753,50 @@ def build_lang():
                        "The easiest way to start: link the chests you have."],
         "importer": ["Pulls items from the inventory it faces into",
                      "the network: 16 items every half second.",
-                     "Imports everything unless you set a filter."],
+                     "Imports everything unless you set a filter.",
+                     "Speed and Stack Upgrades make it faster."],
         "exporter": ["Pushes the items in its filter from the network",
                      "into the inventory it faces: great for",
                      "feeding furnaces and other machines."],
-        "iron_storage_disk": ["Stores 4,096 items of up to 64 types.", "Put it in a Disk Drive."],
-        "gold_storage_disk": ["Stores 16,384 items of up to 64 types.", "Put it in a Disk Drive."],
-        "diamond_storage_disk": ["Stores 65,536 items of up to 128 types.", "Put it in a Disk Drive."],
-        "netherite_storage_disk": ["Stores 262,144 items of up to 256 types.", "Put it in a Disk Drive."],
-        "wireless_terminal": ["Sneak-use on any network block to link it.",
-                              "Then use it anywhere within 128 blocks",
-                              "in the same dimension."],
+        "iron_storage_disk": ["Stores 4,096 items of up to 64 types.", "Put it in a Disk Drive.",
+                                   "Sneak-use while empty to take it apart."],
+        "gold_storage_disk": ["Stores 16,384 items of up to 64 types.", "Put it in a Disk Drive.",
+                                   "Sneak-use while empty to take it apart."],
+        "diamond_storage_disk": ["Stores 65,536 items of up to 128 types.", "Put it in a Disk Drive.",
+                                   "Sneak-use while empty to take it apart."],
+        "netherite_storage_disk": ["Stores 262,144 items of up to 256 types.", "Put it in a Disk Drive.",
+                                   "Sneak-use while empty to take it apart."],
+        "power_cell": ["Stores 100,000 FE for the network it touches.",
+                       "Every network needs one. Feed it from a",
+                       "generator, or any mod's FE source.",
+                       "Right-click to see the network's power use."],
+        "coal_generator": ["Burns any furnace fuel for 20 FE/t.",
+                           "Pushes power into adjacent blocks,",
+                           "such as a Power Cell. Hoppers can feed it."],
+        "solar_panel": ["Makes 8 FE/t in daylight with open sky",
+                        "(half in rain). Place it on a Power Cell.",
+                        "One panel runs a small network day and night."],
+        "wireless_terminal": ["Sneak-use on any network block to link it,",
+                              "then use it anywhere within 64 blocks.",
+                              "Add Range Upgrades in its side panel."],
+        "wireless_crafting_terminal": ["A Wireless Terminal with a crafting grid",
+                                       "that refills from storage.",
+                                       "Sneak-use on a network block to link it."],
+        "disk_housing": ["Combine with a Storage Chip to make a disk.",
+                         "Sneak-use an empty disk to get both back."],
+        "iron_storage_chip": ["Combine with a Disk Housing: 4,096 items."],
+        "gold_storage_chip": ["Combine with a Disk Housing: 16,384 items."],
+        "diamond_storage_chip": ["Combine with a Disk Housing: 65,536 items."],
+        "netherite_storage_chip": ["Combine with a Disk Housing: 262,144 items."],
+        "range_upgrade": ["Wireless terminals: +64 blocks range each.",
+                          "Up to 4, in the terminal's side panel."],
+        "dimensional_upgrade": ["Wireless terminals: unlimited range,",
+                                "even from other dimensions.",
+                                "The network's area must stay loaded."],
+        "speed_upgrade": ["Importer/Exporter: transfers more often.",
+                          "Up to 4. Each adds 1 FE/t upkeep."],
+        "stack_upgrade": ["Importer/Exporter: doubles the items moved",
+                          "per transfer. Up to 4. Each adds 1 FE/t upkeep."],
     }
     for item, lines in info.items():
         for i, line in enumerate(lines):

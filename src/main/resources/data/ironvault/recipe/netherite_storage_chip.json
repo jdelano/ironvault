@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "minecraft:diamond",
+    "N": "minecraft:netherite_ingot",
+    "C": "ironvault:vault_circuit",
+    "X": "ironvault:diamond_storage_chip"
+  },
+  "pattern": [
+    "DND",
+    "XCX",
+    "DXD"
+  ],
+  "result": {
+    "id": "ironvault:netherite_storage_chip"
+  }
+}

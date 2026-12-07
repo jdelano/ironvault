@@ -7,6 +7,9 @@
     "ironvault:disk_drive",
     "ironvault:chest_link",
     "ironvault:importer",
-    "ironvault:exporter"
+    "ironvault:exporter",
+    "ironvault:power_cell",
+    "ironvault:coal_generator",
+    "ironvault:solar_panel"
   ]
 }

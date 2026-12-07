@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "P": "#c:glass_panes"
+  },
+  "pattern": [
+    "IPI",
+    "I I",
+    "III"
+  ],
+  "result": {
+    "id": "ironvault:disk_housing"
+  }
+}

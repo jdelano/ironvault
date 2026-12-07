@@ -75,7 +75,7 @@ public class TerminalBlock extends NetworkEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof TerminalBlockEntity terminal) {
-            player.openMenu(terminal, buf -> {});
+            player.openMenu(terminal, buf -> buf.writeBoolean(false));
         }
         return InteractionResult.SUCCESS;
     }

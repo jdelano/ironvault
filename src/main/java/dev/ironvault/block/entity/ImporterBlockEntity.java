@@ -21,7 +21,7 @@ public class ImporterBlockEntity extends TransferBlockEntity {
 
     @Override
     protected boolean transfer(StorageNetwork network, ResourceHandler<ItemResource> target) {
-        int budget = ITEMS_PER_TRANSFER;
+        int budget = itemsPerTransfer();
         boolean moved = false;
         for (int slot = 0; slot < target.size() && budget > 0; slot++) {
             ItemResource res = target.getResource(slot);

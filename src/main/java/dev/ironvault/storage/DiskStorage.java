@@ -16,6 +16,10 @@ public class DiskStorage implements ItemStorage {
         this.onChange = onChange;
     }
 
+    public DiskInventory inventory() {
+        return inventory;
+    }
+
     @Override
     public void collect(Map<ItemResource, Long> out) {
         inventory.items().forEach((r, a) -> out.merge(r, a, Long::sum));

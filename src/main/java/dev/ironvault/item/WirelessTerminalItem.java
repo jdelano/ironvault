@@ -1,7 +1,9 @@
 package dev.ironvault.item;
 
+import dev.ironvault.menu.CraftingTerminalMenu;
 import dev.ironvault.menu.GridHost;
 import dev.ironvault.menu.GridMenu;
+import dev.ironvault.menu.ItemUpgradeContainer;
 import dev.ironvault.network.NetworkBlock;
 import dev.ironvault.network.NetworkManager;
 import dev.ironvault.network.StorageNetwork;
@@ -12,6 +14,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
@@ -24,12 +27,29 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
-/** A pocket Terminal. Sneak-use it on any network block to bind it, then use it anywhere in range. */
+/**
+ * A pocket Terminal (or Crafting Terminal). Sneak-use it on any network block to bind it, then use it
+ * anywhere in range. Range Upgrades extend the range; a Dimensional Upgrade removes the limit entirely.
+ */
 public class WirelessTerminalItem extends Item {
-    public static final double RANGE = 128.0;
+    public static final int BASE_RANGE = 64;
+    public static final int RANGE_PER_UPGRADE = 64;
 
-    public WirelessTerminalItem(Properties properties) {
+    private final boolean crafting;
+
+    public WirelessTerminalItem(Properties properties, boolean crafting) {
         super(properties);
+        this.crafting = crafting;
+    }
+
+    public boolean isCrafting() {
+        return crafting;
+    }
+
+    /** Range in blocks, or -1 for unlimited (any distance, any dimension). */
+    public static int range(Container upgrades) {
+        if (UpgradeItem.count(upgrades, UpgradeItem.Type.DIMENSIONAL) > 0) return -1;
+        return BASE_RANGE + RANGE_PER_UPGRADE * UpgradeItem.count(upgrades, UpgradeItem.Type.RANGE);
     }
 
     @Override
@@ -54,8 +74,8 @@ public class WirelessTerminalItem extends Item {
             player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.unlinked").withStyle(ChatFormatting.YELLOW));
             return InteractionResult.FAIL;
         }
-        Host host = new Host(serverPlayer, link, hand);
-        if (!host.inRange()) {
+        Host host = new Host(serverPlayer, link, hand, this);
+        if (!host.inRange(ItemUpgradeContainer.read(stack))) {
             player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.out_of_range").withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
@@ -63,7 +83,10 @@ public class WirelessTerminalItem extends Item {
             player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.no_network").withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
-        player.openMenu(new SimpleMenuProvider((id, inv, p) -> new GridMenu(id, inv, host), stack.getHoverName()), buf -> {});
+        ItemUpgradeContainer upgrades = new ItemUpgradeContainer(serverPlayer, hand);
+        player.openMenu(new SimpleMenuProvider((id, inv, p) -> crafting
+                ? new CraftingTerminalMenu(id, inv, host, upgrades)
+                : new GridMenu(id, inv, host, upgrades), stack.getHoverName()), buf -> buf.writeBoolean(true));
         return InteractionResult.SUCCESS;
     }
 
@@ -76,13 +99,18 @@ public class WirelessTerminalItem extends Item {
             builder.accept(Component.translatable("tooltip.ironvault.wireless.linked",
                     link.pos().getX(), link.pos().getY(), link.pos().getZ()).withStyle(ChatFormatting.GRAY));
         }
+        int range = range(ItemUpgradeContainer.read(stack));
+        builder.accept((range < 0 ? Component.translatable("tooltip.ironvault.wireless.range_unlimited")
+                : Component.translatable("tooltip.ironvault.wireless.range", range)).withStyle(ChatFormatting.GRAY));
     }
 
     /** Keeps the wireless menu open only while the item is held and the player is in range. */
-    private record Host(ServerPlayer player, GlobalPos link, InteractionHand hand) implements GridHost {
-        boolean inRange() {
+    private record Host(ServerPlayer player, GlobalPos link, InteractionHand hand, WirelessTerminalItem item) implements GridHost {
+        boolean inRange(Container upgrades) {
+            int range = range(upgrades);
+            if (range < 0) return true;
             return player.level().dimension() == link.dimension()
-                    && player.distanceToSqr(link.pos().getCenter()) <= RANGE * RANGE;
+                    && player.distanceToSqr(link.pos().getCenter()) <= (double) range * range;
         }
 
         @Override
@@ -93,7 +121,8 @@ public class WirelessTerminalItem extends Item {
 
         @Override
         public boolean isStillValid(Player p) {
-            return p.getItemInHand(hand).getItem() instanceof WirelessTerminalItem && inRange();
+            ItemStack held = p.getItemInHand(hand);
+            return held.getItem() == item && inRange(ItemUpgradeContainer.read(held));
         }
     }
 }

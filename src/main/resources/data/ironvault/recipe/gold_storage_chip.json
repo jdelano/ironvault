@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "R": "minecraft:redstone",
+    "C": "ironvault:vault_circuit",
+    "X": "ironvault:iron_storage_chip"
+  },
+  "pattern": [
+    "GRG",
+    "XCX",
+    "GXG"
+  ],
+  "result": {
+    "id": "ironvault:gold_storage_chip"
+  }
+}

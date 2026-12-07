@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": "minecraft:redstone",
+    "H": "#c:chests",
+    "I": "minecraft:iron_ingot",
+    "C": "ironvault:vault_circuit"
+  },
+  "pattern": [
+    "RHR",
+    "ICI",
+    "RHR"
+  ],
+  "result": {
+    "id": "ironvault:stack_upgrade"
+  }
+}

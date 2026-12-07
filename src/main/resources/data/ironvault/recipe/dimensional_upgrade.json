@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": "minecraft:ender_eye",
+    "D": "minecraft:diamond",
+    "X": "ironvault:range_upgrade"
+  },
+  "pattern": [
+    "EDE",
+    "DXD",
+    "EDE"
+  ],
+  "result": {
+    "id": "ironvault:dimensional_upgrade"
+  }
+}

@@ -39,7 +39,7 @@ public class TerminalBlockEntity extends BlockEntity implements MenuProvider, Gr
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return isCrafting() ? new CraftingTerminalMenu(id, inventory, this) : new GridMenu(id, inventory, this);
+        return isCrafting() ? new CraftingTerminalMenu(id, inventory, this, null) : new GridMenu(id, inventory, this, null);
     }
 
     @Override

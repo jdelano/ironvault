@@ -1,15 +1,9 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "minecraft:crafting_shapeless",
   "category": "misc",
-  "key": {
-    "I": "minecraft:iron_ingot",
-    "R": "minecraft:redstone",
-    "C": "ironvault:vault_circuit"
-  },
-  "pattern": [
-    "IRI",
-    "ICI",
-    "III"
+  "ingredients": [
+    "ironvault:disk_housing",
+    "ironvault:iron_storage_chip"
   ],
   "result": {
     "id": "ironvault:iron_storage_disk"

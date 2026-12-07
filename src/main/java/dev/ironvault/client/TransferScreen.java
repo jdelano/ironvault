@@ -44,9 +44,25 @@ public class TransferScreen extends AbstractContainerScreen<TransferMenu> {
         if (modeButton != null) modeButton.setMessage(modeLabel());
     }
 
+    /** Bounds of the upgrade side panel, relative to the window. */
+    public static final int PANEL_X = 176 + 1;
+    public static final int PANEL_W = 28;
+    public static final int PANEL_H = 4 * 18 + 14;
+
+    public java.util.List<net.minecraft.client.renderer.Rect2i> getExtraAreas() {
+        return java.util.List.of(new net.minecraft.client.renderer.Rect2i(leftPos + PANEL_X, topPos, PANEL_W, PANEL_H));
+    }
+
+    @Override
+    protected boolean hasClickedOutside(double mx, double my, int xo, int yo) {
+        boolean inPanel = mx >= xo + PANEL_X && mx < xo + PANEL_X + PANEL_W && my >= yo && my < yo + PANEL_H;
+        return !inPanel && super.hasClickedOutside(mx, my, xo, yo);
+    }
+
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(g, mouseX, mouseY, partialTick);
+        GuiUtil.panel(g, leftPos + PANEL_X, topPos, PANEL_W, PANEL_H);
         GuiUtil.panel(g, leftPos, topPos, imageWidth, imageHeight);
         GuiUtil.slots(g, menu, leftPos, topPos);
     }

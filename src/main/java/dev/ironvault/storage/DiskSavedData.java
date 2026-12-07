@@ -37,6 +37,15 @@ public class DiskSavedData extends SavedData {
         return server.getDataStorage().computeIfAbsent(TYPE);
     }
 
+    public @org.jspecify.annotations.Nullable DiskInventory find(UUID id) {
+        return disks.get(id);
+    }
+
+    /** Forgets an empty disk (used when a disk is taken apart). */
+    public void remove(UUID id) {
+        if (disks.remove(id) != null) setDirty();
+    }
+
     public DiskInventory getOrCreate(UUID id) {
         return disks.computeIfAbsent(id, k -> {
             DiskInventory inv = new DiskInventory();

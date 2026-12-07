@@ -23,6 +23,8 @@ public class StorageNetwork {
     private final Set<BlockPos> members;
     private boolean valid = true;
 
+    private static final int RESTART_BUFFER_TICKS = 20;
+
     private long lastPowerTick = Long.MIN_VALUE;
     private boolean powered;
     private int upkeep;
@@ -62,7 +64,9 @@ public class StorageNetwork {
         energyCapacity = capacity;
         if (!Config.requirePower()) {
             powered = true;
-        } else if (cells.isEmpty() || stored < cost) {
+        } else if (cells.isEmpty() || stored < cost || (!powered && stored < (long) cost * RESTART_BUFFER_TICKS)) {
+            // Once offline, wait for a second's worth of upkeep before restarting, so a network that
+            // uses slightly more than it makes does not flicker on and off every tick.
             powered = false;
         } else {
             int remaining = cost;
@@ -125,6 +129,9 @@ public class StorageNetwork {
                 provider.provideStorages(list::add);
             }
         }
+        // A disk copied in creative shares its id with the original; count each disk's contents once.
+        java.util.Set<Object> seen = new java.util.HashSet<>();
+        list.removeIf(s -> s instanceof dev.ironvault.storage.DiskStorage disk && !seen.add(disk.inventory()));
         list.sort(Comparator.comparingInt(ItemStorage::priority).reversed());
         return list;
     }

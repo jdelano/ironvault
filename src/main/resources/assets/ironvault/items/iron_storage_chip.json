@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "ironvault:item/iron_storage_chip"
+  }
+}

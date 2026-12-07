@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "ironvault:block/coal_generator_front_on",
+    "side": "ironvault:block/generator_side",
+    "top": "ironvault:block/machine_top"
+  }
+}

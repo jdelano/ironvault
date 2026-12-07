@@ -11,5 +11,7 @@ public final class ModPayloads {
         PayloadRegistrar registrar = event.registrar("1");
         registrar.playToClient(GridContentsPayload.TYPE, GridContentsPayload.STREAM_CODEC, GridContentsPayload::handle);
         registrar.playToServer(GridActionPayload.TYPE, GridActionPayload.STREAM_CODEC, GridActionPayload::handle);
+        registrar.playToServer(CraftingTransferPayload.TYPE, CraftingTransferPayload.STREAM_CODEC, CraftingTransferPayload::handle);
+        registrar.playToServer(SetFilterPayload.TYPE, SetFilterPayload.STREAM_CODEC, SetFilterPayload::handle);
     }
 }

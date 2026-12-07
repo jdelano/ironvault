@@ -16,9 +16,9 @@ public final class ModMenus {
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, Ironvault.MODID);
 
     public static final Supplier<MenuType<GridMenu>> TERMINAL = MENUS.register("terminal",
-            () -> IMenuTypeExtension.create((id, inv, buf) -> new GridMenu(id, inv, null)));
+            () -> IMenuTypeExtension.create(GridMenu::client));
     public static final Supplier<MenuType<CraftingTerminalMenu>> CRAFTING_TERMINAL = MENUS.register("crafting_terminal",
-            () -> IMenuTypeExtension.create((id, inv, buf) -> new CraftingTerminalMenu(id, inv, null)));
+            () -> IMenuTypeExtension.create(CraftingTerminalMenu::client));
     public static final Supplier<MenuType<DiskDriveMenu>> DISK_DRIVE = MENUS.register("disk_drive",
             () -> IMenuTypeExtension.create((id, inv, buf) -> DiskDriveMenu.client(id, inv)));
     public static final Supplier<MenuType<TransferMenu>> TRANSFER = MENUS.register("transfer",

@@ -1,15 +1,9 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "minecraft:crafting_shapeless",
   "category": "misc",
-  "key": {
-    "G": "minecraft:gold_ingot",
-    "R": "minecraft:redstone",
-    "C": "ironvault:vault_circuit"
-  },
-  "pattern": [
-    "GRG",
-    "GCG",
-    "GGG"
+  "ingredients": [
+    "ironvault:disk_housing",
+    "ironvault:gold_storage_chip"
   ],
   "result": {
     "id": "ironvault:gold_storage_disk"

@@ -29,7 +29,7 @@ public class ExporterBlockEntity extends TransferBlockEntity {
     @Override
     protected boolean transfer(StorageNetwork network, ResourceHandler<ItemResource> target) {
         if (isFilterEmpty()) return false;
-        int budget = ITEMS_PER_TRANSFER;
+        int budget = itemsPerTransfer();
         boolean moved = false;
         Map<ItemResource, Long> stock = network.snapshot();
         for (int i = 0; i < FILTER_SLOTS && budget > 0; i++) {

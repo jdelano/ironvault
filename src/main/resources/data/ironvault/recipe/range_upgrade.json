@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": "minecraft:ender_pearl",
+    "G": "minecraft:gold_ingot",
+    "C": "ironvault:vault_circuit",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " E ",
+    "GCG",
+    " R "
+  ],
+  "result": {
+    "id": "ironvault:range_upgrade"
+  }
+}

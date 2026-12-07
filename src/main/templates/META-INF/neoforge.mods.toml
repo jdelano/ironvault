@@ -86,3 +86,11 @@ Link your chests, add disk drives, and reach everything from a single Terminal.
 # stop your mod loading on the server for example.
 #[features.${mod_id}]
 #openGLVersion="[3.2,)"
+
+# Optional: recipe transfer into the Crafting Terminal and recipe lookup in terminals.
+[[dependencies.${mod_id}]]
+    modId="jei"
+    type="optional"
+    versionRange="[29.54,)"
+    ordering="NONE"
+    side="CLIENT"
