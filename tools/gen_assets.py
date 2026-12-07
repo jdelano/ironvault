@@ -39,167 +39,427 @@ def save(img, kind, name):
     img.save(path)
 
 
-def frame(img, body="#7A7C82", edge="#3B3D43", light="#A3A6AD", accent="#D9A43A"):
-    """Riveted iron casing shared by all machines."""
+# --------------------------------------------------------------------------- platinum casing
+# Devices look like a 90s desktop Macintosh: a warm light-grey ("platinum") case with a soft bevel, a seam
+# and vents on the sides, dark recessed screens and windows, and copper ports where cables plug in.
+
+PLAT = "#DFD1C6"
+PLAT_TOP = "#E8DDD7"
+PLAT_HI = "#FDF5EF"
+PLAT_LIGHT = "#EBDFD6"
+PLAT_SHADE = "#CDC0B5"
+PLAT_DARK = "#AEA298"
+INSET_EDGE = "#B5A99E"
+SEAM = "#998D83"
+VENT = "#7E736C"
+INK = "#383836"
+INSET = "#343532"
+SCREEN = "#393939"
+BEZEL = "#2B2C2B"
+PHOSPHOR = "#B0C29A"
+PHOSPHOR_DIM = "#4F5A49"
+LED_ON = "#71F144"
+LED_OFF = "#6F7A68"
+LED_RED = "#E23833"
+LED_SOFT_GREEN = "#CEE7A1"
+LED_SOFT_CYAN = "#B8E4DE"
+AMBER = "#F7B253"
+YELLOW = "#FECE51"
+PAPER = "#F1EADB"
+PAPER_MARK = "#7FC4D4"
+GREY_BLOCK = "#8C8782"
+PORT_RIM = "#5D3B20"
+PORT = "#714A30"
+PORT_ORANGE = "#F99E54"
+PORT_HI = "#FFB972"
+PORT_LO = "#D9803F"
+COPPER = "#E89050"
+COPPER_HI = "#F4AA6A"
+COPPER_LO = "#B86A38"
+
+
+def case(img, top=False):
+    """A platinum case face: light top-left edges, shaded bottom-right edges."""
     d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, 15, 15], fill=rgb(body))
-    # subtle brushed noise
-    for y in range(16):
-        for x in range(16):
-            if (x * 7 + y * 13) % 11 == 0:
-                img.putpixel((x, y), rgb("#72747A"))
-    d.rectangle([0, 0, 15, 15], outline=rgb(edge))
-    d.line([1, 1, 14, 1], fill=rgb(light))
-    d.line([1, 1, 1, 14], fill=rgb(light))
-    d.line([2, 14, 14, 14], fill=rgb("#5C5E64"))
-    d.line([14, 2, 14, 14], fill=rgb("#5C5E64"))
-    for (x, y) in [(2, 2), (13, 2), (2, 13), (13, 13)]:
-        img.putpixel((x, y), rgb(accent))
+    d.rectangle([0, 0, 15, 15], fill=rgb(PLAT_TOP if top else PLAT))
+    d.line([0, 0, 15, 0], fill=rgb(PLAT_HI))
+    d.line([0, 1, 0, 15], fill=rgb(PLAT_LIGHT))
+    d.line([15, 1, 15, 15], fill=rgb(PLAT_SHADE))
+    if top:
+        d.line([1, 15, 15, 15], fill=rgb(PLAT_SHADE))
+    else:
+        d.line([1, 14, 14, 14], fill=rgb(PLAT_SHADE))
+        d.line([0, 15, 15, 15], fill=rgb(PLAT_DARK))
     return d
+
+
+def inset(d, x0, y0, x1, y1, fill=INSET):
+    """A dark window set into the case: shadowed above and left, lit below and right."""
+    d.line([x0 - 1, y0 - 1, x1, y0 - 1], fill=rgb(INSET_EDGE))
+    d.line([x0 - 1, y0, x0 - 1, y1], fill=rgb(INSET_EDGE))
+    d.line([x0, y1 + 1, x1 + 1, y1 + 1], fill=rgb(PLAT_HI))
+    d.line([x1 + 1, y0, x1 + 1, y1 + 1], fill=rgb(PLAT_HI))
+    d.rectangle([x0, y0, x1, y1], fill=rgb(fill))
+
+
+def crt(img, d, x0, y0, x1, y1):
+    """A small rounded CRT screen in a dark bezel."""
+    d.rectangle([x0, y0, x1, y1], fill=rgb(BEZEL))
+    for x, y in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+        img.putpixel((x, y), rgb(PLAT_SHADE))
+    d.rectangle([x0 + 1, y0 + 1, x1 - 1, y1 - 1], fill=rgb(SCREEN))
+    for x, y in ((x0 + 1, y0 + 1), (x1 - 1, y0 + 1), (x0 + 1, y1 - 1), (x1 - 1, y1 - 1)):
+        img.putpixel((x, y), rgb(BEZEL))
+    d.line([x0 + 1, y1 + 1, x1 - 1, y1 + 1], fill=rgb(PLAT_HI))
+
+
+def drive_slot(img, d, y=12):
+    """The power light and floppy slot under a screen."""
+    img.putpixel((3, y), rgb(LED_ON))
+    d.line([9, y, 12, y], fill=rgb(INK))
+    d.line([9, y + 1, 12, y + 1], fill=rgb(PLAT_HI))
+
+
+def port(d, x0, y0, size=6):
+    """A copper cable port: a brown socket with an orange contact."""
+    x1, y1 = x0 + size - 1, y0 + size - 1
+    d.rectangle([x0, y0, x1, y1], fill=rgb(PORT), outline=rgb(PORT_RIM))
+    d.rectangle([x0 + 1, y0 + 1, x1 - 1, y1 - 1], fill=rgb(PORT_ORANGE))
+    d.line([x0 + 1, y0 + 1, x1 - 1, y0 + 1], fill=rgb(PORT_HI))
+    d.line([x0 + 1, y0 + 1, x0 + 1, y1 - 1], fill=rgb(PORT_HI))
+    d.line([x0 + 2, y1 - 1, x1 - 1, y1 - 1], fill=rgb(PORT_LO))
+    d.line([x1 - 1, y0 + 2, x1 - 1, y1 - 1], fill=rgb(PORT_LO))
+
+
+def seam(d, y=7):
+    d.line([0, y, 15, y], fill=rgb(SEAM))
+    d.line([0, y + 1, 15, y + 1], fill=rgb(PLAT_LIGHT))
+
+
+def pattern_window(d, x0=4):
+    """A pattern behind glass: a paper sheet with its marks."""
+    x1 = 15 - x0
+    inset(d, x0, x0, x1, x1)
+    d.rectangle([x0 + 1, x0 + 1, x1 - 1, x1 - 1], fill=rgb(PAPER))
+    for y in (x0 + 2, x0 + 4):
+        for x in (x0 + 2, x0 + 4):
+            d.rectangle([x, y, x + 1, y], fill=rgb(PAPER_MARK))
+
+
+def edge_ports(d, sides):
+    """Small copper ports at the middle of the given edges ("top", "bottom", "left", "right")."""
+    spots = {"top": (6, 1, 9, 2, 7, 1, 8, 1), "bottom": (6, 13, 9, 14, 7, 14, 8, 14),
+             "left": (1, 6, 2, 9, 1, 7, 1, 8), "right": (13, 6, 14, 9, 14, 7, 14, 8)}
+    for side in sides:
+        a, b, c, e, f, g, h, i = spots[side]
+        d.rectangle([a, b, c, e], fill=rgb(PORT))
+        d.rectangle([f, g, h, i], fill=rgb(PORT_ORANGE))
 
 
 def tex_machine_side():
     img = new()
-    d = frame(img)
-    d.line([4, 7, 11, 7], fill=rgb("#5C5E64"))
-    d.line([4, 8, 11, 8], fill=rgb("#A3A6AD"))
+    d = case(img)
+    for y in (2, 4):
+        d.line([9, y, 13, y], fill=rgb(VENT))
+        d.line([9, y + 1, 13, y + 1], fill=rgb(PLAT_LIGHT))
+    seam(d)
     save(img, "block", "machine_side")
 
 
 def tex_machine_top():
     img = new()
-    d = frame(img)
-    d.polygon([(8, 4), (11, 7), (11, 8), (8, 11), (7, 11), (4, 8), (4, 7), (7, 4)], fill=rgb("#D9A43A"), outline=rgb("#8A6420"))
-    d.rectangle([7, 7, 8, 8], fill=rgb("#F5D27A"))
+    case(img, top=True)
     save(img, "block", "machine_top")
 
 
-def screen(d, x0, y0, x1, y1):
-    d.rectangle([x0, y0, x1, y1], fill=rgb("#0E1A24"), outline=rgb("#2A2C31"))
+def tex_machine_back():
+    """Where cables plug in: the case with a copper port."""
+    img = new()
+    d = case(img)
+    seam(d)
+    port(d, 5, 5)
+    save(img, "block", "machine_back")
 
 
 def tex_terminal_front():
     img = new()
-    d = frame(img)
-    screen(d, 3, 3, 12, 12)
-    cols = ["#4FD1E8", "#7BE07B", "#F0C850", "#E87A5D"]
-    i = 0
-    for y in range(4, 12, 3):
-        for x in range(4, 12, 3):
-            d.rectangle([x, y, x + 1, y + 1], fill=rgb(cols[i % 4]))
-            i += 1
+    d = case(img)
+    crt(img, d, 2, 2, 13, 10)
+    d.line([4, 5, 9, 5], fill=rgb(PHOSPHOR))
+    d.line([4, 7, 7, 7], fill=rgb(PHOSPHOR))
+    drive_slot(img, d)
     save(img, "block", "terminal_front")
 
 
 def tex_crafting_terminal_front():
     img = new()
-    d = frame(img)
-    screen(d, 3, 3, 12, 12)
-    for y in range(4, 12, 3):
-        for x in range(4, 12, 3):
-            d.rectangle([x, y, x + 1, y + 1], fill=rgb("#E89A4A"))
-    d.rectangle([7, 7, 8, 8], fill=rgb("#FFE08A"))
+    d = case(img)
+    inset(d, 3, 3, 12, 12)
+    for y in (4, 7, 10):
+        for x in (4, 7, 10):
+            d.rectangle([x, y, x + 1, y + 1], fill=rgb(AMBER))
     save(img, "block", "crafting_terminal_front")
 
 
 def tex_pattern_terminal_front():
     img = new()
-    d = frame(img)
-    screen(d, 3, 3, 12, 12)
+    d = case(img)
+    inset(d, 3, 3, 12, 12)
     # A pattern sheet being written: its grid marks, the last one half inked, and a stylus at work
-    d.rectangle([4, 4, 8, 11], fill=rgb("#E8E2CF"))
-    d.line([4, 4, 8, 4], fill=rgb("#FFFFFF"))
+    d.rectangle([4, 4, 8, 11], fill=rgb(PAPER))
     for (x, y) in [(5, 6), (7, 6), (5, 8), (7, 8), (5, 10), (6, 10)]:
-        d.point((x, y), fill=rgb("#4FD1E8"))
-    d.point((7, 10), fill=rgb("#E6EAF0"))                                # nib
+        img.putpixel((x, y), rgb(PAPER_MARK))
+    img.putpixel((7, 10), rgb("#C9C2B2"))                               # nib
     for p in [(8, 9), (9, 8), (10, 7), (11, 6)]:
-        d.point(p, fill=rgb("#F0C850"))                                  # barrel
+        img.putpixel(p, rgb(AMBER))                                     # barrel
     for p in [(9, 9), (10, 8), (11, 7)]:
-        d.point(p, fill=rgb("#A87A22"))                                  # barrel shade
-    d.point((11, 5), fill=rgb("#E87A5D"))                                # cap
-    d.point((10, 5), fill=rgb("#E87A5D"))
+        img.putpixel(p, rgb("#B07A2A"))                                 # barrel shade
+    img.putpixel((11, 5), rgb(LED_RED))                                 # cap
+    img.putpixel((10, 5), rgb(LED_RED))
     save(img, "block", "pattern_terminal_front")
 
 
 def tex_crafting_status_terminal_front():
     img = new()
-    d = frame(img)
-    screen(d, 3, 3, 12, 12)
-    # A job list: an item icon and a progress bar per row, the top job furthest along
-    for i, (y, done) in enumerate([(4, 5), (7, 3), (10, 1)]):
-        d.rectangle([4, y, 5, y + 1], fill=rgb(["#E89A4A", "#4FD1E8", "#E8E2CF"][i]))
-        d.line([7, y + 1, 11, y + 1], fill=rgb("#2A3A48"))
-        d.line([7, y + 1, 6 + done, y + 1], fill=rgb("#3FD14A"))
-        d.point((7, y), fill=rgb("#7A8894"))
-        d.point((8, y), fill=rgb("#7A8894"))
+    d = case(img)
+    crt(img, d, 2, 2, 13, 10)
+    # A job list: an icon and a progress bar per row, the top job furthest along
+    for (y, icon, done) in [(4, AMBER, 5), (6, LED_SOFT_CYAN, 3), (8, PAPER, 1)]:
+        img.putpixel((4, y), rgb(icon))
+        d.line([6, y, 11, y], fill=rgb(PHOSPHOR_DIM))
+        d.line([6, y, 5 + done, y], fill=rgb(PHOSPHOR))
+    drive_slot(img, d)
     save(img, "block", "crafting_status_terminal_front")
 
 
 def tex_pattern_access_terminal_front():
     img = new()
-    d = frame(img)
-    screen(d, 3, 3, 12, 12)
+    d = case(img)
+    inset(d, 3, 3, 12, 12)
     # Two providers, each with a row of pattern slots; three of the slots hold a pattern
     for row, filled in [(4, (7, 10)), (9, (7,))]:
-        d.rectangle([4, row, 5, row + 2], fill=rgb("#8A8E96"))
-        d.point((4, row), fill=rgb("#B8BCC4"))
+        d.rectangle([4, row, 5, row + 2], fill=rgb(GREY_BLOCK))
+        img.putpixel((4, row), rgb("#B8B2AC"))
         for x in (7, 10):
             if x in filled:
-                d.rectangle([x, row, x + 1, row + 2], fill=rgb("#E8E2CF"))
-                d.point((x, row + 1), fill=rgb("#4FD1E8"))
+                d.rectangle([x, row, x + 1, row + 2], fill=rgb(PAPER))
+                img.putpixel((x, row + 1), rgb(PAPER_MARK))
             else:
-                d.rectangle([x, row, x + 1, row + 2], fill=rgb("#2A3A48"))
+                d.rectangle([x, row, x + 1, row + 2], fill=rgb("#4A4B48"))
     save(img, "block", "pattern_access_terminal_front")
 
 
 def tex_universal_terminal_front():
     img = new()
-    d = frame(img)
-    screen(d, 3, 3, 12, 12)
-    # Tabs down the left edge (the top one lit), and the four modes in the quadrants
-    for i, col in enumerate(["#E89A4A", "#E8E2CF", "#8A8E96", "#3FD14A"]):
-        d.point((4, 4 + i * 2), fill=rgb(col))
-    d.point((5, 4), fill=rgb("#E89A4A"))
-    for x in (6, 8):
+    d = case(img)
+    crt(img, d, 2, 2, 13, 10)
+    # Tabs down the left edge (the top one lit), and the four modes beside them
+    for i, col in enumerate([AMBER, PAPER, GREY_BLOCK, PHOSPHOR]):
+        img.putpixel((4, 4 + i), rgb(col))
+    img.putpixel((5, 4), rgb(AMBER))
+    for x in (7, 9):
         for y in (4, 6):
-            d.point((x, y), fill=rgb("#E89A4A"))                         # crafting grid
-    d.rectangle([10, 4, 11, 6], fill=rgb("#E8E2CF"))                     # a pattern
-    d.point((10, 5), fill=rgb("#4FD1E8"))
-    d.line([6, 9, 11, 9], fill=rgb("#2A3A48"))                           # a job's progress
-    d.line([6, 9, 9, 9], fill=rgb("#3FD14A"))
-    for x in (6, 8, 10):
-        d.point((x, 11), fill=rgb("#7A8894"))                            # pattern slots
-    d.point((10, 11), fill=rgb("#E8E2CF"))
+            img.putpixel((x, y), rgb(AMBER))                            # crafting grid
+    d.rectangle([11, 4, 11, 6], fill=rgb(PAPER))                        # a pattern
+    d.line([7, 8, 11, 8], fill=rgb(PHOSPHOR_DIM))                       # a job's progress
+    d.line([7, 8, 9, 8], fill=rgb(PHOSPHOR))
+    drive_slot(img, d)
     save(img, "block", "universal_terminal_front")
 
 
 def tex_pattern_provider():
     img = new()
-    d = frame(img)
-    # A pattern in the middle, with amber ports on every edge (it feeds machines on any side)
-    d.rectangle([4, 4, 11, 11], fill=rgb("#2A2C31"))
-    d.rectangle([5, 5, 10, 10], fill=rgb("#E8E2CF"))
-    for y in (6, 8):
-        for x in (6, 8):
-            d.rectangle([x, y, x + 1, y], fill=rgb("#4FD1E8"))
-    for a, b in ((7, 1), (7, 13)):
-        d.rectangle([a, b, a + 1, b + 1], fill=rgb("#D9A43A"))
-        d.rectangle([b, a, b + 1, a + 1], fill=rgb("#D9A43A"))
+    d = case(img)
+    # A pattern in the middle, with copper ports on every edge (it feeds machines on any side)
+    pattern_window(d)
+    edge_ports(d, ("top", "bottom", "left", "right"))
     save(img, "block", "pattern_provider")
 
 
 def tex_slim_pattern_provider_front():
     """The slim provider's cable-side face: the provider's pattern, with a port at the top and bottom."""
     img = new()
-    d = frame(img)
-    d.rectangle([4, 4, 11, 11], fill=rgb("#2A2C31"))
-    d.rectangle([5, 5, 10, 10], fill=rgb("#E8E2CF"))
+    d = case(img)
+    pattern_window(d)
+    edge_ports(d, ("top", "bottom"))
+    save(img, "block", "slim_pattern_provider_front")
+
+
+def tex_disk_drive_front():
+    img = new()
+    d = case(img)
+    # Status lights, then the bays: a dark slot for the disk with its light window, and a lit lip below
+    d.line([5, 1, 6, 1], fill=rgb(LED_SOFT_GREEN))
+    d.line([9, 1, 10, 1], fill=rgb(LED_SOFT_CYAN))
+    for x0 in DRIVE_COLS:
+        for y0 in DRIVE_ROWS:
+            d.rectangle([x0, y0, x0 + 3, y0 + 1], fill=rgb(INK))
+            d.line([x0 + 4, y0, x0 + 4, y0 + 1], fill=rgb("#55524E"))
+            d.line([x0, y0 + 2, x0 + 4, y0 + 2], fill=rgb(PLAT_HI))
+    save(img, "block", "disk_drive_front")
+
+
+def tex_part_front(name, color, ring=3):
+    """A part's face: a ring in its colour (where the face shows around the part's body) round a dark window."""
+    img = new()
+    d = case(img)
+    r0, r1 = ring, 15 - ring
+    d.rectangle([r0, r0, r1, r1], outline=rgb(PORT_RIM))
+    d.rectangle([r0 + 1, r0 + 1, r1 - 1, r1 - 1], outline=rgb(color))
+    d.rectangle([r0 + 2, r0 + 2, r1 - 2, r1 - 2], fill=rgb(INSET))
+    d.rectangle([7, 7, 8, 8], fill=rgb(color))
+    save(img, "block", name)
+
+
+def tex_cable():
+    # Smooth copper; darker rims where an arm's faces meet, a highlight just inside them
+    img = new(COPPER)
+    d = ImageDraw.Draw(img)
+    for v in (5, 10):
+        d.line([0, v, 15, v], fill=rgb(COPPER_LO))
+        d.line([v, 0, v, 15], fill=rgb(COPPER_LO))
+    d.line([0, 6, 15, 6], fill=rgb(COPPER_HI))
+    d.line([6, 0, 6, 15], fill=rgb(COPPER_HI))
+    for v in (5, 10):
+        for w in (5, 10):
+            img.putpixel((v, w), rgb(COPPER_LO))
+    save(img, "block", "cable")
+    # The junction: a copper core in a brown collar
+    core = new(PORT)
+    dc = ImageDraw.Draw(core)
+    dc.rectangle([5, 5, 10, 10], fill=rgb(PORT), outline=rgb(PORT_RIM))
+    dc.rectangle([6, 6, 9, 9], fill=rgb(COPPER))
+    dc.line([6, 6, 9, 6], fill=rgb(COPPER_HI))
+    dc.line([6, 6, 6, 9], fill=rgb(COPPER_HI))
+    dc.line([7, 9, 9, 9], fill=rgb(COPPER_LO))
+    dc.line([9, 7, 9, 9], fill=rgb(COPPER_LO))
+    save(core, "block", "cable_core")
+
+
+def handheld(img, d):
+    """A platinum handheld with a copper antenna; returns its screen box."""
+    d.line([11, 1, 11, 3], fill=rgb(COPPER))
+    img.putpixel((11, 0), rgb(PORT_HI))
+    d.rectangle([3, 3, 12, 15], fill=rgb(PLAT), outline=rgb("#8C8077"))
+    d.line([4, 4, 11, 4], fill=rgb(PLAT_HI))
+    d.line([4, 4, 4, 14], fill=rgb(PLAT_LIGHT))
+    d.line([5, 14, 11, 14], fill=rgb(PLAT_SHADE))
+    d.rectangle([5, 5, 10, 10], fill=rgb(SCREEN), outline=rgb(BEZEL))
+    img.putpixel((5, 12), rgb(LED_ON))
+    d.line([8, 12, 10, 12], fill=rgb(INK))
+
+
+def tex_wireless():
+    img = new()
+    d = ImageDraw.Draw(img)
+    handheld(img, d)
+    d.line([6, 7, 9, 7], fill=rgb(PHOSPHOR))
+    d.line([6, 8, 8, 8], fill=rgb(PHOSPHOR))
+    save(img, "item", "wireless_terminal")
+
+
+def tex_wireless_crafting():
+    img = new()
+    d = ImageDraw.Draw(img)
+    handheld(img, d)
     for y in (6, 8):
         for x in (6, 8):
-            d.rectangle([x, y, x + 1, y], fill=rgb("#4FD1E8"))
-    for b in (1, 13):
-        d.rectangle([7, b, 8, b + 1], fill=rgb("#D9A43A"))
-    save(img, "block", "slim_pattern_provider_front")
+            d.rectangle([x, y, x + 1, y + 1], fill=rgb(AMBER))
+    save(img, "item", "wireless_crafting_terminal")
+
+
+def tex_power_cell():
+    # Side: a tall gauge of 4 yellow bars lit from the bottom, and the red power light under them
+    for charge in range(5):
+        side = new()
+        d = case(side)
+        inset(d, 5, 1, 10, 13)
+        for i in range(4):
+            y = 10 - i * 3
+            d.rectangle([6, y, 9, y + 1], fill=rgb(YELLOW if i < charge else "#4A4740"))
+        d.line([8, 12, 9, 12], fill=rgb(LED_RED))
+        save(side, "block", f"power_cell_side_{charge}")
+    top = new()
+    d = case(top, top=True)
+    port(d, 5, 5)
+    save(top, "block", "power_cell_top")
+
+
+def tex_generator():
+    side = new()
+    d = case(side)
+    for y in (4, 6, 8, 10):
+        d.line([3, y, 12, y], fill=rgb(INK))
+        d.line([3, y + 1, 12, y + 1], fill=rgb(PLAT_LIGHT))
+    save(side, "block", "generator_side")
+    for lit in (False, True):
+        img = new()
+        d = case(img)
+        img.putpixel((3, 2), rgb(LED_ON if lit else LED_OFF))
+        for y in (2, 4):
+            d.line([8, y, 12, y], fill=rgb(VENT))
+        inset(d, 3, 7, 12, 12)
+        bars = "#6A3A1A" if lit else "#55524E"
+        if lit:
+            d.rectangle([4, 9, 11, 12], fill=rgb("#FF9A2E"))
+            d.rectangle([5, 10, 10, 12], fill=rgb("#FFE07A"))
+        for x in range(4, 12, 2):
+            d.line([x, 8, x, 12], fill=rgb(bars))
+        save(img, "block", "coal_generator_front_on" if lit else "coal_generator_front")
+
+
+def tex_solar():
+    top = new(PLAT_TOP)
+    d = ImageDraw.Draw(top)
+    d.rectangle([0, 0, 15, 15], outline=rgb(PLAT_SHADE))
+    d.line([0, 0, 15, 0], fill=rgb(PLAT_HI))
+    d.line([0, 0, 0, 15], fill=rgb(PLAT_HI))
+    d.rectangle([1, 1, 14, 14], fill=rgb("#24345A"))
+    for i in range(1, 15):
+        for j in range(1, 15):
+            if i % 5 == 0 or j % 5 == 0:
+                top.putpixel((i, j), rgb("#8FA2C4"))
+    for (x, y) in [(2, 2), (6, 2), (10, 2), (2, 6), (6, 6), (10, 6), (2, 10), (6, 10), (10, 10)]:
+        top.putpixel((x, y), rgb("#4C6FA8"))
+    save(top, "block", "solar_panel_top")
+    side = new()
+    d = case(side)
+    d.line([0, 10, 15, 10], fill=rgb(PLAT_HI))   # the slab's top edge (only rows 10-15 are used)
+    save(side, "block", "solar_panel_side")
+
+
+def tex_vault_chest():
+    # A compact all-in-one: a small screen and a big disk slot
+    front = new()
+    d = case(front)
+    crt(front, d, 3, 2, 12, 8)
+    d.line([5, 4, 9, 4], fill=rgb(PHOSPHOR))
+    d.line([5, 6, 7, 6], fill=rgb(PHOSPHOR))
+    front.putpixel((3, 12), rgb(LED_ON))
+    d.rectangle([6, 11, 12, 12], fill=rgb(INK))
+    d.line([6, 13, 12, 13], fill=rgb(PLAT_HI))
+    d.line([7, 11, 9, 11], fill=rgb("#55524E"))
+    save(front, "block", "vault_chest_front")
+    side = new()
+    d = case(side)
+    seam(d)
+    save(side, "block", "vault_chest_side")
+    top = new()
+    d = case(top, top=True)
+    d.line([5, 7, 10, 7], fill=rgb(SEAM))          # a recessed handle
+    d.line([5, 8, 10, 8], fill=rgb(PLAT_HI))
+    save(top, "block", "vault_chest_top")
+
+
+def tex_autocrafter():
+    img = new()
+    d = case(img, top=True)
+    inset(d, 3, 3, 12, 12)
+    for y in (4, 7, 10):
+        for x in (4, 7, 10):
+            d.rectangle([x, y, x + 1, y + 1], fill=rgb("#6A6662"))
+    d.rectangle([7, 7, 8, 8], fill=rgb(AMBER))
+    save(img, "block", "autocrafter_front")
 
 
 # Disk Drive bays: 2 columns x 4 rows on the front, each 5 px wide (4 px disk + 1 px light) and 2 px tall.
@@ -211,20 +471,8 @@ DRIVE_KINDS = [f"{t}{'_fluid' if f else ''}" for t in ["copper", "iron", "gold",
 DRIVE_LIGHTS = {"green": "#3FD14A", "amber": "#F0B030", "red": "#E8402F"}
 
 
-def tex_disk_drive_front():
-    img = new()
-    d = frame(img)
-    for x0 in DRIVE_COLS:
-        for y0 in DRIVE_ROWS:
-            # A dark recessed bay with a lighter lip below it
-            d.rectangle([x0, y0, x0 + 4, y0 + 1], fill=rgb("#1C1D21"))
-            d.line([x0, y0 + 2, x0 + 4, y0 + 2], fill=rgb("#8E9096"))
-            img.putpixel((x0 + 4, y0), rgb("#2A2B30"))
-    save(img, "block", "disk_drive_front")
-
-
 def tex_drive_disks():
-    img = new("#26282C")
+    img = new(BEZEL)
     for k, kind in enumerate(DRIVE_KINDS):
         tier = kind.split("_")[0]
         body, dark, light = DISK_COLORS[tier]
@@ -241,40 +489,8 @@ def tex_drive_disks():
             img.putpixel((x0 + 2, y0 + 1), rgb("#F4F1E6"))
     for i, color in enumerate(DRIVE_LIGHTS.values()):
         img.putpixel((i, 12), rgb(color))
-    img.putpixel((15, 15), rgb("#26282C"))
+    img.putpixel((15, 15), rgb(BEZEL))
     save(img, "block", "drive_disks")
-
-
-def tex_port(name, ring, center, arrow=None):
-    img = new()
-    d = frame(img)
-    d.ellipse([3, 3, 12, 12], fill=rgb(ring), outline=rgb("#3B3D43"))
-    d.ellipse([5, 5, 10, 10], fill=rgb(center))
-    if arrow == "in":
-        d.polygon([(6, 6), (9, 6), (9, 7), (7, 9), (6, 9)], fill=rgb("#B8F5B0"))
-        d.polygon([(7, 6), (9, 6), (9, 8)], fill=rgb("#B8F5B0"))
-    elif arrow == "out":
-        d.polygon([(9, 9), (6, 9), (6, 8), (8, 6), (9, 6)], fill=rgb("#FFD2A8"))
-    save(img, "block", name)
-
-
-def tex_cable():
-    img = new("#C8743F")
-    d = ImageDraw.Draw(img)
-    for y in range(16):
-        if y % 4 == 0:
-            d.line([0, y, 15, y], fill=rgb("#8E4A25"))
-        elif y % 4 == 1:
-            d.line([0, y, 15, y], fill=rgb("#E89A63"))
-    d.rectangle([6, 0, 9, 15], fill=rgb("#B5502E"))
-    d.line([7, 0, 7, 15], fill=rgb("#F0B07A"))
-    save(img, "block", "cable")
-    core = new("#3B3D43")
-    dc = ImageDraw.Draw(core)
-    dc.rectangle([1, 1, 14, 14], fill=rgb("#7A7C82"))
-    dc.rectangle([5, 5, 10, 10], fill=rgb("#C8743F"))
-    dc.rectangle([6, 6, 9, 9], fill=rgb("#F0B07A"))
-    save(core, "block", "cable_core")
 
 
 def tex_circuit():
@@ -320,89 +536,6 @@ def tex_disk(name, body, dark, light, fluid=False):
         d.rectangle([4, 8, 11, 12], fill=rgb("#F4F1E6"), outline=rgb(dark))
         d.line([5, 10, 10, 10], fill=rgb("#9A9A9A"))
     save(img, "item", name)
-
-
-def tex_wireless():
-    img = new()
-    d = ImageDraw.Draw(img)
-    d.line([11, 1, 11, 4], fill=rgb("#D9A43A"))
-    img.putpixel((11, 0), rgb("#F5D27A"))
-    d.rectangle([4, 4, 12, 15], fill=rgb("#4A4C52"), outline=rgb("#26282C"))
-    d.rectangle([5, 5, 11, 10], fill=rgb("#0E1A24"))
-    for (x, y, c) in [(6, 6, "#4FD1E8"), (8, 6, "#7BE07B"), (10, 6, "#F0C850"), (6, 8, "#E87A5D"), (8, 8, "#4FD1E8")]:
-        img.putpixel((x, y), rgb(c))
-    for x in (6, 8, 10):
-        img.putpixel((x, 12), rgb("#A3A6AD"))
-        img.putpixel((x, 14), rgb("#A3A6AD"))
-    save(img, "item", "wireless_terminal")
-
-
-def tex_power_cell():
-    # Side texture with a battery gauge: 4 bars lit from the bottom, red when low, green when full.
-    lit_colors = ["#E8402F", "#F0B030", "#9AD13F", "#3FD14A"]
-    for charge in range(5):
-        side = new()
-        d = frame(side)
-        d.rectangle([5, 2, 10, 13], fill=rgb("#1C1D21"), outline=rgb("#C8743F"))
-        d.rectangle([7, 1, 8, 1], fill=rgb("#C8743F"))  # battery terminal
-        color = lit_colors[max(0, charge - 1)]
-        for i in range(4):
-            y = 11 - i * 3
-            if i < charge:
-                d.rectangle([6, y, 9, y + 1], fill=rgb(color))
-            else:
-                d.rectangle([6, y, 9, y + 1], fill=rgb("#2E3036"))
-        save(side, "block", f"power_cell_side_{charge}")
-    top = new()
-    d = frame(top)
-    d.rectangle([4, 4, 11, 11], fill=rgb("#C8743F"), outline=rgb("#8E4A25"))
-    d.rectangle([6, 6, 9, 9], fill=rgb("#F0B07A"))
-    d.line([7, 7, 8, 7], fill=rgb("#8E4A25"))
-    save(top, "block", "power_cell_top")
-
-
-def tex_generator():
-    side = new()
-    d = frame(side)
-    for y in (4, 7, 10):
-        d.rectangle([4, y, 11, y + 1], fill=rgb("#C8743F"))
-        d.line([4, y, 11, y], fill=rgb("#F0B07A"))
-    save(side, "block", "generator_side")
-    for lit in (False, True):
-        img = new()
-        d = frame(img)
-        d.rectangle([3, 6, 12, 12], fill=rgb("#1C1D21"), outline=rgb("#3B3D43"))
-        for x in range(4, 12, 2):
-            d.line([x, 7, x, 11], fill=rgb("#4A4C52"))
-        if lit:
-            d.rectangle([5, 9, 10, 11], fill=rgb("#FF9A2E"))
-            d.rectangle([6, 10, 9, 11], fill=rgb("#FFE07A"))
-            for x in range(4, 12, 2):
-                d.line([x, 7, x, 11], fill=rgb("#6A3A1A"))
-        d.rectangle([5, 3, 10, 4], fill=rgb("#C8743F"))
-        save(img, "block", "coal_generator_front_on" if lit else "coal_generator_front")
-
-
-def tex_solar():
-    top = new("#C8743F")
-    d = ImageDraw.Draw(top)
-    d.rectangle([1, 1, 14, 14], fill=rgb("#1B2A4A"))
-    for x in (1, 5, 9, 13):
-        pass
-    for i in range(1, 15):
-        for j in range(1, 15):
-            if i % 5 == 0 or j % 5 == 0:
-                top.putpixel((i, j), rgb("#9AA8C0"))
-    for (x, y) in [(2, 2), (6, 2), (10, 2), (2, 6), (6, 6), (10, 6), (2, 10), (6, 10), (10, 10)]:
-        top.putpixel((x, y), rgb("#4C6FA8"))
-    save(top, "block", "solar_panel_top")
-    side = new()
-    d = ImageDraw.Draw(side)
-    d.rectangle([0, 0, 15, 15], fill=rgb("#7A7C82"))
-    d.rectangle([0, 10, 15, 15], fill=rgb("#C8743F"))
-    d.line([0, 10, 15, 10], fill=rgb("#F0B07A"))
-    d.line([0, 15, 15, 15], fill=rgb("#8E4A25"))
-    save(side, "block", "solar_panel_side")
 
 
 def tex_housing():
@@ -463,21 +596,6 @@ def tex_card(name, accent, symbol):
     save(img, "item", name)
 
 
-def tex_wireless_crafting():
-    img = new()
-    d = ImageDraw.Draw(img)
-    d.line([11, 1, 11, 4], fill=rgb("#D9A43A"))
-    img.putpixel((11, 0), rgb("#F5D27A"))
-    d.rectangle([4, 4, 12, 15], fill=rgb("#5A4632"), outline=rgb("#26282C"))
-    d.rectangle([5, 5, 11, 11], fill=rgb("#0E1A24"))
-    for y in (6, 8, 10):
-        for x in (6, 8, 10):
-            img.putpixel((x, y), rgb("#E89A4A"))
-    for x in (6, 8, 10):
-        img.putpixel((x, 13), rgb("#A3A6AD"))
-    save(img, "item", "wireless_crafting_terminal")
-
-
 def tex_facade():
     img = new()
     d = ImageDraw.Draw(img)
@@ -485,47 +603,6 @@ def tex_facade():
     d.polygon([(2, 5), (6, 7), (6, 13), (2, 11)], fill=rgb("#7A7C82"), outline=rgb("#5C5E64"))
     d.polygon([(6, 7), (14, 4), (14, 10), (6, 13)], fill=rgb("#8E9097"), outline=rgb("#5C5E64"))
     save(img, "item", "facade")
-
-
-def wood_frame(img):
-    d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, 15, 15], fill=rgb("#A0743F"))
-    for y in (3, 7, 11):
-        d.line([0, y, 15, y], fill=rgb("#8A6232"))
-    d.rectangle([0, 0, 15, 15], outline=rgb("#5E4020"))
-    d.line([0, 1, 15, 1], fill=rgb("#C8743F"))
-    d.line([0, 14, 15, 14], fill=rgb("#C8743F"))
-    return d
-
-
-def tex_vault_chest():
-    front = new()
-    d = wood_frame(front)
-    d.rectangle([3, 3, 12, 10], fill=rgb("#0E1A24"), outline=rgb("#C8743F"))
-    for (x, c) in ((5, "#4FD1E8"), (8, "#7BE07B"), (11, "#F0C850")):
-        d.rectangle([x - 1, 5, x, 6], fill=rgb(c))
-    d.rectangle([4, 8, 7, 8], fill=rgb("#9AA8C0"))
-    d.rectangle([6, 11, 9, 13], fill=rgb("#C8743F"), outline=rgb("#8E4A25"))
-    save(front, "block", "vault_chest_front")
-    side = new()
-    wood_frame(side)
-    save(side, "block", "vault_chest_side")
-    top = new()
-    d = wood_frame(top)
-    d.rectangle([5, 5, 10, 10], fill=rgb("#C8743F"), outline=rgb("#8E4A25"))
-    d.rectangle([7, 7, 8, 8], fill=rgb("#F0B07A"))
-    save(top, "block", "vault_chest_top")
-
-
-def tex_autocrafter():
-    img = new()
-    d = frame(img)
-    d.rectangle([3, 3, 12, 12], fill=rgb("#5A3E22"), outline=rgb("#2A2C31"))
-    for y in (4, 7, 10):
-        for x in (4, 7, 10):
-            d.rectangle([x, y, x + 1, y + 1], fill=rgb("#C8A06A"))
-    d.rectangle([7, 7, 8, 8], fill=rgb("#3FD14A"))
-    save(img, "block", "autocrafter_front")
 
 
 def tex_patterns():
@@ -565,12 +642,13 @@ def textures():
     tex_slim_pattern_provider_front()
     tex_disk_drive_front()
     tex_drive_disks()
-    tex_port("chest_link_front", "#D9A43A", "#5B3A1E")
-    tex_port("storage_bus_front", "#4C6FA8", "#1B2A4A")
+    # Each ring sits where the part's face shows around its body
+    tex_part_front("chest_link_front", AMBER)
+    tex_part_front("storage_bus_front", "#6FB7C9", ring=2)
     tex_facade()
-    tex_port("importer_front", "#3E8E4A", "#1C2E20", "in")
-    tex_port("exporter_front", "#C2622E", "#3A2014", "out")
-    tex_port("machine_back", "#7A7C82", "#C8743F")
+    tex_part_front("importer_front", "#6CCB5A")
+    tex_part_front("exporter_front", PORT_ORANGE)
+    tex_machine_back()
     tex_cable()
     tex_circuit()
     tex_disk("iron_storage_disk", "#C9CBD0", "#5C5E64", "#EDEEF0")
@@ -610,10 +688,12 @@ def m(path):
 HORIZONTAL = {"north": 0, "east": 90, "south": 180, "west": 270}
 
 
-def horizontal_block(name, front):
+def horizontal_block(name, front, side="machine_side", top="machine_top", back="machine_back"):
+    """A block facing the player when placed: its front, a cable port on the back, case sides and top."""
     write_json(os.path.join(ASSETS, "models", "block", name + ".json"), {
-        "parent": "minecraft:block/orientable",
-        "textures": {"front": m("block/" + front), "side": m("block/machine_side"), "top": m("block/machine_top")},
+        "parent": "minecraft:block/cube",
+        "textures": {"particle": m("block/" + side), "north": m("block/" + front), "south": m("block/" + back),
+                     "east": m("block/" + side), "west": m("block/" + side), "up": m("block/" + top), "down": m("block/" + top)},
     })
     write_json(os.path.join(ASSETS, "blockstates", name + ".json"), {
         "variants": {f"facing={f}": ({"model": m("block/" + name), "y": y} if y else {"model": m("block/" + name)})
@@ -924,14 +1004,7 @@ def power_models():
 
 def models():
     horizontal_block("terminal", "terminal_front")
-    write_json(os.path.join(ASSETS, "models", "block", "vault_chest.json"), {
-        "parent": "minecraft:block/orientable",
-        "textures": {"front": m("block/vault_chest_front"), "side": m("block/vault_chest_side"), "top": m("block/vault_chest_top")},
-    })
-    write_json(os.path.join(ASSETS, "blockstates", "vault_chest.json"), {
-        "variants": {f"facing={f}": ({"model": m("block/vault_chest"), "y": y} if y else {"model": m("block/vault_chest")})
-                     for f, y in HORIZONTAL.items()}})
-    block_item("vault_chest")
+    horizontal_block("vault_chest", "vault_chest_front", side="vault_chest_side", top="vault_chest_top")
     write_json(os.path.join(ASSETS, "models", "block", "autocrafter.json"), {
         "parent": "minecraft:block/cube_bottom_top",
         "textures": {"top": m("block/autocrafter_front"), "side": m("block/machine_side"), "bottom": m("block/machine_back")},

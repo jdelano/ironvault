@@ -1,8 +1,12 @@
 {
-  "parent": "minecraft:block/orientable",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "front": "ironvault:block/crafting_terminal_front",
-    "side": "ironvault:block/machine_side",
-    "top": "ironvault:block/machine_top"
+    "particle": "ironvault:block/machine_side",
+    "north": "ironvault:block/crafting_terminal_front",
+    "south": "ironvault:block/machine_back",
+    "east": "ironvault:block/machine_side",
+    "west": "ironvault:block/machine_side",
+    "up": "ironvault:block/machine_top",
+    "down": "ironvault:block/machine_top"
   }
 }

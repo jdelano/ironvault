@@ -1,8 +1,12 @@
 {
-  "parent": "minecraft:block/orientable",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "front": "ironvault:block/vault_chest_front",
-    "side": "ironvault:block/vault_chest_side",
-    "top": "ironvault:block/vault_chest_top"
+    "particle": "ironvault:block/vault_chest_side",
+    "north": "ironvault:block/vault_chest_front",
+    "south": "ironvault:block/machine_back",
+    "east": "ironvault:block/vault_chest_side",
+    "west": "ironvault:block/vault_chest_side",
+    "up": "ironvault:block/vault_chest_top",
+    "down": "ironvault:block/vault_chest_top"
   }
 }
