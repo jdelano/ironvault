@@ -83,6 +83,7 @@
       "ironvault:level_emitter",
       "ironvault:interface",
       "ironvault:advanced_interface",
+      "ironvault:network_lock",
       "ironvault:vault_circuit",
       "ironvault:cable",
       "ironvault:terminal",

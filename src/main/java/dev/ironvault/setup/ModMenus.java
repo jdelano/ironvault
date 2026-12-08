@@ -60,6 +60,8 @@ public final class ModMenus {
 
     public static final Supplier<MenuType<dev.ironvault.iface.InterfaceMenu>> INTERFACE = MENUS.register("interface",
             () -> IMenuTypeExtension.create(dev.ironvault.iface.InterfaceMenu::client));
+    public static final Supplier<MenuType<dev.ironvault.security.NetworkLockMenu>> NETWORK_LOCK = MENUS.register("network_lock",
+            () -> IMenuTypeExtension.create(dev.ironvault.security.NetworkLockMenu::client));
 
     private ModMenus() {
     }

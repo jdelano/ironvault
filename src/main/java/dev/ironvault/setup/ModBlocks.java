@@ -84,6 +84,8 @@ public final class ModBlocks {
             dev.ironvault.iface.InterfaceBlock::new, ModBlocks::machine);
     public static final DeferredBlock<dev.ironvault.iface.InterfaceBlock> ADVANCED_INTERFACE = BLOCKS.registerBlock("advanced_interface",
             dev.ironvault.iface.InterfaceBlock::new, ModBlocks::machine);
+    public static final DeferredBlock<dev.ironvault.security.NetworkLockBlock> NETWORK_LOCK = BLOCKS.registerBlock("network_lock",
+            dev.ironvault.security.NetworkLockBlock::new, p -> machine(p).explosionResistance(1200f));
     public static final DeferredBlock<DiskDriveBlock> DISK_DRIVE = BLOCKS.registerBlock("disk_drive", DiskDriveBlock::new, ModBlocks::machine);
 
     public static final DeferredBlock<PowerCellBlock> POWER_CELL = BLOCKS.registerBlock("power_cell", PowerCellBlock::new, ModBlocks::machine);

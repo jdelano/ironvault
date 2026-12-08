@@ -35,6 +35,7 @@ public class Ironvault {
         ModComponents.COMPONENTS.register(modBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modBus);
         ModMenus.MENUS.register(modBus);
+        dev.ironvault.security.NetworkAccess.ATTACHMENTS.register(modBus);
         ModCreativeTab.TABS.register(modBus);
         IronvaultGameTests.TEST_FUNCTIONS.register(modBus);
 
@@ -46,6 +47,12 @@ public class Ironvault {
 
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> NetworkManager.clearAll());
         NeoForge.EVENT_BUS.addListener(dev.ironvault.item.WirelessCards::onPlayerTick);
+        NeoForge.EVENT_BUS.addListener(dev.ironvault.security.NetworkAccess::onLogin);
+        NeoForge.EVENT_BUS.addListener(dev.ironvault.security.NetworkAccess::onRightClick);
+        NeoForge.EVENT_BUS.addListener(dev.ironvault.security.NetworkAccess::onBreak);
+        NeoForge.EVENT_BUS.addListener(dev.ironvault.security.NetworkAccess::onBreakSpeed);
+        NeoForge.EVENT_BUS.addListener(dev.ironvault.security.NetworkAccess::onPlace);
+        NeoForge.EVENT_BUS.addListener(dev.ironvault.security.TrustCommands::register);
     }
 
     public static Identifier id(String path) {

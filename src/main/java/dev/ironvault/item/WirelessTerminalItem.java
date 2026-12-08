@@ -111,6 +111,11 @@ public class WirelessTerminalItem extends Item {
             player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.no_antenna").withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
+        if (!dev.ironvault.security.NetworkAccess.canUse(serverPlayer, network)) {
+            player.sendOverlayMessage(dev.ironvault.security.NetworkAccess.lockedMessage(serverPlayer.level().getServer(),
+                    dev.ironvault.security.NetworkAccess.lockOwners(network)));
+            return InteractionResult.FAIL;
+        }
         if (!host.inRange(ItemUpgradeContainer.read(stack))) {
             player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.out_of_range").withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
@@ -183,7 +188,7 @@ public class WirelessTerminalItem extends Item {
 
         boolean inRange(Container upgrades) {
             StorageNetwork network = getNetwork();
-            return network != null && canReach(player, network, upgrades);
+            return network != null && canReach(player, network, upgrades) && dev.ironvault.security.NetworkAccess.canUse(player, network);
         }
 
         @Override

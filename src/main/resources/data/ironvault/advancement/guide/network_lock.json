@@ -1,0 +1,31 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:network_lock"
+    },
+    "title": {
+      "translate": "advancements.ironvault.network_lock.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.network_lock.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:network_lock"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0"
+    ]
+  ],
+  "parent": "ironvault:guide/terminal"
+}

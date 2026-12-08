@@ -306,6 +306,28 @@ def tex_interface():
     save(img, "block", "advanced_interface")
 
 
+def tex_network_lock():
+    """A brass padlock in a dark window, the same on every side."""
+    img = new()
+    d = case(img)
+    inset(d, 3, 3, 12, 12)
+    steel, steel_lo = "#C9CBCD", "#8C9096"
+    for x in range(6, 10):                       # the shackle's arch
+        img.putpixel((x, 4), rgb(steel))
+    for y in range(5, 7):
+        img.putpixel((5, y), rgb(steel))
+        img.putpixel((10, y), rgb(steel_lo))
+    d.rectangle([4, 7, 11, 11], fill=rgb(YELLOW))  # the body
+    d.line([4, 7, 11, 7], fill=rgb("#FFE9A0"))
+    d.line([4, 11, 11, 11], fill=rgb("#C98A2E"))
+    d.line([11, 8, 11, 10], fill=rgb("#C98A2E"))
+    for x, y in ((7, 8), (8, 8), (7, 9), (8, 9)):   # keyhole: a round hole and a slot below
+        img.putpixel((x, y), rgb(INK))
+    for x in (7, 8):
+        img.putpixel((x, 10), rgb("#7A5A28"))
+    save(img, "block", "network_lock")
+
+
 def tex_slim_pattern_provider_front():
     """The slim provider's cable-side face: the provider's pattern, with a port at the top and bottom."""
     img = new()
@@ -838,6 +860,7 @@ def textures():
     tex_pattern_provider()
     tex_slim_pattern_provider_front()
     tex_interface()
+    tex_network_lock()
     tex_disk_drive_front()
     tex_drive_disks()
     # Each ring sits where the part's face shows around its body
@@ -1361,7 +1384,7 @@ def models():
     horizontal_block("pattern_terminal", "pattern_terminal_front")
     for t in ["crafting_status_terminal", "pattern_access_terminal", "universal_terminal"]:
         horizontal_block(t, t + "_front")
-    for name in ["interface", "advanced_interface"]:
+    for name in ["interface", "advanced_interface", "network_lock"]:
         write_json(os.path.join(ASSETS, "models", "block", name + ".json"), {
             "parent": "minecraft:block/cube_all", "textures": {"all": m("block/" + name)}})
         write_json(os.path.join(ASSETS, "blockstates", name + ".json"), {"variants": {"": {"model": m("block/" + name)}}})
@@ -1601,7 +1624,7 @@ def ferrite_data():
 
 # Blocks that drop themselves (the cable bus drops its pieces from code instead).
 BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "advanced_autocrafter", "job_requester", "terminal", "crafting_terminal", "pattern_terminal", "pattern_provider",
-          "interface", "advanced_interface", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal",
+          "interface", "advanced_interface", "network_lock", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal",
           "disk_drive", "power_cell", "creative_power_cell", "coal_generator", "solar_panel", "potato_battery",
           "wireless_hub", "advanced_wireless_hub", "wireless_client", "advanced_wireless_client"]
 # Blocks whose drop keeps data from the block: Wireless Clients keep their link.
@@ -1674,6 +1697,8 @@ def recipes():
     shaped("interface", ["IHI", "CXC", "IHI"], {"I": I, "H": "minecraft:hopper", "C": C, "X": "#c:chests"})
     shaped("advanced_interface", ["DGD", "CXC", "GEG"], {"D": "minecraft:diamond", "G": G, "C": C, "X": m("interface"),
                                                          "E": "minecraft:ender_pearl"})
+    # A lock: iron round a tripwire hook (the latch), on a cable.
+    shaped("network_lock", ["IGI", "ITI", "ICI"], {"I": I, "G": G, "T": "minecraft:tripwire_hook", "C": m("cable")})
     # Disks: a housing plus a storage chip. Each chip tier needs three of the tier below.
     D, N = "minecraft:diamond", "minecraft:netherite_ingot"
     Cu = "minecraft:copper_ingot"
@@ -1756,7 +1781,7 @@ def recipes():
     shaped("pick_block_card", [" S ", "RCR", " E "], {"S": "minecraft:spyglass", "R": R, "C": C, "E": E}, category="misc")
     shaped("universal_card", [" U ", "ECE", " R "], {"U": m("universal_terminal"), "E": E, "C": C, "R": R}, category="misc")
     RECIPES.extend(["magnet_card", "restock_card", "pick_block_card", "universal_card"])
-    RECIPES.extend(["storage_bus", "level_emitter", "interface", "advanced_interface"])
+    RECIPES.extend(["storage_bus", "level_emitter", "interface", "advanced_interface", "network_lock"])
     RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "chest_link", "importer",
                     "exporter", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
                     "netherite_storage_disk", "wireless_terminal"])
@@ -1806,6 +1831,8 @@ GUIDE = [
      "Craft an Importer or Exporter to move items between the network and machines automatically."),
     ("interface", "automation", "interface", [m("interface"), m("advanced_interface")], "Open Door Policy",
      "Craft an Interface. Other mods' pipes can put items and fluids into the network through it, and take out what it keeps ready."),
+    ("network_lock", "terminal", "network_lock", [m("network_lock")], "Members Only",
+     "Craft a Network Lock: only you and the players you trust can use, build onto or break the network it is part of."),
     ("level_emitter", "automation", "level_emitter", [m("level_emitter")], "A Watched Pot",
      "Craft a Level Emitter: a redstone signal when the network holds enough of something, or too little."),
     ("pattern_terminal", "crafting_terminal", "pattern_terminal", [m("pattern_terminal")], "Write It Down",
@@ -1961,6 +1988,30 @@ def build_lang():
         "block.ironvault.job_requester": "Job Requester",
         "block.ironvault.interface": "Interface",
         "block.ironvault.advanced_interface": "Advanced Interface",
+        "block.ironvault.network_lock": "Network Lock",
+        "gui.ironvault.lock.owner": "Owner: %s",
+        "gui.ironvault.lock.no_owner": "No owner",
+        "gui.ironvault.lock.no_owner.hint": "Nobody placed this lock (a machine did), so it locks nothing.",
+        "gui.ironvault.lock.hint": "Only %s and the players they trust can use, build onto or break this network.",
+        "gui.ironvault.lock.disabled": "Access control is turned off on this server, so this lock does nothing.",
+        "gui.ironvault.lock.trusted": "Trusted players",
+        "gui.ironvault.lock.nobody": "Nobody yet",
+        "gui.ironvault.lock.add": "Trust this player",
+        "gui.ironvault.lock.add.hint": "Player name",
+        "gui.ironvault.lock.remove": "Stop trusting %s",
+        "gui.ironvault.lock.not_yours": "Only the owner can change this list.",
+        "gui.ironvault.lock.command": "Or: /ironvault trust <player>",
+        "message.ironvault.lock.locked": "Locked by %s",
+        "message.ironvault.lock.locked_many": "Locked by %s and %s more",
+        "message.ironvault.lock.would_lock_out": "That would lock %s out of their own devices",
+        "message.ironvault.lock.unknown_player": "No player called %s has been on this server",
+        "message.ironvault.lock.full": "You can trust at most %s players",
+        "commands.ironvault.trust.added": "You now trust %s with your locked networks",
+        "commands.ironvault.trust.removed": "You no longer trust %s",
+        "commands.ironvault.trust.nothing_added": "Nobody new to trust",
+        "commands.ironvault.trust.nothing_removed": "You didn't trust any of them",
+        "commands.ironvault.trust.none": "You don't trust anyone yet. /ironvault trust <player> adds someone.",
+        "commands.ironvault.trust.list": "You trust %s player(s): %s",
         "gui.ironvault.provider.blocking": "Blocking mode",
         "gui.ironvault.provider.blocking.tooltip": "Waits until a machine has used up the last batch before sending it another: nothing is sent while it still holds an ingredient of one of these patterns. Use it for machines that would mix two recipes' inputs.",
         "gui.ironvault.requester.batch": "Batch",
@@ -2383,6 +2434,10 @@ def build_lang():
                       "anything piped in goes into storage, and each",
                       "of its 9 entries keeps a stack (or 16 buckets)",
                       "of something ready for pipes to take out."],
+        "network_lock": ["Locks the network it is part of: only you and",
+                         "the players you trust can open its windows,",
+                         "add to it or break it. Trust players in its",
+                         "window or with /ironvault trust <player>."],
         "advanced_interface": ["An Interface with more control: set how much",
                                "each entry keeps ready and how much to leave in",
                                "the network, cap what pipes may add, and filter",

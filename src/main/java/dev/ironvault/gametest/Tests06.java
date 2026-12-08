@@ -33,6 +33,7 @@ final class Tests06 {
         tests.register("interface_pipes_in_and_out", () -> Tests06::interfacePipesInAndOut);
         tests.register("advanced_interface_filters", () -> Tests06::advancedInterfaceFilters);
         tests.register("pattern_substitutes", () -> Tests06::patternSubstitutes);
+        tests.register("network_lock", () -> Tests06::networkLock);
     }
 
     private static ResourceHandler<ItemResource> items(GameTestHelper h, BlockPos rel) {
@@ -198,5 +199,57 @@ final class Tests06 {
             h.assertValueEqual(n.count(birch), 6L, "4 birch used");
             h.assertValueEqual(crafter.queueSize(), 0, "job finished");
         });
+    }
+
+    /**
+     * A Network Lock keeps its network to its owner and the players they trust; a stranger can't cable into
+     * it, and the owner can't cable it into a stranger's devices (that would lock the stranger out of them).
+     */
+    private static void networkLock(GameTestHelper h) {
+        var level = h.getLevel();
+        var server = level.getServer();
+        java.util.UUID owner = java.util.UUID.randomUUID();
+        java.util.UUID friend = java.util.UUID.randomUUID();
+        java.util.UUID stranger = java.util.UUID.randomUUID();
+        var trust = dev.ironvault.security.TrustData.get(server);
+        StorageNetwork net = diskNetwork(h);
+        h.assertTrue(dev.ironvault.security.NetworkAccess.lockOwners(net).isEmpty(), "no lock yet");
+        h.assertTrue(dev.ironvault.security.NetworkAccess.allowed(server, stranger, dev.ironvault.security.NetworkAccess.lockOwners(net)),
+                "an unlocked network is open to everyone");
+
+        h.setBlock(new BlockPos(0, 1, 1), ModBlocks.NETWORK_LOCK.get());
+        var lock = h.getBlockEntity(new BlockPos(0, 1, 1), dev.ironvault.security.NetworkLockBlockEntity.class);
+        dev.ironvault.security.NetworkAccess.setOwner(lock, owner);
+        net = network(h, new BlockPos(0, 1, 0));
+        var owners = dev.ironvault.security.NetworkAccess.lockOwners(net);
+        h.assertValueEqual(owners, java.util.Set.of(owner), "the lock's owner");
+        h.assertTrue(dev.ironvault.security.NetworkAccess.allowed(server, owner, owners), "the owner may use it");
+        h.assertTrue(!dev.ironvault.security.NetworkAccess.allowed(server, friend, owners), "others may not");
+        trust.trust(owner, friend);
+        h.assertTrue(dev.ironvault.security.NetworkAccess.allowed(server, friend, owners), "a trusted player may");
+        h.assertTrue(!dev.ironvault.security.NetworkAccess.allowed(server, stranger, owners), "a stranger still may not");
+
+        // A cable placed against the locked network
+        BlockPos cable = new BlockPos(0, 1, 2);
+        h.setBlock(cable, ModBlocks.CABLE.get());
+        h.assertTrue(dev.ironvault.security.NetworkAccess.placementProblem(level, h.absolutePos(cable), stranger) != null,
+                "a stranger can't build onto it");
+        h.assertTrue(dev.ironvault.security.NetworkAccess.placementProblem(level, h.absolutePos(cable), friend) == null,
+                "a trusted player can");
+
+        // The stranger's own drive nearby; a cable joining it to the locked network would lock them out of it
+        h.setBlock(new BlockPos(3, 1, 0), ModBlocks.DISK_DRIVE.get());
+        dev.ironvault.security.NetworkAccess.setOwner(h.getBlockEntity(new BlockPos(3, 1, 0), net.minecraft.world.level.block.entity.BlockEntity.class), stranger);
+        BlockPos joint = new BlockPos(2, 1, 0);
+        h.setBlock(joint, ModBlocks.CABLE.get());
+        h.assertTrue(dev.ironvault.security.NetworkAccess.placementProblem(level, h.absolutePos(joint), owner) != null,
+                "the owner can't take over the stranger's drive");
+        trust.trust(owner, stranger);
+        h.assertTrue(dev.ironvault.security.NetworkAccess.placementProblem(level, h.absolutePos(joint), owner) == null,
+                "once trusted, the stranger keeps access, so the cable may join them");
+        trust.untrust(owner, stranger);
+        trust.untrust(owner, friend);
+        h.assertTrue(!dev.ironvault.security.NetworkAccess.allowed(server, friend, owners), "untrusted again");
+        h.succeed();
     }
 }

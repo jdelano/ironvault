@@ -12,6 +12,7 @@
     "ironvault:pattern_provider",
     "ironvault:interface",
     "ironvault:advanced_interface",
+    "ironvault:network_lock",
     "ironvault:crafting_status_terminal",
     "ironvault:pattern_access_terminal",
     "ironvault:universal_terminal",

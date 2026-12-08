@@ -26,6 +26,7 @@ public final class ModPayloads {
         registrar.playToServer(MenuTextPayload.TYPE, MenuTextPayload.STREAM_CODEC, MenuTextPayload::handle);
         registrar.playToClient(InterfaceStatePayload.TYPE, InterfaceStatePayload.STREAM_CODEC, InterfaceStatePayload::handle);
         registrar.playToServer(InterfaceEditPayload.TYPE, InterfaceEditPayload.STREAM_CODEC, InterfaceEditPayload::handle);
+        registrar.playToClient(LockStatePayload.TYPE, LockStatePayload.STREAM_CODEC, LockStatePayload::handle);
         registrar.playToServer(PickFromNetworkPayload.TYPE, PickFromNetworkPayload.STREAM_CODEC, PickFromNetworkPayload::handle);
     }
 }

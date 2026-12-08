@@ -158,6 +158,16 @@ public final class Icons {
             "##...##",
             ".#...#."};
 
+    /** Add (a player to a list). */
+    public static final String[] PLUS = {
+            "...#...",
+            "...#...",
+            "...#...",
+            "#######",
+            "...#...",
+            "...#...",
+            "...#..."};
+
     /** Substitutes allowed: two arrows trading places. */
     public static final String[] SUBSTITUTES = {
             ".....#...",

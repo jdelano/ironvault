@@ -29,6 +29,11 @@ public final class Config {
                     "that network touches), nearest first. 0 turns chunk loading off.")
             .defineInRange("advancedWirelessChunks", 9, 0, 256);
 
+    public static final ModConfigSpec.BooleanValue ACCESS_CONTROL = BUILDER
+            .comment("If true, a Network Lock keeps its network to its owner and the players they trust",
+                    "(/ironvault trust <player>). Set to false to make every lock do nothing.")
+            .define("accessControl", true);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config() {
@@ -36,6 +41,10 @@ public final class Config {
 
     public static boolean requirePower() {
         return !SPEC.isLoaded() || REQUIRE_POWER.getAsBoolean();
+    }
+
+    public static boolean accessControl() {
+        return !SPEC.isLoaded() || ACCESS_CONTROL.getAsBoolean();
     }
 
     public static int advancedWirelessChunks() {
