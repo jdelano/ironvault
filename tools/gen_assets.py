@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates Ironvault's textures, models, blockstates, recipes, loot tables, tags,
+"""Generates Iron Vault's textures, models, blockstates, recipes, loot tables, tags,
 advancements and English lang file into src/main/resources.
 
 Run from the repository root:  python3 tools/gen_assets.py
@@ -1740,8 +1740,8 @@ def recipes():
 
 GUIDE = [
     # id, parent, icon, criterion item(s), title, description
-    ("root", None, "terminal", ["minecraft:copper_ingot"], "Ironvault",
-     "It all starts with copper. Pick some up to unlock every Ironvault recipe."),
+    ("root", None, "terminal", ["minecraft:copper_ingot"], "Iron Vault",
+     "It all starts with copper. Pick some up to unlock every Iron Vault recipe."),
     ("ferrite", "root", "ferrite_ingot", [m("ferrite_ingot")], "Magnetic Personality",
      "Smelt Ferrite ore into a Ferrite Ingot. Vault Circuits are made with it."),
     ("vault_chest", "root", "vault_chest", [m("vault_chest")], "Day One Storage",
@@ -1751,7 +1751,7 @@ GUIDE = [
     ("power_cell", "generator", "power_cell", [m("power_cell")], "Charged Up",
      "Craft a Power Cell and put your generator next to it. Every network needs one to run."),
     ("circuit", "power_cell", "vault_circuit", [m("vault_circuit")], "The Brains",
-     "Craft Vault Circuits from iron, gold and redstone. Every Ironvault device uses one."),
+     "Craft Vault Circuits from iron, a Ferrite Ingot and redstone. Every Iron Vault device uses one."),
     ("cable", "vault_chest", "cable", [m("cable")], "Wired Up",
      "Craft Cable from copper and a Ferrite Ingot and link your Vault Chests: each one shows them all. No channels, no limits."),
     ("chest_link", "circuit", "chest_link", [m("chest_link")], "Chests, Assemble!",
@@ -1820,7 +1820,7 @@ def advancements(lang):
 
 def build_lang():
     lang = {
-        "itemGroup.ironvault": "Ironvault",
+        "itemGroup.ironvault": "Iron Vault",
         "block.ironvault.cable": "Cable",
         "block.ironvault.terminal": "Terminal",
         "block.ironvault.crafting_terminal": "Crafting Terminal",
@@ -2215,11 +2215,11 @@ def build_lang():
         "gui.ironvault.width": "Width: %s",
         "gui.ironvault.width.columns": "%s columns",
 
-        "ironvault.configuration.title": "Ironvault Settings",
+        "ironvault.configuration.title": "Iron Vault Settings",
         "ironvault.configuration.section.ironvault.client.toml": "Client Settings",
-        "ironvault.configuration.section.ironvault.client.toml.title": "Ironvault Client Settings",
+        "ironvault.configuration.section.ironvault.client.toml.title": "Iron Vault Client Settings",
         "ironvault.configuration.theme": "Window style",
-        "ironvault.configuration.theme.tooltip": "How every Ironvault screen is drawn.",
+        "ironvault.configuration.theme.tooltip": "How every Iron Vault screen is drawn.",
         "ironvault.configuration.theme.system7": "System 7",
         "ironvault.configuration.theme.vanilla": "Minecraft",
         "ironvault.configuration.terminalHeight": "Terminal height",
@@ -2285,7 +2285,7 @@ def build_lang():
                                   "then smelt the raw ferrite."],
         "ferrite_ingot": ["Vault Circuits are made with it.",
                           "Ferrite from other mods works too."],
-        "vault_circuit": ["Crafting component used by every Ironvault device."],
+        "vault_circuit": ["Crafting component used by every Iron Vault device."],
         "terminal": ["Shows every item and fluid in the network.",
                      "Use it on a cable to mount it as a thin panel.",
                      "Click to take, right-click for half,",
@@ -2524,7 +2524,7 @@ def main():
     lang = build_lang()
     advancements(lang)
     write_json(os.path.join(ASSETS, "lang", "en_us.json"), lang)
-    print("Generated Ironvault assets in", os.path.normpath(ROOT))
+    print("Generated Iron Vault assets in", os.path.normpath(ROOT))
 
 
 if __name__ == "__main__":

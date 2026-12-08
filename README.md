@@ -1,8 +1,8 @@
-# Ironvault
+# Iron Vault
 
 **Channel-free item and fluid storage and autocrafting for Minecraft 26.1.2 (NeoForge).**
 
-Ironvault is a full storage, management and retrieval system in the spirit of Applied Energistics 2, minus the parts that make AE2 hard to get into:
+Iron Vault is a full storage, management and retrieval system in the spirit of Applied Energistics 2, minus the parts that make AE2 hard to get into:
 
 - **Useful on day one.** A **Vault Chest** (planks, two Cables and a Copper Storage Chip) is searchable storage in one block, with no power and no redstone. Link several with **Cable** (copper and a Ferrite Ingot) and they share one inventory. Grow into a full network later.
 - **No channels.** Every connected cable and device is one network. Connect as many devices as you like.
@@ -12,13 +12,13 @@ Ironvault is a full storage, management and retrieval system in the spirit of Ap
 - **Wireless terminals with extras.** Plug expansion cards into a Wireless Terminal: a **Magnet** that pulls drops into your inventory or straight into storage, **Restock** to keep your hotbar full, **Pick Block** to pull blocks out of storage with a middle click, and **Universal** for all the crafting terminals' tabs in your pocket.
 - **Wireless links.** A **Wireless Hub** on your main network and **Wireless Clients** on outposts join them into one network, exactly as if a cable ran between them. Basic versions stay in their own dimension; Advanced versions link across any distance and between dimensions, and keep both ends' chunks loaded.
 - **End game.** Stellar Disks hold over a million items each, and the Advanced Autocrafter works on several steps of a job at once and takes Stack and Speed Upgrades for up to 45 patterns and five times the speed.
-- **Ferrite.** A new ore, about as common as iron, smelted into the Ferrite Ingots that Vault Circuits need. It uses the shared `c:` tags, so ferrite from another mod works in Ironvault recipes and Ironvault's works in theirs. With **Mystical Agriculture** installed, you can grow it too.
+- **Ferrite.** A new ore, about as common as iron, smelted into the Ferrite Ingots that Vault Circuits need. It uses the shared `c:` tags, so ferrite from another mod works in Iron Vault recipes and Iron Vault's works in theirs. With **Mystical Agriculture** installed, you can grow it too.
 - **Autocrafting.** Encode patterns in a Pattern Encoding Terminal (no ingredients needed), put crafting patterns in an Autocrafter and processing patterns in a Pattern Provider next to a furnace or any mod's machine, then request items from any Terminal. Sub-ingredients are crafted or processed automatically, and you see a preview of what a craft will use first. Keep items in stock with a Job Requester, watch and cancel jobs in a Crafting Status Terminal, manage every pattern from a Pattern Access Terminal, or combine the crafting terminals into one tabbed Universal Terminal.
 - **A 90s desktop look.** Devices wear a platinum case with CRT screens, drive slots and copper cable ports, to match the System 7 windows.
-- **It teaches itself.** Hold Shift over any Ironvault item for a short how-to (over an encoded pattern, a picture of what goes in and what comes out), and follow the *Ironvault* advancement tab for a guided path. Every recipe shows up in your recipe book once you pick up copper or iron.
+- **It teaches itself.** Hold Shift over any Iron Vault item for a short how-to (over an encoded pattern, a picture of what goes in and what comes out), and follow the *Iron Vault* advancement tab for a guided path. Every recipe shows up in your recipe book once you pick up copper or iron.
 - **JEI support (optional).** Use JEI's "+" button to fill the Crafting Terminal from storage or to encode any recipe (crafting, smelting, or another mod's machine) in the Pattern Encoding Terminal, R/U on items in a Terminal, drag items into filters and pattern slots, and an optional search sync.
 
-![Ironvault devices in a world](docs/images/overview.png)
+![Iron Vault devices in a world](docs/images/overview.png)
 
 ## Getting started
 
@@ -51,11 +51,11 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 | Wireless Client / Advanced Wireless Client | 2 / 8 |
 | Job Requester | 2 |
 
-- **Power Cell:** stores 100,000 FE, accepts FE from any side (Ironvault generators or any mod's), and shows its charge as a battery gauge on its sides. Right-click it to see stored energy and the network's upkeep.
+- **Power Cell:** stores 100,000 FE, accepts FE from any side (Iron Vault generators or any mod's), and shows its charge as a battery gauge on its sides. Right-click it to see stored energy and the network's upkeep.
 - **Solar Panel:** 8 FE/tick in daylight with open sky (half in rain).
 - **Coal Generator:** 20 FE/tick from any furnace fuel. Hoppers can feed it.
 - **Potato Battery:** a potato with a copper and an iron nugget stuck in it. 2 FE/tick, day and night, forever, from three cheap items. Like the Solar Panel it sits low: put it on a Power Cell, beside one, or on a cable. A few of them keep a small network running without any upkeep of their own.
-- **Generators on a cable:** a generator (Ironvault's or any mod's) beside a cable pushes its power into the cable, which charges the network's Power Cells. The cable reaches out to Ironvault generators (to a Solar Panel when the panel sits on top of it; a panel beside a cable still feeds it). A side with a part on it doesn't take power.
+- **Generators on a cable:** a generator (Iron Vault's or any mod's) beside a cable pushes its power into the cable, which charges the network's Power Cells. The cable reaches out to Iron Vault generators (to a Solar Panel when the panel sits on top of it; a panel beside a cable still feeds it). A side with a part on it doesn't take power.
 - **Free networks:** a network whose devices cost nothing (for example a lone Vault Chest) runs without a Power Cell.
 - **Creative Power Cell:** creative mode only (no recipe), for testing. Any network it touches runs for free, however much it uses, and it never runs down. Generators can't charge it, and the right-click status says "unlimited". Power Cells on the same network keep their charge.
 - **Out of power:** the network goes offline. Terminals show "No power" and Importers/Exporters stop, but nothing is lost. It restarts once the cells hold a second's worth of upkeep.
@@ -112,7 +112,7 @@ The slots and the field add up to one list. **Allow** passes only what's on it; 
 | **Wireless Client** | Goes on a remote network. Sneak-use it on a Wireless Hub to link it (the item remembers the hub), then place it. Right-click it to see its link; sneak-use it with an empty hand to unlink it. Broken, it keeps its link, so you can move it. Clients past the hub's places wait until one frees up. A basic client never links across dimensions, whatever the hub. Both ends' areas must be loaded. |
 | **Advanced Wireless Hub** / **Advanced Wireless Client** | Linked to each other, they reach any distance, in any dimension. An Advanced Hub also serves basic clients within its range in its own dimension, and an Advanced Client works with a basic hub the same way. **Chunk loading:** while linked (a hub with at least one client, a client with a hub), each keeps its own chunk loaded, then the chunks of the network cabled to it and the machines and storage that network touches, nearest first, up to 9 chunks each (`advancedWirelessChunks` in the config). The chunks run as if you were there, so a far outpost and its farms keep working while you're away, even after a restart. The hub's screen and the client's status show how many chunks each keeps loaded. Unlinking or breaking one lets its chunks go. |
 | **Ferrite Ore** / **Deepslate Ferrite Ore** | Drops Raw Ferrite (Fortune works; Silk Touch keeps the ore). Smelt or blast it, or the ore, into a **Ferrite Ingot**. Nuggets, ingots and raw ferrite pack into blocks. |
-| **Ferrite Seeds** / **Ferrite Essence** (with Mystical Agriculture) | A tier 3 resource crop, added through Mystical Agriculture's plugin API (Ironvault doesn't need the mod). Craft the seeds the way Mystical Agriculture's own are made, from any Ferrite Ingot (`c:ingots/ferrite`); 8 Ferrite Essence in a ring make 4 Ferrite Ingots. |
+| **Ferrite Seeds** / **Ferrite Essence** (with Mystical Agriculture) | A tier 3 resource crop, added through Mystical Agriculture's plugin API (Iron Vault doesn't need the mod). Craft the seeds the way Mystical Agriculture's own are made, from any Ferrite Ingot (`c:ingots/ferrite`); 8 Ferrite Essence in a ring make 4 Ferrite Ingots. |
 | **Autocrafter** | Holds 9 crafting patterns and crafts them on request. It also runs jobs that use processing patterns. More Autocrafters run more jobs at once (8 queued each). Its **crafting memory** holds the parts a job makes along the way; up to 4 empty item or fluid disks in its disk slots add their space to it. |
 | **Advanced Autocrafter** | An end-game Autocrafter: four times as fast (about 40 crafts a second), works on up to 4 steps of a job at once (while one step waits for a machine, steps that already have their ingredients carry on), 8,192 items and 256 buckets of built-in memory, and 32 queued jobs. Uses 8 FE/t idle and 32 FE/t while crafting. Its window has five rows of 9 pattern slots and an upgrade column on the right: the memory disks (one stack: click with a disk to add it, click to take the last one out), up to 4 **Stack Upgrades** (each opens another row of patterns; a row locked again keeps its patterns but doesn't use them) and up to 4 **Speed Upgrades** (each adds another 8 crafts per operation, up to 5× the speed, and 8 FE/t while crafting). |
 | **Autocrafter Upgrade Kit** | Sneak-use it on an Autocrafter to turn it into an Advanced Autocrafter where it stands, keeping its patterns, disks, memory and jobs. Or craft it together with an Autocrafter. |

@@ -7,7 +7,7 @@ Iron Vault is a storage and autocrafting mod for NeoForge. If you've played Appl
 - **No channels.** Every cable and device you connect is one network. Connect as many devices as you like.
 - **Useful on day one.** One Vault Chest is searchable storage, with no power and no redstone.
 - **Simple power, or none.** A Solar Panel or a few Potato Batteries run a starter network. A network whose devices cost nothing needs no power at all, and power can be turned off in the config.
-- **It teaches itself.** Hold Shift over any Iron Vault item for a short how-to, and follow its advancement tab for a guided path.
+- **It teaches itself.** Hold Shift over any Iron Vault item for a short how-to, and follow the *Iron Vault* advancement tab for a guided path.
 
 ![Iron Vault devices in a world](overview.png)
 

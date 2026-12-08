@@ -63,7 +63,7 @@ public final class ClientConfig {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
     public static final ModConfigSpec.EnumValue<Theme> THEME = BUILDER
-            .comment("Window style for every Ironvault screen: SYSTEM7 (classic Mac OS) or VANILLA (standard Minecraft).")
+            .comment("Window style for every Iron Vault screen: SYSTEM7 (classic Mac OS) or VANILLA (standard Minecraft).")
             .defineEnum("theme", Theme.SYSTEM7);
 
     public static final ModConfigSpec.EnumValue<TerminalHeight> TERMINAL_HEIGHT = BUILDER
