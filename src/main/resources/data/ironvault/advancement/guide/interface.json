@@ -30,12 +30,34 @@
           }
         ]
       }
+    },
+    "has_2": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:slim_interface"
+          }
+        ]
+      }
+    },
+    "has_3": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:slim_advanced_interface"
+          }
+        ]
+      }
     }
   },
   "requirements": [
     [
       "has_0",
-      "has_1"
+      "has_1",
+      "has_2",
+      "has_3"
     ]
   ],
   "parent": "ironvault:guide/automation"

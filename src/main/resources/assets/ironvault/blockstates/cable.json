@@ -121,6 +121,56 @@
             "x": 90
           }
         },
+        "slim_interface": {
+          "north": {
+            "model": "ironvault:block/part_slim_interface"
+          },
+          "south": {
+            "model": "ironvault:block/part_slim_interface",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_slim_interface",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_slim_interface",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_slim_interface",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_slim_interface",
+            "x": 90
+          }
+        },
+        "slim_advanced_interface": {
+          "north": {
+            "model": "ironvault:block/part_slim_advanced_interface"
+          },
+          "south": {
+            "model": "ironvault:block/part_slim_advanced_interface",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_slim_advanced_interface",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_slim_advanced_interface",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_slim_advanced_interface",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_slim_advanced_interface",
+            "x": 90
+          }
+        },
         "importer": {
           "north": {
             "model": "ironvault:block/part_importer"

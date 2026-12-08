@@ -19,6 +19,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
@@ -46,6 +48,7 @@ final class Tests06 {
         tests.register("autocrafters_share_a_job", () -> Tests06::autocraftersShareAJob);
         tests.register("disk_drive_settings", () -> Tests06::diskDriveSettings);
         tests.register("block_breaker_and_placer", () -> Tests06::blockBreakerAndPlacer);
+        tests.register("slim_interfaces", () -> Tests06::slimInterfaces);
     }
 
     private static ResourceHandler<ItemResource> items(GameTestHelper h, BlockPos rel) {
@@ -104,6 +107,70 @@ final class Tests06 {
                 })
                 .thenExecute(() -> be.logic().setTarget(0, ItemStack.EMPTY))
                 .thenWaitUntil(() -> h.assertValueEqual(net.count(iron), 90L, "a cleared entry hands its stack back"))
+                .thenSucceed();
+    }
+
+    /**
+     * The Slim Interface and Slim Advanced Interface: cable parts that work like the blocks, reached by pipes only
+     * through their own face, with the block's upkeep, upgrades and drops, and crafted from the blocks and back.
+     */
+    private static void slimInterfaces(GameTestHelper h) {
+        StorageNetwork net = diskNetwork(h);
+        BlockPos busPos = new BlockPos(0, 1, 1);
+        var basic = (dev.ironvault.bus.InterfacePart) IronvaultGameTests.part(h, busPos, Direction.SOUTH, dev.ironvault.bus.PartType.INTERFACE);
+        var advanced = (dev.ironvault.bus.InterfacePart) IronvaultGameTests.part(h, busPos, Direction.EAST, dev.ironvault.bus.PartType.ADVANCED_INTERFACE);
+        var level = h.getLevel();
+        BlockPos abs = h.absolutePos(busPos);
+        ResourceHandler<ItemResource> south = level.getCapability(Capabilities.Item.BLOCK, abs, Direction.SOUTH);
+        ResourceHandler<ItemResource> east = level.getCapability(Capabilities.Item.BLOCK, abs, Direction.EAST);
+        h.assertTrue(south != null && east != null, "pipes reach each Interface through its face");
+        h.assertTrue(level.getCapability(Capabilities.Item.BLOCK, abs, Direction.UP) == null, "...and not through the bare cable");
+        h.assertTrue(level.getCapability(Capabilities.Fluid.BLOCK, abs, Direction.SOUTH) != null, "fluids too");
+        h.assertValueEqual(basic.energyUpkeep(), 2, "Slim Interface upkeep");
+        h.assertValueEqual(advanced.energyUpkeep(), 4, "Slim Advanced Interface upkeep");
+        h.assertTrue(!basic.logic().advanced() && advanced.logic().advanced(), "each part has its own tier");
+
+        h.assertValueEqual(insert(south, Items.COBBLESTONE, 20), 20, "a pipe puts cobblestone in");
+        net.insert(ItemResource.of(Items.IRON_INGOT), 100, false);
+        basic.logic().setTarget(0, new ItemStack(Items.IRON_INGOT));
+
+        // The advanced part takes Stack Upgrades (sneak-use) and filters what comes in; the basic one has no upgrades.
+        h.assertTrue(basic.quickInsert(new ItemStack(ModItems.STACK_UPGRADE.get()), null) == dev.ironvault.block.QuickInsertTarget.Result.REFUSED,
+                "the Slim Interface takes no upgrades");
+        advanced.quickInsert(new ItemStack(ModItems.STACK_UPGRADE.get()), null);
+        h.assertValueEqual(advanced.logic().entries(), 18, "a Stack Upgrade adds a row to the Slim Advanced Interface");
+        advanced.logic().setTarget(0, new ItemStack(Items.DIAMOND));
+        advanced.logic().setAccept(InterfaceLogic.Accept.LISTED);
+        h.assertValueEqual(insert(east, Items.DIRT, 5), 0, "listed only: dirt refused through the advanced face");
+        h.assertValueEqual(insert(south, Items.DIRT, 5), 5, "the basic face still takes anything");
+
+        // Crafting turns each block into its part and back, and the parts drop themselves
+        for (var pair : java.util.List.of(
+                java.util.List.of(ModItems.INTERFACE.get(), ModItems.SLIM_INTERFACE.get()),
+                java.util.List.of(ModItems.SLIM_INTERFACE.get(), ModItems.INTERFACE.get()),
+                java.util.List.of(ModItems.ADVANCED_INTERFACE.get(), ModItems.SLIM_ADVANCED_INTERFACE.get()),
+                java.util.List.of(ModItems.SLIM_ADVANCED_INTERFACE.get(), ModItems.ADVANCED_INTERFACE.get()))) {
+            var input = CraftingInput.of(1, 1, java.util.List.of(new ItemStack(pair.get(0))));
+            var recipe = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
+            h.assertTrue(recipe.isPresent() && recipe.get().value().assemble(input).is(pair.get(1)),
+                    pair.get(0) + " crafts into " + pair.get(1));
+        }
+
+        ItemResource iron = ItemResource.of(Items.IRON_INGOT);
+        h.startSequence()
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(net.count(ItemResource.of(Items.COBBLESTONE)), 20L, "cobblestone stored");
+                    h.assertValueEqual(net.count(ItemResource.of(Items.DIRT)), 5L, "dirt stored");
+                    h.assertValueEqual(basic.logic().held(0), 64, "a stack of iron ready");
+                })
+                .thenExecute(() -> {
+                    h.assertValueEqual(extract(south, iron, 10), 10, "a pipe takes 10 iron out of the face");
+                    h.assertValueEqual(extract(east, iron, 10), 0, "the advanced face keeps no iron");
+                    var drops = advanced.drops();
+                    h.assertTrue(drops.stream().anyMatch(s -> s.is(ModItems.SLIM_ADVANCED_INTERFACE.get())), "drops itself");
+                    h.assertTrue(drops.stream().anyMatch(s -> s.is(ModItems.STACK_UPGRADE.get())), "drops its Stack Upgrade");
+                })
+                .thenWaitUntil(() -> h.assertValueEqual(basic.logic().held(0), 64, "topped up again"))
                 .thenSucceed();
     }
 

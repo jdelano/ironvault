@@ -70,6 +70,8 @@ public final class ModItems {
     public static final DeferredItem<PartItem> IMPORTER = ITEMS.registerItem("importer", p -> new PartItem(p, PartType.IMPORTER));
     public static final DeferredItem<PartItem> EXPORTER = ITEMS.registerItem("exporter", p -> new PartItem(p, PartType.EXPORTER));
     public static final DeferredItem<PartItem> SLIM_PATTERN_PROVIDER = ITEMS.registerItem("slim_pattern_provider", p -> new PartItem(p, PartType.PATTERN_PROVIDER));
+    public static final DeferredItem<PartItem> SLIM_INTERFACE = ITEMS.registerItem("slim_interface", p -> new PartItem(p, PartType.INTERFACE));
+    public static final DeferredItem<PartItem> SLIM_ADVANCED_INTERFACE = ITEMS.registerItem("slim_advanced_interface", p -> new PartItem(p, PartType.ADVANCED_INTERFACE));
     public static final DeferredItem<PartItem> LEVEL_EMITTER = ITEMS.registerItem("level_emitter", p -> new PartItem(p, PartType.LEVEL_EMITTER));
     public static final DeferredItem<PartItem> BLOCK_BREAKER = ITEMS.registerItem("block_breaker", p -> new PartItem(p, PartType.BLOCK_BREAKER));
     public static final DeferredItem<PartItem> BLOCK_PLACER = ITEMS.registerItem("block_placer", p -> new PartItem(p, PartType.BLOCK_PLACER));

@@ -1,5 +1,7 @@
 package dev.ironvault.setup;
 
+import dev.ironvault.bus.InterfacePart;
+import dev.ironvault.bus.PatternProviderPart;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
@@ -23,12 +25,19 @@ public final class ModCapabilities {
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.COAL_GENERATOR.get(), (be, side) -> VanillaContainerWrapper.of(be.getFuel()));
         // Machines and hoppers hand finished items back through the Pattern Provider.
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.PATTERN_PROVIDER.get(), (be, side) -> be.logic().itemHandler());
-        // ...and through a Pattern Provider part, on the side it is mounted on.
-        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.CABLE_BUS.get(),
-                (be, side) -> side != null && be.getPart(side) instanceof dev.ironvault.bus.PatternProviderPart p ? p.logic().itemHandler() : null);
+        // ...and through a Pattern Provider part, on the side it is mounted on. Slim Interfaces work through their
+        // face the same way.
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.CABLE_BUS.get(), (be, side) -> side == null ? null : switch (be.getPart(side)) {
+            case PatternProviderPart p -> p.logic().itemHandler();
+            case InterfacePart i -> i.logic().itemHandler();
+            case null, default -> null;
+        });
         // Fluid results come back the same way.
         event.registerBlockEntity(Capabilities.Fluid.BLOCK, ModBlockEntities.PATTERN_PROVIDER.get(), (be, side) -> be.logic().fluidHandler());
-        event.registerBlockEntity(Capabilities.Fluid.BLOCK, ModBlockEntities.CABLE_BUS.get(),
-                (be, side) -> side != null && be.getPart(side) instanceof dev.ironvault.bus.PatternProviderPart p ? p.logic().fluidHandler() : null);
+        event.registerBlockEntity(Capabilities.Fluid.BLOCK, ModBlockEntities.CABLE_BUS.get(), (be, side) -> side == null ? null : switch (be.getPart(side)) {
+            case PatternProviderPart p -> p.logic().fluidHandler();
+            case InterfacePart i -> i.logic().fluidHandler();
+            case null, default -> null;
+        });
     }
 }

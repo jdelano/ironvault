@@ -281,9 +281,9 @@ def tex_pattern_provider():
     save(img, "block", "pattern_provider")
 
 
-def interface_face(img, d, window, arrow_in, arrow_out):
+def interface_face(img, d, window, arrow_in, arrow_out, ports=("top", "bottom", "left", "right")):
     """Copper ports on every edge (pipes connect on any side) round a window with an arrow in and an arrow out."""
-    edge_ports(d, ("top", "bottom", "left", "right"))
+    edge_ports(d, ports)
     inset(d, 4, 4, 11, 11, fill=window)
     for x in range(5, 10):                       # in: pointing right, along the top
         img.putpixel((x, 6), rgb(arrow_in))
@@ -304,6 +304,18 @@ def tex_interface():
     d = case(img, top=True)
     interface_face(img, d, "#1E1A2E", STELLAR_GLOW, "#FFF3B0")
     save(img, "block", "advanced_interface")
+
+
+def tex_slim_interface_fronts():
+    """The slim Interfaces' faces: the block's window, with a port at the top and bottom like the slim provider."""
+    img = new()
+    d = case(img)
+    interface_face(img, d, INSET, LED_ON, AMBER, ports=("top", "bottom"))
+    save(img, "block", "slim_interface_front")
+    img = new()
+    d = case(img, top=True)
+    interface_face(img, d, "#1E1A2E", STELLAR_GLOW, "#FFF3B0", ports=("top", "bottom"))
+    save(img, "block", "slim_advanced_interface_front")
 
 
 def tex_network_lock():
@@ -902,6 +914,7 @@ def textures():
     tex_pattern_provider()
     tex_slim_pattern_provider_front()
     tex_interface()
+    tex_slim_interface_fronts()
     tex_network_lock()
     tex_disk_drive_front()
     tex_drive_disks()
@@ -1115,6 +1128,8 @@ PART_BOXES = {
     "chest_link": [([3, 3, 0], [13, 13, 2]), ([5, 5, 2], [11, 11, 5])],
     "storage_bus": [([1, 1, 0], [15, 15, 2]), ([5, 5, 2], [11, 11, 5])],
     "slim_pattern_provider": [([2, 2, 0], [14, 14, 3]), ([5, 5, 3], [11, 11, 5])],
+    "slim_interface": [([2, 2, 0], [14, 14, 3]), ([5, 5, 3], [11, 11, 5])],
+    "slim_advanced_interface": [([2, 2, 0], [14, 14, 3]), ([5, 5, 3], [11, 11, 5])],
     "importer": [([3, 3, 0], [13, 13, 2]), ([5, 5, 2], [11, 11, 4]), ([6, 6, 4], [10, 10, 5])],
     "exporter": [([5, 5, 0], [11, 11, 2]), ([4, 4, 2], [12, 12, 4]), ([3, 3, 4], [13, 13, 5])],
     "block_breaker": [([2, 2, 0], [14, 14, 2]), ([4, 4, 2], [12, 12, 3]), ([5, 5, 3], [11, 11, 5])],
@@ -1123,7 +1138,7 @@ PART_BOXES = {
 
 
 # Parts whose plate also shows the icon on its outer face (seen when nothing is in front, and as an item).
-OUTER_FRONT_PARTS = {"slim_pattern_provider", "block_breaker", "block_placer"}
+OUTER_FRONT_PARTS = {"slim_pattern_provider", "slim_interface", "slim_advanced_interface", "block_breaker", "block_placer"}
 
 
 def part_model(part, boxes):
@@ -1745,6 +1760,11 @@ def recipes():
     shaped("interface", ["IHI", "CXC", "IHI"], {"I": I, "H": "minecraft:hopper", "C": C, "X": "#c:chests"})
     shaped("advanced_interface", ["DGD", "CXC", "GEG"], {"D": "minecraft:diamond", "G": G, "C": C, "X": m("interface"),
                                                          "E": "minecraft:ender_pearl"})
+    # The slim (cable part) Interfaces and the blocks convert into each other.
+    shapeless("slim_interface", [m("interface")])
+    shapeless("interface_from_slim", [m("slim_interface")], result_id="interface")
+    shapeless("slim_advanced_interface", [m("advanced_interface")])
+    shapeless("advanced_interface_from_slim", [m("slim_advanced_interface")], result_id="advanced_interface")
     # A lock: iron round a tripwire hook (the latch), on a cable.
     shaped("network_lock", ["IGI", "ITI", "ICI"], {"I": I, "G": G, "T": "minecraft:tripwire_hook", "C": m("cable")})
     # Disks: a housing plus a storage chip. Each chip tier needs three of the tier below.
@@ -1829,7 +1849,8 @@ def recipes():
     shaped("pick_block_card", [" S ", "RCR", " E "], {"S": "minecraft:spyglass", "R": R, "C": C, "E": E}, category="misc")
     shaped("universal_card", [" U ", "ECE", " R "], {"U": m("universal_terminal"), "E": E, "C": C, "R": R}, category="misc")
     RECIPES.extend(["magnet_card", "restock_card", "pick_block_card", "universal_card"])
-    RECIPES.extend(["storage_bus", "level_emitter", "interface", "advanced_interface", "network_lock", "block_breaker", "block_placer"])
+    RECIPES.extend(["storage_bus", "level_emitter", "interface", "advanced_interface", "slim_interface", "interface_from_slim",
+                    "slim_advanced_interface", "advanced_interface_from_slim", "network_lock", "block_breaker", "block_placer"])
     RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "chest_link", "importer",
                     "exporter", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
                     "netherite_storage_disk", "wireless_terminal"])
@@ -1877,7 +1898,7 @@ GUIDE = [
      "A Million Little Things", "Craft a Stellar Storage Disk: over a million items in one disk."),
     ("automation", "terminal", "importer", [m("importer"), m("exporter")], "Hands Off",
      "Craft an Importer or Exporter to move items between the network and machines automatically."),
-    ("interface", "automation", "interface", [m("interface"), m("advanced_interface")], "Open Door Policy",
+    ("interface", "automation", "interface", [m("interface"), m("advanced_interface"), m("slim_interface"), m("slim_advanced_interface")], "Open Door Policy",
      "Craft an Interface. Other mods' pipes can put items and fluids into the network through it, and take out what it keeps ready."),
     ("network_lock", "terminal", "network_lock", [m("network_lock")], "Members Only",
      "Craft a Network Lock: only you and the players you trust can use, build onto or break the network it is part of."),
@@ -1989,6 +2010,8 @@ def build_lang():
         "item.ironvault.chest_link": "Chest Link",
         "item.ironvault.storage_bus": "Storage Bus",
         "item.ironvault.slim_pattern_provider": "Slim Pattern Provider",
+        "item.ironvault.slim_interface": "Slim Interface",
+        "item.ironvault.slim_advanced_interface": "Slim Advanced Interface",
         "item.ironvault.level_emitter": "Level Emitter",
         "gui.ironvault.level_emitter.at_least": "On at least",
         "gui.ironvault.level_emitter.below": "On below",
@@ -2101,7 +2124,7 @@ def build_lang():
         "gui.ironvault.requester.upgrades": "Stack Upgrades",
         "gui.ironvault.requester.upgrades.hint": "Each one adds a row of 8 jobs (up to 4).",
         "gui.ironvault.requester.rows": "Rows: %s of %s",
-        "gui.ironvault.requester.empty": "Pick an item for this job: click its slot with the item, shift-click it in your inventory, or drag it in from JEI. A bucket picks its fluid. Then tick the box under it.",
+        "gui.ironvault.requester.empty": "Pick an item for this job: click its slot with the item, shift-click it in your inventory, or drag it in from JEI or REI. A bucket picks its fluid. Then tick the box under it.",
         "gui.ironvault.requester.locked": "Add a Stack Upgrade for another row of jobs.",
         "gui.ironvault.requester.slot": "Empty job",
         "gui.ironvault.requester.slot.hint": "Click with an item to keep it in stock. Left-click with a bucket for its fluid, right-click for the bucket itself.",
@@ -2110,7 +2133,7 @@ def build_lang():
         "gui.ironvault.requester.slot.clear": "Right-click to clear",
         "gui.ironvault.interface.stock": "Kept ready for pipes",
         "gui.ironvault.interface.basic_hint": "Pipes can put anything in; it goes into storage.",
-        "gui.ironvault.interface.empty": "Pick an item for pipes to take out: click a slot with it, shift-click it in your inventory, or drag it in from JEI. A bucket picks its fluid. Anything piped in goes into the network.",
+        "gui.ironvault.interface.empty": "Pick an item for pipes to take out: click a slot with it, shift-click it in your inventory, or drag it in from JEI or REI. A bucket picks its fluid. Anything piped in goes into the network.",
         "gui.ironvault.interface.locked": "Add a Stack Upgrade for another row of entries.",
         "gui.ironvault.interface.slot": "Empty entry",
         "gui.ironvault.interface.slot.hint": "Click with an item to keep it ready for pipes. Left-click with a bucket for its fluid, right-click for the bucket itself.",
@@ -2134,7 +2157,7 @@ def build_lang():
         "gui.ironvault.interface.accept.listed.tooltip": "Pipes can put in only the entries' items and fluids, and what the tags and mods below list.",
         "gui.ironvault.interface.accept.not_listed": "Accepts: all but listed",
         "gui.ironvault.interface.accept.not_listed.tooltip": "Pipes can put in anything except the entries' items and fluids and what the tags and mods below list.",
-        "gui.ironvault.interface.accept.stored": "Accepts: already stored",
+        "gui.ironvault.interface.accept.stored": "Accepts: stored only",
         "gui.ironvault.interface.accept.stored.tooltip": "Pipes can put in only what the network already holds some of.",
         "gui.ironvault.requester.tick": "Tick to start asking for this",
         "gui.ironvault.requester.untick": "Untick to stop asking for this",
@@ -2369,9 +2392,9 @@ def build_lang():
         "gui.ironvault.pattern.clear_hint": "Click with an empty hand to clear",
         "gui.ironvault.pattern.result_hint": "The recipe's result",
         "gui.ironvault.pattern.ghost_slot": "Pattern slot",
-        "gui.ironvault.pattern.ghost_slot.tooltip": "Click with an item, drag from JEI or use JEI's + button. Your items stay with you.",
+        "gui.ironvault.pattern.ghost_slot.tooltip": "Click with an item, drag from JEI or REI, or use their + button. Your items stay with you.",
         "gui.ironvault.pattern.ghost_slot_processing": "Pattern slot",
-        "gui.ironvault.pattern.ghost_slot_processing.tooltip": "Click with an item, or with a bucket or tank for its fluid (right-click puts the container itself). Drag from JEI or use JEI's + button. Your items stay with you.",
+        "gui.ironvault.pattern.ghost_slot_processing.tooltip": "Click with an item, or with a bucket or tank for its fluid (right-click puts the container itself). Drag from JEI or REI, or use their + button. Your items stay with you.",
         "item.ironvault.fluid_ghost": "Fluid",
         "tooltip.ironvault.pattern.output_fluid": "Makes %s %s",
         "tooltip.ironvault.pattern.byproduct_fluid": "Also %s %s",
@@ -2538,7 +2561,8 @@ def build_lang():
         "interface": ["Where other mods' pipes meet the network:",
                       "anything piped in goes into storage, and each",
                       "of its 9 entries keeps a stack (or 16 buckets)",
-                      "of something ready for pipes to take out."],
+                      "of something ready for pipes to take out.",
+                      "Craft it alone for a Slim Interface."],
         "network_lock": ["Locks the network it is part of: only you and",
                          "the players you trust can open its windows,",
                          "add to it or break it. Trust players in its",
@@ -2546,7 +2570,8 @@ def build_lang():
         "advanced_interface": ["An Interface with more control: set how much",
                                "each entry keeps ready and how much to leave in",
                                "the network, cap what pipes may add, and filter",
-                               "what they put in. Stack Upgrades add rows of 9."],
+                               "what they put in. Stack Upgrades add rows of 9.",
+                               "Craft it alone for a Slim Advanced Interface."],
         "level_emitter": ["Gives a redstone signal when the network holds",
                           "at least (or less than) a set amount of one",
                           "item or fluid. Powers the block it faces.",
@@ -2668,9 +2693,10 @@ def build_lang():
         "blank_pattern": ["Encode a recipe onto it in a",
                           "Pattern Encoding Terminal."],
         "pattern_terminal": ["A Terminal with a pattern grid. Set slots by",
-                             "clicking with items, dragging from JEI or JEI's +;",
-                             "nothing is used up. Crafting mode for Autocrafters,",
-                             "processing mode (with amounts) for machines.",
+                             "clicking with items, dragging from JEI or REI,",
+                             "or with their + button; nothing is used up.",
+                             "Crafting mode for Autocrafters, processing",
+                             "mode (with amounts) for machines.",
                              "Use it on a cable to mount it as a thin panel."],
         "pattern_provider": ["Holds 9 processing patterns. A job's inputs are",
                              "pushed into a machine next to it, and it takes",
@@ -2694,6 +2720,14 @@ def build_lang():
                                   "facing one machine, so a cable and a",
                                   "provider share one block. Craft it on its",
                                   "own to get the full block back."],
+        "slim_interface": ["An Interface that mounts on a cable: pipes",
+                           "reach it only through its face, so a cable",
+                           "and an Interface share one block. Craft it",
+                           "on its own to get the full block back."],
+        "slim_advanced_interface": ["An Advanced Interface that mounts on a cable:",
+                                    "pipes reach it only through its face, so a",
+                                    "cable and an Interface share one block. Craft",
+                                    "it on its own to get the full block back."],
         "vault_chest": ["One-block storage with a built-in terminal.",
                         "Holds one Storage Disk of any tier and",
                         "needs no power on its own. Connect it to",

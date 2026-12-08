@@ -25,7 +25,7 @@ When you want more, add a Power Cell, a Terminal, and a Chest Link on each chest
 - **Fluid Disks** keep fluids beside your items. Fill and empty buckets right in the Terminal.
 - **Chest Links** add the chests, barrels and other mods' inventories you already have to the network. **Storage Buses** do the same with filters, priorities and access modes, and work on tanks too.
 - **Disk Drive settings:** a filter and a priority decide what each drive stores, and **Void excess** destroys a farm's overflow once the drive is full.
-- **Interfaces** let any mod's pipes put items and fluids into the network and take out what they keep ready. The **Advanced Interface** sets how much to keep, how much to leave in the network, and what pipes may put in.
+- **Interfaces** let any mod's pipes put items and fluids into the network and take out what they keep ready. The **Advanced Interface** sets how much to keep, how much to leave in the network, and what pipes may put in. Slim versions of both mount on a cable.
 - **The Terminal** searches by name, by mod (`@create`) or by tag (`#c:ingots`), and combines them (`#c:ingots iron`). Sort by count, name or mod, show only what you can craft, and resize it up to 15 columns wide. Hold Shift and drag across your inventory to store many stacks at once.
 - **Crafting Terminal:** a 3×3 grid that refills from storage, so one shift-click crafts as many as you can afford.
 

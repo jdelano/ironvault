@@ -5,8 +5,9 @@ merge. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each versi
 `docs/curseforge.md` is the CurseForge project description.
 
 ## In 0.6.0
-- Interface and Advanced Interface (`iface/`): pipes put anything in; entries keep items or fluids ready to take
-  out; the advanced one adds keep/min/limit amounts, an accept filter and Stack Upgrade rows.
+- Interface and Advanced Interface (`iface/`; the slim cable-part versions are `bus/InterfacePart`): pipes put
+  anything in; entries keep items or fluids ready to take out; the advanced one adds keep/min/limit amounts, an
+  accept filter and Stack Upgrade rows.
 - Network Lock (`security/`): every network block records its placer in a data attachment (`NetworkAccess.OWNER`);
   locks limit use, building and breaking to the lock owners and the players they trust (`TrustData`, `/ironvault
   trust`). `accessControl` in the common config turns it off.
@@ -26,7 +27,7 @@ merge. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each versi
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (82 tests).
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (83 tests).
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,
   piston-meta.mojang.com, piston-data.mojang.com, launchermeta.mojang.com, libraries.minecraft.net,

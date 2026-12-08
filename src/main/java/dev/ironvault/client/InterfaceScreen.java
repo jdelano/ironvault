@@ -44,13 +44,16 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
     private static final String[] FIELD_KEYS = {"keep", "min", "limit"};
     private static final int FILTER_Y = 112;
     private static final int TAGS_Y = 133;
-    private static final int EXACT_X = 142;
+    /** Where the filter row (the Accepts button, then the Exact box and its label) ends: the grid's right edge. */
+    private static final int FILTER_END = 7 + COLUMNS * 18 + 1;
     private static final int TYPING_PAUSE = 8;
     private static final int SELECTED = 0xFF2A5DB0;
 
     private final EditBox[] fields = new EditBox[3];
     private final FieldSet textFields;
     private @Nullable Button acceptButton;
+    /** The Exact box's x: its label ends at FILTER_END, so it never runs into the divider, however long it is. */
+    private int exactX;
     private int selected;
     private int editIn = -1;
     private int hold;
@@ -80,8 +83,9 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             });
             fields[i] = addRenderableWidget(box);
         }
+        exactX = FILTER_END - 11 - font.width(Component.translatable("gui.ironvault.interface.exact"));
         acceptButton = addRenderableWidget(ThemedButton.builder(acceptLabel(), b -> pressButton(BUTTON_ACCEPT))
-                .bounds(leftPos + 7, topPos + FILTER_Y, 130, 16).build());
+                .bounds(leftPos + 7, topPos + FILTER_Y, exactX - 4 - 7, 16).build());
         EditBox tags = addRenderableWidget(textFields.add(font, leftPos + 7, topPos + TAGS_Y, COLUMNS * 18 + 1, FIELD_TAGS,
                 menu.tags(), TagFilter.MAX_LENGTH, s -> true, Component.translatable("gui.ironvault.tags")));
         tags.setHint(Component.translatable("gui.ironvault.tags.hint").withStyle(ChatFormatting.GRAY));
@@ -204,7 +208,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
     }
 
     private boolean onExactBox(double mx, double my) {
-        return menu.advanced() && isHovering(EXACT_X, FILTER_Y + 3, 12 + font.width(Component.translatable("gui.ironvault.interface.exact")), 11, mx, my);
+        return menu.advanced() && isHovering(exactX, FILTER_Y + 3, 11 + font.width(Component.translatable("gui.ironvault.interface.exact")), 11, mx, my);
     }
 
     @Override
@@ -280,7 +284,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             for (int y : FIELD_Y) GuiUtil.textField(g, leftPos + EDITOR_X, topPos + y, EDITOR_W, 13);
         }
         textFields.drawFrames(g);
-        GuiUtil.checkbox(g, leftPos + EXACT_X, topPos + FILTER_Y + 4, 9, menu.exact(), true);
+        GuiUtil.checkbox(g, leftPos + exactX, topPos + FILTER_Y + 4, 9, menu.exact(), true);
         if (!menu.slots.get(UPGRADE_SLOT).hasItem()) {
             int x = leftPos + UPGRADE_X;
             int y = topPos + UPGRADE_Y;
@@ -319,7 +323,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
                     imageWidth - 16, GuiUtil.hint());
             return;
         }
-        g.text(font, Component.translatable("gui.ironvault.interface.exact"), EXACT_X + 13, FILTER_Y + 5, GuiUtil.label(), false);
+        g.text(font, Component.translatable("gui.ironvault.interface.exact"), exactX + 11, FILTER_Y + 5, GuiUtil.label(), false);
         int x = EDITOR_X;
         if (!hasTarget(selected)) {
             int y = 20;

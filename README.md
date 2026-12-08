@@ -8,7 +8,7 @@ Iron Vault is a full storage, management and retrieval system in the spirit of A
 - **No channels.** Every connected cable and device is one network. Connect as many devices as you like.
 - **Simple power.** A copper Solar Panel, a Coal Generator or a Potato Battery feeding a Power Cell runs a starter network, and other mods' FE generators work too. Networks whose devices cost nothing to run need no power at all. Power can be turned off in the config.
 - **AE2-style parts.** Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers and Block Placers are thin plates on a cable bus: sneak-use one on a chest and it takes no extra block space. Filters take items, tags (`#minecraft:logs`) and mods (`@create`), to allow or to block. Exporters can keep a set amount in a machine and order what's missing from the Autocrafters, and a Redstone Card puts Importers and Exporters under redstone control. Facades cover cables with any block's look.
-- **Plays well with pipes.** An **Interface** lets any mod's pipes, conduits and hoppers put items and fluids into the network and take out what it keeps ready. The **Advanced Interface** adds rows, per-item amounts to keep and to leave in the network, and a filter on what may come in.
+- **Plays well with pipes.** An **Interface** lets any mod's pipes, conduits and hoppers put items and fluids into the network and take out what it keeps ready. The **Advanced Interface** adds rows, per-item amounts to keep and to leave in the network, and a filter on what may come in. Slim versions of both mount on a cable.
 - **Your network, your rules.** A **Network Lock** keeps a network to you and the players you trust: nobody else can open its windows, use its wireless terminals, cable into it or break it.
 - **Fluids too.** Fluid Disks store fluids alongside your items. Fill and empty buckets right in the Terminal, and Importers, Exporters and Storage Buses work on tanks. Processing patterns can take and make fluids.
 - **Wireless terminals with extras.** Plug expansion cards into a Wireless Terminal: a **Magnet** that pulls drops into your inventory or straight into storage, **Restock** to keep your hotbar full, **Pick Block** to pull blocks out of storage with a middle click, and **Universal** for all the crafting terminals' tabs in your pocket.
@@ -54,7 +54,7 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 | Advanced Wireless Hub | 16 + 1 per Link Upgrade |
 | Wireless Client / Advanced Wireless Client | 2 / 8 |
 | Job Requester | 2 |
-| Interface / Advanced Interface | 2 / 4 |
+| Interface / Advanced Interface (block or slim) | 2 / 4 |
 | Block Breaker, Block Placer | 2 + 1 per Speed Upgrade |
 | Network Lock | 0 |
 
@@ -119,6 +119,7 @@ A filter slot matches any version of its item: a damaged or enchanted sword matc
 | **Fluid Disks** | Store fluids: one bucket per item the same chip holds, so Copper 1,024 buckets / 8 fluids · Iron 4,096 / 16 · Gold 16,384 / 16 · Diamond 65,536 / 32 · Netherite 262,144 / 64 · Stellar 1,048,576 / 128. Made from a Fluid Disk Housing plus a Storage Chip. They go in the same Disk Drive and Vault Chest slots as item disks. |
 | **Interface** | Where other mods' pipes meet the network. Anything piped in goes into storage. Each of its 9 entries keeps a stack of one item (or 16 buckets of a fluid) ready for pipes to take out, topped up from storage. Pick an entry's item by clicking with it, shift-clicking it in your inventory or dragging it from JEI or REI; a bucket picks its fluid. |
 | **Advanced Interface** | An Interface with more control. Each entry sets how much to keep ready, how much to always leave in the network (so pipes don't drain what terminals and crafting need), and a cap above which pipes can't add more of it. An **Accepts** button picks what pipes may put in: anything, only listed things, all but listed, or only what the network already holds; listed means the entries plus a tag and mod field, with Exact matching if you want it. Stack Upgrades add a row of 9 entries each (up to 45). |
+| **Slim Interface** / **Slim Advanced Interface** | The Interfaces as cable parts: a thin plate on a cable that pipes reach only through its face, so a cable and an Interface share one block. Same window, entries, filter and Stack Upgrades as the block. Craft the block on its own for the slim one, and the slim one on its own to get the block back. |
 | **Network Lock** | Locks the network it's on to whoever placed it and the players they trust: only they can open its windows, use wireless terminals linked to it, add to it or break it. Add and remove trusted players in its window, or with `/ironvault trust <player>`, `/ironvault untrust <player>` and `/ironvault trusted`; the list is yours and covers all your locks. Every network block remembers who placed it, so nobody can cable into a locked network and a lock can't take over someone else's devices. Operators get past locks, and `accessControl` in the config turns them off. |
 | **Wireless Antenna** | Wireless terminals work within 64 blocks of an Antenna on their network. Range Upgrades add 64 each (up to 4); a Dimensional Upgrade removes the limit. |
 | **Wireless Terminal** / **Wireless Crafting Terminal** | Sneak-use on any network block to link it, then use it near an Antenna. Its side panel has 6 card slots: Range and Dimensional Upgrades add personal range, and the [expansion cards](#wireless-terminal-expansion-cards) add features. The terminal stays put in your inventory while its screen is open. Set a key for **Open Wireless Terminal** in Controls to open one from anywhere in your inventory without holding it. |
@@ -188,7 +189,7 @@ Up to 4 per device (6 in a wireless terminal), in the side panel of its screen (
 | **Stack Upgrade** | Importer, Exporter | Doubles the items moved per transfer: 16 → 32 → 64 → 128 → 256 |
 | | Advanced Autocrafter | Another row of 9 pattern slots each: 9 → 18 → 27 → 36 → 45 |
 | | Job Requester | Another row of 8 jobs each: 8 → 16 → 24 → 32 → 40 |
-| | Advanced Interface | Another row of 9 entries each: 9 → 18 → 27 → 36 → 45 |
+| | Advanced Interface (block or slim) | Another row of 9 entries each: 9 → 18 → 27 → 36 → 45 |
 | **Redstone Card** | Importer, Exporter, Block Breaker, Block Placer | Redstone control, with a mode button under the cards |
 | **Magnet Card** | Wireless terminal | See below |
 | **Restock Card** | Wireless terminal | See below |
@@ -265,8 +266,10 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Level Emitter | Cable + circuit + comparator + redstone torch (shapeless) |
 | Block Breaker | Cable + circuit + iron pickaxe (shapeless) |
 | Block Placer | Cable + circuit + dispenser (shapeless) |
-| Interface | `IHI` / `CXC` / `IHI`: iron, hopper, circuit, chest |
-| Advanced Interface | `DGD` / `CXC` / `GEG`: diamond, gold, circuit, Interface, ender pearl |
+| Interface | `IHI` / `CXC` / `IHI`: iron, hopper, circuit, chest; or a Slim Interface on its own |
+| Advanced Interface | `DGD` / `CXC` / `GEG`: diamond, gold, circuit, Interface, ender pearl; or a Slim Advanced Interface on its own |
+| Slim Interface | an Interface on its own |
+| Slim Advanced Interface | an Advanced Interface on its own |
 | Network Lock | `IGI` / `ITI` / `ICI`: iron, gold, tripwire hook, Cable |
 | Magnet, Restock, Pick Block and Universal Cards | see [Wireless terminal expansion cards](#wireless-terminal-expansion-cards) |
 
