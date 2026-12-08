@@ -47,6 +47,7 @@ public class PatternTerminalMenu extends GridMenu {
     public static final int BUTTON_CRAFTING = 1;
     public static final int BUTTON_PROCESSING = 2;
     public static final int BUTTON_CLEAR = 3;
+    public static final int BUTTON_SUBSTITUTES = 4;
 
     public static final int INPUT_START = 0;
     public static final int OUTPUT_START = INPUT_START + PatternData.INPUTS;
@@ -76,12 +77,13 @@ public class PatternTerminalMenu extends GridMenu {
         addDataSlot(new DataSlot() {
             @Override
             public int get() {
-                return encoder.isProcessing() ? 1 : 0;
+                return (encoder.isProcessing() ? 1 : 0) | (encoder.substitutes() ? 2 : 0);
             }
 
             @Override
             public void set(int value) {
-                encoder.setProcessing(value != 0);
+                encoder.setProcessing((value & 1) != 0);
+                encoder.setSubstitutes((value & 2) != 0);
             }
         });
         applyLayout(defaultLayout());
@@ -94,6 +96,10 @@ public class PatternTerminalMenu extends GridMenu {
 
     public boolean isProcessing() {
         return encoder.isProcessing();
+    }
+
+    public boolean substitutes() {
+        return encoder.substitutes();
     }
 
     @Override
@@ -188,6 +194,7 @@ public class PatternTerminalMenu extends GridMenu {
                 refresh();
             }
             case BUTTON_CLEAR -> encoder.clear();
+            case BUTTON_SUBSTITUTES -> encoder.setSubstitutes(!encoder.substitutes());
             default -> {
                 return false;
             }

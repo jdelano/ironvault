@@ -35,9 +35,11 @@ import net.neoforged.neoforge.transfer.resource.Resource;
  * Fluid inputs sit in {@link #fluidInputs()} at the same index as their slot (an input slot holds an item
  * or a fluid, never both). {@link #fluidOutputs()} lists fluid outputs in order; when the main output is a
  * fluid, {@link #output()} is empty and the main output is the first fluid output.
+ * A crafting pattern with {@link #substitutes()} may use other items its recipe accepts in a slot (birch
+ * planks for oak, ...) when the encoded one runs short; see {@link Substitutes}.
  */
 public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemStack> byproducts, boolean processing,
-                          List<FluidStack> fluidInputs, List<FluidStack> fluidOutputs) {
+                          List<FluidStack> fluidInputs, List<FluidStack> fluidOutputs, boolean substitutes) {
     public static final int INPUTS = 9;
     /** Outputs of a processing pattern, the main one included. */
     public static final int OUTPUTS = 3;
@@ -48,7 +50,8 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
             ItemStack.CODEC.listOf().optionalFieldOf("byproducts", List.of()).forGetter(PatternData::byproducts),
             Codec.BOOL.optionalFieldOf("processing", false).forGetter(PatternData::processing),
             FluidStack.OPTIONAL_CODEC.listOf().optionalFieldOf("fluid_inputs", List.of()).forGetter(PatternData::fluidInputs),
-            FluidStack.CODEC.listOf().optionalFieldOf("fluid_outputs", List.of()).forGetter(PatternData::fluidOutputs)
+            FluidStack.CODEC.listOf().optionalFieldOf("fluid_outputs", List.of()).forGetter(PatternData::fluidOutputs),
+            Codec.BOOL.optionalFieldOf("substitutes", false).forGetter(PatternData::substitutes)
     ).apply(i, PatternData::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, PatternData> STREAM_CODEC = StreamCodec.composite(
             ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(INPUTS)), PatternData::inputs,
@@ -57,6 +60,7 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
             ByteBufCodecs.BOOL, PatternData::processing,
             FluidStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(INPUTS)), PatternData::fluidInputs,
             FluidStack.STREAM_CODEC.apply(ByteBufCodecs.list(OUTPUTS)), PatternData::fluidOutputs,
+            ByteBufCodecs.BOOL, PatternData::substitutes,
             PatternData::new);
 
     public PatternData {
@@ -84,11 +88,27 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
         }
         byproducts = List.copyOf(extra);
         fluidOutputs = List.copyOf(fluidsOut);
+        substitutes = substitutes && !processing;
+    }
+
+    public PatternData(List<ItemStack> inputs, ItemStack output, List<ItemStack> byproducts, boolean processing,
+                       List<FluidStack> fluidInputs, List<FluidStack> fluidOutputs) {
+        this(inputs, output, byproducts, processing, fluidInputs, fluidOutputs, false);
     }
 
     /** A crafting pattern. */
     public PatternData(List<ItemStack> inputs, ItemStack output) {
-        this(inputs, output, List.of(), false, List.of(), List.of());
+        this(inputs, output, false);
+    }
+
+    /** A crafting pattern that may (or may not) use substitutes. */
+    public PatternData(List<ItemStack> inputs, ItemStack output, boolean substitutes) {
+        this(inputs, output, List.of(), false, List.of(), List.of(), substitutes);
+    }
+
+    /** The same pattern with substitutes allowed or not. */
+    public PatternData withSubstitutes(boolean on) {
+        return on == substitutes ? this : new PatternData(inputs, output, byproducts, processing, fluidInputs, fluidOutputs, on);
     }
 
     /** A pattern without fluids. */
@@ -217,7 +237,7 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
     @Override
     public boolean equals(Object o) {
         if (!(o instanceof PatternData other)) return false;
-        if (processing != other.processing || !ItemStack.matches(output, other.output)) return false;
+        if (processing != other.processing || substitutes != other.substitutes || !ItemStack.matches(output, other.output)) return false;
         if (!ItemStack.listMatches(byproducts, other.byproducts)) return false;
         for (int i = 0; i < INPUTS; i++) if (!ItemStack.matches(inputs.get(i), other.inputs.get(i))) return false;
         return fluidsMatch(fluidInputs, other.fluidInputs) && fluidsMatch(fluidOutputs, other.fluidOutputs);
@@ -225,7 +245,7 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
 
     @Override
     public int hashCode() {
-        int h = (ItemStack.hashItemAndComponents(output) * 31 + output.getCount()) * 31 + (processing ? 1 : 0);
+        int h = (ItemStack.hashItemAndComponents(output) * 31 + output.getCount()) * 31 + (processing ? 1 : 0) + (substitutes ? 2 : 0);
         for (ItemStack s : inputs) h = h * 31 + (s.isEmpty() ? 0 : ItemStack.hashItemAndComponents(s) * 31 + s.getCount());
         for (ItemStack s : byproducts) h = h * 31 + ItemStack.hashItemAndComponents(s);
         for (FluidStack f : fluidInputs) h = h * 31 + (f.isEmpty() ? 0 : FluidStack.hashFluidAndComponents(f) * 31 + f.getAmount());

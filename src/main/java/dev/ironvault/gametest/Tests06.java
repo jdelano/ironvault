@@ -32,6 +32,7 @@ final class Tests06 {
     static void register(DeferredRegister<Consumer<GameTestHelper>> tests) {
         tests.register("interface_pipes_in_and_out", () -> Tests06::interfacePipesInAndOut);
         tests.register("advanced_interface_filters", () -> Tests06::advancedInterfaceFilters);
+        tests.register("pattern_substitutes", () -> Tests06::patternSubstitutes);
     }
 
     private static ResourceHandler<ItemResource> items(GameTestHelper h, BlockPos rel) {
@@ -146,5 +147,56 @@ final class Tests06 {
                     h.assertValueEqual(net.count(ItemResource.of(Items.COBBLESTONE)), 5L, "piped cobblestone stored");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A stick pattern encoded with oak planks and substitutes allowed: short of oak, the job makes up the
+     * difference with birch. With plenty of oak it uses only oak; without substitutes the same request is short.
+     */
+    private static void patternSubstitutes(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        IronvaultGameTests.powered(h, new BlockPos(2, 1, 0));
+        h.getBlockEntity(new BlockPos(0, 1, 0), dev.ironvault.block.entity.DiskDriveBlockEntity.class).getDisks()
+                .setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        ItemStack oak = new ItemStack(Items.OAK_PLANKS);
+        java.util.List<ItemStack> grid = java.util.List.of(oak, ItemStack.EMPTY, ItemStack.EMPTY, oak, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
+        var sticks = new dev.ironvault.crafting.PatternData(grid, new ItemStack(Items.STICK, 4), true);
+        h.assertTrue(sticks.substitutes(), "pattern allows substitutes");
+        var slots = dev.ironvault.crafting.Substitutes.slots(sticks, h.getLevel());
+        h.assertTrue(slots.get(0).contains(ItemResource.of(Items.BIRCH_PLANKS)), "birch planks work in the oak slot");
+        h.assertTrue(!slots.get(0).contains(ItemResource.of(Items.OAK_LOG)), "logs don't");
+        crafter.getPatterns().setItem(0, IronvaultGameTests.encoded(sticks));
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        ItemResource stick = ItemResource.of(Items.STICK);
+        ItemResource oakRes = ItemResource.of(Items.OAK_PLANKS);
+        ItemResource birch = ItemResource.of(Items.BIRCH_PLANKS);
+
+        net.insert(oakRes, 10, false);
+        net.insert(birch, 10, false);
+        var plenty = net.plan(stick, 8, net.resourceSnapshot(), net.patterns());
+        h.assertTrue(plenty.isPossible(), "plenty of oak");
+        h.assertValueEqual(plenty.reserve.get(oakRes), 4L, "only oak used while there is oak");
+        h.assertTrue(!plenty.reserve.containsKey(birch), "no birch used while there is oak");
+        net.extract(oakRes, 8, false);
+
+        var strict = dev.ironvault.crafting.CraftingPlan.plan(stick, 12, net.resourceSnapshot(), net.patterns());
+        h.assertTrue(!strict.isPossible(), "without substitutes, 2 oak planks can't make 12 sticks");
+        var plan = net.plan(stick, 12, net.resourceSnapshot(), net.patterns());
+        h.assertTrue(plan.isPossible(), "with substitutes the plan works");
+        h.assertValueEqual(plan.reserve.get(oakRes), 2L, "the oak is used first");
+        h.assertValueEqual(plan.reserve.get(birch), 4L, "birch makes up the rest");
+        var job = dev.ironvault.crafting.CraftingJob.start(plan, net, null);
+        h.assertTrue(job != null, "job started");
+        crafter.addJob(job);
+        h.succeedWhen(() -> {
+            StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+            h.assertValueEqual(n.count(stick), 12L, "12 sticks made");
+            h.assertValueEqual(n.count(oakRes), 0L, "oak used up");
+            h.assertValueEqual(n.count(birch), 6L, "4 birch used");
+            h.assertValueEqual(crafter.queueSize(), 0, "job finished");
+        });
     }
 }

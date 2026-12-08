@@ -448,7 +448,7 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
             reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.NO_NETWORK, null, dev.ironvault.packet.CraftPlanPayload.Memory.NONE);
             return;
         }
-        dev.ironvault.crafting.CraftingPlan plan = dev.ironvault.crafting.CraftingPlan.plan(resource, amount, network.resourceSnapshot(), network.patterns());
+        dev.ironvault.crafting.CraftingPlan plan = network.plan(resource, amount, network.resourceSnapshot(), network.patterns());
         List<dev.ironvault.crafting.AutocrafterBlockEntity> crafters = network.autocrafters();
         long bestItems = 0;
         int bestTypes = 0;

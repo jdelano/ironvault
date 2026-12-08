@@ -65,6 +65,7 @@ public class PatternItem extends Item {
         if (data == null) return;
         builder.accept(Component.translatable(data.processing() ? "tooltip.ironvault.pattern.processing" : "tooltip.ironvault.pattern.crafting")
                 .withStyle(ChatFormatting.AQUA));
+        if (data.substitutes()) builder.accept(Component.translatable("tooltip.ironvault.pattern.substitutes").withStyle(ChatFormatting.DARK_AQUA));
         boolean first = true;
         for (Map.Entry<Resource, Long> e : data.results().entrySet()) {
             boolean fluid = Resources.isFluid(e.getKey());

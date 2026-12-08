@@ -150,7 +150,7 @@ public final class IronvaultGameTests {
                 case "crafting_memory_disks" -> 1000;
                 case "fluid_pattern_chain", "results_reach_storage_as_made", "advanced_autocrafter_runs_steps_side_by_side" -> 300;
                 case "advanced_wireless_loads_chunks" -> 1200;
-                case "interface_pipes_in_and_out", "advanced_interface_filters" -> 200;
+                case "interface_pipes_in_and_out", "advanced_interface_filters", "pattern_substitutes" -> 200;
                 default -> 20;
             };
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(env, Identifier.withDefaultNamespace("empty"),

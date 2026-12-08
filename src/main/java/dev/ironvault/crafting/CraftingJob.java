@@ -375,6 +375,10 @@ public class CraftingJob {
      */
     private Attempt attempt(ServerLevel level, StorageNetwork network, int index, CraftingMemory memory, boolean topUp) {
         StepState step = steps.get(index);
+        if (step.pattern().substitutes()) {
+            Attempt substituted = attemptWithSubstitutes(level, network, index, memory, topUp);
+            if (substituted != null) return substituted;
+        }
         Map<Resource, Long> need = step.pattern().ingredients();
         for (Map.Entry<Resource, Long> e : need.entrySet()) {
             long have = buffer.getOrDefault(e.getKey(), 0L) + memory.amount(e.getKey());
@@ -408,6 +412,72 @@ public class CraftingJob {
         }
         steps.set(index, new StepState(step.pattern(), step.crafts(), step.done() + 1));
         return Attempt.DONE;
+    }
+
+    /**
+     * One craft of a pattern that allows substitutes: each slot gets the encoded item if the job holds one,
+     * otherwise another item the recipe takes there. Returns null when the encoded grid should be tried
+     * instead (no substitutes, or the mix doesn't make the result).
+     */
+    private @Nullable Attempt attemptWithSubstitutes(ServerLevel level, StorageNetwork network, int index, CraftingMemory memory, boolean topUp) {
+        StepState step = steps.get(index);
+        PatternData pattern = step.pattern();
+        List<List<ItemResource>> alternatives = Substitutes.slots(pattern, level);
+        if (alternatives.isEmpty()) return null;
+        Optional<RecipeHolder<CraftingRecipe>> recipe = pattern.findRecipe(level);
+        if (recipe.isEmpty()) return null;
+        Map<Resource, Long> use = new LinkedHashMap<>();
+        List<ItemStack> grid = new ArrayList<>(PatternData.INPUTS);
+        boolean swapped = false;
+        for (int i = 0; i < PatternData.INPUTS; i++) {
+            ItemStack encoded = pattern.inputs().get(i);
+            if (encoded.isEmpty()) {
+                grid.add(ItemStack.EMPTY);
+                continue;
+            }
+            List<ItemResource> options = new ArrayList<>(1 + alternatives.get(i).size());
+            options.add(ItemResource.of(encoded));
+            options.addAll(alternatives.get(i));
+            ItemResource pick = null;
+            for (ItemResource option : options) {
+                if (held(option, memory) > use.getOrDefault(option, 0L)) {
+                    pick = option;
+                    break;
+                }
+            }
+            if (pick == null && topUp) {
+                for (ItemResource option : options) {
+                    long got = network.extractAny(option, 1, false);
+                    if (got > 0) {
+                        buffer.merge(option, got, Long::sum);
+                        pick = option;
+                        break;
+                    }
+                }
+            }
+            if (pick == null) return Attempt.NO_INPUT;
+            swapped |= pick != options.getFirst();
+            use.merge(pick, 1L, Long::sum);
+            grid.add(pick.toStack(1));
+        }
+        if (!swapped) return null;
+        CraftingRecipe craft = recipe.get().value();
+        if (!Substitutes.makesResult(craft, grid, pattern, level)) return null;
+        CraftingInput input = CraftingInput.of(3, 3, grid);
+        ItemStack result = craft.assemble(input);
+        NonNullList<ItemStack> remainders = craft.getRemainingItems(input);
+        use.forEach((res, count) -> consume(res, count, memory));
+        if (!result.isEmpty()) keep(ItemResource.of(result), result.getCount(), memory, network);
+        for (ItemStack r : remainders) {
+            if (!r.isEmpty()) buffer.merge(ItemResource.of(r), (long) r.getCount(), Long::sum);
+        }
+        steps.set(index, new StepState(pattern, step.crafts(), step.done() + 1));
+        return Attempt.DONE;
+    }
+
+    /** How much of {@code res} the job holds, in its buffer and in crafting memory. */
+    private long held(Resource res, CraftingMemory memory) {
+        return buffer.getOrDefault(res, 0L) + memory.amount(res);
     }
 
     private void noteMachine(Machine machine) {

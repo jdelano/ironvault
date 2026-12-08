@@ -2,9 +2,12 @@ package dev.ironvault.crafting;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 import net.neoforged.neoforge.transfer.resource.Resource;
 
 /**
@@ -18,6 +21,10 @@ import net.neoforged.neoforge.transfer.resource.Resource;
  * crafts once, and crafted in a single step. The work grows with the number of different items and
  * patterns involved, not with the number of ways an ingredient can be reached: a recipe tree with
  * thousands of shared sub-components plans in milliseconds.
+ *
+ * <p>A crafting pattern that allows substitutes takes what its ingredients are short of from other stored
+ * items its recipe accepts (birch planks for oak) before anything is crafted for it; the job picks which
+ * item goes in each slot when it crafts.
  */
 public final class CraftingPlan {
     public record Step(PatternData pattern, int crafts) {
@@ -50,6 +57,9 @@ public final class CraftingPlan {
 
     private final Map<Resource, Long> stock;
     private final Map<Resource, List<PatternData>> patterns;
+    private final Function<PatternData, Map<Resource, List<Resource>>> substitutes;
+    /** Items whose demand has been worked out already. */
+    private final Set<Resource> settled = new HashSet<>();
     /** The pattern used for each item that has one. */
     private final Map<Resource, PatternData> chosen = new HashMap<>();
     /** Every item looked at, each after all of its chosen pattern's ingredients. */
@@ -57,11 +67,13 @@ public final class CraftingPlan {
     private final Map<Resource, Boolean> resolvable = new HashMap<>();
     private final Map<Resource, Boolean> onPath = new HashMap<>();
 
-    private CraftingPlan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns) {
+    private CraftingPlan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns,
+                         Function<PatternData, Map<Resource, List<Resource>>> substitutes) {
         this.target = target;
         this.amount = amount;
         this.stock = stock;
         this.patterns = patterns;
+        this.substitutes = substitutes;
     }
 
     public boolean isPossible() {
@@ -89,7 +101,16 @@ public final class CraftingPlan {
      * taken from storage); its ingredients come from storage first, then from sub-crafts.
      */
     public static CraftingPlan plan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns) {
-        CraftingPlan plan = new CraftingPlan(target, amount, stock, patterns);
+        return plan(target, amount, stock, patterns, p -> Map.of());
+    }
+
+    /**
+     * Plans with substitutes: {@code substitutes} gives, for a pattern that allows them, the other items it
+     * may use for each ingredient (see {@link Substitutes#planner}).
+     */
+    public static CraftingPlan plan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns,
+                                    Function<PatternData, Map<Resource, List<Resource>>> substitutes) {
+        CraftingPlan plan = new CraftingPlan(target, amount, stock, patterns, substitutes);
         plan.visit(target, 0);
         plan.distribute();
         plan.measureMemory();
@@ -152,12 +173,13 @@ public final class CraftingPlan {
         demand.put(target, (long) amount);
         for (int i = order.size() - 1; i >= 0; i--) {
             Resource res = order.get(i);
+            settled.add(res);
             long need = demand.getOrDefault(res, 0L);
             if (need <= 0) continue;
             if (!res.equals(target)) {
-                long fromStock = Math.min(need, stock.getOrDefault(res, 0L));
+                long fromStock = Math.min(need, Math.max(0, stock.getOrDefault(res, 0L) - reserve.getOrDefault(res, 0L)));
                 if (fromStock > 0) {
-                    reserve.put(res, fromStock);
+                    reserve.merge(res, fromStock, CraftingPlan::saturatedAdd);
                     need -= fromStock;
                 }
             }
@@ -172,8 +194,12 @@ public final class CraftingPlan {
             if (n > Integer.MAX_VALUE) tooLarge = true;
             crafts.put(res, n);
             crafted.put(res, saturatedMultiply(n, perCraft));
+            Map<Resource, List<Resource>> alternatives = pattern.substitutes() ? substitutes.apply(pattern) : Map.of();
             for (Map.Entry<Resource, Long> in : pattern.ingredients().entrySet()) {
-                demand.merge(in.getKey(), saturatedMultiply(n, in.getValue()), CraftingPlan::saturatedAdd);
+                long want = saturatedMultiply(n, in.getValue());
+                List<Resource> others = alternatives.get(in.getKey());
+                if (others != null && !others.isEmpty()) want = substitute(in.getKey(), want, others, demand);
+                if (want > 0) demand.merge(in.getKey(), want, CraftingPlan::saturatedAdd);
             }
         }
         for (Resource res : order) {
@@ -191,6 +217,31 @@ public final class CraftingPlan {
             crafted.clear();
             crafted.putAll(sorted);
         }
+    }
+
+    /**
+     * Covers what storage is short of {@code res} (after the demand already on it) with stored
+     * {@code others}, reserving them. Returns how much is still wanted of {@code res} itself.
+     */
+    private long substitute(Resource res, long want, List<Resource> others, Map<Resource, Long> demand) {
+        long lacking = want - Math.max(0, free(res, demand));
+        if (lacking <= 0) return want;
+        for (Resource other : others) {
+            if (other.equals(target)) continue;
+            long take = Math.min(lacking, free(other, demand));
+            if (take <= 0) continue;
+            reserve.merge(other, take, CraftingPlan::saturatedAdd);
+            lacking -= take;
+            want -= take;
+            if (lacking == 0) break;
+        }
+        return want;
+    }
+
+    /** How much of {@code res} storage has that nothing in the plan claims yet. */
+    private long free(Resource res, Map<Resource, Long> demand) {
+        long claimed = saturatedAdd(reserve.getOrDefault(res, 0L), settled.contains(res) ? 0 : demand.getOrDefault(res, 0L));
+        return stock.getOrDefault(res, 0L) - claimed;
     }
 
     // ------------------------------------------------------------------ 3. crafting memory

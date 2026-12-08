@@ -44,6 +44,8 @@ public class PatternEncoder {
         }
     };
     private boolean processing;
+    /** Whether crafting patterns encoded here may use substitutes. */
+    private boolean substitutes;
 
     public PatternEncoder(Runnable onChange) {
         this.onChange = onChange;
@@ -74,6 +76,16 @@ public class PatternEncoder {
 
     public boolean isProcessing() {
         return processing;
+    }
+
+    public boolean substitutes() {
+        return substitutes;
+    }
+
+    public void setSubstitutes(boolean substitutes) {
+        if (this.substitutes == substitutes) return;
+        this.substitutes = substitutes;
+        onChange.run();
     }
 
     /** Switches mode. Crafting grids use one of each item and no fluids, so amounts drop back to 1 and fluids go. */
@@ -131,7 +143,7 @@ public class PatternEncoder {
         if (!any) return null;
         if (!processing) {
             ItemStack result = outputs.getItem(0);
-            return result.isEmpty() || GhostFluid.isFluid(result) ? null : new PatternData(in, result);
+            return result.isEmpty() || GhostFluid.isFluid(result) ? null : new PatternData(in, result, substitutes);
         }
         List<ItemStack> out = new ArrayList<>();
         List<FluidStack> fluidOut = new ArrayList<>();
@@ -193,6 +205,7 @@ public class PatternEncoder {
     /** Copies an encoded pattern back into the grid, so it can be changed and encoded again. */
     public void load(PatternData data) {
         processing = data.processing();
+        if (!processing) substitutes = data.substitutes();
         for (int i = 0; i < inputs.getContainerSize(); i++) {
             ItemStack item = data.inputs().get(i);
             inputs.setItem(i, item.isEmpty() ? GhostFluid.stack(data.fluidInputs().get(i)) : item.copy());
@@ -222,6 +235,7 @@ public class PatternEncoder {
 
     public void save(ValueOutput output) {
         output.putBoolean("processing", processing);
+        output.putBoolean("substitutes", substitutes);
         ContainerHelper.saveAllItems(output.child("inputs"), inputs.getItems());
         ContainerHelper.saveAllItems(output.child("outputs"), outputs.getItems());
         ContainerHelper.saveAllItems(output.child("patterns"), patterns.getItems());
@@ -229,6 +243,7 @@ public class PatternEncoder {
 
     public void load(ValueInput input) {
         processing = input.getBooleanOr("processing", false);
+        substitutes = input.getBooleanOr("substitutes", false);
         inputs.getItems().clear();
         outputs.getItems().clear();
         patterns.getItems().clear();

@@ -334,12 +334,12 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
      */
     public static int request(StorageNetwork network, CraftingJob.Source source, Resource item, int amount, int keep,
                        Map<Resource, Long> snapshot, Map<Resource, List<PatternData>> patterns, @Nullable Map<Resource, Long> shortOut) {
-        CraftingPlan plan = CraftingPlan.plan(item, amount, keep > 0 ? spare(snapshot, keep) : snapshot, patterns);
+        CraftingPlan plan = network.plan(item, amount, keep > 0 ? spare(snapshot, keep) : snapshot, patterns);
         if (!plan.isPossible()) {
             int why = STATUS_MISSING;
             CraftingPlan fullPlan = plan;
             if (keep > 0) {
-                fullPlan = CraftingPlan.plan(item, amount, snapshot, patterns);
+                fullPlan = network.plan(item, amount, snapshot, patterns);
                 if (fullPlan.isPossible()) why = STATUS_KEEPING;
             }
             if (shortOut != null) shortOut.putAll(why == STATUS_KEEPING ? plan.missing : fullPlan.missing);

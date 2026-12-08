@@ -158,6 +158,18 @@ public final class Icons {
             "##...##",
             ".#...#."};
 
+    /** Substitutes allowed: two arrows trading places. */
+    public static final String[] SUBSTITUTES = {
+            ".....#...",
+            "......#..",
+            "########.",
+            "......#..",
+            "...#.#...",
+            "..#......",
+            ".########",
+            "..#......",
+            "...#....."};
+
     /** Redstone ignored: a torch crossed out. */
     public static final String[] REDSTONE_IGNORE = {
             "#.......#",

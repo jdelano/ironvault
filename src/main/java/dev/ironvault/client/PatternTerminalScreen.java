@@ -24,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 /** Pattern Encoding Terminal: a terminal with a ghost grid for writing crafting and processing patterns. */
 public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
     private @Nullable IconButton encodeButton;
+    private @Nullable IconButton substitutesButton;
     private boolean laidOutProcessing;
 
     public PatternTerminalScreen(PatternTerminalMenu menu, Inventory inventory, Component title) {
@@ -55,6 +56,11 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
                 b -> button(PatternTerminalMenu.BUTTON_PROCESSING)));
         addRenderableWidget(IconButton.of(mx + 1, y + 37, Icons.CLEAR, () -> Component.translatable("gui.ironvault.clear_grid"),
                 b -> button(PatternTerminalMenu.BUTTON_CLEAR)));
+        substitutesButton = addRenderableWidget(new IconButton(x + PatternTerminalMenu.OUT_X + 1, y + 40, 14, 14, () -> Icons.SUBSTITUTES, null,
+                menu::substitutes, () -> Component.translatable(menu.substitutes() ? "gui.ironvault.pattern.substitutes.on" : "gui.ironvault.pattern.substitutes.off")
+                        .append("\n").append(Component.translatable("gui.ironvault.pattern.substitutes.tooltip").withStyle(ChatFormatting.GRAY)),
+                b -> button(PatternTerminalMenu.BUTTON_SUBSTITUTES)));
+        substitutesButton.visible = !menu.isProcessing();
         encodeButton = addRenderableWidget(new IconButton(x + PatternTerminalMenu.PATTERN_X + 1, y + 20, 14, 14, () -> Icons.CHECK, null,
                 () -> false, () -> Component.translatable("gui.ironvault.pattern.encode").append("\n")
                 .append(Component.translatable("gui.ironvault.pattern.encode.tooltip").withStyle(ChatFormatting.GRAY)),
@@ -76,6 +82,7 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
             laidOutProcessing = menu.isProcessing();
             menu.applyLayout(layout);
         }
+        if (substitutesButton != null) substitutesButton.visible = !menu.isProcessing();
         updateEncodeButton();
     }
 
