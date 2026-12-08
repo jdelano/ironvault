@@ -12,7 +12,7 @@ Iron Vault is a full storage, management and retrieval system in the spirit of A
 - **Wireless terminals with extras.** Plug expansion cards into a Wireless Terminal: a **Magnet** that pulls drops into your inventory or straight into storage, **Restock** to keep your hotbar full, **Pick Block** to pull blocks out of storage with a middle click, and **Universal** for all the crafting terminals' tabs in your pocket.
 - **Wireless links.** A **Wireless Hub** on your main network and **Wireless Clients** on outposts join them into one network, exactly as if a cable ran between them. Basic versions stay in their own dimension; Advanced versions link across any distance and between dimensions, and keep both ends' chunks loaded.
 - **End game.** Stellar Disks hold over a million items each, and the Advanced Autocrafter works on several steps of a job at once and takes Stack and Speed Upgrades for up to 45 patterns and five times the speed.
-- **Ferrite.** A new ore, about as common as iron, smelted into the Ferrite Ingots that Vault Circuits need. It uses the shared `c:` tags, so ferrite from another mod works in Iron Vault recipes and Iron Vault's works in theirs. With **Mystical Agriculture** installed, you can grow it too.
+- **Ferrite.** A new ore, about as common as copper, smelted into the Ferrite Ingots that Vault Circuits need. It uses the shared `c:` tags, so ferrite from another mod works in Iron Vault recipes and Iron Vault's works in theirs. With **Mystical Agriculture** installed, you can grow it too.
 - **Autocrafting.** Encode patterns in a Pattern Encoding Terminal (no ingredients needed), put crafting patterns in an Autocrafter and processing patterns in a Pattern Provider next to a furnace or any mod's machine, then request items from any Terminal. Sub-ingredients are crafted or processed automatically, and you see a preview of what a craft will use first. Keep items in stock with a Job Requester, watch and cancel jobs in a Crafting Status Terminal, manage every pattern from a Pattern Access Terminal, or combine the crafting terminals into one tabbed Universal Terminal.
 - **A 90s desktop look.** Devices wear a platinum case with CRT screens, drive slots and copper cable ports, to match the System 7 windows.
 - **It teaches itself.** Hold Shift over any Iron Vault item for a short how-to (over an encoded pattern, a picture of what goes in and what comes out), and follow the *Iron Vault* advancement tab for a guided path. Every recipe shows up in your recipe book once you pick up copper or iron.
@@ -26,7 +26,7 @@ Iron Vault is a full storage, management and retrieval system in the spirit of A
 
 **A real network:**
 1. **Power:** a **Solar Panel** or **Coal Generator** (copper, no redstone) next to a **Power Cell**, or next to any cable on a network that has one.
-2. **Vault Circuits** (iron, a Ferrite Ingot, redstone): every network device uses one. **Ferrite Ore** turns up about as often as iron, from the surface down into the deepslate; mine it with a stone pickaxe or better and smelt the raw ferrite.
+2. **Vault Circuits** (iron, a Ferrite Ingot, redstone): every network device uses one. **Ferrite Ore** turns up about as often as copper, from the surface down into the deepslate; mine it with a stone pickaxe or better and smelt the raw ferrite.
 3. **Cable** (copper and ferrite) connected to the Power Cell.
 4. **Chest Link:** sneak-use it on a chest you already own. That chest is now network storage.
 5. **Terminal:** connect it and open it to see everything in one searchable, sortable view.

@@ -77,7 +77,7 @@ Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Slim Pattern P
 
 ## Ferrite
 
-A new ore, about as common as iron, mined with a stone pickaxe and smelted into the Ferrite Ingots that Iron Vault's circuits and cables use. It uses the shared `c:` tags, so ferrite from other mods works in Iron Vault's recipes and Iron Vault's works in theirs. With **Mystical Agriculture** installed, you can grow it too.
+A new ore, about as common as copper, mined with a stone pickaxe and smelted into the Ferrite Ingots that Iron Vault's circuits and cables use. It uses the shared `c:` tags, so ferrite from other mods works in Iron Vault's recipes and Iron Vault's works in theirs. With **Mystical Agriculture** installed, you can grow it too.
 
 ## A 90s desktop look
 

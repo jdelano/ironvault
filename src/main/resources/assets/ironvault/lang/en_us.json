@@ -451,7 +451,7 @@
   "message.ironvault.solar.generating": "Generating %s FE/t",
   "message.ironvault.solar.idle": "Not generating: needs daylight and open sky above",
   "message.ironvault.potato_battery.generating": "Generating %s FE/t, day and night",
-  "tooltip.ironvault.ferrite_ore.0": "About as common as iron, from the surface",
+  "tooltip.ironvault.ferrite_ore.0": "About as common as copper, from the surface",
   "tooltip.ironvault.ferrite_ore.1": "down into the deepslate. Mine it with a",
   "tooltip.ironvault.ferrite_ore.2": "stone pickaxe or better; smelt the raw ferrite.",
   "tooltip.ironvault.deepslate_ferrite_ore.0": "Mine it with a stone pickaxe or better,",

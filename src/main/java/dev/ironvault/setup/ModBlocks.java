@@ -21,7 +21,7 @@ public final class ModBlocks {
         return p.mapColor(MapColor.METAL).strength(1.5f, 6.0f).sound(SoundType.METAL);
     }
 
-    // Ferrite: Ironvault's ore, as common as iron. Its tags are the shared c: ones, so another mod's ferrite works too.
+    // Ferrite: Iron Vault's ore, about as common as copper. Its tags are the shared c: ones, so another mod's ferrite works too.
     public static final DeferredBlock<net.minecraft.world.level.block.Block> FERRITE_ORE = BLOCKS.registerBlock("ferrite_ore",
             net.minecraft.world.level.block.Block::new, p -> p.mapColor(MapColor.STONE)
                     .instrument(net.minecraft.world.level.block.state.properties.NoteBlockInstrument.BASEDRUM)

@@ -1539,8 +1539,9 @@ def ferrite_data():
     RECIPES.extend(["ferrite_block", "ferrite_ingot_from_block", "ferrite_ingot_from_nuggets", "ferrite_nugget", "raw_ferrite_block",
                     "raw_ferrite"] + [f"ferrite_ingot_from_{k}_{s}" for k in ("smelting", "blasting") for s in ("ore", "raw")])
 
-    # World generation: about as much as iron, from the surface down into the deepslate.
-    for name, size in (("ore_ferrite", 9), ("ore_ferrite_small", 4)):
+    # World generation: the main veins match vanilla copper's (16 veins of 10 a chunk, peaking at y=48), and small
+    # veins carry on down into the deepslate, where copper stops.
+    for name, size in (("ore_ferrite", 10), ("ore_ferrite_small", 4)):
         write_json(os.path.join(DATA, "worldgen", "configured_feature", name + ".json"), {
             "type": "minecraft:ore",
             "config": {"discard_chance_on_air_exposure": 0.0, "size": size, "targets": [
@@ -1551,7 +1552,7 @@ def ferrite_data():
             ]},
         })
     placed = {
-        "ore_ferrite": (8, {"type": "minecraft:trapezoid", "min_inclusive": {"absolute": -24}, "max_inclusive": {"absolute": 56}}),
+        "ore_ferrite": (16, {"type": "minecraft:trapezoid", "min_inclusive": {"absolute": -16}, "max_inclusive": {"absolute": 112}}),
         "ore_ferrite_small": (6, {"type": "minecraft:uniform", "min_inclusive": {"above_bottom": 0}, "max_inclusive": {"absolute": 72}}),
     }
     for name, (count, height) in placed.items():
@@ -2278,7 +2279,7 @@ def build_lang():
         "message.ironvault.potato_battery.generating": "Generating %s FE/t, day and night",
     }
     info = {
-        "ferrite_ore": ["About as common as iron, from the surface",
+        "ferrite_ore": ["About as common as copper, from the surface",
                         "down into the deepslate. Mine it with a",
                         "stone pickaxe or better; smelt the raw ferrite."],
         "deepslate_ferrite_ore": ["Mine it with a stone pickaxe or better,",
