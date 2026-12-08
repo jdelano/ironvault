@@ -49,6 +49,7 @@ public class Ironvault {
         NeoForge.EVENT_BUS.addListener(dev.ironvault.item.WirelessCards::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(dev.ironvault.security.NetworkAccess::onLogin);
         NeoForge.EVENT_BUS.addListener(dev.ironvault.security.NetworkAccess::onRightClick);
+        NeoForge.EVENT_BUS.addListener(dev.ironvault.compat.ForeignCells::onRightClick);
         NeoForge.EVENT_BUS.addListener(dev.ironvault.security.NetworkAccess::onBreak);
         NeoForge.EVENT_BUS.addListener(dev.ironvault.security.NetworkAccess::onBreakSpeed);
         NeoForge.EVENT_BUS.addListener(dev.ironvault.security.NetworkAccess::onPlace);

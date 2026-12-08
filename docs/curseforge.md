@@ -98,6 +98,7 @@ Every Iron Vault window is styled after the classic Mac OS: close and zoom boxes
 - **JEI or REI (optional):** fill the Crafting Terminal from storage, encode any recipe as a pattern, look up recipes and uses from the Terminal, drag items and fluids into filters, and sync the Terminal's search with the viewer's.
 - **Jade (optional):** see a device's power, lock, disks, job or part status by looking at it.
 - **Mystical Agriculture (optional):** adds a Ferrite crop.
+- **Applied Energistics 2 (optional):** Disk Drives take AE2 storage cells and other mods' cells built on them (infinite cells included). Their contents join the network and stay on the cell, so you can bring an AE2 base's storage across cell by cell.
 - **Other mods:** any mod's chests, tanks and machines work with Chest Links, Storage Buses, Importers, Exporters and Pattern Providers, any mod's pipes work with Interfaces, and any mod's FE generators charge Power Cells.
 - **EMI:** no official build for this Minecraft version yet. EMI loads JEI plugins, so Iron Vault's JEI support should work there.
 - **Translations:** all text is in the language file, ready to translate.

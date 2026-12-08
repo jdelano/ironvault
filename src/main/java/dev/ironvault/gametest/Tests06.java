@@ -47,6 +47,8 @@ final class Tests06 {
         tests.register("planner_uses_byproducts", () -> Tests06::plannerUsesByproducts);
         tests.register("autocrafters_share_a_job", () -> Tests06::autocraftersShareAJob);
         tests.register("disk_drive_settings", () -> Tests06::diskDriveSettings);
+        // Applied Energistics 2 cells in drives: only with AE2 installed (./gradlew runGameTestServer -PwithAe2)
+        if (dev.ironvault.compat.ForeignCells.ae2()) Ae2Tests.register(tests);
         tests.register("block_breaker_and_placer", () -> Tests06::blockBreakerAndPlacer);
         tests.register("slim_interfaces", () -> Tests06::slimInterfaces);
         tests.register("advanced_interface_crafts", () -> Tests06::advancedInterfaceCrafts);

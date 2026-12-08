@@ -58,17 +58,26 @@ enum DeviceTooltip implements IBlockComponentProvider {
         int disks = 0;
         for (int i = 0; i < drive.slots(); i++) {
             ItemStack stack = drive.getDisks().getItem(i);
-            if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
+            if (stack.getItem() instanceof StorageDiskItem disk) {
+                used += disk.usedUnits(stack);
+                capacity += disk.tier().capacity();
+            } else if (dev.ironvault.compat.ForeignCells.isCell(stack)) {
+                var info = dev.ironvault.compat.ForeignCells.info(stack);
+                used += info.used();
+                capacity += info.capacity();
+            } else {
+                continue;
+            }
             disks++;
-            used += disk.usedUnits(stack);
-            capacity += disk.tier().capacity();
         }
         if (disks == 0) {
             tooltip.add(Component.translatable("gui.ironvault.drive.no_disks").withStyle(ChatFormatting.GRAY));
         } else {
             tooltip.add(Component.translatable("jade.ironvault.disks", disks, drive.slots()));
-            tooltip.add(Component.translatable("gui.ironvault.drive.total", GuiUtil.formatCount(used), GuiUtil.formatCount(capacity),
-                    (int) Math.floor(100.0 * used / capacity)).withStyle(ChatFormatting.GRAY));
+            if (capacity > 0) {
+                tooltip.add(Component.translatable("gui.ironvault.drive.total", GuiUtil.formatCount(used), GuiUtil.formatCount(capacity),
+                        (int) Math.floor(100.0 * used / capacity)).withStyle(ChatFormatting.GRAY));
+            }
         }
         if (!drive.isAdvanced()) return;
         StorageFilter filter = drive.filter();

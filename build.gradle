@@ -161,6 +161,13 @@ dependencies {
         localRuntime "curse.maven:architectury-api-419699:${architectury_file}"
         localRuntime "curse.maven:cloth-config-348521:${cloth_config_file}"
     }
+    // Applied Energistics 2: compile against it so its storage cells work in Disk Drives; add -PwithAe2 to run it
+    // (and GuideME, which it needs) in the dev client and game tests too.
+    compileOnly "curse.maven:applied-energistics-2-223794:${ae2_file}"
+    if (project.hasProperty("withAe2")) {
+        localRuntime "curse.maven:applied-energistics-2-223794:${ae2_file}"
+        localRuntime "curse.maven:guideme-1173950:${guideme_file}"
+    }
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"

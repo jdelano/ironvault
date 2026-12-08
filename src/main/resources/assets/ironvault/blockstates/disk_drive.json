@@ -389,6 +389,38 @@
           {
             "model": "ironvault:block/drive/disk_stellar_fluid_9"
           }
+        ],
+        "cell": [
+          {
+            "model": "ironvault:block/drive/disk_cell_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_9"
+          }
         ]
       },
       "lights": {
@@ -998,6 +1030,48 @@
           },
           {
             "model": "ironvault:block/drive/disk_stellar_fluid_9",
+            "y": 90
+          }
+        ],
+        "cell": [
+          {
+            "model": "ironvault:block/drive/disk_cell_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_9",
             "y": 90
           }
         ]
@@ -1641,6 +1715,48 @@
             "model": "ironvault:block/drive/disk_stellar_fluid_9",
             "y": 180
           }
+        ],
+        "cell": [
+          {
+            "model": "ironvault:block/drive/disk_cell_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_9",
+            "y": 180
+          }
         ]
       },
       "lights": {
@@ -2280,6 +2396,48 @@
           },
           {
             "model": "ironvault:block/drive/disk_stellar_fluid_9",
+            "y": 270
+          }
+        ],
+        "cell": [
+          {
+            "model": "ironvault:block/drive/disk_cell_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cell_9",
             "y": 270
           }
         ]

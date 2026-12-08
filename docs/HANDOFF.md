@@ -20,6 +20,10 @@ merge. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each versi
   owner. The breaker needs the right tool and wears it; an Autocrafting Card adds a tool-pattern slot
   (`crafting/CardCrafting` requests the jobs).
 - Ghost icons in empty upgrade slots (`client/SlotGhosts`).
+- AE2 storage cells in Disk Drives (`compat/ForeignCells`, `compat/ae2/Ae2Cells`, `storage/MountedCell`), through
+  AE2's `StorageCells` API so addon cells (infinite cells) work too. AE2 is `compileOnly`; `-PwithAe2` adds it (and
+  GuideME) to runs. A drive mounts a cell once per stack and writes it back to the item on a 1 s timer, on removal,
+  on save and when broken. Reported amounts are capped at 2^50 so infinite cells can't overflow totals.
 - Optional integrations: `compat/jei`, `compat/rei`, `compat/jade`. JEI and REI share `compat/RecipeTransfer` and
   `client/GhostTargets`.
 - `docs/TRANSLATING.md` for translators.
@@ -30,7 +34,7 @@ merge. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each versi
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (84 tests).
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (84 tests; 86 with `-PwithAe2`).
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,
   piston-meta.mojang.com, piston-data.mojang.com, launchermeta.mojang.com, libraries.minecraft.net,

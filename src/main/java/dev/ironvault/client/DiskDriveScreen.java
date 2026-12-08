@@ -1,5 +1,7 @@
 package dev.ironvault.client;
 
+import dev.ironvault.block.entity.DiskDriveBlockEntity;
+import dev.ironvault.compat.ForeignCells;
 import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.client.widget.ThemedButton;
 import dev.ironvault.menu.DiskDriveMenu;
@@ -152,13 +154,14 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
         return 0xFFE8402F;
     }
 
+    /** A disk's size in items; for another mod's cell, its size if it has one (an infinite cell counts towards no total). */
     private static long capacity(ItemStack stack) {
-        return stack.getItem() instanceof StorageDiskItem disk ? disk.tier().capacity() : 0;
+        return stack.getItem() instanceof StorageDiskItem disk ? disk.tier().capacity() : ForeignCells.info(stack).capacity();
     }
 
     /** Used space in item units: a bucket on a fluid disk counts as one item, matching its capacity. */
     private static long used(ItemStack stack) {
-        return stack.getItem() instanceof StorageDiskItem disk ? disk.usedUnits(stack) : 0;
+        return stack.getItem() instanceof StorageDiskItem disk ? disk.usedUnits(stack) : ForeignCells.info(stack).used();
     }
 
     @Override
@@ -182,8 +185,8 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
             ItemStack stack = slot.getItem();
             int sx = x + slot.x;
             int sy = y + slot.y;
-            boolean hasDisk = stack.getItem() instanceof StorageDiskItem;
-            double fraction = StorageDiskItem.fillFraction(stack);
+            boolean hasDisk = DiskDriveBlockEntity.isMedia(stack);
+            double fraction = DiskDriveBlockEntity.fill(stack);
 
             // Status light to the left of the slot
             int lx = sx - 6;
@@ -251,12 +254,16 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
         for (int i = 0; i < menu.diskSlots(); i++) {
             Slot slot = menu.slots.get(i);
             ItemStack stack = slot.getItem();
-            if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
+            if (!DiskDriveBlockEntity.isMedia(stack)) continue;
             if (!isHovering(slot.x + BAR_OFFSET - 1, slot.y + 4, barWidth() + 2, BAR_H + 2, mouseX, mouseY)
                     && !isHovering(slot.x - 7, slot.y + 4, 5, 7, mouseX, mouseY)) continue;
             List<Component> lines = new java.util.ArrayList<>();
-            lines.add(stack.getHoverName());
-            disk.usageLines(stack, lines::add);
+            if (stack.getItem() instanceof StorageDiskItem disk) {
+                lines.add(stack.getHoverName());
+                disk.usageLines(stack, lines::add);
+            } else {
+                lines.addAll(ForeignCells.info(stack).lines());
+            }
             g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
         }
     }

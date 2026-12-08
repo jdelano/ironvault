@@ -118,3 +118,11 @@ file="META-INF/accesstransformer.cfg"
     versionRange="[9.0,)"
     ordering="NONE"
     side="BOTH"
+
+# Optional: Applied Energistics 2 storage cells (and other mods' cells built on its API) work in Disk Drives.
+[[dependencies.${mod_id}]]
+    modId="ae2"
+    type="optional"
+    versionRange="[26.1,)"
+    ordering="NONE"
+    side="BOTH"

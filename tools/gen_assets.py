@@ -686,16 +686,24 @@ DRIVE_COLS = [2, 9]
 DRIVE_ROWS = [1, 4, 7, 10, 13]
 DRIVE_BAYS = len(DRIVE_COLS) * len(DRIVE_ROWS)
 # drive_disks.png palette: a 4x2 disk face per kind at ((k % 4) * 4, (k // 4) * 2); lights on row 12; casing at (15, 15).
-DRIVE_KINDS = [f"{t}{'_fluid' if f else ''}" for t in ["copper", "iron", "gold", "diamond", "netherite", "stellar"] for f in (False, True)]
+# "cell": another mod's storage cell (Applied Energistics 2), drawn as a grey cell with a teal label.
+DRIVE_KINDS = [f"{t}{'_fluid' if f else ''}" for t in ["copper", "iron", "gold", "diamond", "netherite", "stellar"] for f in (False, True)] + ["cell"]
 DRIVE_LIGHTS = {"green": "#3FD14A", "amber": "#F0B030", "red": "#E8402F"}
 
 
 def tex_drive_disks():
     img = new(BEZEL)
     for k, kind in enumerate(DRIVE_KINDS):
+        x0, y0 = (k % 4) * 4, (k // 4) * 2
+        if kind == "cell":
+            for x in range(4):
+                img.putpixel((x0 + x, y0), rgb("#6E737C"))
+                img.putpixel((x0 + x, y0 + 1), rgb("#41454C"))
+            img.putpixel((x0 + 1, y0 + 1), rgb("#4FC9D9"))
+            img.putpixel((x0 + 2, y0 + 1), rgb("#4FC9D9"))
+            continue
         tier = kind.split("_")[0]
         body, dark, light = DISK_COLORS[tier]
-        x0, y0 = (k % 4) * 4, (k // 4) * 2
         for x in range(4):
             img.putpixel((x0 + x, y0), rgb(light))
             img.putpixel((x0 + x, y0 + 1), rgb(body))
@@ -2127,6 +2135,14 @@ def build_lang():
         "gui.ironvault.lock.nobody": "Nobody yet",
         "gui.ironvault.lock.add": "Trust this player",
         "gui.ironvault.lock.add.hint": "Player name",
+        "gui.ironvault.ae2.cell": "Applied Energistics 2 cell",
+        "gui.ironvault.ae2.bytes": "%s of %s bytes used",
+        "gui.ironvault.ae2.types": "%s of %s types",
+        "gui.ironvault.ae2.state.absent": "No cell",
+        "gui.ironvault.ae2.state.empty": "Empty",
+        "gui.ironvault.ae2.state.not_empty": "Has room",
+        "gui.ironvault.ae2.state.types_full": "No room for new types",
+        "gui.ironvault.ae2.state.full": "Full",
         "gui.ironvault.lock.add.tooltip": "Trust this player as a user. Or type /ironvault trust <player> [admin]",
         "gui.ironvault.lock.remove": "Stop trusting %s",
         "gui.ironvault.lock.role.user": "User",

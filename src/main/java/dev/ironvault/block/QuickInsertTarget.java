@@ -87,7 +87,7 @@ public interface QuickInsertTarget {
      * Handles a sneak-use of a disk or card on a block: puts it in if the block (or clicked part) takes it,
      * saying why not otherwise. Returns null when there's no device there at all, so the caller decides.
      */
-    static @Nullable InteractionResult use(UseOnContext context) {
+    public static @Nullable InteractionResult use(UseOnContext context) {
         QuickInsertTarget target = at(context);
         if (target == null) return null;
         Level level = context.getLevel();

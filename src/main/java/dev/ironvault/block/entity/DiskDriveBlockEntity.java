@@ -1,6 +1,7 @@
 package dev.ironvault.block.entity;
 
 import dev.ironvault.block.QuickInsertTarget;
+import dev.ironvault.compat.ForeignCells;
 import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.menu.DiskDriveMenu;
 import dev.ironvault.network.FluidStorage;
@@ -14,6 +15,7 @@ import dev.ironvault.storage.DiskStorage;
 import dev.ironvault.storage.FluidDiskSavedData;
 import dev.ironvault.storage.FluidDiskStorage;
 import dev.ironvault.storage.InventoryStorage;
+import dev.ironvault.storage.MountedCell;
 import dev.ironvault.storage.ResourceInventory;
 import dev.ironvault.storage.StorageFilter;
 import dev.ironvault.storage.VoidStorage;
@@ -49,6 +51,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * A Disk Drive holds 10 disks; an Advanced Disk Drive holds 20 and has settings (a filter, a priority, exact matching
  * and voiding overflow). Both fronts have 10 bays; on the advanced drive each bay stands for a pair of slots.
+ * <p>
+ * With Applied Energistics 2 installed, its storage cells go in the same slots ({@link ForeignCells}). Each one is
+ * mounted while it sits in its slot, and its changes are written back to the cell item before it leaves the slot, when
+ * the drive is saved, and once a second.
  */
 public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, StorageProvider, PowerConsumer, QuickInsertTarget {
     public static final int SLOTS = 10;
@@ -64,7 +70,26 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
     private final SimpleContainer disks = new SimpleContainer(ADVANCED_SLOTS) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return slot < slots() && stack.getItem() instanceof StorageDiskItem;
+            return slot < slots() && isMedia(stack);
+        }
+
+        // A cell's unsaved changes go onto the item before it leaves its slot
+        @Override
+        public ItemStack removeItem(int slot, int count) {
+            flushCell(slot);
+            return super.removeItem(slot, count);
+        }
+
+        @Override
+        public ItemStack removeItemNoUpdate(int slot) {
+            flushCell(slot);
+            return super.removeItemNoUpdate(slot);
+        }
+
+        @Override
+        public void setItem(int slot, ItemStack stack) {
+            flushCell(slot);
+            super.setItem(slot, stack);
         }
 
         @Override
@@ -86,6 +111,11 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         }
     };
     private boolean usageDirty = true;
+    /** Other mods' cells in the slots, mounted while they stay there (see {@link #cell}). */
+    private final @Nullable MountedCell[] cells = new MountedCell[ADVANCED_SLOTS];
+    /** The light each cell's bay last showed, to re-send the front when one changes. */
+    private final String[] cellLights = new String[ADVANCED_SLOTS];
+    private boolean cellsDirty;
     /** The front needs re-sending to clients (a disk went in or out, or a light changed). */
     private boolean syncDirty;
     /** What the drive's disks let in, and whether listed overflow is destroyed. */
@@ -124,6 +154,43 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         return getBlockState().is(dev.ironvault.setup.ModBlocks.ADVANCED_DISK_DRIVE.get());
     }
 
+    /** What goes in a drive slot: an Iron Vault disk, or another mod's storage cell. */
+    public static boolean isMedia(ItemStack stack) {
+        return stack.getItem() instanceof StorageDiskItem || ForeignCells.isCell(stack);
+    }
+
+    /** How full the disk or cell is, 0 to 1, as the item says (on the client, what the server last sent). */
+    public static double fill(ItemStack stack) {
+        return stack.getItem() instanceof StorageDiskItem ? StorageDiskItem.fillFraction(stack) : ForeignCells.info(stack).fill();
+    }
+
+    /** The cell in a slot, mounted on first use and kept until a different item is in the slot. Server side only. */
+    private @Nullable MountedCell cell(int slot) {
+        ItemStack stack = disks.getItem(slot);
+        MountedCell cell = cells[slot];
+        if (cell != null && cell.stack() == stack) return cell;
+        cells[slot] = cell = level instanceof ServerLevel && ForeignCells.isCell(stack) ? ForeignCells.mount(stack, this::cellChanged) : null;
+        return cell;
+    }
+
+    private void cellChanged() {
+        cellsDirty = true;
+        setChanged();
+    }
+
+    private void flushCell(int slot) {
+        MountedCell cell = cells[slot];
+        if (cell != null && cell.stack() == disks.getItem(slot)) cell.flush();
+        cells[slot] = null;
+    }
+
+    private void flushCells() {
+        for (int i = 0; i < cells.length; i++) {
+            MountedCell cell = cells[i];
+            if (cell != null && cell.stack() == disks.getItem(i)) cell.flush();
+        }
+    }
+
     /** How many disks it holds: 10, or 20 in an Advanced Disk Drive. */
     public int slots() {
         return isAdvanced() ? ADVANCED_SLOTS : SLOTS;
@@ -139,7 +206,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
     public int energyUpkeep() {
         int disks = 0;
         for (int i = 0; i < slots(); i++) {
-            if (this.disks.getItem(i).getItem() instanceof StorageDiskItem) disks++;
+            if (isMedia(this.disks.getItem(i))) disks++;
         }
         return (isAdvanced() ? 2 : 1) + disks;
     }
@@ -174,15 +241,21 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         if (!(level instanceof ServerLevel serverLevel)) return;
         boolean advanced = isAdvanced();
         DiskSavedData data = DiskSavedData.get(serverLevel.getServer());
-        List<DiskStorage> list = new ArrayList<>();
+        List<ItemStorage> list = new ArrayList<>();
         for (int i = 0; i < slots(); i++) {
             ItemStack stack = disks.getItem(i);
+            MountedCell cell = cell(i);
+            if (cell != null) {
+                cell.provide(list::add, f -> { }, advanced ? filter::accepts : r -> true, advanced ? filter::accepts : r -> true,
+                        advanced ? priority : InventoryStorage.DEFAULT_PRIORITY);
+                continue;
+            }
             if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.isFluid()) continue;
             DiskStorage storage = new DiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true);
             if (advanced) storage.configure(filter::accepts, priority);
             list.add(storage);
-            consumer.accept(storage);
         }
+        list.forEach(consumer);
         if (advanced && filter.voids() && !list.isEmpty()) consumer.accept(new VoidStorage.ForItems(list, filter::listed, priority));
     }
 
@@ -191,15 +264,21 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         if (!(level instanceof ServerLevel serverLevel)) return;
         boolean advanced = isAdvanced();
         FluidDiskSavedData data = FluidDiskSavedData.get(serverLevel.getServer());
-        List<FluidDiskStorage> list = new ArrayList<>();
+        List<FluidStorage> list = new ArrayList<>();
         for (int i = 0; i < slots(); i++) {
             ItemStack stack = disks.getItem(i);
+            MountedCell cell = cell(i);
+            if (cell != null) {
+                cell.provide(s -> { }, list::add, advanced ? filter::accepts : r -> true, advanced ? filter::accepts : r -> true,
+                        advanced ? priority : InventoryStorage.DEFAULT_PRIORITY);
+                continue;
+            }
             if (!(stack.getItem() instanceof StorageDiskItem disk) || !disk.isFluid()) continue;
             FluidDiskStorage storage = new FluidDiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true);
             if (advanced) storage.configure(filter::accepts, priority);
             list.add(storage);
-            consumer.accept(storage);
         }
+        list.forEach(consumer);
         if (advanced && filter.voids() && !list.isEmpty()) consumer.accept(new VoidStorage.ForFluids(list, filter::listed, priority));
     }
 
@@ -220,7 +299,12 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
             syncDirty = false;
             serverLevel.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
-        if (!usageDirty || serverLevel.getGameTime() % 20 != 0) return;
+        if (serverLevel.getGameTime() % 20 != 0) return;
+        if (cellsDirty) {
+            cellsDirty = false;
+            refreshCells();
+        }
+        if (!usageDirty) return;
         usageDirty = false;
         for (int i = 0; i < slots(); i++) {
             ItemStack stack = disks.getItem(i);
@@ -237,9 +321,24 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         }
     }
 
+    /** Writes the cells' changes to their items (so their tooltips and the window catch up) and re-sends the front if a light changed. */
+    private void refreshCells() {
+        for (int i = 0; i < slots(); i++) {
+            MountedCell cell = cells[i];
+            if (cell == null || cell.stack() != disks.getItem(i)) continue;
+            if (cell.flush()) setChanged();
+            String light = light(cell.fill());
+            if (!light.equals(cellLights[i])) {
+                cellLights[i] = light;
+                syncDirty = true;
+            }
+        }
+    }
+
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
+        flushCells();
         net.minecraft.world.ContainerHelper.saveAllItems(output, disks.getItems());
         filter.save(output);
         if (priority != InventoryStorage.DEFAULT_PRIORITY) output.putInt("priority", priority);
@@ -262,7 +361,10 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
 
     /** Green under 75% full, amber under 95%, red above (as in the drive's window). */
     private static String light(ItemStack stack) {
-        double fill = StorageDiskItem.fillFraction(stack);
+        return light(fill(stack));
+    }
+
+    private static String light(double fill) {
         return fill < 0.75 ? "green" : fill < 0.95 ? "amber" : "red";
     }
 
@@ -292,9 +394,11 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         boolean advanced = isAdvanced();
         for (int i = 0; i < slots(); i++) {
             ItemStack stack = disks.getItem(i);
-            if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
+            String kind = stack.getItem() instanceof StorageDiskItem disk ? disk.tier().getSerializedName() + (disk.isFluid() ? "_fluid" : "")
+                    : ForeignCells.isCell(stack) ? "cell" : null;
+            if (kind == null) continue;
             int bay = bay(i, advanced);
-            if (kinds[bay] == null) kinds[bay] = disk.tier().getSerializedName() + (disk.isFluid() ? "_fluid" : "");
+            if (kinds[bay] == null) kinds[bay] = kind;
             String light = light(stack);
             if (lightRank(light) > lightRank(lights[bay])) lights[bay] = light;
         }
@@ -304,6 +408,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
+        flushCells();
         if (level != null) Containers.dropContents(level, pos, disks);
     }
 
@@ -318,7 +423,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
     }
     @Override
     public QuickInsertTarget.Result quickInsert(ItemStack stack, Player player) {
-        return stack.getItem() instanceof StorageDiskItem ? QuickInsertTarget.insertOne(disks, stack) : QuickInsertTarget.Result.REFUSED;
+        return isMedia(stack) ? QuickInsertTarget.insertOne(disks, stack) : QuickInsertTarget.Result.REFUSED;
     }
 
     @Override

@@ -20,6 +20,7 @@ Iron Vault is a full storage, management and retrieval system in the spirit of A
 - **It teaches itself.** Hold Shift over any Iron Vault item for a short how-to (over an encoded pattern, a picture of what goes in and what comes out), and follow the *Iron Vault* advancement tab for a guided path. Every recipe shows up in your recipe book once you pick up copper or iron.
 - **JEI or REI (optional).** Use the "+" button to fill the Crafting Terminal from storage or to encode any recipe (crafting, smelting, or another mod's machine) in the Pattern Encoding Terminal, look up recipes for items in a Terminal, drag items and fluids into filters and pattern slots, and sync the search boxes.
 - **Jade (optional).** Look at a device to see whether its network has power or is locked, a Disk Drive's disks and settings, an Autocrafter's job, or what a part is doing.
+- **Applied Energistics 2 cells (optional).** With AE2 installed, a Disk Drive takes AE2 storage cells, and other mods' cells built on them (infinite cells for cobblestone or water, for one), next to its own disks. What's on a cell joins the network and stays on the cell when you take it out, so moving a base over is a matter of moving its cells.
 - **Ready for translation.** Every word on screen comes from the language file; see [Translating](docs/TRANSLATING.md).
 
 ![Iron Vault devices in a world](docs/images/overview.png)
@@ -46,7 +47,7 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 | Crafting Terminal, Pattern Encoding Terminal, Pattern Access Terminal, Storage Bus, Wireless Antenna | 2 |
 | Universal Terminal | 4 |
 | Pattern Provider, Slim Pattern Provider, Level Emitter | 1 |
-| Disk Drive / Advanced Disk Drive | 1 / 2, + 1 per disk |
+| Disk Drive / Advanced Disk Drive | 1 / 2, + 1 per disk or cell |
 | Importer, Exporter | 2 + 1 per upgrade |
 | Autocrafter | 2 (4 while crafting) |
 | Advanced Autocrafter | 8 (32 while crafting, plus 8 per Speed Upgrade) |
@@ -114,7 +115,7 @@ A filter slot matches any version of its item: a damaged or enchanted sword matc
 | **Crafting Status Terminal** | Lists every crafting job on the network, Autocrafter by Autocrafter: what it makes, its progress, and what it is doing or waiting for (ingredients, a free machine, storage space, or a machine's results). A job waiting on machines names the machine and shows its picture: how long it has left ("Furnace ×2: 1:34 left"), or what's stopping it (out of fuel, low on fuel, output full, unloaded, gone). Hover a job for each machine's position and details: for furnaces, smokers and blast furnaces, what's cooking and how far along, the fuel left and the time left; for other mods' machines, which of the job's inputs they still hold and how much is ready to collect. Click a job's ✕ to cancel it, and its items go back into storage. |
 | **Pattern Access Terminal** | The pattern slots of every Autocrafter and Pattern Provider on the network, a row each (an Advanced Autocrafter gets a row for each of its rows in use), so you can add, swap or take out patterns without walking to them. Each pattern shows as what it makes (with the amount), and its tooltip is still the pattern's. Providers are named after the machine they feed. Shift-click a pattern from your inventory to put it in the first holder that takes it. |
 | **Universal Terminal** | The Crafting, Pattern Encoding, Pattern Access and Crafting Status Terminals in one. Switch modes with the tabs on the left of its window; it opens on the tab you used last. |
-| **Disk Drive** | Holds 10 Storage or Fluid Disks, with a fill bar and a green/amber/red light per disk plus a drive total. Its front shows every inserted disk in its tier's colours, with the same fill light. New item types go to disks before linked chests. |
+| **Disk Drive** | Holds 10 Storage or Fluid Disks, with a fill bar and a green/amber/red light per disk plus a drive total. Its front shows every inserted disk in its tier's colours, with the same fill light. New item types go to disks before linked chests. With Applied Energistics 2 installed it also takes AE2 storage cells, item or fluid, and other mods' cells built on them (such as infinite cells): see [Applied Energistics 2 cells](#applied-energistics-2-cells). |
 | **Advanced Disk Drive** | Holds 20 disks. Its front has the same 10 bays, each showing a pair of slots. Its **Settings** button opens a [filter](#filters) (allow or block, with Exact matching) for what the network may store on its disks, a **priority** (drives with a higher one fill first and are emptied last; the default is 10), and **Void excess**: with an allow list, listed items that keep coming once the disks are full are destroyed instead of spilling into other storage, which suits farm overflow. |
 | **Storage Disks** | Copper 1,024 items / 32 types · Iron 4,096 / 64 · Gold 16,384 / 64 · Diamond 65,536 / 128 · Netherite 262,144 / 256 · Stellar 1,048,576 / 512. Made from a Disk Housing plus a Storage Chip. Sneak-use a disk on a Disk Drive, Vault Chest or Autocrafter to put it in; sneak-use an empty disk in the air to get both parts back. |
 | **Fluid Disks** | Store fluids: one bucket per item the same chip holds, so Copper 1,024 buckets / 8 fluids · Iron 4,096 / 16 · Gold 16,384 / 16 · Diamond 65,536 / 32 · Netherite 262,144 / 64 · Stellar 1,048,576 / 128. Made from a Fluid Disk Housing plus a Storage Chip. They go in the same Disk Drive and Vault Chest slots as item disks. |
@@ -290,6 +291,17 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 
 A disk item carries only an ID and a small usage summary. Its contents live in the world's save data (`data/ironvault/disks.dat`, and `fluid_disks.dat` for Fluid Disks), so item stacks stay tiny however full a disk is. Each disk tier also limits how many item types it holds (as AE2 does), which keeps the save file bounded. NeoForge writes the file atomically, so a crash mid-save can't corrupt it. A disk copied in creative shares its contents with the original and is only counted once. Disks only work in the world they were filled in.
 
+## Applied Energistics 2 cells
+
+With Applied Energistics 2 installed (optional; 26.1 or later), Disk Drives and Advanced Disk Drives take AE2's storage cells, item and fluid, and any other mod's cells built on AE2's cell API, such as infinite cells. Put one in as you would a disk: in the drive's window, or by sneak-using it on the drive.
+
+- What's on the cell joins the network, next to the drive's disks. AE2's own rules for the cell still apply: its bytes and types, its partition, and its upgrades (a Void Card, say).
+- The contents stay on the cell. Take it out and it carries them, to another drive or back to an ME Drive. Unlike Iron Vault disks, a cell works in any world.
+- An Advanced Disk Drive's filter, priority and Void excess cover its cells too.
+- A cell uses 1 FE/t, like a disk.
+- The drive's window shows each cell's fill; hover its bar for bytes and types. The drive total counts a cell as 8 items per byte, as AE2 sizes them, and leaves out cells with no fixed size, such as infinite ones.
+- It only goes one way: Iron Vault disks don't work in AE2's drives.
+
 ## Upgrading from 0.5
 
 Worlds load as they are, and nothing needs re-placing. Disk Drives now hold 10 disks and store what they did before; the new filter, priority and Void excess settings are on the **Advanced Disk Drive** (a Disk Drive plus diamonds), which holds 20. Network blocks placed before 0.6 don't record who placed them. A Network Lock still covers them like any other block, but nobody counts as their owner: their builder can't break them past someone else's lock, and they don't stop a lock going onto their network. Existing patterns don't allow substitutes; re-encode a crafting pattern to turn them on.
@@ -316,8 +328,8 @@ Requires **JDK 25**.
 
 The mod jar is written to `build/libs/`. Useful tasks:
 
-- `./gradlew runClient`: launch a development client (JEI included; add `-PwithJade` for Jade, `-PwithRei` to swap JEI for REI, or `-PwithMysticalAgriculture` for Mystical Agriculture)
-- `./gradlew runGameTestServer`: run the automated in-world tests (`src/main/java/dev/ironvault/gametest`)
+- `./gradlew runClient`: launch a development client (JEI included; add `-PwithJade` for Jade, `-PwithRei` to swap JEI for REI, `-PwithMysticalAgriculture` for Mystical Agriculture, or `-PwithAe2` for Applied Energistics 2)
+- `./gradlew runGameTestServer`: run the automated in-world tests (`src/main/java/dev/ironvault/gametest`); add `-PwithAe2` to also run the AE2 cell tests
 - `python3 tools/gen_assets.py`: regenerate textures, models, recipes, loot tables, advancements and the English lang file (needs Pillow)
 
 ## How it works (for contributors)
@@ -331,6 +343,7 @@ The mod jar is written to `build/libs/`. Useful tasks:
 - `wireless/`: the Wireless Hub (its list of clients, in the order they linked, and its upgrades) and Client (the hub it links to). A link is live while both ends are loaded, the hub lists the client within its places, and they're in the same dimension and in range, or both advanced. `WirelessChunkLoader` holds an advanced device's chunks with a NeoForge `TicketController` owned by the block's position; the device saves which chunks it holds, and a validation callback drops tickets whose owner is gone when the world loads.
 - `compat/mysticalagriculture/`: the Ferrite crop, registered through Mystical Agriculture's plugin API (`@MysticalAgriculturePlugin`). It is only loaded when that mod is installed; the essence recipe has a `neoforge:mod_loaded` condition.
 - `compat/jei/`, `compat/rei/`, `compat/jade/`: optional plugins, each loaded only when its mod is installed. JEI and REI share `compat/RecipeTransfer` (filling a terminal grid from a recipe) and `client/GhostTargets` (where a dragged item can be dropped), so the two behave the same.
+- `compat/ForeignCells` and `compat/ae2/`: other mods' storage cells in Disk Drives, through AE2's cell API (`StorageCells`), so addon cells work too. AE2's classes are only touched when AE2 is installed. A drive mounts each cell once (`storage/MountedCell`) and writes its changes back onto the item a second after they happen, and whenever the cell leaves the slot or the drive is saved or broken.
 
 ## Not in this version
 

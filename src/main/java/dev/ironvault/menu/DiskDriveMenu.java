@@ -1,7 +1,6 @@
 package dev.ironvault.menu;
 
 import dev.ironvault.block.entity.DiskDriveBlockEntity;
-import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.setup.ModMenus;
 import dev.ironvault.storage.StorageFilter;
 import dev.ironvault.storage.TagFilter;
@@ -72,7 +71,7 @@ public class DiskDriveMenu extends AbstractContainerMenu implements TextMenu {
             addSlot(new Slot(disks, i, diskX(i, advanced), DISK_Y + diskRow(i, advanced) * 18) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
-                    return stack.getItem() instanceof StorageDiskItem;
+                    return DiskDriveBlockEntity.isMedia(stack);
                 }
 
                 @Override
@@ -236,7 +235,7 @@ public class DiskDriveMenu extends AbstractContainerMenu implements TextMenu {
         ItemStack original = stack.copy();
         if (slotIndex < drive) {
             if (!moveItemStackTo(stack, drive, drive + 36, true)) return ItemStack.EMPTY;
-        } else if (!(stack.getItem() instanceof StorageDiskItem) || !moveItemStackTo(stack, 0, drive, false)) {
+        } else if (!DiskDriveBlockEntity.isMedia(stack) || !moveItemStackTo(stack, 0, drive, false)) {
             return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);
