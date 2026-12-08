@@ -179,7 +179,7 @@ public class AutocrafterMenu extends AbstractContainerMenu {
     public static AutocrafterMenu client(int id, Inventory inventory, boolean advanced) {
         return new AutocrafterMenu(id, inventory, new SimpleContainer(AutocrafterBlockEntity.MAX_PATTERN_SLOTS),
                 new SimpleContainer(AutocrafterBlockEntity.DISK_SLOTS), new SimpleContainer(AutocrafterBlockEntity.UPGRADE_SLOTS),
-                new SimpleContainerData(7), null, advanced);
+                new SimpleContainerData(8), null, advanced);
     }
 
     public boolean isAdvanced() {
@@ -252,6 +252,11 @@ public class AutocrafterMenu extends AbstractContainerMenu {
 
     public int status() {
         return data.get(6);
+    }
+
+    /** Whether this idle Autocrafter is lending its speed to a busy one. */
+    public boolean helping() {
+        return data.get(7) != 0;
     }
 
     // ------------------------------------------------------------------ memory sync

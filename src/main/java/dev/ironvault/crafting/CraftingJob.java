@@ -82,7 +82,8 @@ public class CraftingJob {
             Codec.LONG.optionalFieldOf("memory_fluid", 0L).forGetter(j -> j.memoryFluid),
             Codec.INT.optionalFieldOf("memory_fluid_types", 0).forGetter(j -> j.memoryFluidTypes),
             Machine.CODEC.listOf().optionalFieldOf("machines", List.of()).forGetter(j -> j.machines),
-            Source.CODEC.optionalFieldOf("source").forGetter(j -> Optional.ofNullable(j.source))
+            Source.CODEC.optionalFieldOf("source").forGetter(j -> Optional.ofNullable(j.source)),
+            Entry.CODEC.listOf().optionalFieldOf("byproducts", List.of()).forGetter(CraftingJob::byproductEntries)
     ).apply(i, CraftingJob::new));
 
     public final Resource target;
@@ -92,6 +93,11 @@ public class CraftingJob {
     private final Map<Resource, Long> buffer = new LinkedHashMap<>();
     /** Outputs of processing steps still to come back from machines. */
     private final Map<Resource, Long> awaiting = new LinkedHashMap<>();
+    /**
+     * Byproducts of processing steps the plan counts on for later steps: kept when they come back, but not
+     * waited for (a machine may make them only by chance; a step short of them takes from storage instead).
+     */
+    private final Map<Resource, Long> byproducts = new LinkedHashMap<>();
     private final @Nullable UUID requester;
     /** The crafting memory the plan said this job needs (most intermediate items, and kinds, held at once). */
     private final long memoryItems;
@@ -107,7 +113,7 @@ public class CraftingJob {
 
     private CraftingJob(Resource target, int amount, List<StepState> steps, int stepIndex, List<Entry> buffer, Optional<UUID> requester,
                         List<Entry> awaiting, long memoryItems, int memoryTypes, long memoryFluid, int memoryFluidTypes,
-                        List<Machine> machines, Optional<Source> source) {
+                        List<Machine> machines, Optional<Source> source, List<Entry> byproducts) {
         this.target = target;
         this.amount = amount;
         this.steps = new ArrayList<>(steps);
@@ -121,6 +127,7 @@ public class CraftingJob {
         this.memoryFluidTypes = memoryFluidTypes;
         this.machines.addAll(machines);
         this.source = source.orElse(null);
+        for (Entry e : byproducts) this.byproducts.merge(e.resource(), e.amount(), Long::sum);
     }
 
     /** Starts a job from a plan, taking its ingredients out of the network. Returns null if they are no longer there. */
@@ -143,13 +150,22 @@ public class CraftingJob {
         for (CraftingPlan.Step s : plan.steps) steps.add(new StepState(s.pattern(), s.crafts(), 0));
         List<Entry> entries = new ArrayList<>();
         taken.forEach((r, a) -> entries.add(new Entry(r, a)));
+        List<Entry> expected = new ArrayList<>();
+        plan.fromByproducts.forEach((r, a) -> expected.add(new Entry(r, a)));
         return new CraftingJob(plan.target, plan.amount, steps, 0, entries, Optional.ofNullable(requester), List.of(),
-                plan.memoryItems(), plan.memoryTypes(), plan.memoryFluid(), plan.memoryFluidTypes(), List.of(), Optional.ofNullable(source));
+                plan.memoryItems(), plan.memoryTypes(), plan.memoryFluid(), plan.memoryFluidTypes(), List.of(), Optional.ofNullable(source),
+                expected);
     }
 
     private List<Entry> bufferEntries() {
         List<Entry> list = new ArrayList<>();
         buffer.forEach((r, a) -> list.add(new Entry(r, a)));
+        return list;
+    }
+
+    private List<Entry> byproductEntries() {
+        List<Entry> list = new ArrayList<>();
+        byproducts.forEach((r, a) -> list.add(new Entry(r, a)));
         return list;
     }
 
@@ -204,14 +220,22 @@ public class CraftingJob {
      */
     public long credit(Resource resource, long amount, boolean simulate, CraftingMemory memory, @Nullable StorageNetwork network) {
         long want = awaiting.getOrDefault(resource, 0L);
-        long taken = Math.min(want, amount);
-        if (taken <= 0 || simulate) return Math.max(0, taken);
-        if (taken == want) {
+        long awaited = Math.max(0, Math.min(want, amount));
+        // Byproducts a later step will use are kept too, while that step hasn't run yet
+        long extra = stepsDone() ? 0 : Math.max(0, Math.min(byproducts.getOrDefault(resource, 0L), amount - awaited));
+        long taken = awaited + extra;
+        if (taken <= 0 || simulate) return taken;
+        if (awaited > 0 && awaited == want) {
             awaiting.remove(resource);
             // Everything that output was awaited from is back: its machines are done with this job
             machines.removeIf(m -> m.step() >= steps.size() || steps.get(m.step()).pattern().mainOutput().equals(resource));
-        } else {
-            awaiting.put(resource, want - taken);
+        } else if (awaited > 0) {
+            awaiting.put(resource, want - awaited);
+        }
+        if (extra > 0) {
+            long left = byproducts.get(resource) - extra;
+            if (left > 0) byproducts.put(resource, left);
+            else byproducts.remove(resource);
         }
         keep(resource, taken, memory, network);
         if (awaiting.isEmpty() && stepsDone()) status = STATUS_RUNNING;

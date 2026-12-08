@@ -35,6 +35,8 @@ final class Tests06 {
         tests.register("pattern_substitutes", () -> Tests06::patternSubstitutes);
         tests.register("network_lock", () -> Tests06::networkLock);
         tests.register("wireless_terminal_key", () -> Tests06::wirelessTerminalKey);
+        tests.register("planner_uses_byproducts", () -> Tests06::plannerUsesByproducts);
+        tests.register("autocrafters_share_a_job", () -> Tests06::autocraftersShareAJob);
     }
 
     private static ResourceHandler<ItemResource> items(GameTestHelper h, BlockPos rel) {
@@ -273,5 +275,74 @@ final class Tests06 {
         h.assertValueEqual(inv.getItem(20).get(dev.ironvault.setup.ModComponents.TERMINAL_TAB.get()), dev.ironvault.menu.TerminalKind.PATTERN,
                 "its settings are kept on the item in that slot");
         h.succeed();
+    }
+
+    /**
+     * Smelting ore makes raw iron and (as encoded) a gravel byproduct; refining needs raw iron and gravel. With no
+     * gravel stored, the plan counts on the byproduct, and the job keeps it when it comes back.
+     */
+    private static void plannerUsesByproducts(GameTestHelper h) {
+        var ore = ItemResource.of(Items.IRON_ORE);
+        var raw = ItemResource.of(Items.RAW_IRON);
+        var gravel = ItemResource.of(Items.GRAVEL);
+        var ingot = ItemResource.of(Items.IRON_INGOT);
+        var crush = dev.ironvault.crafting.PatternData.processing(java.util.List.of(new ItemStack(Items.IRON_ORE)),
+                java.util.List.of(new ItemStack(Items.RAW_IRON), new ItemStack(Items.GRAVEL)));
+        var refine = dev.ironvault.crafting.PatternData.processing(java.util.List.of(new ItemStack(Items.RAW_IRON), new ItemStack(Items.GRAVEL)),
+                java.util.List.of(new ItemStack(Items.IRON_INGOT)));
+        java.util.Map<net.neoforged.neoforge.transfer.resource.Resource, java.util.List<dev.ironvault.crafting.PatternData>> patterns =
+                java.util.Map.of(raw, java.util.List.of(crush), ingot, java.util.List.of(refine));
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(ingot, 3, java.util.Map.of(ore, 5L), patterns);
+        h.assertTrue(plan.isPossible(), "the byproduct covers the gravel");
+        h.assertValueEqual(plan.fromByproducts.get(gravel), 3L, "3 gravel from the byproduct");
+        h.assertTrue(!plan.reserve.containsKey(gravel) && !plan.missing.containsKey(gravel), "none from storage, none missing");
+        h.assertValueEqual(plan.reserve.get(ore), 3L, "3 ore");
+        h.assertTrue(plan.memoryItems() >= 6, "memory holds the raw iron and the gravel");
+
+        // Some gravel in storage: byproducts are still used first, so storage keeps its gravel
+        var withGravel = dev.ironvault.crafting.CraftingPlan.plan(ingot, 3, java.util.Map.of(ore, 5L, gravel, 10L), patterns);
+        h.assertTrue(!withGravel.reserve.containsKey(gravel), "stored gravel is left alone");
+
+        // A byproduct a step makes after the step that needs it can't help
+        var late = dev.ironvault.crafting.PatternData.processing(java.util.List.of(new ItemStack(Items.IRON_INGOT)),
+                java.util.List.of(new ItemStack(Items.IRON_NUGGET, 9), new ItemStack(Items.GRAVEL)));
+        var nugget = ItemResource.of(Items.IRON_NUGGET);
+        var lateSet = new java.util.HashMap<>(patterns);
+        lateSet.put(nugget, java.util.List.of(late));
+        lateSet.put(raw, java.util.List.of(dev.ironvault.crafting.PatternData.processing(java.util.List.of(new ItemStack(Items.IRON_ORE)),
+                java.util.List.of(new ItemStack(Items.RAW_IRON)))));
+        var noHelp = dev.ironvault.crafting.CraftingPlan.plan(nugget, 9, java.util.Map.of(ore, 5L), lateSet);
+        h.assertTrue(!noHelp.isPossible() && noHelp.missing.containsKey(gravel), "gravel made last doesn't feed the earlier refining");
+
+        // The job keeps byproducts it counts on when they enter the network, and no more
+        StorageNetwork net = diskNetwork(h);
+        net.insert(ore, 5, false);
+        var job = dev.ironvault.crafting.CraftingJob.start(plan, net, null);
+        h.assertTrue(job != null, "job started");
+        var memory = dev.ironvault.crafting.CraftingMemory.NONE;
+        h.assertValueEqual(job.credit(gravel, 5, true, memory, net), 3L, "it would keep 3 gravel");
+        h.assertValueEqual(job.credit(gravel, 2, false, memory, net), 2L, "keeps 2");
+        h.assertValueEqual(job.credit(gravel, 2, false, memory, net), 1L, "then 1 more");
+        h.assertValueEqual(job.credit(gravel, 2, false, memory, net), 0L, "then none");
+        h.succeed();
+    }
+
+    /** An idle Autocrafter lends its speed to a busy one on the same network. */
+    private static void autocraftersShareAJob(GameTestHelper h) {
+        var busy = IronvaultGameTests.craftingSetup(h, 20);
+        h.setBlock(new BlockPos(1, 2, 0), ModBlocks.AUTOCRAFTER.get());
+        var idle = h.getBlockEntity(new BlockPos(1, 2, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        var plan = net.plan(ItemResource.of(Items.OAK_PLANKS), 64, net.resourceSnapshot(), net.patterns());
+        h.assertTrue(plan.isPossible(), "plan is possible");
+        busy.addJob(dev.ironvault.crafting.CraftingJob.start(plan, net, null));
+        boolean[] helped = {false};
+        h.onEachTick(() -> helped[0] |= idle.isHelping());
+        h.succeedWhen(() -> {
+            h.assertTrue(helped[0], "the idle Autocrafter helped");
+            h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.OAK_PLANKS)), 64L, "64 planks");
+            h.assertValueEqual(busy.queueSize(), 0, "job finished");
+            h.assertTrue(!idle.isHelping() || busy.queueSize() == 0, "helping stops with the job");
+        });
     }
 }

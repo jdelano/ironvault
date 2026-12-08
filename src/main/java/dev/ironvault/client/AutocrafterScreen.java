@@ -259,8 +259,10 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         } else {
             boolean hasPatterns = false;
             for (int i = 0, n = menu.unlockedPatterns(); i < n; i++) hasPatterns |= menu.slots.get(i).hasItem();
-            g.text(font, Component.translatable("gui.ironvault.autocrafter.idle"), statusX, JOB_Y + 2, GuiUtil.hint(), false);
-            Component hint = Component.translatable(hasPatterns ? "gui.ironvault.autocrafter.ready" : "gui.ironvault.autocrafter.hint");
+            g.text(font, Component.translatable(menu.helping() ? "gui.ironvault.autocrafter.helping" : "gui.ironvault.autocrafter.idle"),
+                    statusX, JOB_Y + 2, GuiUtil.hint(), false);
+            Component hint = Component.translatable(menu.helping() ? "gui.ironvault.autocrafter.helping.hint"
+                    : hasPatterns ? "gui.ironvault.autocrafter.ready" : "gui.ironvault.autocrafter.hint");
             int y = JOB_Y + 14;
             for (var line : font.split(hint, statusW)) {
                 g.text(font, line, statusX, y, 0xFF808080, false);

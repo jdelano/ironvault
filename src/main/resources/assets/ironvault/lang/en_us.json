@@ -242,6 +242,8 @@
   "gui.ironvault.autocrafter.blocked": "Storage full",
   "gui.ironvault.autocrafter.queued": "+%s queued",
   "gui.ironvault.autocrafter.idle": "Idle",
+  "gui.ironvault.autocrafter.helping": "Helping",
+  "gui.ironvault.autocrafter.helping.hint": "No job of its own, so it lends its speed to a busy Autocrafter on the network.",
   "gui.ironvault.autocrafter.hint": "Insert patterns",
   "gui.ironvault.autocrafter.ready": "Request what its patterns make from any Terminal",
   "gui.ironvault.autocrafter.cancel": "Cancel",

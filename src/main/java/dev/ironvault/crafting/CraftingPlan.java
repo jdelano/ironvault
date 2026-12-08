@@ -22,6 +22,10 @@ import net.neoforged.neoforge.transfer.resource.Resource;
  * patterns involved, not with the number of ways an ingredient can be reached: a recipe tree with
  * thousands of shared sub-components plans in milliseconds.
  *
+ * <p>Byproducts count too: what a processing step makes besides its main output (a second output it
+ * was encoded with) can serve a later step that uses it, before storage or a sub-craft does. Planning
+ * runs again with those byproducts, until what the steps make covers what the plan counts on.
+ *
  * <p>A crafting pattern that allows substitutes takes what its ingredients are short of from other stored
  * items its recipe accepts (birch planks for oak) before anything is crafted for it; the job picks which
  * item goes in each slot when it crafts.
@@ -43,6 +47,10 @@ public final class CraftingPlan {
     public final Map<Resource, Long> missing = new LinkedHashMap<>();
     /** Items the plan crafts (totals, including the target). */
     public final Map<Resource, Long> crafted = new LinkedHashMap<>();
+    /** Byproducts of earlier steps that later steps use (instead of storage or a sub-craft). */
+    public final Map<Resource, Long> fromByproducts = new LinkedHashMap<>();
+    /** How many rounds of planning with byproducts are tried before giving up on them. */
+    private static final int BYPRODUCT_ROUNDS = 4;
     /**
      * The most crafted intermediate items the job holds at once (and the most kinds of them): what an
      * Autocrafter's crafting memory needs room for. Ingredients from storage and the final result don't count.
@@ -112,9 +120,64 @@ public final class CraftingPlan {
                                     Function<PatternData, Map<Resource, List<Resource>>> substitutes) {
         CraftingPlan plan = new CraftingPlan(target, amount, stock, patterns, substitutes);
         plan.visit(target, 0);
-        plan.distribute();
+        plan.distribute(Map.of());
+        plan.useByproducts();
         plan.measureMemory();
         return plan;
+    }
+
+    /**
+     * Plans again counting on the byproducts the steps make for later steps that use them. A plan that
+     * counts on byproducts may run fewer of the steps making them, so this repeats with what the new plan
+     * makes until the two agree; if they don't settle, byproducts are left out.
+     */
+    private void useByproducts() {
+        Map<Resource, Long> bonus = usableByproducts();
+        for (int round = 0; round < BYPRODUCT_ROUNDS && !bonus.isEmpty(); round++) {
+            distribute(bonus);
+            Map<Resource, Long> made = usableByproducts();
+            boolean covered = true;
+            Map<Resource, Long> next = new HashMap<>();
+            for (Map.Entry<Resource, Long> e : fromByproducts.entrySet()) {
+                long have = made.getOrDefault(e.getKey(), 0L);
+                if (have < e.getValue()) covered = false;
+                if (have > 0) next.put(e.getKey(), have);
+            }
+            if (covered) return;
+            bonus = next;
+        }
+        distribute(Map.of());
+    }
+
+    /**
+     * Byproducts the current steps make that later steps can use: for each item, what the steps running
+     * before the first step that uses it make of it.
+     */
+    private Map<Resource, Long> usableByproducts() {
+        Map<Resource, Integer> firstUse = new HashMap<>();
+        for (int i = 0; i < steps.size(); i++) {
+            for (Resource in : steps.get(i).pattern().ingredients().keySet()) firstUse.putIfAbsent(in, i);
+        }
+        Map<Resource, Long> usable = new HashMap<>();
+        for (int i = 0; i < steps.size(); i++) {
+            Step step = steps.get(i);
+            for (Map.Entry<Resource, Long> out : byproducts(step.pattern()).entrySet()) {
+                Integer use = firstUse.get(out.getKey());
+                if (use == null || use <= i || out.getKey().equals(target)) continue;
+                usable.merge(out.getKey(), saturatedMultiply(step.crafts(), out.getValue()), CraftingPlan::saturatedAdd);
+            }
+        }
+        return usable;
+    }
+
+    /** What one craft or batch of the pattern makes besides its main output. */
+    private static Map<Resource, Long> byproducts(PatternData pattern) {
+        Map<Resource, Long> results = new LinkedHashMap<>(pattern.results());
+        Resource main = pattern.mainOutput();
+        long extra = results.getOrDefault(main, 0L) - pattern.mainAmount();
+        if (extra > 0) results.put(main, extra);
+        else results.remove(main);
+        return results;
     }
 
     // ------------------------------------------------------------------ 1. pick patterns, order the graph
@@ -166,8 +229,18 @@ public final class CraftingPlan {
 
     // ------------------------------------------------------------------ 2. push demand down the graph
 
-    /** Works out, item by item from the target down, what comes from storage and how many crafts make the rest. */
-    private void distribute() {
+    /**
+     * Works out, item by item from the target down, what comes from byproducts ({@code bonus}: how much of
+     * each the steps make for later ones), then storage, and how many crafts make the rest.
+     */
+    private void distribute(Map<Resource, Long> bonus) {
+        steps.clear();
+        reserve.clear();
+        missing.clear();
+        crafted.clear();
+        fromByproducts.clear();
+        settled.clear();
+        tooLarge = false;
         Map<Resource, Long> demand = new HashMap<>();
         Map<Resource, Long> crafts = new HashMap<>();
         demand.put(target, (long) amount);
@@ -177,6 +250,11 @@ public final class CraftingPlan {
             long need = demand.getOrDefault(res, 0L);
             if (need <= 0) continue;
             if (!res.equals(target)) {
+                long fromBonus = Math.min(need, bonus.getOrDefault(res, 0L));
+                if (fromBonus > 0) {
+                    fromByproducts.put(res, fromBonus);
+                    need -= fromBonus;
+                }
                 long fromStock = Math.min(need, Math.max(0, stock.getOrDefault(res, 0L) - reserve.getOrDefault(res, 0L)));
                 if (fromStock > 0) {
                     reserve.merge(res, fromStock, CraftingPlan::saturatedAdd);
@@ -253,6 +331,7 @@ public final class CraftingPlan {
      */
     private void measureMemory() {
         Map<Resource, Long> held = new HashMap<>();
+        Map<Resource, Long> byproductsLeft = new HashMap<>(fromByproducts);
         long items = 0;
         long fluid = 0;
         for (Step step : steps) {
@@ -286,6 +365,14 @@ public final class CraftingPlan {
                 held.merge(out, made, CraftingPlan::saturatedAdd);
                 if (Resources.isFluid(out)) fluid = saturatedAdd(fluid, made);
                 else items = saturatedAdd(items, made);
+            }
+            for (Map.Entry<Resource, Long> extra : byproducts(step.pattern()).entrySet()) {
+                long keep = Math.min(byproductsLeft.getOrDefault(extra.getKey(), 0L), saturatedMultiply(step.crafts(), extra.getValue()));
+                if (keep <= 0) continue;
+                byproductsLeft.merge(extra.getKey(), -keep, Long::sum);
+                held.merge(extra.getKey(), keep, CraftingPlan::saturatedAdd);
+                if (Resources.isFluid(extra.getKey())) fluid = saturatedAdd(fluid, keep);
+                else items = saturatedAdd(items, keep);
             }
             memoryItems = Math.max(memoryItems, items);
             memoryFluid = Math.max(memoryFluid, fluid);

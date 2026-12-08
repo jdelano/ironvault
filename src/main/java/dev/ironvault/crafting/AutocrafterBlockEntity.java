@@ -142,10 +142,13 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private final Deque<CraftingJob> jobs = new ArrayDeque<>();
     /** The disks' tooltips (items stored) need refreshing. */
     private boolean usageDirty = true;
+    /** The game tick a busy Autocrafter last borrowed this idle one's speed (each one lends to one at a time). */
+    private long lentAt = Long.MIN_VALUE;
 
     private final ContainerData data = new ContainerData() {
         @Override
         public int get(int id) {
+            if (id == 7) return isHelping() ? 1 : 0;
             CraftingJob job = jobs.peek();
             if (job == null) return id == 5 ? 0 : -1;
             CraftingJob.StepState step = job.currentStep();
@@ -166,7 +169,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
         @Override
         public int getCount() {
-            return 7;
+            return 8;
         }
     };
 
@@ -390,8 +393,28 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     /** 2 FE/t idle, 4 FE/t while crafting; the Advanced Autocrafter 8 and 32, plus 8 per Speed Upgrade while crafting. */
     @Override
     public int energyUpkeep() {
-        if (isAdvanced()) return jobs.isEmpty() ? 8 : 32 + SPEED_UPKEEP * speedUpgrades();
-        return jobs.isEmpty() ? 2 : 4;
+        boolean working = !jobs.isEmpty() || isHelping();
+        if (isAdvanced()) return working ? 32 + SPEED_UPKEEP * speedUpgrades() : 8;
+        return working ? 4 : 2;
+    }
+
+    /** Whether this idle Autocrafter is lending its speed to a busy one. */
+    public boolean isHelping() {
+        return jobs.isEmpty() && level != null && level.getGameTime() - lentAt <= 2L * INTERVAL;
+    }
+
+    /**
+     * Idle Autocrafters on the network lend their speed to a busy one: it runs as many more crafts (or
+     * batches) per operation as each of them would. So a big job goes faster for every spare Autocrafter.
+     */
+    private int borrowedCrafts(StorageNetwork network, long time) {
+        int extra = 0;
+        for (AutocrafterBlockEntity other : network.autocrafters()) {
+            if (other == this || !other.jobs.isEmpty() || other.lentAt == time) continue;
+            other.lentAt = time;
+            extra += other.craftsPerOperation();
+        }
+        return extra;
     }
 
     public void serverTick() {
@@ -415,7 +438,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         }
         CraftingMemory memory = memory();
         if (!job.stepsDone()) {
-            job.tick(serverLevel, network, craftsPerOperation(), lanes(), memory);
+            job.tick(serverLevel, network, craftsPerOperation() + borrowedCrafts(network, time), lanes(), memory);
         } else if (job.isAwaiting()) {
             job.setWaitingForResults();
         } else if (job.flush(network, memory)) {
