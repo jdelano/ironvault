@@ -12,14 +12,17 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -42,6 +45,7 @@ final class Tests06 {
         tests.register("planner_uses_byproducts", () -> Tests06::plannerUsesByproducts);
         tests.register("autocrafters_share_a_job", () -> Tests06::autocraftersShareAJob);
         tests.register("disk_drive_settings", () -> Tests06::diskDriveSettings);
+        tests.register("block_breaker_and_placer", () -> Tests06::blockBreakerAndPlacer);
     }
 
     private static ResourceHandler<ItemResource> items(GameTestHelper h, BlockPos rel) {
@@ -433,6 +437,68 @@ final class Tests06 {
         h.assertValueEqual(restored.priority(), 30, "priority saved");
         h.assertTrue(restored.filter().isWhitelist() && restored.filter().isExact() && !restored.filter().voidsExcess(), "modes saved");
         h.assertTrue(restored.filter().items().getItem(0).is(Items.COBBLESTONE), "filter saved");
+        h.succeed();
+    }
+
+    /**
+     * A Block Breaker leaves stone alone without a pickaxe, mines it with one (cobblestone, or stone with Silk Touch)
+     * without wearing the pickaxe, and leaves chests and bedrock. A Block Placer places the first listed block the
+     * network holds, lined up with the part, and waits while the space is taken. A Redstone Card holds it back.
+     */
+    private static void blockBreakerAndPlacer(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.getBlockEntity(new BlockPos(0, 1, 0), dev.ironvault.block.entity.DiskDriveBlockEntity.class).getDisks()
+                .setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        IronvaultGameTests.powered(h, new BlockPos(0, 2, 0));
+        var breaker = (dev.ironvault.bus.BlockBreakerPart) IronvaultGameTests.part(h, new BlockPos(1, 1, 0), Direction.EAST,
+                dev.ironvault.bus.PartType.BLOCK_BREAKER);
+        var placer = (dev.ironvault.bus.BlockPlacerPart) IronvaultGameTests.part(h, new BlockPos(1, 2, 0), Direction.EAST,
+                dev.ironvault.bus.PartType.BLOCK_PLACER);
+        dev.ironvault.network.NetworkManager.invalidate(h.getLevel());
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        h.assertTrue(net.isPowered(), "network powered");
+        var level = h.getLevel();
+        BlockPos front = new BlockPos(2, 1, 0);
+
+        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_IDLE, "nothing to break");
+        h.setBlock(front, Blocks.STONE);
+        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_NEEDS_TOOL, "stone needs a pickaxe");
+        h.assertBlockPresent(Blocks.STONE, front);
+        breaker.getTool().setItem(0, new ItemStack(Items.IRON_PICKAXE));
+        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_OK, "mined with a pickaxe");
+        h.assertBlockPresent(Blocks.AIR, front);
+        h.assertValueEqual(net.count(ItemResource.of(Items.COBBLESTONE)), 1L, "cobblestone stored");
+        h.assertValueEqual(breaker.getTool().getItem(0).getDamageValue(), 0, "the pickaxe doesn't wear");
+
+        ItemStack silk = new ItemStack(Items.IRON_PICKAXE);
+        silk.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.SILK_TOUCH), 1);
+        breaker.getTool().setItem(0, silk);
+        h.setBlock(front, Blocks.STONE);
+        breaker.work(net, level);
+        h.assertValueEqual(net.count(ItemResource.of(Items.STONE)), 1L, "Silk Touch applies");
+
+        h.setBlock(front, Blocks.CHEST);
+        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_REFUSED, "containers are left alone");
+        h.setBlock(front, Blocks.BEDROCK);
+        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_REFUSED, "bedrock is left alone");
+        h.setBlock(front, Blocks.AIR);
+
+        BlockPos placeAt = new BlockPos(2, 2, 0);
+        h.assertValueEqual(placer.work(net, level), dev.ironvault.bus.WorldPart.STATUS_NOTHING_LISTED, "nothing listed");
+        placer.setFilter(0, new ItemStack(Items.OAK_LOG));
+        placer.setFilter(1, new ItemStack(Items.COBBLESTONE));
+        net.extract(ItemResource.of(Items.COBBLESTONE), 1, false);
+        h.assertValueEqual(placer.work(net, level), dev.ironvault.bus.WorldPart.STATUS_NONE_STORED, "none stored");
+        net.insert(ItemResource.of(Items.OAK_LOG), 2, false);
+        h.assertValueEqual(placer.work(net, level), dev.ironvault.bus.WorldPart.STATUS_OK, "placed");
+        h.assertBlockProperty(placeAt, RotatedPillarBlock.AXIS, Direction.Axis.X);
+        h.assertValueEqual(net.count(ItemResource.of(Items.OAK_LOG)), 1L, "one log used");
+        h.assertValueEqual(placer.work(net, level), dev.ironvault.bus.WorldPart.STATUS_IDLE, "waits while the space is taken");
+
+        breaker.getUpgrades().setItem(0, new ItemStack(ModItems.REDSTONE_CARD.get()));
+        breaker.setRedstone(dev.ironvault.bus.TransferPart.Redstone.HIGH);
+        h.assertValueEqual(breaker.status(), dev.ironvault.bus.WorldPart.STATUS_REDSTONE, "a Redstone Card holds it back");
         h.succeed();
     }
 }

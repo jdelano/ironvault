@@ -71,6 +71,8 @@ public final class ModItems {
     public static final DeferredItem<PartItem> EXPORTER = ITEMS.registerItem("exporter", p -> new PartItem(p, PartType.EXPORTER));
     public static final DeferredItem<PartItem> SLIM_PATTERN_PROVIDER = ITEMS.registerItem("slim_pattern_provider", p -> new PartItem(p, PartType.PATTERN_PROVIDER));
     public static final DeferredItem<PartItem> LEVEL_EMITTER = ITEMS.registerItem("level_emitter", p -> new PartItem(p, PartType.LEVEL_EMITTER));
+    public static final DeferredItem<PartItem> BLOCK_BREAKER = ITEMS.registerItem("block_breaker", p -> new PartItem(p, PartType.BLOCK_BREAKER));
+    public static final DeferredItem<PartItem> BLOCK_PLACER = ITEMS.registerItem("block_placer", p -> new PartItem(p, PartType.BLOCK_PLACER));
     public static final DeferredItem<FacadeItem> FACADE = ITEMS.registerItem("facade", FacadeItem::new);
 
     public static final DeferredItem<BlockItem> POWER_CELL = ITEMS.registerSimpleBlockItem("power_cell", ModBlocks.POWER_CELL);

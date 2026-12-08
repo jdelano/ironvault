@@ -22,7 +22,9 @@ public enum PartType {
     UNIVERSAL_TERMINAL("universal_terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.UNIVERSAL), TerminalPart.BOXES),
     PATTERN_PROVIDER("slim_pattern_provider", PatternProviderPart::new, new double[][]{{2, 2, 0, 14, 14, 3}, {5, 5, 3, 11, 11, 5}}),
     /** A small redstone torch on a cable: the first box (the torch) is a little wider than the model, to be easy to hit. */
-    LEVEL_EMITTER("level_emitter", LevelEmitterPart::new, new double[][]{{6, 6, 0, 10, 10, 4}, {5.5, 5.5, 4, 10.5, 10.5, 5}});
+    LEVEL_EMITTER("level_emitter", LevelEmitterPart::new, new double[][]{{6, 6, 0, 10, 10, 4}, {5.5, 5.5, 4, 10.5, 10.5, 5}}),
+    BLOCK_BREAKER("block_breaker", BlockBreakerPart::new, new double[][]{{2, 2, 0, 14, 14, 2}, {4, 4, 2, 12, 12, 3}, {5, 5, 3, 11, 11, 5}}),
+    BLOCK_PLACER("block_placer", BlockPlacerPart::new, new double[][]{{2, 2, 0, 14, 14, 2}, {4, 4, 2, 12, 12, 3}, {5, 5, 3, 11, 11, 5}});
 
     private final String id;
     private final BiFunction<CableBusBlockEntity, Direction, Part> factory;

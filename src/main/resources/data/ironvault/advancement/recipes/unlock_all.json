@@ -84,6 +84,8 @@
       "ironvault:interface",
       "ironvault:advanced_interface",
       "ironvault:network_lock",
+      "ironvault:block_breaker",
+      "ironvault:block_placer",
       "ironvault:vault_circuit",
       "ironvault:cable",
       "ironvault:terminal",

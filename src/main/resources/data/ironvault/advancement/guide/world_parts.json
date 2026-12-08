@@ -1,0 +1,42 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:block_breaker"
+    },
+    "title": {
+      "translate": "advancements.ironvault.world_parts.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.world_parts.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:block_breaker"
+          }
+        ]
+      }
+    },
+    "has_1": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:block_placer"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0",
+      "has_1"
+    ]
+  ],
+  "parent": "ironvault:guide/automation"
+}

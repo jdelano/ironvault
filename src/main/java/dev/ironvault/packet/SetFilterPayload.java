@@ -28,6 +28,7 @@ public record SetFilterPayload(int containerId, int slot, ItemStack stack) imple
         if (!(context.player() instanceof ServerPlayer player) || player.containerMenu.containerId != payload.containerId()) return;
         if (player.containerMenu instanceof TransferMenu menu && menu.stillValid(player)) menu.setFilter(payload.slot(), payload.stack());
         if (player.containerMenu instanceof dev.ironvault.menu.StorageBusMenu menu && menu.stillValid(player)) menu.setFilter(payload.slot(), payload.stack());
+        if (player.containerMenu instanceof dev.ironvault.menu.WorldPartMenu menu && menu.stillValid(player)) menu.setFilter(payload.slot(), payload.stack());
         if (player.containerMenu instanceof dev.ironvault.menu.DiskDriveMenu menu && menu.stillValid(player)) menu.setFilter(payload.slot(), payload.stack());
         if (player.containerMenu instanceof dev.ironvault.crafting.JobRequesterMenu menu && menu.stillValid(player)) menu.setTarget(payload.slot(), payload.stack());
         if (player.containerMenu instanceof dev.ironvault.iface.InterfaceMenu menu && menu.stillValid(player)) menu.setTarget(payload.slot(), payload.stack());

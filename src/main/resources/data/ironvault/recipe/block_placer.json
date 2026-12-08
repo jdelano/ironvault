@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "ironvault:cable",
+    "ironvault:vault_circuit",
+    "minecraft:dispenser"
+  ],
+  "result": {
+    "id": "ironvault:block_placer"
+  }
+}

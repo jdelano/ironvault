@@ -363,6 +363,48 @@ def tex_part_front(name, color, ring=3):
     save(img, "block", name)
 
 
+def tex_world_part_front(name, color, art, colors):
+    """A Block Breaker or Placer face: a ring in its colour round a dark window holding an 8x8 picture."""
+    img = new()
+    d = case(img)
+    d.rectangle([2, 2, 13, 13], outline=rgb(PORT_RIM))
+    d.rectangle([3, 3, 12, 12], outline=rgb(color))
+    d.rectangle([4, 4, 11, 11], fill=rgb(INSET))
+    for y, row in enumerate(art):
+        for x, c in enumerate(row):
+            if c in colors:
+                img.putpixel((4 + x, 4 + y), rgb(colors[c]))
+    save(img, "block", name)
+
+
+def tex_block_breaker_front():
+    # A saw blade: a steel ring with four teeth
+    tex_world_part_front("block_breaker_front", LED_RED, [
+        "...hh...",
+        ".hssss#.",
+        ".ss..s#.",
+        "hs....sh",
+        "hs....s#",
+        ".s#..##.",
+        ".s####..",
+        "...##...",
+    ], {"h": "#EDEEF0", "s": "#C9CBD0", "#": "#7C7E84"})
+
+
+def tex_block_placer_front():
+    # A block, lit from the top left
+    tex_world_part_front("block_placer_front", "#5AA0E6", [
+        "........",
+        ".hhhhhh.",
+        ".hssssd.",
+        ".hssssd.",
+        ".hssssd.",
+        ".hssssd.",
+        ".dddddd.",
+        "........",
+    ], {"h": "#C8C4BE", "s": "#9C9892", "d": "#6E6A66"})
+
+
 def tex_cable():
     # Smooth copper; darker rims where an arm's faces meet, a highlight just inside them
     img = new(COPPER)
@@ -869,6 +911,8 @@ def textures():
     tex_facade()
     tex_part_front("importer_front", "#6CCB5A")
     tex_part_front("exporter_front", PORT_ORANGE)
+    tex_block_breaker_front()
+    tex_block_placer_front()
     tex_machine_back()
     tex_cable()
     tex_circuit()
@@ -1073,11 +1117,13 @@ PART_BOXES = {
     "slim_pattern_provider": [([2, 2, 0], [14, 14, 3]), ([5, 5, 3], [11, 11, 5])],
     "importer": [([3, 3, 0], [13, 13, 2]), ([5, 5, 2], [11, 11, 4]), ([6, 6, 4], [10, 10, 5])],
     "exporter": [([5, 5, 0], [11, 11, 2]), ([4, 4, 2], [12, 12, 4]), ([3, 3, 4], [13, 13, 5])],
+    "block_breaker": [([2, 2, 0], [14, 14, 2]), ([4, 4, 2], [12, 12, 3]), ([5, 5, 3], [11, 11, 5])],
+    "block_placer": [([2, 2, 0], [14, 14, 2]), ([4, 4, 2], [12, 12, 3]), ([5, 5, 3], [11, 11, 5])],
 }
 
 
 # Parts whose plate also shows the icon on its outer face (seen when nothing is in front, and as an item).
-OUTER_FRONT_PARTS = {"slim_pattern_provider"}
+OUTER_FRONT_PARTS = {"slim_pattern_provider", "block_breaker", "block_placer"}
 
 
 def part_model(part, boxes):
@@ -1693,6 +1739,8 @@ def recipes():
     shapeless("importer", [m("cable"), C, "minecraft:hopper"])
     shapeless("exporter", [m("cable"), C, "minecraft:dropper"])
     shapeless("level_emitter", [m("cable"), C, "minecraft:comparator", "minecraft:redstone_torch"])
+    shapeless("block_breaker", [m("cable"), C, "minecraft:iron_pickaxe"])
+    shapeless("block_placer", [m("cable"), C, "minecraft:dispenser"])
     # Interfaces: where other mods' pipes meet the network. The advanced one costs diamonds, gold and an ender pearl.
     shaped("interface", ["IHI", "CXC", "IHI"], {"I": I, "H": "minecraft:hopper", "C": C, "X": "#c:chests"})
     shaped("advanced_interface", ["DGD", "CXC", "GEG"], {"D": "minecraft:diamond", "G": G, "C": C, "X": m("interface"),
@@ -1781,7 +1829,7 @@ def recipes():
     shaped("pick_block_card", [" S ", "RCR", " E "], {"S": "minecraft:spyglass", "R": R, "C": C, "E": E}, category="misc")
     shaped("universal_card", [" U ", "ECE", " R "], {"U": m("universal_terminal"), "E": E, "C": C, "R": R}, category="misc")
     RECIPES.extend(["magnet_card", "restock_card", "pick_block_card", "universal_card"])
-    RECIPES.extend(["storage_bus", "level_emitter", "interface", "advanced_interface", "network_lock"])
+    RECIPES.extend(["storage_bus", "level_emitter", "interface", "advanced_interface", "network_lock", "block_breaker", "block_placer"])
     RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "chest_link", "importer",
                     "exporter", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
                     "netherite_storage_disk", "wireless_terminal"])
@@ -1835,6 +1883,8 @@ GUIDE = [
      "Craft a Network Lock: only you and the players you trust can use, build onto or break the network it is part of."),
     ("level_emitter", "automation", "level_emitter", [m("level_emitter")], "A Watched Pot",
      "Craft a Level Emitter: a redstone signal when the network holds enough of something, or too little."),
+    ("world_parts", "automation", "block_breaker", [m("block_breaker"), m("block_placer")], "Heavy Machinery",
+     "Craft a Block Breaker or a Block Placer: the network mines and builds right in front of a cable."),
     ("pattern_terminal", "crafting_terminal", "pattern_terminal", [m("pattern_terminal")], "Write It Down",
      "Craft a Pattern Encoding Terminal and encode a recipe onto a Blank Pattern. No ingredients needed."),
     ("autocrafting", "pattern_terminal", "autocrafter", [m("autocrafter")], "Let It Craft Itself",
@@ -1954,6 +2004,22 @@ def build_lang():
         "gui.ironvault.level_emitter.on": "Signal on",
         "gui.ironvault.level_emitter.off": "Signal off",
         "item.ironvault.importer": "Importer",
+        "item.ironvault.block_breaker": "Block Breaker",
+        "item.ironvault.block_placer": "Block Placer",
+        "gui.ironvault.block_breaker.label": "Tool (optional)",
+        "gui.ironvault.block_breaker.tool_hint": "Fortune and Silk Touch apply. It never wears out.",
+        "gui.ironvault.block_breaker.working": "Breaks the block in front of it",
+        "gui.ironvault.block_breaker.idle": "Waiting for a block to break",
+        "gui.ironvault.block_breaker.needs_tool": "This block needs a tool it doesn't have",
+        "gui.ironvault.block_breaker.full": "No room in the network for the drops",
+        "gui.ironvault.block_breaker.refused": "Can't break this block",
+        "gui.ironvault.block_placer.label": "Places the first one stored:",
+        "gui.ironvault.block_placer.working": "Places blocks in front of it",
+        "gui.ironvault.block_placer.idle": "Waiting for the space to clear",
+        "gui.ironvault.block_placer.refused": "Can't place a block here",
+        "gui.ironvault.block_placer.nothing_listed": "List the blocks to place",
+        "gui.ironvault.block_placer.none_stored": "None of the listed blocks are stored",
+        "gui.ironvault.block_placer.slot": "Click with a block to list it, or shift-click one in your inventory. The placer uses the first listed block the network holds.",
         "item.ironvault.exporter": "Exporter",
         "item.ironvault.facade": "Facade",
         "item.ironvault.facade.of": "%s Facade",
@@ -2463,6 +2529,15 @@ def build_lang():
                           "at least (or less than) a set amount of one",
                           "item or fluid. Powers the block it faces.",
                           "Use it on the side of a cable."],
+        "block_breaker": ["Breaks the block in front of it and stores",
+                          "the drops. A tool in its slot is used for the",
+                          "drops (Fortune, Silk Touch) and never wears",
+                          "out. Leaves containers and network devices",
+                          "alone. Use it on the side of a cable."],
+        "block_placer": ["Places blocks from the network in front of it,",
+                         "as a player would. List up to 9 blocks; it",
+                         "places the first one stored.",
+                         "Use it on the side of a cable."],
         "importer": ["Pulls items and fluids from the block it faces into",
                      "the network. Sneak-use on a chest or machine,",
                      "or use it on the side of a cable.",
@@ -2630,6 +2705,7 @@ def build_lang():
                                 "The network's area must stay loaded.",
                           "Sneak-use it on a device to insert it."],
         "speed_upgrade": ["Importer/Exporter: transfers more often.",
+                          "Block Breaker/Placer: works more often.",
                           "Up to 4. Each adds 1 FE/t upkeep.",
                           "Advanced Autocrafter: 8 more crafts per",
                           "operation each (8 FE/t while crafting).",
@@ -2651,10 +2727,10 @@ def build_lang():
                            "Terminal, with Crafting, Pattern Encoding,",
                            "Pattern Access and Crafting Status tabs.",
                            "Change cards in its Crafting tab."],
-        "redstone_card": ["Importer/Exporter: lets a redstone signal",
-                          "control it. A button below the card slots",
-                          "picks: always on, with a signal, without",
-                          "one, or one transfer per pulse.",
+        "redstone_card": ["Importer/Exporter, Block Breaker/Placer:",
+                          "lets a redstone signal control it. A button",
+                          "below the card slots picks: always on, with",
+                          "a signal, without one, or once per pulse.",
                           "Sneak-use it on a device to insert it."],
         "stack_upgrade": ["Importer/Exporter: doubles the items moved",
                           "per transfer. Up to 4. Each adds 1 FE/t upkeep.",

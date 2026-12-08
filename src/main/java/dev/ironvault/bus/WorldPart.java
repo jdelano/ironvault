@@ -1,0 +1,237 @@
+package dev.ironvault.bus;
+
+import com.mojang.authlib.GameProfile;
+import dev.ironvault.block.QuickInsertTarget;
+import dev.ironvault.item.UpgradeItem;
+import dev.ironvault.network.StorageNetwork;
+import dev.ironvault.security.NetworkAccess;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+
+/**
+ * A part that works on the world in front of it rather than on an inventory: the Block Breaker and the Block Placer.
+ * Both take Speed Upgrades (faster) and a Redstone Card (on with a signal, without one, or once per pulse). They act
+ * as a stand-in player with the cable owner's identity, so claim and protection mods treat them as that player.
+ */
+public abstract class WorldPart extends Part implements MenuProvider, QuickInsertTarget {
+    /** Ticks between attempts for 0 to 4 Speed Upgrades. */
+    private static final int[] INTERVALS = {16, 8, 4, 2, 1};
+    /** Who the stand-in player is when the cable has no recorded owner. */
+    private static final UUID ANONYMOUS = UUID.fromString("6f0d8a35-56a2-4c8f-9b4e-0e4f2b6a9d11");
+    private static final String FAKE_NAME = "[Iron Vault]";
+
+    public static final int STATUS_OK = 0;
+    public static final int STATUS_NO_NETWORK = 1;
+    public static final int STATUS_NO_POWER = 2;
+    public static final int STATUS_REDSTONE = 3;
+    /** Nothing to do: no block in front (breaker), or the space is taken (placer). */
+    public static final int STATUS_IDLE = 4;
+    public static final int STATUS_NEEDS_TOOL = 5;
+    public static final int STATUS_FULL = 6;
+    /** Unbreakable, a container, part of a network, or refused by protection. */
+    public static final int STATUS_REFUSED = 7;
+    public static final int STATUS_NOTHING_LISTED = 8;
+    public static final int STATUS_NONE_STORED = 9;
+
+    private final SimpleContainer upgrades = new SimpleContainer(UpgradeItem.SLOTS) {
+        @Override
+        public boolean canPlaceItem(int slot, ItemStack stack) {
+            return stack.getItem() instanceof UpgradeItem u && u.type().forWorld();
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return 1;
+        }
+
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            WorldPart.this.setChanged();
+        }
+    };
+    private TransferPart.Redstone redstone = TransferPart.Redstone.IGNORE;
+    private boolean wasPowered;
+    private int cooldown;
+    /** What the last attempt found, for the window. */
+    private int lastStatus = STATUS_OK;
+
+    private final ContainerData data = new ContainerData() {
+        @Override
+        public int get(int id) {
+            return switch (id) {
+                case 0 -> redstone.ordinal();
+                default -> status();
+            };
+        }
+
+        @Override
+        public void set(int id, int value) {
+        }
+
+        @Override
+        public int getCount() {
+            return 2;
+        }
+    };
+
+    protected WorldPart(CableBusBlockEntity host, Direction side) {
+        super(host, side);
+    }
+
+    public SimpleContainer getUpgrades() {
+        return upgrades;
+    }
+
+    protected ContainerData data() {
+        return data;
+    }
+
+    public TransferPart.Redstone redstone() {
+        return redstone;
+    }
+
+    public void setRedstone(TransferPart.Redstone redstone) {
+        this.redstone = redstone;
+        setChanged();
+    }
+
+    public void cycleRedstone() {
+        setRedstone(redstone.next());
+    }
+
+    public boolean hasRedstoneCard() {
+        return UpgradeItem.count(upgrades, UpgradeItem.Type.REDSTONE) > 0;
+    }
+
+    private boolean powered() {
+        return level() != null && level().hasNeighborSignal(host.getBlockPos());
+    }
+
+    private boolean redstoneAllows() {
+        if (!hasRedstoneCard()) return true;
+        return switch (redstone) {
+            case IGNORE -> true;
+            case HIGH -> powered();
+            case LOW -> !powered();
+            case PULSE -> false;
+        };
+    }
+
+    public int interval() {
+        return INTERVALS[Math.min(4, UpgradeItem.count(upgrades, UpgradeItem.Type.SPEED))];
+    }
+
+    /** 2 FE/t, plus 1 FE/t per Speed Upgrade. */
+    @Override
+    public int energyUpkeep() {
+        return 2 + UpgradeItem.count(upgrades, UpgradeItem.Type.SPEED);
+    }
+
+    public int status() {
+        if (level() == null || level().isClientSide()) return STATUS_OK;
+        StorageNetwork network = network();
+        if (network == null) return STATUS_NO_NETWORK;
+        if (!network.isPowered()) return STATUS_NO_POWER;
+        if (hasRedstoneCard() && redstone != TransferPart.Redstone.PULSE && !redstoneAllows()) return STATUS_REDSTONE;
+        return lastStatus;
+    }
+
+    @Override
+    public void serverTick() {
+        boolean pulse = false;
+        if (hasRedstoneCard() && redstone == TransferPart.Redstone.PULSE) {
+            boolean powered = powered();
+            pulse = powered && !wasPowered;
+            wasPowered = powered;
+        }
+        if (--cooldown > 0 && !pulse) return;
+        cooldown = interval();
+        if (!(level() instanceof ServerLevel level)) return;
+        StorageNetwork network = network();
+        if (network == null || !network.isPowered()) return;
+        if (!pulse && !redstoneAllows()) return;
+        lastStatus = work(network, level);
+    }
+
+    /** One attempt; returns what it found (a STATUS_ value). */
+    public abstract int work(StorageNetwork network, ServerLevel level);
+
+    /**
+     * The stand-in player: the cable owner's identity, standing at the cable and looking out through this side,
+     * holding {@code held} in its main hand.
+     */
+    protected FakePlayer standIn(ServerLevel level, ItemStack held) {
+        UUID owner = NetworkAccess.owner(host);
+        FakePlayer player = FakePlayerFactory.get(level, new GameProfile(owner != null ? owner : ANONYMOUS, FAKE_NAME));
+        Vec3 at = host.getBlockPos().getCenter();
+        float yRot = side.getAxis().isHorizontal() ? side.toYRot() : 0f;
+        float xRot = side == Direction.UP ? -90f : side == Direction.DOWN ? 90f : 0f;
+        player.snapTo(at.x, at.y - player.getEyeHeight(), at.z, yRot, xRot);
+        player.setYHeadRot(yRot);
+        player.setItemInHand(InteractionHand.MAIN_HAND, held);
+        return player;
+    }
+
+    @Override
+    public List<ItemStack> drops() {
+        List<ItemStack> list = super.drops();
+        for (int i = 0; i < upgrades.getContainerSize(); i++) {
+            if (!upgrades.getItem(i).isEmpty()) list.add(upgrades.getItem(i).copy());
+        }
+        return list;
+    }
+
+    @Override
+    public void save(ValueOutput output) {
+        ContainerHelper.saveAllItems(output.child("upgrades"), upgrades.getItems());
+        output.putString("redstone", redstone.name());
+    }
+
+    @Override
+    public void load(ValueInput input) {
+        upgrades.getItems().clear();
+        ContainerHelper.loadAllItems(input.childOrEmpty("upgrades"), upgrades.getItems());
+        try {
+            redstone = TransferPart.Redstone.valueOf(input.getStringOr("redstone", "IGNORE"));
+        } catch (IllegalArgumentException e) {
+            redstone = TransferPart.Redstone.IGNORE;
+        }
+    }
+
+    @Override
+    public boolean onUse(Player player) {
+        if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> buf.writeBoolean(this instanceof BlockBreakerPart));
+        return true;
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable("item.ironvault." + type().id());
+    }
+
+    @Override
+    public QuickInsertTarget.Result quickInsert(ItemStack stack, Player player) {
+        return QuickInsertTarget.insertOne(upgrades, stack);
+    }
+
+    @Override
+    public Component quickInsertName() {
+        return getDisplayName();
+    }
+}

@@ -30,6 +30,8 @@ public final class ModMenus {
             () -> IMenuTypeExtension.create(DiskDriveMenu::client));
     public static final Supplier<MenuType<TransferMenu>> TRANSFER = MENUS.register("transfer",
             () -> IMenuTypeExtension.create(TransferMenu::client));
+    public static final Supplier<MenuType<dev.ironvault.menu.WorldPartMenu>> WORLD_PART = MENUS.register("world_part",
+            () -> IMenuTypeExtension.create(dev.ironvault.menu.WorldPartMenu::client));
 
     public static final Supplier<MenuType<dev.ironvault.wireless.WirelessHubMenu>> WIRELESS_HUB = MENUS.register("wireless_hub",
             () -> IMenuTypeExtension.create(dev.ironvault.wireless.WirelessHubMenu::client));
