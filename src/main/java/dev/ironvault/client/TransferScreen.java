@@ -129,6 +129,7 @@ public class TransferScreen extends IronvaultScreen<TransferMenu> {
         return PANEL_H + (menu.hasRedstoneCard() ? REDSTONE_H : 0);
     }
 
+    @Override
     public java.util.List<net.minecraft.client.renderer.Rect2i> getExtraAreas() {
         return java.util.List.of(new net.minecraft.client.renderer.Rect2i(leftPos + PANEL_X, topPos, PANEL_W, panelHeight()));
     }

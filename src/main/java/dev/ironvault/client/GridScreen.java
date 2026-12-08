@@ -469,6 +469,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     }
 
     /** Areas outside the main window that the screen uses (the side panel), so JEI can avoid them. */
+    @Override
     public List<Rect2i> getExtraAreas() {
         List<Rect2i> areas = new ArrayList<>();
         if (menu.hasSidePanel()) areas.add(new Rect2i(leftPos + PANEL_X, topPos + PANEL_Y, PANEL_W + 1, panelHeight() + 1));

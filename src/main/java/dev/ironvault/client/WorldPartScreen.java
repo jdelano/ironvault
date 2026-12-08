@@ -75,6 +75,7 @@ public class WorldPartScreen extends IronvaultScreen<WorldPartMenu> {
         return PANEL_H + (menu.hasRedstoneCard() ? REDSTONE_H : 0);
     }
 
+    @Override
     public List<Rect2i> getExtraAreas() {
         return List.of(new Rect2i(leftPos + PANEL_X, topPos, PANEL_W, panelHeight()));
     }

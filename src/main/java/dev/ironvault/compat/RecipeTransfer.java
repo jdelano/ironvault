@@ -1,0 +1,196 @@
+package dev.ironvault.compat;
+
+import dev.ironvault.crafting.GhostFluid;
+import dev.ironvault.crafting.PatternData;
+import dev.ironvault.menu.CraftingTerminalMenu;
+import dev.ironvault.menu.GridMenu;
+import dev.ironvault.menu.PatternTerminalMenu;
+import dev.ironvault.packet.CraftingTransferPayload;
+import dev.ironvault.packet.GridEntry;
+import dev.ironvault.packet.PatternTransferPayload;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Filling a terminal's grid from a recipe shown in a recipe viewer. JEI and REI both turn their recipe
+ * slots into {@link SlotOptions} and call these, so the two behave the same. Client side only.
+ */
+public final class RecipeTransfer {
+    /** At most this many alternatives are looked at for one slot. */
+    private static final int MAX_OPTIONS = 64;
+
+    /**
+     * One recipe slot: the items it accepts, the one the viewer shows first, and, for a slot that holds
+     * no item, its fluid (or {@link FluidStack#EMPTY}).
+     */
+    public record SlotOptions(List<ItemStack> items, FluidStack fluid) {
+        public static final SlotOptions EMPTY = new SlotOptions(List.of(), FluidStack.EMPTY);
+
+        public SlotOptions {
+            items = items.stream().filter(s -> !s.isEmpty()).limit(MAX_OPTIONS).map(ItemStack::copy).toList();
+        }
+
+        public boolean isEmpty() {
+            return items.isEmpty() && fluid.isEmpty();
+        }
+    }
+
+    private RecipeTransfer() {
+    }
+
+    /** Why the terminal can't take a recipe now, or null if it can. */
+    public static @Nullable Component networkProblem(GridMenu menu) {
+        return menu.isClientConnected() && menu.isClientPowered() ? null : Component.translatable("jei.ironvault.no_network");
+    }
+
+    /**
+     * The Crafting Terminal's 3x3 grid, filled from the network and the player's inventory.
+     *
+     * @param grid nine slots in grid order (blank ones empty)
+     * @param send whether to fill the grid now, or only check
+     * @return the indexes of slots nothing available can fill; when there are any, nothing is sent
+     */
+    public static List<Integer> craftingTerminal(CraftingTerminalMenu menu, Player player, List<SlotOptions> grid, boolean send) {
+        // Everything the player could use: network contents, their inventory, and what is already in the grid.
+        Map<ItemResource, Long> available = new HashMap<>();
+        for (GridEntry e : menu.getClientEntries()) available.merge(e.resource(), e.amount(), Long::sum);
+        for (int i = 0; i < 36; i++) addStack(available, player.getInventory().getItem(i));
+        for (int i = 1; i <= 9; i++) addStack(available, menu.getSlot(i).getItem());
+
+        List<List<ItemStack>> options = new ArrayList<>();
+        List<Integer> missing = new ArrayList<>();
+        for (int index = 0; index < grid.size(); index++) {
+            List<ItemStack> stacks = grid.get(index).items();
+            if (stacks.isEmpty()) {
+                options.add(List.of());
+                continue;
+            }
+            ItemStack chosen = null;
+            for (ItemStack s : stacks) {
+                ItemResource res = ItemResource.of(s);
+                long have = available.getOrDefault(res, 0L);
+                if (have > 0) {
+                    available.put(res, have - 1);
+                    chosen = s;
+                    break;
+                }
+            }
+            if (chosen == null) {
+                missing.add(index);
+                options.add(stacks);
+            } else {
+                // Put the item we know is available first, so the server takes that one.
+                List<ItemStack> ordered = new ArrayList<>(stacks.size());
+                ordered.add(chosen);
+                for (ItemStack s : stacks) if (s != chosen) ordered.add(s);
+                options.add(ordered);
+            }
+        }
+        if (missing.isEmpty() && send && options.size() <= 9) {
+            ClientPacketDistributor.sendToServer(new CraftingTransferPayload(menu.containerId, options));
+        }
+        return missing;
+    }
+
+    /**
+     * A crafting recipe into the Pattern Encoding Terminal: the exact grid, one item per slot. Nothing is
+     * needed in storage. Returns false if the recipe has more slots than the grid.
+     */
+    public static boolean patternCrafting(PatternTerminalMenu menu, List<SlotOptions> grid, boolean send) {
+        if (grid.size() > PatternData.INPUTS) return false;
+        if (!send) return true;
+        Set<ItemResource> stored = stored(menu);
+        List<ItemStack> inputs = new ArrayList<>();
+        for (SlotOptions slot : grid) {
+            ItemStack s = choose(slot, stored);
+            inputs.add(GhostFluid.isFluid(s) ? ItemStack.EMPTY : s.copyWithCount(1));
+        }
+        while (inputs.size() < PatternData.INPUTS) inputs.add(ItemStack.EMPTY);
+        ClientPacketDistributor.sendToServer(new PatternTransferPayload(menu.containerId, false, inputs, List.of()));
+        return true;
+    }
+
+    /**
+     * Any other recipe into the Pattern Encoding Terminal, as a processing pattern: item and fluid inputs
+     * and outputs with their amounts.
+     *
+     * @return why it can't be encoded, or null when it can (and was sent, if {@code send})
+     */
+    public static @Nullable Component patternProcessing(PatternTerminalMenu menu, List<SlotOptions> in, List<SlotOptions> out, boolean send) {
+        Set<ItemResource> stored = stored(menu);
+        List<ItemStack> inputs = merge(in, stored);
+        List<ItemStack> outputs = merge(out, stored);
+        if (inputs.isEmpty() || outputs.isEmpty()) return Component.translatable("jei.ironvault.pattern.no_items");
+        if (inputs.size() > PatternData.INPUTS) {
+            return Component.translatable("jei.ironvault.pattern.too_many_inputs", PatternData.INPUTS);
+        }
+        if (send) {
+            ClientPacketDistributor.sendToServer(new PatternTransferPayload(menu.containerId, true, inputs,
+                    outputs.subList(0, Math.min(outputs.size(), PatternData.OUTPUTS))));
+        }
+        return null;
+    }
+
+    /**
+     * For one slot, the shown item, or an alternative the network has if there is one. A slot that only
+     * holds fluid gives its fluid as a {@link GhostFluid} marker stack.
+     */
+    private static ItemStack choose(SlotOptions slot, Set<ItemResource> stored) {
+        if (slot.items().isEmpty()) return GhostFluid.stack(slot.fluid());
+        ItemStack shown = slot.items().getFirst();
+        if (stored.contains(ItemResource.of(shown))) return shown.copy();
+        for (ItemStack s : slot.items()) {
+            if (stored.contains(ItemResource.of(s))) return s.copyWithCount(shown.getCount());
+        }
+        return shown.copy();
+    }
+
+    private static Set<ItemResource> stored(GridMenu menu) {
+        Set<ItemResource> set = new HashSet<>();
+        for (GridEntry e : menu.getClientEntries()) set.add(e.resource());
+        return set;
+    }
+
+    /**
+     * The items and fluids of some slots (fluids as {@link GhostFluid} marker stacks), with equal ones added
+     * together. Slots holding neither are left out.
+     */
+    private static List<ItemStack> merge(List<SlotOptions> slots, Set<ItemResource> stored) {
+        List<ItemStack> list = new ArrayList<>();
+        for (SlotOptions slot : slots) {
+            ItemStack s = choose(slot, stored);
+            if (s.isEmpty()) continue;
+            FluidStack fluid = GhostFluid.fluid(s);
+            boolean added = false;
+            for (int i = 0; i < list.size() && !added; i++) {
+                ItemStack existing = list.get(i);
+                FluidStack had = GhostFluid.fluid(existing);
+                if (!fluid.isEmpty() && FluidStack.isSameFluidSameComponents(had, fluid)) {
+                    list.set(i, GhostFluid.stack(FluidResource.of(had), had.getAmount() + fluid.getAmount()));
+                    added = true;
+                } else if (fluid.isEmpty() && had.isEmpty() && ItemStack.isSameItemSameComponents(existing, s)) {
+                    existing.grow(s.getCount());
+                    added = true;
+                }
+            }
+            if (!added) list.add(s);
+        }
+        return list;
+    }
+
+    private static void addStack(Map<ItemResource, Long> map, ItemStack stack) {
+        if (!stack.isEmpty()) map.merge(ItemResource.of(stack), (long) stack.getCount(), Long::sum);
+    }
+}

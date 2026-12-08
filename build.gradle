@@ -134,7 +134,10 @@ dependencies {
     // JEI is optional: compile against its API only, and run the full mod in dev for testing.
     compileOnly "mezz.jei:jei-${jei_mc_version}-common-api:${jei_version}"
     compileOnly "mezz.jei:jei-${jei_mc_version}-neoforge-api:${jei_version}"
-    localRuntime "mezz.jei:jei-${jei_mc_version}-neoforge:${jei_version}"
+    // (Left out with -PwithRei, so REI can be tried on its own.)
+    if (!project.hasProperty("withRei")) {
+        localRuntime "mezz.jei:jei-${jei_mc_version}-neoforge:${jei_version}"
+    }
 
     // Mystical Agriculture: compile against its plugin API. Add -PwithMysticalAgriculture to run it in
     // the dev client too (it stays out of game tests: its packets can't go to the tests' mock players).
@@ -147,6 +150,16 @@ dependencies {
     compileOnly "curse.maven:jade-324717:${jade_file}"
     if (project.hasProperty("withJade")) {
         localRuntime "curse.maven:jade-324717:${jade_file}"
+    }
+    // REI: compile against it and the two mods its API uses (Architectury, and Cloth Config for its
+    // math types); add -PwithRei to run all three in the dev client too.
+    compileOnly "curse.maven:roughly-enough-items-310111:${rei_file}"
+    compileOnly "curse.maven:architectury-api-419699:${architectury_file}"
+    compileOnly "curse.maven:cloth-config-348521:${cloth_config_file}"
+    if (project.hasProperty("withRei")) {
+        localRuntime "curse.maven:roughly-enough-items-310111:${rei_file}"
+        localRuntime "curse.maven:architectury-api-419699:${architectury_file}"
+        localRuntime "curse.maven:cloth-config-348521:${cloth_config_file}"
     }
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

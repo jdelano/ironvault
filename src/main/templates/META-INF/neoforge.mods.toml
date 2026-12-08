@@ -103,6 +103,14 @@ file="META-INF/accesstransformer.cfg"
     ordering="NONE"
     side="BOTH"
 
+# Optional: recipe transfer, recipe lookup in terminals and ghost-slot drags, as with JEI.
+[[dependencies.${mod_id}]]
+    modId="roughlyenoughitems"
+    type="optional"
+    versionRange="[26.1,)"
+    ordering="NONE"
+    side="CLIENT"
+
 # Optional: adds a Ferrite crop (seeds and essence) through Mystical Agriculture's plugin API.
 [[dependencies.${mod_id}]]
     modId="mysticalagriculture"

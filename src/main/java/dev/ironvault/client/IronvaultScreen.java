@@ -54,6 +54,11 @@ public abstract class IronvaultScreen<T extends AbstractContainerMenu> extends A
         return tabAreas;
     }
 
+    /** Areas outside the window that the screen draws on (tabs, side panels), so recipe viewers keep clear of them. */
+    public List<Rect2i> getExtraAreas() {
+        return tabAreas;
+    }
+
     @Override
     protected boolean hasClickedOutside(double mx, double my, int xo, int yo) {
         for (Rect2i r : tabAreas) if (r.contains((int) mx, (int) my)) return false;

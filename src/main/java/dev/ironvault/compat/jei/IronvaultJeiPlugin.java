@@ -1,14 +1,26 @@
 package dev.ironvault.compat.jei;
 
 import dev.ironvault.Ironvault;
+import dev.ironvault.client.DiskDriveScreen;
 import dev.ironvault.client.GridScreen;
+import dev.ironvault.client.InterfaceScreen;
+import dev.ironvault.client.IronvaultScreen;
+import dev.ironvault.client.JobRequesterScreen;
+import dev.ironvault.client.LevelEmitterScreen;
+import dev.ironvault.client.PatternTerminalScreen;
+import dev.ironvault.client.StorageBusScreen;
 import dev.ironvault.client.TransferScreen;
+import dev.ironvault.client.WorldPartScreen;
 import dev.ironvault.setup.ModItems;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import java.util.List;
 import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -17,8 +29,8 @@ import net.minecraft.resources.Identifier;
  *     <li>JEI's "+" button fills the Crafting Terminal grid from the network.</li>
  *     <li>JEI's "+" button and drags fill the Pattern Encoding Terminal's grid, from any recipe category.</li>
  *     <li>R/U recipe lookup works on items in a Terminal's grid.</li>
- *     <li>Items can be dragged from JEI into Importer/Exporter filters.</li>
- *     <li>JEI's item list keeps clear of the Terminal's sort buttons.</li>
+ *     <li>Items and fluids can be dragged from JEI into filter and target slots.</li>
+ *     <li>JEI's item list keeps clear of tabs and side panels.</li>
  * </ul>
  */
 @JeiPlugin
@@ -68,36 +80,24 @@ public class IronvaultJeiPlugin implements IModPlugin {
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
         registration.addGenericGuiContainerHandler(GridScreen.class, new GridScreenHandler());
-        registration.addGhostIngredientHandler(TransferScreen.class, new FilterGhostHandler());
-        registration.addGhostIngredientHandler(dev.ironvault.client.LevelEmitterScreen.class, new LevelEmitterGhostHandler());
-        registration.addGhostIngredientHandler(dev.ironvault.client.PatternTerminalScreen.class, new PatternGhostHandler());
-        registration.addGhostIngredientHandler(dev.ironvault.client.StorageBusScreen.class, new StorageBusGhostHandler());
-        registration.addGhostIngredientHandler(dev.ironvault.client.JobRequesterScreen.class, new JobRequesterGhostHandler());
-        registration.addGhostIngredientHandler(dev.ironvault.client.InterfaceScreen.class, new InterfaceGhostHandler());
-        registration.addGhostIngredientHandler(dev.ironvault.client.DiskDriveScreen.class, new DiskDriveGhostHandler());
-        registration.addGhostIngredientHandler(dev.ironvault.client.WorldPartScreen.class, new BlockPlacerGhostHandler());
-        registration.addGuiContainerHandler(dev.ironvault.client.WorldPartScreen.class,
-                new mezz.jei.api.gui.handlers.IGuiContainerHandler<dev.ironvault.client.WorldPartScreen>() {
-                    @Override
-                    public java.util.List<net.minecraft.client.renderer.Rect2i> getGuiExtraAreas(dev.ironvault.client.WorldPartScreen screen) {
-                        return screen.getExtraAreas();
-                    }
-                });
-        registration.addGuiContainerHandler(TransferScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<TransferScreen>() {
+        // Tabs and side panels outside the window, on every Ironvault screen
+        registration.addGenericGuiContainerHandler(IronvaultScreen.class, new IGuiContainerHandler<IronvaultScreen<?>>() {
             @Override
-            public java.util.List<net.minecraft.client.renderer.Rect2i> getGuiExtraAreas(TransferScreen screen) {
+            public List<Rect2i> getGuiExtraAreas(IronvaultScreen<?> screen) {
                 return screen.getExtraAreas();
             }
         });
-        // A Universal Terminal's tabs sit left of the window
-        registration.addGuiContainerHandler(dev.ironvault.client.CraftingStatusScreen.class, new TabAreas<>());
-        registration.addGuiContainerHandler(dev.ironvault.client.PatternAccessScreen.class, new TabAreas<>());
+        ghost(registration, TransferScreen.class);
+        ghost(registration, StorageBusScreen.class);
+        ghost(registration, LevelEmitterScreen.class);
+        ghost(registration, PatternTerminalScreen.class);
+        ghost(registration, JobRequesterScreen.class);
+        ghost(registration, InterfaceScreen.class);
+        ghost(registration, DiskDriveScreen.class);
+        ghost(registration, WorldPartScreen.class);
     }
 
-    private static final class TabAreas<S extends dev.ironvault.client.IronvaultScreen<?>> implements mezz.jei.api.gui.handlers.IGuiContainerHandler<S> {
-        @Override
-        public java.util.List<net.minecraft.client.renderer.Rect2i> getGuiExtraAreas(S screen) {
-            return screen.tabAreas();
-        }
+    private static <S extends Screen> void ghost(IGuiHandlerRegistration registration, Class<S> screen) {
+        registration.addGhostIngredientHandler(screen, new GhostHandler<>());
     }
 }

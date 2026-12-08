@@ -3,7 +3,7 @@ package dev.ironvault.client;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Bridge to a recipe viewer's search bar (JEI), set by the optional JEI plugin. When no viewer is
+ * Bridge to a recipe viewer's search bar (JEI or REI), set by the optional plugin for that viewer. When no viewer is
  * installed, {@link #available()} is false and the terminal hides its sync button.
  */
 public final class SearchSync {
