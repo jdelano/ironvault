@@ -1,15 +1,15 @@
-# Ironvault
+# Iron Vault
 
 **Searchable storage from day one that grows into a full network with autocrafting, wireless terminals and a classic Mac look.**
 
-Ironvault is a storage and autocrafting mod for NeoForge. If you've played Applied Energistics 2, the pieces will feel familiar: disks, terminals, cable parts, patterns and autocrafters. The difference is how easy it is to start, and how far it goes once you have:
+Iron Vault is a storage and autocrafting mod for NeoForge. If you've played Applied Energistics 2, the pieces will feel familiar: disks, terminals, cable parts, patterns and autocrafters. The difference is how easy it is to start, and how far it goes once you have:
 
 - **No channels.** Every cable and device you connect is one network. Connect as many devices as you like.
 - **Useful on day one.** One Vault Chest is searchable storage, with no power and no redstone.
 - **Simple power, or none.** A Solar Panel or a few Potato Batteries run a starter network. A network whose devices cost nothing needs no power at all, and power can be turned off in the config.
-- **It teaches itself.** Hold Shift over any Ironvault item for a short how-to, and follow the *Ironvault* advancement tab for a guided path.
+- **It teaches itself.** Hold Shift over any Iron Vault item for a short how-to, and follow its advancement tab for a guided path.
 
-![Ironvault devices in a world](overview.png)
+![Iron Vault devices in a world](overview.png)
 
 ## Start with one chest
 
@@ -67,11 +67,11 @@ Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Slim Pattern P
 
 ## Ferrite
 
-A new ore, about as common as iron, mined with a stone pickaxe and smelted into the Ferrite Ingots that Ironvault's circuits and cables use. It uses the shared `c:` tags, so ferrite from other mods works in Ironvault's recipes and Ironvault's works in theirs. With **Mystical Agriculture** installed, you can grow it too.
+A new ore, about as common as iron, mined with a stone pickaxe and smelted into the Ferrite Ingots that Iron Vault's circuits and cables use. It uses the shared `c:` tags, so ferrite from other mods works in Iron Vault's recipes and Iron Vault's works in theirs. With **Mystical Agriculture** installed, you can grow it too.
 
 ## A 90s desktop look
 
-Every Ironvault window is styled after the classic Mac OS: close and zoom boxes, striped title bars and crisp black-and-white controls. Devices wear a platinum case with CRT screens, drive slots and copper cable ports. Prefer the vanilla look? Set `theme = "VANILLA"` in `config/ironvault-client.toml`.
+Every Iron Vault window is styled after the classic Mac OS: close and zoom boxes, striped title bars and crisp black-and-white controls. Devices wear a platinum case with CRT screens, drive slots and copper cable ports. Prefer the vanilla look? Set `theme = "VANILLA"` in `config/ironvault-client.toml`.
 
 ![Crafting Terminal](crafting_terminal.png)
 
@@ -90,11 +90,11 @@ Every Ironvault window is styled after the classic Mac OS: close and zoom boxes,
 
 ## FAQ
 
-**Can I use Ironvault in my modpack?**
-Yes. Ironvault is MIT-licensed, so use it in any pack.
+**Can I use Iron Vault in my modpack?**
+Yes. Iron Vault is MIT-licensed, so use it in any pack.
 
 **Is it stable?**
-Ironvault is in beta. It has automated in-world tests for storage, power, crafting and wireless, but back up your world before updating.
+Iron Vault is in beta. It has automated in-world tests for storage, power, crafting and wireless, but back up your world before updating.
 
 **Do I need Applied Energistics 2?**
-No. Ironvault stands alone and doesn't need any other mod besides NeoForge.
+No. Iron Vault stands alone and doesn't need any other mod besides NeoForge.
