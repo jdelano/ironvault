@@ -60,6 +60,25 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         }
     }
 
+    /** Which items the grid shows: all of them, only those the Autocrafters can make, or only the others. */
+    private enum CraftFilter {
+        ALL(Icons.SHOW_ALL), CRAFTABLE(Icons.SHOW_CRAFTABLE), NOT_CRAFTABLE(Icons.SHOW_NOT_CRAFTABLE);
+
+        final String[] icon;
+
+        CraftFilter(String[] icon) {
+            this.icon = icon;
+        }
+
+        CraftFilter next() {
+            return values()[(ordinal() + 1) % values().length];
+        }
+
+        boolean shows(boolean craftable) {
+            return this == ALL || (this == CRAFTABLE) == craftable;
+        }
+    }
+
     /** A grid cell: an item, or a fluid ({@code item} null and {@code stack} empty). */
     private record ViewEntry(@Nullable ItemResource item, @Nullable FluidResource fluid, long amount, ItemStack stack,
                              String name, String modId, boolean craftable) {
@@ -76,6 +95,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     // Remembered across screens for the session, like most storage mods.
     private static SortMode sortMode = SortMode.COUNT;
     private static boolean descending = true;
+    private static CraftFilter craftFilter = CraftFilter.ALL;
     private static String lastSearch = "";
     /** Size to go back to when the zoom box is clicked again. */
     private static ClientConfig.@Nullable TerminalWidth unzoomedWidth;
@@ -160,7 +180,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         draggingThumb = false;
         heldArrow = 0;
 
-        // Tool column: [sort][direction][JEI sync][height][width]
+        // Tool column: [sort][direction][craftable filter][JEI sync][height][width]
         int tx = leftPos + TerminalLayout.TOOL_X;
         int[] ty = {topPos + TerminalLayout.GRID_Y - 1};
         tool(tx, ty, () -> sortMode.icon, () -> false, () -> Component.translatable("gui.ironvault.sort.by",
@@ -174,6 +194,13 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
                     descending = !descending;
                     rebuildView();
                 });
+        tool(tx, ty, () -> craftFilter.icon, () -> craftFilter != CraftFilter.ALL, () -> Component.translatable("gui.ironvault.show",
+                Component.translatable("gui.ironvault.show." + craftFilter.name().toLowerCase(Locale.ROOT)))
+                .append("\n").append(Component.translatable("gui.ironvault.show.tooltip").withStyle(ChatFormatting.GRAY)), () -> {
+            craftFilter = craftFilter.next();
+            scrollRow = 0;
+            rebuildView();
+        });
         if (SearchSync.available()) {
             tool(tx, ty, () -> Icons.SYNC, ClientConfig::jeiSync,
                     () -> Component.translatable(ClientConfig.jeiSync() ? "gui.ironvault.jei_sync.on" : "gui.ironvault.jei_sync.off")
@@ -210,6 +237,9 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             search.setHint(Component.translatable("gui.ironvault.search").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         }
         search.setValue(lastSearch);
+        // How to search, once the mouse has rested on the box for a moment (it would be in the way while typing)
+        search.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("gui.ironvault.search.tooltip")));
+        search.setTooltipDelay(java.time.Duration.ofMillis(700));
         search.setResponder(s -> {
             lastSearch = s;
             scrollRow = 0;
@@ -327,9 +357,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
 
     private void rebuildView() {
         viewVersion = menu.getClientVersion();
-        String query = lastSearch.trim().toLowerCase(Locale.ROOT);
-        boolean byMod = query.startsWith("@");
-        if (byMod) query = query.substring(1);
+        dev.ironvault.storage.SearchQuery query = dev.ironvault.storage.SearchQuery.parse(lastSearch);
         List<ViewEntry> list = new ArrayList<>();
         Set<ItemResource> craftables = menu.getClientCraftables();
         List<GridEntry> all = new ArrayList<>(menu.getClientEntries());
@@ -337,16 +365,18 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         for (GridEntry e : all) stored.add(e.resource());
         for (ItemResource c : craftables) if (!stored.contains(c)) all.add(new GridEntry(c, 0));
         for (GridEntry e : all) {
-            ItemStack stack = e.resource().toStack(1);
+            ItemResource resource = e.resource();
+            if (!craftFilter.shows(craftables.contains(resource))) continue;
+            ItemStack stack = resource.toStack(1);
             String name = stack.getHoverName().getString();
             String mod = BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace();
-            if (!matches(query, byMod, name, mod)) continue;
+            if (!query.matches(name, mod, () -> resource.typeHolder().tags().map(net.minecraft.tags.TagKey::location))) continue;
             list.add(new ViewEntry(e.resource(), null, e.amount(), stack, name, mod, craftables.contains(e.resource())));
         }
-        for (FluidEntry f : menu.getClientFluids()) {
+        for (FluidEntry f : craftFilter.shows(false) ? menu.getClientFluids() : List.<FluidEntry>of()) {
             String name = f.resource().getHoverName().getString();
             String mod = BuiltInRegistries.FLUID.getKey(f.resource().getFluid()).getNamespace();
-            if (!matches(query, byMod, name, mod)) continue;
+            if (!query.matches(name, mod, () -> f.resource().typeHolder().tags().map(net.minecraft.tags.TagKey::location))) continue;
             list.add(new ViewEntry(null, f.resource(), f.amount(), ItemStack.EMPTY, name, mod, false));
         }
         Comparator<ViewEntry> byName = Comparator.comparing(v -> v.name().toLowerCase(Locale.ROOT));
@@ -359,10 +389,6 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         list.sort(cmp);
         view = list;
         scrollRow = Mth.clamp(scrollRow, 0, maxScroll());
-    }
-
-    private static boolean matches(String query, boolean byMod, String name, String mod) {
-        return query.isEmpty() || (byMod ? mod : name.toLowerCase(Locale.ROOT)).contains(query);
     }
 
     private int totalRows() {

@@ -61,6 +61,7 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("upkeep_drains_power_cell", () -> IronvaultGameTests::upkeepDrainsPowerCell);
         TEST_FUNCTIONS.register("creative_power_cell_runs_network", () -> IronvaultGameTests::creativePowerCellRunsNetwork);
         TEST_FUNCTIONS.register("patterns_can_be_wiped", () -> IronvaultGameTests::patternsCanBeWiped);
+        TEST_FUNCTIONS.register("terminal_search_by_tag", () -> IronvaultGameTests::terminalSearchByTag);
         TEST_FUNCTIONS.register("cable_bus_names_its_parts", () -> IronvaultGameTests::cableBusNamesItsParts);
         TEST_FUNCTIONS.register("coal_generator_charges_cell", () -> IronvaultGameTests::coalGeneratorChargesCell);
         TEST_FUNCTIONS.register("stack_upgrades_speed_up_importer", () -> IronvaultGameTests::stackUpgradesSpeedUpImporter);
@@ -1185,6 +1186,29 @@ public final class IronvaultGameTests {
         h.assertTrue(player.getMainHandItem().is(ModItems.ENCODED_PATTERN.get()), "pattern kept after sneak-use on a block");
         pattern.getItem().use(h.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
         h.assertTrue(player.getMainHandItem().is(ModItems.BLANK_PATTERN.get()), "sneak-use in the air wipes the pattern");
+        h.succeed();
+    }
+
+    /** The terminal search: names, @mod, #tag (or JEI's $tag), several words at once. */
+    private static void terminalSearchByTag(GameTestHelper h) {
+        java.util.function.BiPredicate<String, Item> item = (q, it) -> dev.ironvault.storage.SearchQuery.parse(q).matches(
+                new ItemStack(it).getHoverName().getString(), net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it).getNamespace(),
+                () -> ItemResource.of(it).typeHolder().tags().map(net.minecraft.tags.TagKey::location));
+        h.assertTrue(item.test("#logs", Items.OAK_LOG), "#logs finds oak logs");
+        h.assertTrue(!item.test("#logs", Items.OAK_PLANKS), "#logs leaves out planks");
+        h.assertTrue(item.test("$minecraft:logs", Items.BIRCH_LOG), "JEI's $ works too, with a namespace");
+        h.assertTrue(item.test("#c:ingots iron", Items.IRON_INGOT), "#c:ingots iron finds iron ingots");
+        h.assertTrue(!item.test("#c:ingots iron", Items.GOLD_INGOT), "but not gold ingots");
+        h.assertTrue(!item.test("#c:ingots iron", Items.IRON_BLOCK), "nor iron blocks");
+        h.assertTrue(item.test("#C:INGOTS", Items.COPPER_INGOT), "case is ignored");
+        h.assertTrue(item.test("@minecraft log", Items.SPRUCE_LOG), "mod and name together");
+        h.assertTrue(!item.test("@create", Items.SPRUCE_LOG), "another mod's search leaves it out");
+        h.assertTrue(item.test("#", Items.STONE) && item.test("", Items.STONE), "a lone # and an empty search match everything");
+        h.assertTrue(!item.test("#no_such_tag", Items.STONE), "an unknown tag matches nothing");
+        net.neoforged.neoforge.transfer.fluid.FluidResource water = net.neoforged.neoforge.transfer.fluid.FluidResource.of(
+                net.minecraft.world.level.material.Fluids.WATER);
+        h.assertTrue(dev.ironvault.storage.SearchQuery.parse("#water").matches("Water", "minecraft",
+                () -> water.typeHolder().tags().map(net.minecraft.tags.TagKey::location)), "#water finds water");
         h.succeed();
     }
 

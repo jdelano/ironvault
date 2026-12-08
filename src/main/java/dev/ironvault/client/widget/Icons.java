@@ -77,6 +77,37 @@ public final class Icons {
             "#.##...##.#",
             "#..#...#..#",
             "#.........#"};
+    /** Terminal filter, everything: four boxes. */
+    public static final String[] SHOW_ALL = {
+            "###.###",
+            "###.###",
+            "###.###",
+            ".......",
+            "###.###",
+            "###.###",
+            "###.###"};
+    /** Terminal filter, craftable only: a hammer. */
+    public static final String[] SHOW_CRAFTABLE = {
+            ".#######.",
+            ".#######.",
+            "....##...",
+            "....##...",
+            "....##...",
+            "....##...",
+            "....##...",
+            "....##...",
+            "....##..."};
+    /** Terminal filter, not craftable: the hammer crossed out. */
+    public static final String[] SHOW_NOT_CRAFTABLE = {
+            ".######.#",
+            ".#####.#.",
+            "....#.#..",
+            ".....#...",
+            "....#....",
+            "...#.#...",
+            "..#.##...",
+            ".#..##...",
+            "#...##..."};
     /** JEI search sync: two chasing arrows. */
     public static final String[] SYNC = {
             "..####.#.",
