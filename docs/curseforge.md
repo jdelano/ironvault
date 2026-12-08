@@ -27,6 +27,8 @@ When you want more, add a Power Cell, a Terminal, and a Chest Link on each chest
 - **The Terminal** searches by name, by mod (`@create`) or by tag (`#c:ingots`), and combines them (`#c:ingots iron`). Sort by count, name or mod, show only what you can craft, and resize it up to 15 columns wide. Hold Shift and drag across your inventory to store many stacks at once.
 - **Crafting Terminal:** a 3×3 grid that refills from storage, so one shift-click crafts as many as you can afford.
 
+![The Terminal showing only what the network can craft](terminal_craftable.png)
+
 ## Cable parts
 
 Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Slim Pattern Providers and terminals mount as thin plates on a cable. Sneak-use one on a chest or machine and it takes no extra block space.
@@ -52,11 +54,19 @@ Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Slim Pattern P
 ![Pattern Encoding Terminal with a smelting pattern](pattern_terminal.png)
 ![Requesting a craft](craft_request.png)
 
+![Crafting Status Terminal with jobs waiting on furnaces](crafting_status_terminal.png)
+![Job Requester listing what a job is short of](job_requester.png)
+
+![Pattern Access Terminal](pattern_access_terminal.png)
+![Advanced Autocrafter running a job](advanced_autocrafter.png)
+
 ## Wireless
 
 - **Wireless Terminals** work within 64 blocks of a Wireless Antenna. Range Upgrades reach further, and a Dimensional Upgrade removes the limit.
 - **Expansion cards** for wireless terminals: a **Magnet** that pulls drops into your inventory or straight into storage, **Restock** to keep your hotbar full, **Pick Block** to pull blocks out of storage with a middle click, and **Universal** for all the crafting terminals in your pocket.
 - **Wireless Hubs and Clients** join outposts to your main network as if a cable ran between them. Advanced ones link across any distance and between dimensions, and keep both ends loaded so far-off farms keep working while you're away. Chunk loading can be limited or turned off in the config.
+
+![Wireless Hub with three connected clients](wireless_hub.png)
 
 ## Power
 
