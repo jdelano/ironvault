@@ -40,7 +40,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Screen for every terminal (Terminal, Crafting and Pattern Encoding Terminals, wireless terminals,
- * Vault Chest). A column of tool buttons (sort, direction, JEI sync, height, width) runs down the
+ * Vault Chest). A column of tool buttons (sort, direction, recipe viewer sync, height, width) runs down the
  * left. To its right: the "Storage" label with the search box, the item grid with its scrollbar,
  * an optional section added by subclasses, and the player's inventory. Height and width follow the
  * client config and change live; the zoom box changes them too.
@@ -180,7 +180,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         draggingThumb = false;
         heldArrow = 0;
 
-        // Tool column: [sort][direction][craftable filter][JEI sync][height][width]
+        // Tool column: [sort][direction][craftable filter][viewer sync][height][width]
         int tx = leftPos + TerminalLayout.TOOL_X;
         int[] ty = {topPos + TerminalLayout.GRID_Y - 1};
         tool(tx, ty, () -> sortMode.icon, () -> false, () -> Component.translatable("gui.ironvault.sort.by",
@@ -320,7 +320,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         super.containerTick();
         if (magnetButton != null) magnetButton.visible = menu.hasCard(UpgradeItem.Type.MAGNET);
         if (heldArrow != 0 && ++heldTicks > REPEAT_DELAY) scrollRow = Mth.clamp(scrollRow + heldArrow, 0, maxScroll());
-        // Pull changes made in JEI's search bar into the terminal while sync is on
+        // Pull changes made in the recipe viewer's search bar into the terminal while sync is on
         if (!ClientConfig.jeiSync() || !SearchSync.available()) return;
         String jei = SearchSync.get();
         if (jei != null && !jei.equals(lastSyncedText) && !jei.equals(search.getValue())) {
@@ -524,7 +524,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
                     } else {
                         g.fakeItem(v.stack(), ix, iy);
                         g.itemDecorations(font, v.stack(), ix, iy, "");
-                        GuiUtil.smallCount(g, font, v.amount() == 0 ? I18nText.CRAFT : GuiUtil.formatCount(v.amount()), ix, iy);
+                        GuiUtil.smallCount(g, font, v.amount() == 0 ? I18nText.craft() : GuiUtil.formatCount(v.amount()), ix, iy);
                     }
                     if (v.craftable()) g.fill(ix, iy, ix + 2, iy + 2, 0xFF3FD14A);
                     if (index == hovered) g.fill(ix, iy, ix + 16, iy + 16, 0x80FFFFFF);

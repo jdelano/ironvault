@@ -77,7 +77,7 @@ public final class ClientConfig {
             .defineEnum("terminalWidth", TerminalWidth.NARROW);
 
     public static final ModConfigSpec.BooleanValue JEI_SEARCH_SYNC = BUILDER
-            .comment("Keep the terminal search box and JEI's search bar in sync (toggle with the button in any terminal).")
+            .comment("Keep the terminal search box and the recipe viewer's (JEI or REI) search bar in sync (toggle with the button in any terminal).")
             .define("jeiSearchSync", false);
 
     public static final ModConfigSpec SPEC = BUILDER.build();
