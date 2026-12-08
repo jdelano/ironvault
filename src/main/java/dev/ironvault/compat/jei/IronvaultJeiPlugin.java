@@ -74,6 +74,7 @@ public class IronvaultJeiPlugin implements IModPlugin {
         registration.addGhostIngredientHandler(dev.ironvault.client.StorageBusScreen.class, new StorageBusGhostHandler());
         registration.addGhostIngredientHandler(dev.ironvault.client.JobRequesterScreen.class, new JobRequesterGhostHandler());
         registration.addGhostIngredientHandler(dev.ironvault.client.InterfaceScreen.class, new InterfaceGhostHandler());
+        registration.addGhostIngredientHandler(dev.ironvault.client.DiskDriveScreen.class, new DiskDriveGhostHandler());
         registration.addGuiContainerHandler(TransferScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<TransferScreen>() {
             @Override
             public java.util.List<net.minecraft.client.renderer.Rect2i> getGuiExtraAreas(TransferScreen screen) {

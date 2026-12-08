@@ -65,7 +65,7 @@ public class DiskDriveBlock extends NetworkEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof DiskDriveBlockEntity drive) {
-            player.openMenu(drive, buf -> {});
+            player.openMenu(drive, buf -> buf.writeUtf(drive.filter().tags().text(), dev.ironvault.storage.TagFilter.MAX_LENGTH));
         }
         return InteractionResult.SUCCESS;
     }

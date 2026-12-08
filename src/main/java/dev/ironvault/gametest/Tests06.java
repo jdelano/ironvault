@@ -13,11 +13,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.transfer.ResourceHandler;
@@ -37,6 +41,7 @@ final class Tests06 {
         tests.register("wireless_terminal_key", () -> Tests06::wirelessTerminalKey);
         tests.register("planner_uses_byproducts", () -> Tests06::plannerUsesByproducts);
         tests.register("autocrafters_share_a_job", () -> Tests06::autocraftersShareAJob);
+        tests.register("disk_drive_settings", () -> Tests06::diskDriveSettings);
     }
 
     private static ResourceHandler<ItemResource> items(GameTestHelper h, BlockPos rel) {
@@ -344,5 +349,90 @@ final class Tests06 {
             h.assertValueEqual(busy.queueSize(), 0, "job finished");
             h.assertTrue(!idle.isHelping() || busy.queueSize() == 0, "helping stops with the job");
         });
+    }
+
+    /** How much of {@code resource} sits on a drive's own disks. */
+    private static long stored(dev.ironvault.block.entity.DiskDriveBlockEntity drive, ItemResource resource) {
+        java.util.Map<ItemResource, Long> out = new java.util.HashMap<>();
+        drive.provideStorages(s -> s.collect(out));
+        return out.getOrDefault(resource, 0L);
+    }
+
+    /**
+     * Disk Drive settings: priority picks the drive that fills first, an allow list keeps a drive to listed items and
+     * a block list keeps them out, Exact tells a named diamond from a plain one, and void excess destroys listed
+     * overflow once the drive is full instead of letting it spill into the other drive. The settings survive a reload.
+     */
+    private static void diskDriveSettings(GameTestHelper h) {
+        BlockPos aPos = new BlockPos(0, 1, 0);
+        BlockPos bPos = new BlockPos(1, 1, 0);
+        h.setBlock(aPos, ModBlocks.DISK_DRIVE.get());
+        h.setBlock(bPos, ModBlocks.DISK_DRIVE.get());
+        IronvaultGameTests.powered(h, new BlockPos(2, 1, 0));
+        var a = h.getBlockEntity(aPos, dev.ironvault.block.entity.DiskDriveBlockEntity.class);
+        var b = h.getBlockEntity(bPos, dev.ironvault.block.entity.DiskDriveBlockEntity.class);
+        a.getDisks().setItem(0, new ItemStack(ModItems.COPPER_DISK.get())); // 1,024 items
+        b.getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        StorageNetwork net = network(h, aPos);
+        ItemResource cobble = ItemResource.of(Items.COBBLESTONE);
+        ItemResource dirt = ItemResource.of(Items.DIRT);
+        ItemResource sand = ItemResource.of(Items.SAND);
+        ItemResource gravel = ItemResource.of(Items.GRAVEL);
+        ItemResource diamond = ItemResource.of(Items.DIAMOND);
+
+        h.assertValueEqual(a.priority(), 10, "drives start at priority 10");
+        b.setPriority(20);
+        net.insert(dirt, 10, false);
+        h.assertValueEqual(stored(b, dirt), 10L, "the higher priority drive fills first");
+
+        a.setPriority(30);
+        a.filter().setItem(0, new ItemStack(Items.COBBLESTONE));
+        net.insert(cobble, 10, false);
+        net.insert(sand, 10, false);
+        h.assertValueEqual(stored(a, cobble), 10L, "a listed item goes to the allow-list drive");
+        h.assertValueEqual(stored(a, sand), 0L, "an unlisted item is kept out");
+        h.assertValueEqual(stored(b, sand), 10L, "and goes to the other drive");
+
+        a.filter().toggleWhitelist();
+        net.insert(gravel, 10, false);
+        net.insert(cobble, 5, false);
+        h.assertValueEqual(stored(a, gravel), 10L, "a block list lets other items in");
+        h.assertValueEqual(stored(b, cobble), 5L, "and keeps listed ones out, even ones it already holds");
+        a.filter().toggleVoid();
+        h.assertTrue(!a.filter().voids(), "a block list never voids");
+        a.filter().toggleVoid();
+        a.filter().toggleWhitelist();
+
+        ItemStack named = new ItemStack(Items.DIAMOND);
+        named.set(DataComponents.CUSTOM_NAME, Component.literal("Shiny"));
+        a.filter().setItem(1, named);
+        net.insert(diamond, 2, false);
+        h.assertValueEqual(stored(a, diamond), 2L, "without Exact, a named diamond lists every diamond");
+        a.filter().toggleExact();
+        net.insert(diamond, 3, false);
+        net.insert(ItemResource.of(named), 1, false);
+        h.assertValueEqual(stored(b, diamond), 3L, "with Exact, a plain diamond is not listed");
+        h.assertValueEqual(stored(a, ItemResource.of(named)), 1L, "the named diamond still is");
+
+        // A holds 10 cobblestone, 10 gravel, 2 diamonds and 1 named diamond: 1,001 more fit.
+        a.filter().toggleVoid();
+        h.assertTrue(a.filter().voids(), "void excess on");
+        h.assertValueEqual(net.insert(cobble, 1100, false), 1100L, "overflow is accepted");
+        h.assertValueEqual(stored(a, cobble), 1011L, "the drive fills up first");
+        h.assertValueEqual(stored(b, cobble), 5L, "the rest is destroyed, not sent to the other drive");
+        net.insert(sand, 5, false);
+        h.assertValueEqual(stored(b, sand), 15L, "unlisted items are never voided");
+        a.filter().toggleVoid();
+        net.insert(cobble, 10, false);
+        h.assertValueEqual(stored(b, cobble), 15L, "with void off, overflow goes to the other drive");
+
+        var registries = h.getLevel().registryAccess();
+        CompoundTag saved = a.saveWithoutMetadata(registries);
+        var restored = new dev.ironvault.block.entity.DiskDriveBlockEntity(h.absolutePos(aPos), a.getBlockState());
+        restored.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, saved));
+        h.assertValueEqual(restored.priority(), 30, "priority saved");
+        h.assertTrue(restored.filter().isWhitelist() && restored.filter().isExact() && !restored.filter().voidsExcess(), "modes saved");
+        h.assertTrue(restored.filter().items().getItem(0).is(Items.COBBLESTONE), "filter saved");
+        h.succeed();
     }
 }

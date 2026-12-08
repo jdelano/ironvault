@@ -1,0 +1,145 @@
+package dev.ironvault.storage;
+
+import dev.ironvault.crafting.GhostFluid;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+
+/**
+ * What a Disk Drive lets in: nine listed items or fluids (ghost slots) plus tag and mod terms, as an allow or block
+ * list. "Exact" also compares components (enchantments, damage, potion contents...), which are ignored otherwise.
+ * "Void excess" destroys listed items once the drive is full, so a farm never backs up into other storage.
+ */
+public final class StorageFilter {
+    public static final int SLOTS = 9;
+
+    private final Runnable onChange;
+    private final SimpleContainer items = new SimpleContainer(SLOTS) {
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            onChange.run();
+        }
+    };
+    private boolean whitelist = true;
+    private boolean exact;
+    private boolean voidExcess;
+    private TagFilter tags = TagFilter.EMPTY;
+
+    public StorageFilter(Runnable onChange) {
+        this.onChange = onChange;
+    }
+
+    public SimpleContainer items() {
+        return items;
+    }
+
+    public boolean isWhitelist() {
+        return whitelist;
+    }
+
+    public boolean isExact() {
+        return exact;
+    }
+
+    public boolean voidsExcess() {
+        return voidExcess;
+    }
+
+    public TagFilter tags() {
+        return tags;
+    }
+
+    public void toggleWhitelist() {
+        whitelist = !whitelist;
+        onChange.run();
+    }
+
+    public void toggleExact() {
+        exact = !exact;
+        onChange.run();
+    }
+
+    public void toggleVoid() {
+        voidExcess = !voidExcess;
+        onChange.run();
+    }
+
+    public void setTags(String text) {
+        tags = TagFilter.parse(text);
+        onChange.run();
+    }
+
+    public void setItem(int slot, ItemStack stack) {
+        if (slot < 0 || slot >= SLOTS) return;
+        items.setItem(slot, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+    }
+
+    public void clear() {
+        for (int i = 0; i < SLOTS; i++) items.setItem(i, ItemStack.EMPTY);
+    }
+
+    /** Whether nothing is listed: no slot and no usable tag or mod term. Such a filter lets everything in. */
+    public boolean isEmpty() {
+        return items.isEmpty() && tags.isEmpty();
+    }
+
+    /** Whether excess is destroyed: only an allow list with something on it can void, never a block list. */
+    public boolean voids() {
+        return voidExcess && whitelist && !isEmpty();
+    }
+
+    public boolean listed(ItemResource resource) {
+        if (resource.isEmpty()) return false;
+        if (tags.matches(resource)) return true;
+        for (int i = 0; i < SLOTS; i++) {
+            ItemStack f = items.getItem(i);
+            if (f.isEmpty() || GhostFluid.isFluid(f)) continue;
+            if (exact ? resource.equals(ItemResource.of(f)) : resource.is(f.getItem())) return true;
+        }
+        return false;
+    }
+
+    /** Fluids go by a fluid marker or the fluid inside a listed container (a lava bucket lists lava). */
+    public boolean listed(FluidResource resource) {
+        if (resource.isEmpty()) return false;
+        if (tags.matches(resource)) return true;
+        for (int i = 0; i < SLOTS; i++) {
+            ItemStack f = items.getItem(i);
+            if (f.isEmpty()) continue;
+            FluidResource fluid = GhostFluid.isFluid(f) ? GhostFluid.resource(f) : Fluids.contained(f);
+            if (fluid.isEmpty()) continue;
+            if (exact ? resource.equals(fluid) : resource.getFluid().isSame(fluid.getFluid())) return true;
+        }
+        return false;
+    }
+
+    public boolean accepts(ItemResource resource) {
+        return isEmpty() || whitelist == listed(resource);
+    }
+
+    public boolean accepts(FluidResource resource) {
+        return isEmpty() || whitelist == listed(resource);
+    }
+
+    public void save(ValueOutput output) {
+        if (!items.isEmpty()) ContainerHelper.saveAllItems(output.child("filter"), items.getItems());
+        if (!whitelist) output.putBoolean("whitelist", false);
+        if (exact) output.putBoolean("exact", true);
+        if (voidExcess) output.putBoolean("void", true);
+        if (!tags.text().isEmpty()) output.putString("tags", tags.text());
+    }
+
+    public void load(ValueInput input) {
+        items.getItems().clear();
+        ContainerHelper.loadAllItems(input.childOrEmpty("filter"), items.getItems());
+        whitelist = input.getBooleanOr("whitelist", true);
+        exact = input.getBooleanOr("exact", false);
+        voidExcess = input.getBooleanOr("void", false);
+        tags = TagFilter.parse(input.getStringOr("tags", ""));
+    }
+}

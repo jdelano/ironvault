@@ -2,14 +2,20 @@ package dev.ironvault.storage;
 
 import dev.ironvault.network.ResourceStorage;
 import java.util.Map;
+import java.util.function.Predicate;
 import net.neoforged.neoforge.transfer.resource.Resource;
 
 /** Network view of a disk sitting in a Disk Drive or Vault Chest. */
 public abstract class InventoryStorage<R extends Resource> implements ResourceStorage<R> {
+    /** Disks fill before linked chests (a Storage Bus defaults to 0). */
+    public static final int DEFAULT_PRIORITY = 10;
+
     private final ResourceInventory<R> inventory;
     private final long capacity;
     private final int maxTypes;
     private final Runnable onChange;
+    private Predicate<R> accepts = r -> true;
+    private int priority = DEFAULT_PRIORITY;
 
     protected InventoryStorage(ResourceInventory<R> inventory, long capacity, int maxTypes, Runnable onChange) {
         this.inventory = inventory;
@@ -28,8 +34,16 @@ public abstract class InventoryStorage<R extends Resource> implements ResourceSt
         inventory.contents().forEach((r, a) -> out.merge(r, a, Long::sum));
     }
 
+    /** Lets in only what {@code accepts} allows (a Disk Drive's filter) and fills in {@code priority} order. */
+    public InventoryStorage<R> configure(Predicate<R> accepts, int priority) {
+        this.accepts = accepts;
+        this.priority = priority;
+        return this;
+    }
+
     @Override
     public long insert(R resource, long amount, boolean simulate) {
+        if (!accepts.test(resource)) return 0;
         long n = inventory.insert(resource, amount, capacity, maxTypes, simulate);
         if (n > 0 && !simulate) onChange.run();
         return n;
@@ -47,9 +61,8 @@ public abstract class InventoryStorage<R extends Resource> implements ResourceSt
         return inventory.contents().containsKey(resource);
     }
 
-    /** Disks fill before linked chests. */
     @Override
     public int priority() {
-        return 10;
+        return priority;
     }
 }

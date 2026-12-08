@@ -2,24 +2,139 @@ package dev.ironvault.client;
 
 import dev.ironvault.block.entity.DiskDriveBlockEntity;
 import dev.ironvault.item.StorageDiskItem;
+import dev.ironvault.client.widget.ThemedButton;
 import dev.ironvault.menu.DiskDriveMenu;
+import dev.ironvault.storage.TagFilter;
+import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-/** Disk Drive screen: a status light and fill bar per disk, plus a total for the whole drive. */
+/**
+ * Disk Drive screen. The disks view shows a status light and fill bar per disk, plus a total for the whole drive;
+ * the settings view holds the filter, exact matching, void excess and priority.
+ */
 public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
     private static final int BAR_OFFSET = 20;   // from slot item x to bar start
     private static final int BAR_W = 48;
     private static final int BAR_H = 6;
     private static final int TOTAL_Y = 104;
+    private static final int PRIORITY_Y = 36;
+    private static final int VOID_Y = 92;
+
+    private final FieldSet fields;
+    private final List<AbstractWidget> settingsWidgets = new ArrayList<>();
+    private Button viewButton;
+    private Button modeButton;
+    private Button exactButton;
+    private Button voidButton;
 
     public DiskDriveScreen(DiskDriveMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 176, DiskDriveMenu.INVENTORY_Y + 82);
         this.inventoryLabelY = DiskDriveMenu.INVENTORY_Y - 11;
+        fields = new FieldSet(menu.containerId);
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        settingsWidgets.clear();
+        int x = leftPos;
+        int y = topPos;
+        viewButton = addRenderableWidget(ThemedButton.builder(viewLabel(), b -> press(menu.showsSettings()
+                ? DiskDriveMenu.BUTTON_SHOW_DISKS : DiskDriveMenu.BUTTON_SHOW_SETTINGS)).bounds(x + imageWidth - 67, y + 112, 60, 13).build());
+        modeButton = setting(ThemedButton.builder(modeLabel(), b -> press(DiskDriveMenu.BUTTON_TOGGLE_MODE))
+                .bounds(x + 7, y + 17, 80, 16).tooltip(Tooltip.create(Component.translatable("gui.ironvault.drive.filter_tooltip"))).build());
+        exactButton = setting(ThemedButton.builder(exactLabel(), b -> press(DiskDriveMenu.BUTTON_TOGGLE_EXACT))
+                .bounds(x + 89, y + 17, 80, 16).tooltip(Tooltip.create(Component.translatable("gui.ironvault.drive.exact_tooltip"))).build());
+        int py = y + PRIORITY_Y;
+        setting(ThemedButton.builder(Component.literal("-10"), b -> press(DiskDriveMenu.BUTTON_PRIORITY_MINUS_10)).bounds(x + 70, py, 22, 14).build());
+        setting(ThemedButton.builder(Component.literal("-1"), b -> press(DiskDriveMenu.BUTTON_PRIORITY_MINUS_1)).bounds(x + 93, py, 16, 14).build());
+        setting(ThemedButton.builder(Component.literal("+1"), b -> press(DiskDriveMenu.BUTTON_PRIORITY_PLUS_1)).bounds(x + 131, py, 16, 14).build());
+        setting(ThemedButton.builder(Component.literal("+10"), b -> press(DiskDriveMenu.BUTTON_PRIORITY_PLUS_10)).bounds(x + 148, py, 22, 14).build());
+        EditBox tags = setting(fields.add(font, x + 7, y + DiskDriveMenu.TAGS_Y, imageWidth - 14, 0,
+                menu.tags(), TagFilter.MAX_LENGTH, s -> true, Component.translatable("gui.ironvault.tags")));
+        tags.setHint(Component.translatable("gui.ironvault.tags.hint").withStyle(ChatFormatting.GRAY));
+        tags.setTooltip(Tooltip.create(Component.translatable("gui.ironvault.tags.tooltip")));
+        voidButton = setting(ThemedButton.builder(voidLabel(), b -> press(DiskDriveMenu.BUTTON_TOGGLE_VOID))
+                .bounds(x + 7, y + VOID_Y, 100, 14).tooltip(Tooltip.create(Component.translatable("gui.ironvault.drive.void_tooltip"))).build());
+        setting(ThemedButton.builder(Component.translatable("gui.ironvault.clear_filter"), b -> press(DiskDriveMenu.BUTTON_CLEAR))
+                .bounds(x + 135, y + VOID_Y + 1, 34, 12).build());
+        showView();
+    }
+
+    private <T extends AbstractWidget> T setting(T widget) {
+        settingsWidgets.add(widget);
+        return addRenderableWidget(widget);
+    }
+
+    private void showView() {
+        boolean settings = menu.showsSettings();
+        for (AbstractWidget w : settingsWidgets) w.visible = settings;
+        if (!settings) {
+            fields.flush();
+            for (AbstractWidget w : settingsWidgets) w.setFocused(false);
+        }
+        viewButton.setMessage(viewLabel());
+    }
+
+    private Component viewLabel() {
+        return Component.translatable(menu.showsSettings() ? "gui.ironvault.drive.show_disks" : "gui.ironvault.drive.show_settings");
+    }
+
+    private Component modeLabel() {
+        return Component.translatable(menu.isWhitelist() ? "gui.ironvault.storage_bus.allow" : "gui.ironvault.storage_bus.block");
+    }
+
+    private Component exactLabel() {
+        return Component.translatable(menu.isExact() ? "gui.ironvault.drive.match_exact" : "gui.ironvault.drive.match_any");
+    }
+
+    private Component voidLabel() {
+        return Component.translatable(menu.voidsExcess() ? "gui.ironvault.drive.void_on" : "gui.ironvault.drive.void_off");
+    }
+
+    private void press(int id) {
+        if (menu.clickMenuButton(minecraft.player, id)) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
+        if (id == DiskDriveMenu.BUTTON_SHOW_DISKS || id == DiskDriveMenu.BUTTON_SHOW_SETTINGS) showView();
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        modeButton.setMessage(modeLabel());
+        exactButton.setMessage(exactLabel());
+        voidButton.setMessage(voidLabel());
+        voidButton.active = menu.isWhitelist();
+        fields.tick();
+    }
+
+    @Override
+    public void removed() {
+        fields.flush();
+        super.removed();
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (fields.keyPressed(event, this)) return true;
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        fields.mouseClicked(event);
+        return super.mouseClicked(event, doubleClick);
     }
 
     /** Green under 75% full, amber under 95%, red above. */
@@ -45,6 +160,11 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
         int y = topPos;
         extractWindow(g);
         GuiUtil.slots(g, menu, x, y);
+        if (menu.showsSettings()) {
+            GuiUtil.well(g, x + 110, y + PRIORITY_Y, 20, 14);
+            fields.drawFrames(g);
+            return;
+        }
 
         long totalUsed = 0;
         long totalCapacity = 0;
@@ -92,6 +212,11 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractLabels(g, mouseX, mouseY);
+        if (menu.showsSettings()) {
+            g.text(font, Component.translatable("gui.ironvault.priority"), 8, PRIORITY_Y + 3, GuiUtil.label(), false);
+            GuiUtil.centeredText(g, font, Component.literal(Integer.toString(menu.priority())), 120, PRIORITY_Y + 3, GuiUtil.fieldText());
+            return;
+        }
         long used = 0;
         long capacity = 0;
         for (int i = 0; i < DiskDriveBlockEntity.SLOTS; i++) {
@@ -108,6 +233,12 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
     @Override
     protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractTooltip(g, mouseX, mouseY);
+        if (menu.showsSettings()) {
+            if (isHovering(8, PRIORITY_Y, 60, 14, mouseX, mouseY) || isHovering(110, PRIORITY_Y, 20, 14, mouseX, mouseY)) {
+                g.setTooltipForNextFrame(font, font.split(Component.translatable("gui.ironvault.drive.priority_tooltip"), 200), mouseX, mouseY);
+            }
+            return;
+        }
         for (int i = 0; i < DiskDriveBlockEntity.SLOTS; i++) {
             Slot slot = menu.slots.get(i);
             ItemStack stack = slot.getItem();

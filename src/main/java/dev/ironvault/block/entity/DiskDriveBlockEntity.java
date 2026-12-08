@@ -13,7 +13,12 @@ import dev.ironvault.storage.DiskSavedData;
 import dev.ironvault.storage.DiskStorage;
 import dev.ironvault.storage.FluidDiskSavedData;
 import dev.ironvault.storage.FluidDiskStorage;
+import dev.ironvault.storage.InventoryStorage;
 import dev.ironvault.storage.ResourceInventory;
+import dev.ironvault.storage.StorageFilter;
+import dev.ironvault.storage.VoidStorage;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -24,12 +29,14 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -74,6 +81,33 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
     private boolean usageDirty = true;
     /** The front needs re-sending to clients (a disk went in or out, or a light changed). */
     private boolean syncDirty;
+    /** What the drive's disks let in, and whether listed overflow is destroyed. */
+    private final StorageFilter filter = new StorageFilter(this::setChanged);
+    /** Drives with a higher priority fill first; the default puts disks ahead of a Storage Bus (0). */
+    private int priority = InventoryStorage.DEFAULT_PRIORITY;
+
+    private final ContainerData data = new ContainerData() {
+        @Override
+        public int get(int id) {
+            return switch (id) {
+                case 0 -> filter.isWhitelist() ? 1 : 0;
+                case 1 -> priority + MAX_PRIORITY; // kept non-negative for syncing
+                case 2 -> filter.isExact() ? 1 : 0;
+                default -> filter.voidsExcess() ? 1 : 0;
+            };
+        }
+
+        @Override
+        public void set(int id, int value) {
+        }
+
+        @Override
+        public int getCount() {
+            return DATA_COUNT;
+        }
+    };
+    public static final int MAX_PRIORITY = 999;
+    public static final int DATA_COUNT = 4;
 
     public DiskDriveBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.DISK_DRIVE.get(), pos, state);
@@ -93,26 +127,54 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         return disks;
     }
 
+    public StorageFilter filter() {
+        return filter;
+    }
+
+    public int priority() {
+        return priority;
+    }
+
+    public void setPriority(int priority) {
+        this.priority = Mth.clamp(priority, -MAX_PRIORITY, MAX_PRIORITY);
+        setChanged();
+    }
+
+    public void addPriority(int delta) {
+        setPriority(priority + delta);
+    }
+
+    /** Each disk lets in what the filter allows; with void excess on, a sink after them takes listed overflow. */
     @Override
     public void provideStorages(Consumer<ItemStorage> consumer) {
         if (!(level instanceof ServerLevel serverLevel)) return;
         DiskSavedData data = DiskSavedData.get(serverLevel.getServer());
+        List<DiskStorage> list = new ArrayList<>();
         for (int i = 0; i < SLOTS; i++) {
             ItemStack stack = disks.getItem(i);
             if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.isFluid()) continue;
-            consumer.accept(new DiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true));
+            DiskStorage storage = new DiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true);
+            storage.configure(filter::accepts, priority);
+            list.add(storage);
+            consumer.accept(storage);
         }
+        if (filter.voids() && !list.isEmpty()) consumer.accept(new VoidStorage.ForItems(list, filter::listed, priority));
     }
 
     @Override
     public void provideFluidStorages(Consumer<FluidStorage> consumer) {
         if (!(level instanceof ServerLevel serverLevel)) return;
         FluidDiskSavedData data = FluidDiskSavedData.get(serverLevel.getServer());
+        List<FluidDiskStorage> list = new ArrayList<>();
         for (int i = 0; i < SLOTS; i++) {
             ItemStack stack = disks.getItem(i);
             if (!(stack.getItem() instanceof StorageDiskItem disk) || !disk.isFluid()) continue;
-            consumer.accept(new FluidDiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true));
+            FluidDiskStorage storage = new FluidDiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true);
+            storage.configure(filter::accepts, priority);
+            list.add(storage);
+            consumer.accept(storage);
         }
+        if (filter.voids() && !list.isEmpty()) consumer.accept(new VoidStorage.ForFluids(list, filter::listed, priority));
     }
 
     private UUID ensureId(ItemStack stack) {
@@ -153,6 +215,8 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         net.minecraft.world.ContainerHelper.saveAllItems(output, disks.getItems());
+        filter.save(output);
+        if (priority != InventoryStorage.DEFAULT_PRIORITY) output.putInt("priority", priority);
     }
 
     @Override
@@ -160,6 +224,8 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         super.loadAdditional(input);
         disks.getItems().clear();
         net.minecraft.world.ContainerHelper.loadAllItems(input, disks.getItems());
+        filter.load(input);
+        priority = Mth.clamp(input.getIntOr("priority", InventoryStorage.DEFAULT_PRIORITY), -MAX_PRIORITY, MAX_PRIORITY);
         if (level != null && level.isClientSide()) {
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 8);
@@ -210,7 +276,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new DiskDriveMenu(id, inventory, disks);
+        return new DiskDriveMenu(id, inventory, disks, filter.items(), data, this, filter.tags().text());
     }
     @Override
     public QuickInsertTarget.Result quickInsert(ItemStack stack, Player player) {

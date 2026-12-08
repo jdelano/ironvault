@@ -27,7 +27,7 @@ public final class ModMenus {
     public static final Supplier<MenuType<dev.ironvault.menu.PatternAccessMenu>> PATTERN_ACCESS = MENUS.register("pattern_access",
             () -> IMenuTypeExtension.create(dev.ironvault.menu.PatternAccessMenu::client));
     public static final Supplier<MenuType<DiskDriveMenu>> DISK_DRIVE = MENUS.register("disk_drive",
-            () -> IMenuTypeExtension.create((id, inv, buf) -> DiskDriveMenu.client(id, inv)));
+            () -> IMenuTypeExtension.create(DiskDriveMenu::client));
     public static final Supplier<MenuType<TransferMenu>> TRANSFER = MENUS.register("transfer",
             () -> IMenuTypeExtension.create(TransferMenu::client));
 
