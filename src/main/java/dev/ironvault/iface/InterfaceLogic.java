@@ -2,6 +2,8 @@ package dev.ironvault.iface;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.ironvault.crafting.CardCrafting;
+import dev.ironvault.crafting.CraftingJob;
 import dev.ironvault.crafting.GhostFluid;
 import dev.ironvault.item.UpgradeItem;
 import dev.ironvault.network.NetworkManager;
@@ -11,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
@@ -95,7 +98,20 @@ public class InterfaceLogic {
         boolean advanced();
 
         void markChanged();
+
+        /** The first {@link dev.ironvault.crafting.CraftingJob.Source} row for this Interface's crafting jobs, one per entry after it. */
+        default int jobRow() {
+            return dev.ironvault.crafting.CardCrafting.INTERFACE_ROW;
+        }
     }
+
+    /** The upgrade slots: Stack Upgrades (up to four in one slot) and an Autocrafting Card. */
+    public static final int STACK_SLOT = 0;
+    public static final int CARD_SLOT = 1;
+    /** Ticks between looks for entries to craft. */
+    private static final int CRAFT_CHECK = 40;
+    /** Crafting plans worked out per look, at most. */
+    private static final int PLANS_PER_CHECK = 2;
 
     private final Host host;
     private final SimpleContainer config = new SimpleContainer(MAX_ENTRIES) {
@@ -110,9 +126,10 @@ public class InterfaceLogic {
             host.markChanged();
         }
     };
-    private final SimpleContainer upgrades = new SimpleContainer(1) {
+    private final SimpleContainer upgrades = new SimpleContainer(2) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
+            if (slot == CARD_SLOT) return host.advanced() && UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING) && getItem(CARD_SLOT).isEmpty();
             return UpgradeItem.is(stack, UpgradeItem.Type.STACK);
         }
 
@@ -140,6 +157,7 @@ public class InterfaceLogic {
     private final ResourceHandler<ItemResource> itemFace = new ItemFace();
     private final ResourceHandler<FluidResource> fluidFace = new FluidFace();
     private int refillIn;
+    private long craftCheckAt;
 
     public InterfaceLogic(Host host) {
         this.host = host;
@@ -171,7 +189,12 @@ public class InterfaceLogic {
     }
 
     public int entries() {
-        return COLUMNS * unlockedRows(host.advanced(), upgrades.getItem(0));
+        return COLUMNS * unlockedRows(host.advanced(), upgrades.getItem(STACK_SLOT));
+    }
+
+    /** An Advanced Interface with an Autocrafting Card has what it keeps crafted when the network runs out. */
+    public boolean crafts() {
+        return host.advanced() && UpgradeItem.is(upgrades.getItem(CARD_SLOT), UpgradeItem.Type.AUTOCRAFTING);
     }
 
     public Settings settings(int entry) {
@@ -462,6 +485,35 @@ public class InterfaceLogic {
             Resource target = i < n ? target(i) : ItemResource.EMPTY;
             refill(network, i, stock, target instanceof ItemResource item ? item : ItemResource.EMPTY);
             refill(network, i, fluidStock, target instanceof FluidResource fluid ? fluid : FluidResource.EMPTY);
+        }
+        if (crafts()) craftShortages(network);
+    }
+
+    /**
+     * With an Autocrafting Card: for entries the network can't fill up to their keep amount (keeping its minimum),
+     * asks the Autocrafters for the difference, one job per entry at a time.
+     */
+    private void craftShortages(StorageNetwork network) {
+        Level level = host.level();
+        if (level == null) return;
+        long now = level.getGameTime();
+        if (now < craftCheckAt) return;
+        craftCheckAt = now + CRAFT_CHECK;
+        GlobalPos here = GlobalPos.of(level.dimension(), host.pos());
+        int plans = 0;
+        java.util.Map<Resource, java.util.List<dev.ironvault.crafting.PatternData>> patterns = null;
+        for (int i = 0; i < entries() && plans < PLANS_PER_CHECK; i++) {
+            Resource target = target(i);
+            if (target.isEmpty()) continue;
+            long spare = Math.max(0, stored(network, target) - min(i));
+            long missing = keep(i) - held(i) - spare;
+            if (missing <= 0) continue;
+            CraftingJob.Source source = new CraftingJob.Source(here, host.jobRow() + i);
+            if (CardCrafting.running(network, source)) continue;
+            if (patterns == null) patterns = network.patterns();
+            if (!patterns.containsKey(target)) continue;
+            plans++;
+            CardCrafting.request(network, source, target, (int) Math.min(Integer.MAX_VALUE, missing), null);
         }
     }
 

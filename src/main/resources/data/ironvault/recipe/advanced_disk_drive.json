@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "D": "minecraft:diamond",
+    "X": "ironvault:disk_drive",
+    "C": "ironvault:vault_circuit",
+    "R": "minecraft:comparator"
+  },
+  "pattern": [
+    "DXD",
+    "CRC",
+    "DXD"
+  ],
+  "result": {
+    "id": "ironvault:advanced_disk_drive"
+  }
+}

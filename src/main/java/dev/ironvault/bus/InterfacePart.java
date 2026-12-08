@@ -50,6 +50,12 @@ public class InterfacePart extends Part implements MenuProvider, QuickInsertTarg
             public void markChanged() {
                 setChanged();
             }
+
+            /** Interfaces on different sides of one cable keep their jobs apart. */
+            @Override
+            public int jobRow() {
+                return dev.ironvault.crafting.CardCrafting.INTERFACE_ROW + (side.ordinal() + 1) * 100;
+            }
         });
     }
 
@@ -108,7 +114,8 @@ public class InterfacePart extends Part implements MenuProvider, QuickInsertTarg
 
     @Override
     public QuickInsertTarget.Result quickInsert(ItemStack stack, Player player) {
-        return advanced && UpgradeItem.is(stack, UpgradeItem.Type.STACK) ? QuickInsertTarget.insertOne(logic.upgrades(), stack) : QuickInsertTarget.Result.REFUSED;
+        return advanced && (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING))
+                ? QuickInsertTarget.insertOne(logic.upgrades(), stack) : QuickInsertTarget.Result.REFUSED;
     }
 
     @Override

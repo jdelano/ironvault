@@ -493,10 +493,16 @@ public final class GuiUtil {
         }
     }
 
-    /** A large right-pointing arrow (crafting grid to result), 25 x 13 px. */
+    /** An item drawn faded, as a picture of what goes in an empty slot. */
+    public static void ghostItem(GuiGraphicsExtractor g, net.minecraft.world.item.ItemStack stack, int x, int y) {
+        g.item(stack, x, y);
+        g.fill(x, y, x + 16, y + 16, system7() ? 0xAADDDDDD : 0xAA8B8B8B);
+    }
+
+    /** A large right-pointing arrow (crafting grid to result), 24 x 13 px, ending in a single-pixel point. */
     public static void bigArrow(GuiGraphicsExtractor g, int x, int y, int color) {
         g.fill(x, y + 4, x + 16, y + 9, color);
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < 8; i++) {
             int half = (8 - i) * 6 / 8;
             g.fill(x + 16 + i, y + 6 - half, x + 17 + i, y + 7 + half, color);
         }

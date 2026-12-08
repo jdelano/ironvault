@@ -7,16 +7,19 @@ merge. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each versi
 ## In 0.6.0
 - Interface and Advanced Interface (`iface/`; the slim cable-part versions are `bus/InterfacePart`): pipes put
   anything in; entries keep items or fluids ready to take out; the advanced one adds keep/min/limit amounts, an
-  accept filter and Stack Upgrade rows.
+  accept filter, Stack Upgrade rows and an Autocrafting Card slot (`InterfaceLogic.craftShortages`).
 - Network Lock (`security/`): every network block records its placer in a data attachment (`NetworkAccess.OWNER`);
   locks limit use, building and breaking to the lock owners and the players they trust (`TrustData`, `/ironvault
-  trust`). `accessControl` in the common config turns it off.
+  trust`), as Users (terminals only) or Admins. `accessControl` in the common config turns it off.
 - Pattern substitutes (`CraftingPlan`, `CraftingJob.attemptWithSubstitutes`), byproducts the planner counts on, and
   idle Autocrafters lending their speed.
 - Open Wireless Terminal key (`IronvaultClient.OPEN_TERMINAL`, unbound by default).
-- Disk Drive settings (`storage/StorageFilter`, `storage/VoidStorage`, `DiskDriveMenu` settings view).
+- Disk Drive holds 10 disks; the Advanced Disk Drive (same block entity, `isAdvanced()`) holds 20 and has the settings
+  (`storage/StorageFilter`, `storage/VoidStorage`, `DiskDriveMenu` settings view).
 - Block Breaker and Block Placer parts (`bus/WorldPart` and subclasses), acting through a FakePlayer as the cable's
-  owner.
+  owner. The breaker needs the right tool and wears it; an Autocrafting Card adds a tool-pattern slot
+  (`crafting/CardCrafting` requests the jobs).
+- Ghost icons in empty upgrade slots (`client/SlotGhosts`).
 - Optional integrations: `compat/jei`, `compat/rei`, `compat/jade`. JEI and REI share `compat/RecipeTransfer` and
   `client/GhostTargets`.
 - `docs/TRANSLATING.md` for translators.
@@ -27,7 +30,7 @@ merge. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each versi
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (83 tests).
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (84 tests).
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,
   piston-meta.mojang.com, piston-data.mojang.com, launchermeta.mojang.com, libraries.minecraft.net,

@@ -180,6 +180,18 @@ public final class Icons {
             "..#......",
             "...#....."};
 
+    /** Drawn over {@link #SUBSTITUTES} while substitutes are off: a slash through the arrows. */
+    public static final String[] STRIKE = {
+            "#........",
+            ".#.......",
+            "..#......",
+            "...#.....",
+            "....#....",
+            ".....#...",
+            "......#..",
+            ".......#.",
+            "........#"};
+
     /** Redstone ignored: a torch crossed out. */
     public static final String[] REDSTONE_IGNORE = {
             "#.......#",

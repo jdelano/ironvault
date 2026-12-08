@@ -56,7 +56,7 @@ enum DeviceTooltip implements IBlockComponentProvider {
         long used = 0;
         long capacity = 0;
         int disks = 0;
-        for (int i = 0; i < DiskDriveBlockEntity.SLOTS; i++) {
+        for (int i = 0; i < drive.slots(); i++) {
             ItemStack stack = drive.getDisks().getItem(i);
             if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
             disks++;
@@ -66,10 +66,11 @@ enum DeviceTooltip implements IBlockComponentProvider {
         if (disks == 0) {
             tooltip.add(Component.translatable("gui.ironvault.drive.no_disks").withStyle(ChatFormatting.GRAY));
         } else {
-            tooltip.add(Component.translatable("jade.ironvault.disks", disks, DiskDriveBlockEntity.SLOTS));
+            tooltip.add(Component.translatable("jade.ironvault.disks", disks, drive.slots()));
             tooltip.add(Component.translatable("gui.ironvault.drive.total", GuiUtil.formatCount(used), GuiUtil.formatCount(capacity),
                     (int) Math.floor(100.0 * used / capacity)).withStyle(ChatFormatting.GRAY));
         }
+        if (!drive.isAdvanced()) return;
         StorageFilter filter = drive.filter();
         if (!filter.isEmpty()) {
             MutableComponent line = Component.translatable(filter.isWhitelist() ? "jade.ironvault.filter.allow" : "jade.ironvault.filter.block");

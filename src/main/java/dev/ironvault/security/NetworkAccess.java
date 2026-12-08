@@ -27,6 +27,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.minecraft.util.TriState;
@@ -40,8 +41,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Who may use a network. A network with no Network Lock is open to everyone, as before. A locked network
- * may only be used (its windows opened, wireless terminals linked to it, parts added) by the owners of
- * its locks and the players they trust, and only they can build onto it or break it. Server operators
+ * may only be used by the owners of its locks and the players they trust: a trusted {@link TrustData.Role#USER}
+ * may use its terminals (and wireless terminals linked to it), and only the owners and trusted
+ * {@link TrustData.Role#ADMIN admins} may open its other windows, build onto it or break it. Server operators
  * may always use everything, and the {@code accessControl} setting turns all of this off.
  *
  * <p>Every network block remembers who placed it. Placing a block is refused if it would join a locked
@@ -94,18 +96,37 @@ public final class NetworkAccess {
         return owners;
     }
 
-    /** Whether {@code player} gets through these locks: no locks, or an owner, or trusted by one. */
-    public static boolean allowed(MinecraftServer server, UUID player, Set<UUID> lockOwners) {
-        if (lockOwners.isEmpty()) return true;
+    /**
+     * How far {@code player} gets through these locks: all the way with no locks, as an owner or as an admin of
+     * one; as a user if a lock owner trusts them as one; null if not at all.
+     */
+    public static TrustData.@Nullable Role access(MinecraftServer server, UUID player, Set<UUID> lockOwners) {
+        if (lockOwners.isEmpty()) return TrustData.Role.ADMIN;
         TrustData trust = TrustData.get(server);
-        for (UUID owner : lockOwners) if (trust.trusts(owner, player)) return true;
-        return false;
+        TrustData.Role best = null;
+        for (UUID owner : lockOwners) {
+            TrustData.Role role = trust.role(owner, player);
+            if (role == TrustData.Role.ADMIN) return role;
+            if (role != null) best = role;
+        }
+        return best;
     }
 
-    /** Whether the player may use the network. */
+    /** Whether {@code player} gets all the way through these locks (an owner, an admin, or no locks). */
+    public static boolean allowed(MinecraftServer server, UUID player, Set<UUID> lockOwners) {
+        return access(server, player, lockOwners) == TrustData.Role.ADMIN;
+    }
+
+    /** Whether the player may do everything with the network: open any window, build onto it, change its devices. */
     public static boolean canUse(Player player, @Nullable StorageNetwork network) {
         if (network == null || !enabled() || isAdmin(player) || !(player instanceof ServerPlayer sp)) return true;
         return allowed(sp.level().getServer(), player.getUUID(), lockOwners(network));
+    }
+
+    /** Whether the player may use the network's terminals and wireless terminals (a trusted user or more). */
+    public static boolean canUseTerminals(Player player, @Nullable StorageNetwork network) {
+        if (network == null || !enabled() || isAdmin(player) || !(player instanceof ServerPlayer sp)) return true;
+        return access(sp.level().getServer(), player.getUUID(), lockOwners(network)) != null;
     }
 
     /** "Locked by Steve" (or "by Steve and 2 others"), for players who are turned away. */
@@ -127,17 +148,43 @@ public final class NetworkAccess {
         }
     }
 
-    /** Locked networks only open for players who may use them (and only they can add parts or link to them). */
+    /**
+     * Locked networks only open for players who may use them (and only admins can add parts to them). A trusted
+     * user gets into the terminals and can link wireless terminals, and nothing else.
+     */
     public static void onRightClick(PlayerInteractEvent.RightClickBlock event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !(event.getLevel() instanceof ServerLevel level)) return;
         if (!(level.getBlockState(event.getPos()).getBlock() instanceof NetworkBlock)) return;
         StorageNetwork network = NetworkManager.get(level, event.getPos());
         if (canUse(player, network)) return;
+        ItemStack held = event.getItemStack();
+        boolean ironvaultItem = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).getNamespace().equals(Ironvault.MODID);
+        boolean user = canUseTerminals(player, network);
+        if (user && held.getItem() instanceof dev.ironvault.item.WirelessTerminalItem) return;   // linking it
+        if (user && terminalAt(level, event.getPos(), event.getHitVec().getLocation())) {
+            // Into the terminal, but no building onto it with parts or facades
+            if (ironvaultItem) event.setUseItem(TriState.FALSE);
+            return;
+        }
         event.setUseBlock(TriState.FALSE);
-        // Ironvault items (parts, facades, wireless links, disks) can't be used on it either; other items still can
-        Identifier held = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(event.getItemStack().getItem());
-        if (event.getItemStack().isEmpty() || held.getNamespace().equals(Ironvault.MODID)) event.setUseItem(TriState.FALSE);
-        player.sendOverlayMessage(lockedMessage(level.getServer(), lockOwners(network)));
+        // Ironvault items (parts, facades, disks) can't be used on it either; other items still can
+        if (held.isEmpty() || ironvaultItem) event.setUseItem(TriState.FALSE);
+        player.sendOverlayMessage(user
+                ? Component.translatable("message.ironvault.lock.terminals_only").withStyle(ChatFormatting.YELLOW)
+                : lockedMessage(level.getServer(), lockOwners(network)));
+    }
+
+    /** Whether the player is using a terminal that trusted users may use: a Terminal, Crafting Terminal or Vault Chest. */
+    private static boolean terminalAt(ServerLevel level, BlockPos pos, net.minecraft.world.phys.Vec3 hit) {
+        var state = level.getBlockState(pos);
+        if (state.getBlock() instanceof dev.ironvault.block.TerminalBlock terminal) return terminal.kind().forUsers();
+        if (state.getBlock() instanceof dev.ironvault.block.VaultChestBlock) return true;
+        if (level.getBlockEntity(pos) instanceof dev.ironvault.bus.CableBusBlockEntity bus) {
+            var piece = dev.ironvault.bus.CableBusBlock.pick(bus, state, hit);
+            return piece != null && piece.kind() == dev.ironvault.bus.CableBusBlock.Component.Kind.PART && piece.side() != null
+                    && bus.getPart(piece.side()) instanceof dev.ironvault.bus.TerminalPart part && part.kind().forUsers();
+        }
+        return false;
     }
 
     /** Whether the player may take this network block apart. */

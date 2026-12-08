@@ -17,6 +17,7 @@
     "ironvault:pattern_access_terminal",
     "ironvault:universal_terminal",
     "ironvault:disk_drive",
+    "ironvault:advanced_disk_drive",
     "ironvault:power_cell",
     "ironvault:creative_power_cell",
     "ironvault:coal_generator",

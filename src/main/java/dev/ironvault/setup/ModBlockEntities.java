@@ -42,7 +42,7 @@ public final class ModBlockEntities {
     public static final Supplier<BlockEntityType<dev.ironvault.iface.InterfaceBlockEntity>> INTERFACE = BLOCK_ENTITIES.register("interface",
             () -> new BlockEntityType<>(dev.ironvault.iface.InterfaceBlockEntity::new, ModBlocks.INTERFACE.get(), ModBlocks.ADVANCED_INTERFACE.get()));
     public static final Supplier<BlockEntityType<DiskDriveBlockEntity>> DISK_DRIVE = BLOCK_ENTITIES.register("disk_drive",
-            () -> new BlockEntityType<>(DiskDriveBlockEntity::new, ModBlocks.DISK_DRIVE.get()));
+            () -> new BlockEntityType<>(DiskDriveBlockEntity::new, ModBlocks.DISK_DRIVE.get(), ModBlocks.ADVANCED_DISK_DRIVE.get()));
 
     public static final Supplier<BlockEntityType<PowerCellBlockEntity>> POWER_CELL = BLOCK_ENTITIES.register("power_cell",
             () -> new BlockEntityType<>(PowerCellBlockEntity::new, ModBlocks.POWER_CELL.get(), ModBlocks.CREATIVE_POWER_CELL.get()));

@@ -36,6 +36,14 @@ public enum TerminalKind implements StringRepresentable {
         this.upkeep = upkeep;
     }
 
+    /**
+     * Whether players a lock owner trusts only as users may open it: the terminals for putting items in and taking
+     * them out. Patterns, jobs and other devices are for admins.
+     */
+    public boolean forUsers() {
+        return this == BASIC || this == CRAFTING;
+    }
+
     /** Energy upkeep in FE/t. */
     public int upkeep() {
         return upkeep;

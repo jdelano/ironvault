@@ -2,6 +2,7 @@ package dev.ironvault.iface;
 
 import dev.ironvault.crafting.GhostFluid;
 import dev.ironvault.item.UpgradeItem;
+import dev.ironvault.menu.UpgradeSlot;
 import dev.ironvault.menu.TextMenu;
 import dev.ironvault.packet.InterfaceStatePayload;
 import dev.ironvault.setup.ModMenus;
@@ -37,11 +38,13 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
     public static final int ADVANCED_GRID_Y = 18;
     public static final int BASIC_GRID_Y = 30;
     public static final int ADVANCED_INVENTORY_Y = 158;
-    public static final int BASIC_INVENTORY_Y = 72;
+    public static final int BASIC_INVENTORY_Y = 96;
     public static final int UPGRADE_X = 186;
     public static final int UPGRADE_Y = 176;
     public static final int UPGRADE_SLOT = InterfaceLogic.MAX_ENTRIES;
-    public static final int PLAYER_START = UPGRADE_SLOT + 1;
+    public static final int CARD_SLOT = UPGRADE_SLOT + 1;
+    public static final int CARD_Y = UPGRADE_Y + 20;
+    public static final int PLAYER_START = CARD_SLOT + 1;
     public static final int BUTTON_ACCEPT = 0;
     public static final int BUTTON_EXACT = 1;
     public static final int FIELD_TAGS = 0;
@@ -102,15 +105,26 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
                 }
             });
         }
-        addSlot(new Slot(upgrades, 0, UPGRADE_X, UPGRADE_Y) {
+        addSlot(new UpgradeSlot(upgrades, InterfaceLogic.STACK_SLOT, UPGRADE_X, UPGRADE_Y, t -> t == UpgradeItem.Type.STACK) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return InterfaceMenu.this.advanced && UpgradeItem.is(stack, UpgradeItem.Type.STACK);
+                return InterfaceMenu.this.advanced && super.mayPlace(stack);
             }
 
             @Override
             public int getMaxStackSize() {
                 return InterfaceLogic.MAX_UPGRADES;
+            }
+
+            @Override
+            public boolean isActive() {
+                return InterfaceMenu.this.advanced;
+            }
+        });
+        addSlot(new UpgradeSlot(upgrades, InterfaceLogic.CARD_SLOT, UPGRADE_X, CARD_Y, t -> t == UpgradeItem.Type.AUTOCRAFTING) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return InterfaceMenu.this.advanced && super.mayPlace(stack);
             }
 
             @Override
@@ -149,7 +163,7 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
     public static InterfaceMenu client(int id, Inventory inventory, FriendlyByteBuf buf) {
         boolean advanced = buf.readBoolean();
         String tags = buf.readUtf(TagFilter.MAX_LENGTH);
-        return new InterfaceMenu(id, inventory, new SimpleContainer(InterfaceLogic.MAX_ENTRIES), new SimpleContainer(1),
+        return new InterfaceMenu(id, inventory, new SimpleContainer(InterfaceLogic.MAX_ENTRIES), new SimpleContainer(2),
                 new SimpleContainerData(2), null, p -> true, advanced, tags);
     }
 
@@ -172,7 +186,11 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
     }
 
     public int unlockedRows() {
-        return InterfaceLogic.unlockedRows(advanced, upgrades.getItem(0));
+        return InterfaceLogic.unlockedRows(advanced, upgrades.getItem(InterfaceLogic.STACK_SLOT));
+    }
+
+    public boolean hasAutocraftingCard() {
+        return advanced && UpgradeItem.is(upgrades.getItem(InterfaceLogic.CARD_SLOT), UpgradeItem.Type.AUTOCRAFTING);
     }
 
     public int unlockedEntries() {
@@ -238,22 +256,22 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
         return false;
     }
 
-    /** Shift-click: a Stack Upgrade goes into its slot; any other item becomes the first free entry. */
+    /** Shift-click: a Stack Upgrade or Autocrafting Card goes into its slot; any other item becomes the first free entry. */
     @Override
     public ItemStack quickMoveStack(Player player, int slotIndex) {
         if (slotIndex < UPGRADE_SLOT) return ItemStack.EMPTY;
         Slot slot = slots.get(slotIndex);
         ItemStack stack = slot.getItem();
         if (stack.isEmpty()) return ItemStack.EMPTY;
-        if (slotIndex == UPGRADE_SLOT) {
+        if (slotIndex == UPGRADE_SLOT || slotIndex == CARD_SLOT) {
             ItemStack copy = stack.copy();
             if (!moveItemStackTo(stack, PLAYER_START, PLAYER_START + 36, true)) return ItemStack.EMPTY;
             slot.setChanged();
             return copy;
         }
-        if (advanced && UpgradeItem.is(stack, UpgradeItem.Type.STACK)) {
+        if (advanced && (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING))) {
             ItemStack copy = stack.copy();
-            if (moveItemStackTo(stack, UPGRADE_SLOT, UPGRADE_SLOT + 1, false)) {
+            if (moveItemStackTo(stack, UPGRADE_SLOT, CARD_SLOT + 1, false)) {
                 slot.setChanged();
                 return copy;
             }

@@ -45,7 +45,7 @@ public final class FieldSet {
 
     /** A field drawn in a 13-pixel-high frame at (x, y), screen coordinates. Add the returned box to the screen. */
     public EditBox add(Font font, int x, int y, int w, int id, String value, int maxLength, Predicate<String> filter, Component name) {
-        EditBox box = new EditBox(font, x + 3, y + 2, w - 5, 10, name);
+        EditBox box = new dev.ironvault.client.widget.FlatEditBox(font, x + 3, y + 2, w - 5, 10, name);
         box.setBordered(false);
         box.setTextColor(GuiUtil.fieldText());
         box.setTextShadow(!GuiUtil.system7());

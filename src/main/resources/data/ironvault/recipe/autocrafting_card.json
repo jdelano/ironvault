@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": "minecraft:redstone",
+    "P": "ironvault:blank_pattern",
+    "W": "minecraft:crafting_table",
+    "C": "ironvault:vault_circuit"
+  },
+  "pattern": [
+    "RPR",
+    "WCW",
+    "RPR"
+  ],
+  "result": {
+    "id": "ironvault:autocrafting_card"
+  }
+}

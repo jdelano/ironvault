@@ -1,5 +1,6 @@
 package dev.ironvault.menu;
 
+import dev.ironvault.bus.BlockBreakerPart;
 import dev.ironvault.bus.BlockPlacerPart;
 import dev.ironvault.bus.TransferPart;
 import dev.ironvault.bus.WorldPart;
@@ -24,6 +25,7 @@ import org.jspecify.annotations.Nullable;
  */
 public class WorldPartMenu extends AbstractContainerMenu {
     public static final int TOOL_X = 8;
+    public static final int PATTERN_X = 30;
     public static final int ROW_Y = 30;
     public static final int FILTER_X = 8;
     public static final int STATUS_Y = 52;
@@ -48,10 +50,32 @@ public class WorldPartMenu extends AbstractContainerMenu {
         this.data = data;
         this.breaker = breaker;
         if (breaker) {
-            addSlot(new Slot(items, 0, TOOL_X, ROW_Y) {
+            addSlot(new Slot(items, BlockBreakerPart.TOOL_SLOT, TOOL_X, ROW_Y) {
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return BlockBreakerPart.isTool(stack);
+                }
+
                 @Override
                 public int getMaxStackSize() {
                     return 1;
+                }
+            });
+            addSlot(new Slot(items, BlockBreakerPart.PATTERN_SLOT, PATTERN_X, ROW_Y) {
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return hasAutocraftingCard() && BlockBreakerPart.isToolPattern(stack);
+                }
+
+                @Override
+                public int getMaxStackSize() {
+                    return 1;
+                }
+
+                /** Shown with an Autocrafting Card, or while it still holds a pattern to take out. */
+                @Override
+                public boolean isActive() {
+                    return hasAutocraftingCard() || hasItem();
                 }
             });
         } else {
@@ -71,7 +95,7 @@ public class WorldPartMenu extends AbstractContainerMenu {
         }
         upgradeStart = slots.size();
         for (int i = 0; i < UpgradeItem.SLOTS; i++) {
-            addSlot(new UpgradeSlot(upgrades, i, UPGRADE_X, UPGRADE_Y + i * 18, UpgradeItem.Type::forWorld));
+            addSlot(new UpgradeSlot(upgrades, i, UPGRADE_X, UPGRADE_Y + i * 18, breaker ? UpgradeItem.Type::forBreaker : UpgradeItem.Type::forWorld));
         }
         playerStart = slots.size();
         addStandardInventorySlots(inventory, 8, INVENTORY_Y);
@@ -80,7 +104,7 @@ public class WorldPartMenu extends AbstractContainerMenu {
 
     public static WorldPartMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
         boolean breaker = buf.readBoolean();
-        return new WorldPartMenu(id, inventory, null, new SimpleContainer(breaker ? 1 : BlockPlacerPart.FILTER_SLOTS),
+        return new WorldPartMenu(id, inventory, null, new SimpleContainer(breaker ? 2 : BlockPlacerPart.FILTER_SLOTS),
                 new SimpleContainer(UpgradeItem.SLOTS), new SimpleContainerData(2), breaker);
     }
 
@@ -94,6 +118,21 @@ public class WorldPartMenu extends AbstractContainerMenu {
 
     public int status() {
         return data.get(1);
+    }
+
+    public boolean hasAutocraftingCard() {
+        for (int i = upgradeStart; i < playerStart; i++) {
+            if (UpgradeItem.is(slots.get(i).getItem(), UpgradeItem.Type.AUTOCRAFTING)) return true;
+        }
+        return false;
+    }
+
+    public int upgradeStart() {
+        return upgradeStart;
+    }
+
+    public int playerStart() {
+        return playerStart;
     }
 
     public boolean hasRedstoneCard() {
@@ -154,7 +193,7 @@ public class WorldPartMenu extends AbstractContainerMenu {
         }
         if (breaker) {
             ItemStack original = stack.copy();
-            if (!moveItemStackTo(stack, 0, 1, false)) return ItemStack.EMPTY;
+            if (!moveItemStackTo(stack, 0, 2, false)) return ItemStack.EMPTY;
             clicked.setChanged();
             return original;
         }

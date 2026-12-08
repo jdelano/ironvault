@@ -350,17 +350,21 @@ def tex_slim_pattern_provider_front():
 
 
 def tex_disk_drive_front():
-    img = new()
-    d = case(img)
-    # Status lights, then the bays: a dark slot for the disk with its light window, and a lit lip below
-    d.line([5, 1, 6, 1], fill=rgb(LED_SOFT_GREEN))
-    d.line([9, 1, 10, 1], fill=rgb(LED_SOFT_CYAN))
-    for x0 in DRIVE_COLS:
-        for y0 in DRIVE_ROWS:
-            d.rectangle([x0, y0, x0 + 3, y0 + 1], fill=rgb(INK))
-            d.line([x0 + 4, y0, x0 + 4, y0 + 1], fill=rgb("#55524E"))
-            d.line([x0, y0 + 2, x0 + 4, y0 + 2], fill=rgb(PLAT_HI))
-    save(img, "block", "disk_drive_front")
+    """Ten bays in two columns of five: a dark slot for the disk with its light window, and a lit lip below.
+    The Advanced Disk Drive's front is the dark, violet-lit version."""
+    for name, advanced in (("disk_drive_front", False), ("advanced_disk_drive_front", True)):
+        img = new()
+        d = case(img, top=advanced)
+        if advanced:
+            d.rectangle([1, 1, 14, 14], fill=rgb("#4A4452"))
+        bay, window, lip = ("#1E1A2E", "#6B55A8", "#5E566A") if advanced else (INK, "#55524E", PLAT_LIGHT)
+        for x0 in DRIVE_COLS:
+            for y0 in DRIVE_ROWS:
+                d.rectangle([x0, y0, x0 + 3, y0 + 1], fill=rgb(bay))
+                d.line([x0 + 4, y0, x0 + 4, y0 + 1], fill=rgb(window))
+                if y0 + 2 < 14:
+                    d.line([x0, y0 + 2, x0 + 4, y0 + 2], fill=rgb(lip))
+        save(img, "block", name)
 
 
 def tex_part_front(name, color, ring=3):
@@ -676,10 +680,11 @@ def tex_wireless_blocks():
     wireless_face("advanced_wireless_client_side", 1, dark=True)
 
 
-# Disk Drive bays: 2 columns x 4 rows on the front, each 5 px wide (4 px disk + 1 px light) and 2 px tall.
+# Disk Drive bays: 2 columns x 5 rows on the front, each 5 px wide (4 px disk + 1 px light) and 2 px tall.
 # Pixel x of each column's left edge and pixel y of each row's top edge, in front-texture space.
 DRIVE_COLS = [2, 9]
-DRIVE_ROWS = [3, 6, 9, 12]
+DRIVE_ROWS = [1, 4, 7, 10, 13]
+DRIVE_BAYS = len(DRIVE_COLS) * len(DRIVE_ROWS)
 # drive_disks.png palette: a 4x2 disk face per kind at ((k % 4) * 4, (k // 4) * 2); lights on row 12; casing at (15, 15).
 DRIVE_KINDS = [f"{t}{'_fluid' if f else ''}" for t in ["copper", "iron", "gold", "diamond", "netherite", "stellar"] for f in (False, True)]
 DRIVE_LIGHTS = {"green": "#3FD14A", "amber": "#F0B030", "red": "#E8402F"}
@@ -839,6 +844,14 @@ def tex_card(name, accent, symbol):
         img.putpixel((10, 10), rgb("#F4F1E6"))
         img.putpixel((8, 7), rgb("#F4F1E6"))
         img.putpixel((12, 7), rgb("#F4F1E6"))
+    elif symbol == "autocraft":
+        # A 2x2 crafting grid and a small arrow out of it: crafts on its own
+        for (x, y) in ((8, 6), (10, 6), (8, 8), (10, 8)):
+            img.putpixel((x, y), rgb("#F4F1E6"))
+        d.line([12, 7, 13, 7], fill=rgb("#F4F1E6"))
+        img.putpixel((12, 6), rgb("#F4F1E6"))
+        img.putpixel((12, 8), rgb("#F4F1E6"))
+        d.line([8, 10, 11, 10], fill=rgb("#8B6A3E"))
     elif symbol == "universal":
         # Four tab squares in a 2x2 grid, like the Universal Terminal's tabs
         for (x, y, c) in ((8, 5, "#4FD1E8"), (11, 5, "#E8C04A"), (8, 8, "#E87FB0"), (11, 8, "#F4F1E6")):
@@ -960,6 +973,7 @@ def textures():
     tex_card("stack_upgrade", "#C8743F", "stack")
     tex_card("link_upgrade", "#E87FB0", "link")
     tex_card("redstone_card", "#8E1B12", "redstone")
+    tex_card("autocrafting_card", "#D9A066", "autocraft")
     tex_card("magnet_card", "#C9CBD0", "magnet")
     tex_card("restock_card", "#E8C04A", "restock")
     tex_card("pick_block_card", "#4FD1E8", "pick")
@@ -997,11 +1011,13 @@ def horizontal_block(name, front, side="machine_side", top="machine_top", back="
 def disk_drive():
     """The drive's front shows each inserted disk and a fill light (client DiskDriveModel picks the parts)."""
     horizontal_block("disk_drive", "disk_drive_front")
+    horizontal_block("advanced_disk_drive", "advanced_disk_drive_front")
     tex = m("block/drive_disks")
 
     def bay(slot):
-        # Slots run down the left column, then the right (as in the drive's window)
-        x0, y0 = DRIVE_COLS[slot // 4], DRIVE_ROWS[slot % 4]
+        # Bays run down the left column, then the right (as in the drive's window)
+        rows = len(DRIVE_ROWS)
+        x0, y0 = DRIVE_COLS[slot // rows], DRIVE_ROWS[slot % rows]
         # Front texture pixel (x, y) maps to model x = 16 - x (the north face is seen mirrored) and y = 16 - y.
         return x0, y0
 
@@ -1017,7 +1033,7 @@ def disk_drive():
             el["light_emission"] = 15
         return el
 
-    for slot in range(8):
+    for slot in range(DRIVE_BAYS):
         x0, y0 = bay(slot)
         for k, kind in enumerate(DRIVE_KINDS):
             ux, uy = (k % 4) * 4, (k // 4) * 2
@@ -1034,14 +1050,15 @@ def disk_drive():
     def variant(model, y):
         return {"model": model, "y": y} if y else {"model": model}
 
-    write_json(os.path.join(ASSETS, "blockstates", "disk_drive.json"), {"variants": {
-        f"facing={f}": {
-            "type": m("disk_drive"),
-            "base": variant(m("block/disk_drive"), y),
-            "disks": {kind: [variant(m(f"block/drive/disk_{kind}_{slot}"), y) for slot in range(8)] for kind in DRIVE_KINDS},
-            "lights": {light: [variant(m(f"block/drive/light_{light}_{slot}"), y) for slot in range(8)] for light in DRIVE_LIGHTS},
-        } for f, y in HORIZONTAL.items()
-    }})
+    for name in ("disk_drive", "advanced_disk_drive"):
+        write_json(os.path.join(ASSETS, "blockstates", f"{name}.json"), {"variants": {
+            f"facing={f}": {
+                "type": m("disk_drive"),
+                "base": variant(m(f"block/{name}"), y),
+                "disks": {kind: [variant(m(f"block/drive/disk_{kind}_{slot}"), y) for slot in range(DRIVE_BAYS)] for kind in DRIVE_KINDS},
+                "lights": {light: [variant(m(f"block/drive/light_{light}_{slot}"), y) for slot in range(DRIVE_BAYS)] for light in DRIVE_LIGHTS},
+            } for f, y in HORIZONTAL.items()
+        }})
 
 
 # The model's "top" texture is the front; rotations as for the vanilla barrel.
@@ -1463,7 +1480,7 @@ def models():
     for item in ["disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
                  "stellar_storage_chip",
                  "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "link_upgrade", "redstone_card", "wireless_crafting_terminal",
-                 "magnet_card", "restock_card", "pick_block_card", "universal_card",
+                 "magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card",
                  "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "autocrafter_upgrade_kit"]:
         flat_item(item)
     facade_item()
@@ -1686,7 +1703,7 @@ def ferrite_data():
 # Blocks that drop themselves (the cable bus drops its pieces from code instead).
 BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "advanced_autocrafter", "job_requester", "terminal", "crafting_terminal", "pattern_terminal", "pattern_provider",
           "interface", "advanced_interface", "network_lock", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal",
-          "disk_drive", "power_cell", "creative_power_cell", "coal_generator", "solar_panel", "potato_battery",
+          "disk_drive", "advanced_disk_drive", "power_cell", "creative_power_cell", "coal_generator", "solar_panel", "potato_battery",
           "wireless_hub", "advanced_wireless_hub", "wireless_client", "advanced_wireless_client"]
 # Blocks whose drop keeps data from the block: Wireless Clients keep their link.
 KEEPS_COMPONENTS = {"wireless_client": [m("wireless_link")], "advanced_wireless_client": [m("wireless_link")]}
@@ -1748,6 +1765,9 @@ def recipes():
     shaped("terminal", ["IGI", "ICI", "IRI"], {"I": I, "G": "#c:glass_panes", "C": C, "R": R})
     shapeless("crafting_terminal", [m("terminal"), "minecraft:crafting_table", C])
     shaped("disk_drive", ["III", "CHC", "III"], {"I": I, "C": C, "H": "#c:chests"})
+    # Twice the bays, and settings: two drives joined with diamonds and a comparator to sort what goes where
+    shaped("advanced_disk_drive", ["DXD", "CRC", "DXD"], {"D": "minecraft:diamond", "X": m("disk_drive"), "C": C,
+                                                          "R": "minecraft:comparator"})
     shapeless("chest_link", [m("cable"), C, "#c:chests"])
     shapeless("storage_bus", [m("chest_link"), C, G, G])
     write_json(os.path.join(DATA, "recipe", "facade.json"), {"type": m("facade")})
@@ -1848,10 +1868,12 @@ def recipes():
     shaped("restock_card", ["IHI", "RCR", "IHI"], {"I": I, "H": "minecraft:hopper", "R": R, "C": C}, category="misc")
     shaped("pick_block_card", [" S ", "RCR", " E "], {"S": "minecraft:spyglass", "R": R, "C": C, "E": E}, category="misc")
     shaped("universal_card", [" U ", "ECE", " R "], {"U": m("universal_terminal"), "E": E, "C": C, "R": R}, category="misc")
-    RECIPES.extend(["magnet_card", "restock_card", "pick_block_card", "universal_card"])
+    shaped("autocrafting_card", ["RPR", "WCW", "RPR"], {"R": R, "P": m("blank_pattern"), "W": "minecraft:crafting_table", "C": C},
+           category="misc")
+    RECIPES.extend(["magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card"])
     RECIPES.extend(["storage_bus", "level_emitter", "interface", "advanced_interface", "slim_interface", "interface_from_slim",
                     "slim_advanced_interface", "advanced_interface_from_slim", "network_lock", "block_breaker", "block_placer"])
-    RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "chest_link", "importer",
+    RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "advanced_disk_drive", "chest_link", "importer",
                     "exporter", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
                     "netherite_storage_disk", "wireless_terminal"])
     # Unlock every recipe in the recipe book as soon as the player has iron or copper.
@@ -1899,7 +1921,7 @@ GUIDE = [
     ("automation", "terminal", "importer", [m("importer"), m("exporter")], "Hands Off",
      "Craft an Importer or Exporter to move items between the network and machines automatically."),
     ("interface", "automation", "interface", [m("interface"), m("advanced_interface"), m("slim_interface"), m("slim_advanced_interface")], "Open Door Policy",
-     "Craft an Interface. Other mods' pipes can put items and fluids into the network through it, and take out what it keeps ready."),
+     "Craft an Interface. Pipes, hoppers and any other block next to it can put items and fluids into the network through it, and take out what it keeps ready."),
     ("network_lock", "terminal", "network_lock", [m("network_lock")], "Members Only",
      "Craft a Network Lock: only you and the players you trust can use, build onto or break the network it is part of."),
     ("level_emitter", "automation", "level_emitter", [m("level_emitter")], "A Watched Pot",
@@ -2007,6 +2029,7 @@ def build_lang():
         "gui.ironvault.access.crafting": "Takes crafting patterns",
         "gui.ironvault.access.processing": "Takes processing patterns",
         "block.ironvault.disk_drive": "Disk Drive",
+        "block.ironvault.advanced_disk_drive": "Advanced Disk Drive",
         "item.ironvault.chest_link": "Chest Link",
         "item.ironvault.storage_bus": "Storage Bus",
         "item.ironvault.slim_pattern_provider": "Slim Pattern Provider",
@@ -2037,19 +2060,25 @@ def build_lang():
         "jade.ironvault.priority": "Priority: %s",
         "item.ironvault.block_breaker": "Block Breaker",
         "item.ironvault.block_placer": "Block Placer",
-        "gui.ironvault.block_breaker.label": "Tool (optional)",
-        "gui.ironvault.block_breaker.tool_hint": "Fortune and Silk Touch apply. It never wears out.",
+        "gui.ironvault.block_breaker.label": "Tool",
+        "gui.ironvault.block_breaker.tool_hint": "Breaks what this tool is made for and wears it out.",
+        "gui.ironvault.block_breaker.pattern_hint": "Out of tools: gets the pattern's tool.",
+        "gui.ironvault.block_breaker.tool_slot": "The tool to break blocks with. It only breaks blocks this tool is made for (a pickaxe: stone, not dirt), its enchantments apply, and it wears out as in your hand.",
+        "gui.ironvault.block_breaker.pattern_slot": "A pattern for its tool. When the tool breaks, it takes an unused one from storage, or has the Autocrafters craft one.",
+        "gui.ironvault.block_breaker.no_tool": "Needs a tool to break with",
+        "gui.ironvault.block_breaker.crafting_tool": "Out of tools: crafting one",
+        "gui.ironvault.block_breaker.cant_craft": "Out of tools; can't craft one",
         "gui.ironvault.block_breaker.working": "Breaks the block in front of it",
         "gui.ironvault.block_breaker.idle": "Waiting for a block to break",
-        "gui.ironvault.block_breaker.needs_tool": "This block needs a tool it doesn't have",
-        "gui.ironvault.block_breaker.full": "No room in the network for the drops",
+        "gui.ironvault.block_breaker.needs_tool": "Wrong tool for this block",
+        "gui.ironvault.block_breaker.full": "No room for the drops",
         "gui.ironvault.block_breaker.refused": "Can't break this block",
-        "gui.ironvault.block_placer.label": "Places the first one stored:",
+        "gui.ironvault.block_placer.label": "Blocks to place:",
         "gui.ironvault.block_placer.working": "Places blocks in front of it",
         "gui.ironvault.block_placer.idle": "Waiting for the space to clear",
         "gui.ironvault.block_placer.refused": "Can't place a block here",
         "gui.ironvault.block_placer.nothing_listed": "List the blocks to place",
-        "gui.ironvault.block_placer.none_stored": "None of the listed blocks are stored",
+        "gui.ironvault.block_placer.none_stored": "No listed block is stored",
         "gui.ironvault.block_placer.slot": "Click with a block to list it, or shift-click one in your inventory. The placer uses the first listed block the network holds.",
         "item.ironvault.exporter": "Exporter",
         "item.ironvault.facade": "Facade",
@@ -2092,25 +2121,35 @@ def build_lang():
         "gui.ironvault.lock.owner": "Owner: %s",
         "gui.ironvault.lock.no_owner": "No owner",
         "gui.ironvault.lock.no_owner.hint": "Nobody placed this lock (a machine did), so it locks nothing.",
-        "gui.ironvault.lock.hint": "Only %s and the players they trust can use, build onto or break this network.",
+        "gui.ironvault.lock.hint": "Only %s and the players they trust can use this network. Users get its terminals; admins get everything.",
         "gui.ironvault.lock.disabled": "Access control is turned off on this server, so this lock does nothing.",
         "gui.ironvault.lock.trusted": "Trusted players",
         "gui.ironvault.lock.nobody": "Nobody yet",
         "gui.ironvault.lock.add": "Trust this player",
         "gui.ironvault.lock.add.hint": "Player name",
+        "gui.ironvault.lock.add.tooltip": "Trust this player as a user. Or type /ironvault trust <player> [admin]",
         "gui.ironvault.lock.remove": "Stop trusting %s",
+        "gui.ironvault.lock.role.user": "User",
+        "gui.ironvault.lock.role.admin": "Admin",
+        "gui.ironvault.lock.role.user.tooltip": "User: can use this network's terminals and wireless terminals, putting items in and taking them out, and craft with them.",
+        "gui.ironvault.lock.role.admin.tooltip": "Admin: can also open its other devices, change them, build onto the network and break it.",
+        "gui.ironvault.lock.role.make_admin": "Click to make them an admin.",
+        "gui.ironvault.lock.role.make_user": "Click to make them a user.",
         "gui.ironvault.lock.not_yours": "Only the owner can change this list.",
-        "gui.ironvault.lock.command": "Or: /ironvault trust <player>",
         "message.ironvault.lock.locked": "Locked by %s",
         "message.ironvault.lock.locked_many": "Locked by %s and %s more",
         "message.ironvault.lock.would_lock_out": "That would lock %s out of their own devices",
+        "message.ironvault.lock.terminals_only": "You can only use this network's terminals",
         "message.ironvault.lock.unknown_player": "No player called %s has been on this server",
         "message.ironvault.lock.full": "You can trust at most %s players",
-        "commands.ironvault.trust.added": "You now trust %s with your locked networks",
+        "commands.ironvault.trust.added_user": "%s can now use your locked networks' terminals (user)",
+        "commands.ironvault.trust.added_admin": "%s can now use and change your locked networks (admin)",
+        "commands.ironvault.trust.as_user": "%s (user)",
+        "commands.ironvault.trust.as_admin": "%s (admin)",
         "commands.ironvault.trust.removed": "You no longer trust %s",
         "commands.ironvault.trust.nothing_added": "Nobody new to trust",
         "commands.ironvault.trust.nothing_removed": "You didn't trust any of them",
-        "commands.ironvault.trust.none": "You don't trust anyone yet. /ironvault trust <player> adds someone.",
+        "commands.ironvault.trust.none": "You don't trust anyone yet. /ironvault trust <player> adds someone as a user; add admin for more.",
         "commands.ironvault.trust.list": "You trust %s player(s): %s",
         "gui.ironvault.provider.blocking": "Blocking mode",
         "gui.ironvault.provider.blocking.tooltip": "Waits until a machine has used up the last batch before sending it another: nothing is sent while it still holds an ingredient of one of these patterns. Use it for machines that would mix two recipes' inputs.",
@@ -2131,34 +2170,38 @@ def build_lang():
         "gui.ironvault.requester.slot.levels": "%s in storage, stops at %s, batches of %s",
         "gui.ironvault.requester.slot.keep": "Keeps %s of each ingredient",
         "gui.ironvault.requester.slot.clear": "Right-click to clear",
-        "gui.ironvault.interface.stock": "Kept ready for pipes",
-        "gui.ironvault.interface.basic_hint": "Pipes can put anything in; it goes into storage.",
-        "gui.ironvault.interface.empty": "Pick an item for pipes to take out: click a slot with it, shift-click it in your inventory, or drag it in from JEI or REI. A bucket picks its fluid. Anything piped in goes into the network.",
+        "gui.ironvault.interface.stock": "Kept ready to be taken out",
+        "gui.ironvault.interface.basic_hint": "Whatever a pipe, hopper or any other block next to it puts in goes into storage.",
+        "gui.ironvault.interface.empty": "Pick an item to keep ready for the blocks next to it to take out: click a slot with it, shift-click it in your inventory, or drag it in from JEI or REI. A bucket picks its fluid. Anything put in goes into the network.",
         "gui.ironvault.interface.locked": "Add a Stack Upgrade for another row of entries.",
         "gui.ironvault.interface.slot": "Empty entry",
-        "gui.ironvault.interface.slot.hint": "Click with an item to keep it ready for pipes. Left-click with a bucket for its fluid, right-click for the bucket itself.",
+        "gui.ironvault.interface.slot.hint": "Click with an item to keep it ready for the blocks next to it. Left-click with a bucket for its fluid, right-click for the bucket itself.",
         "gui.ironvault.interface.slot.min": "Leaves %s in the network",
-        "gui.ironvault.interface.slot.limit": "Pipes can add more only below %s",
+        "gui.ironvault.interface.slot.limit": "Takes more in only below %s",
         "gui.ironvault.interface.keep": "Keep ready (max)",
-        "gui.ironvault.interface.keep.tooltip": "The most this entry holds for pipes to take out. It tops itself up from the network.",
+        "gui.ironvault.interface.keep.tooltip": "The most this entry holds for the blocks next to it to take out. It tops itself up from the network.",
         "gui.ironvault.interface.min": "Leave in network (min)",
         "gui.ironvault.interface.min.tooltip": "It never takes the network below this many, so the rest stays for crafting and terminals.",
         "gui.ironvault.interface.limit": "Accept only below",
-        "gui.ironvault.interface.limit.tooltip": "Pipes can put this in only while the network holds fewer than this. 0: no limit.",
+        "gui.ironvault.interface.limit.tooltip": "Blocks next to it can put this in only while the network holds fewer than this. 0: no limit.",
         "gui.ironvault.interface.held": "Ready: %s of %s",
         "gui.ironvault.interface.stored": "In the network: %s",
-        "gui.ironvault.interface.upgrades.hint": "Each one adds a row of 9 entries (up to 4).",
+        "gui.ironvault.interface.upgrades.hint": "Stack Upgrades: each one adds a row of 9 entries (up to 4).",
+        "gui.ironvault.interface.card.hint": "Autocrafting Card: when the network runs out of what an entry keeps, the Autocrafters make more.",
+        "gui.ironvault.interface.upgrades": "Upgrades",
+        "gui.ironvault.interface.crafts.on": "Autocraft: on",
+        "gui.ironvault.interface.crafts.off": "Autocraft: off",
         "gui.ironvault.interface.exact": "Exact",
         "gui.ironvault.interface.exact.tooltip": "Listed items must match exactly: damage, enchantments and every other detail. Off, any of that item matches.",
-        "gui.ironvault.interface.tags.tooltip": "Lists whole groups for the filter on what pipes put in, separated by spaces: #c:ingots lists every ingot, @create everything from Create. Tags list fluids too (#c:water).",
+        "gui.ironvault.interface.tags.tooltip": "Lists whole groups for the filter on what can be put in, separated by spaces: #c:ingots lists every ingot, @create everything from Create. Tags list fluids too (#c:water).",
         "gui.ironvault.interface.accept.anything": "Accepts: anything",
-        "gui.ironvault.interface.accept.anything.tooltip": "Pipes can put anything in.",
+        "gui.ironvault.interface.accept.anything.tooltip": "Pipes, hoppers and any other block next to it can put anything in.",
         "gui.ironvault.interface.accept.listed": "Accepts: listed only",
-        "gui.ironvault.interface.accept.listed.tooltip": "Pipes can put in only the entries' items and fluids, and what the tags and mods below list.",
+        "gui.ironvault.interface.accept.listed.tooltip": "Only the entries' items and fluids, and what the tags and mods below list, can be put in.",
         "gui.ironvault.interface.accept.not_listed": "Accepts: all but listed",
-        "gui.ironvault.interface.accept.not_listed.tooltip": "Pipes can put in anything except the entries' items and fluids and what the tags and mods below list.",
+        "gui.ironvault.interface.accept.not_listed.tooltip": "Anything can be put in except the entries' items and fluids and what the tags and mods below list.",
         "gui.ironvault.interface.accept.stored": "Accepts: stored only",
-        "gui.ironvault.interface.accept.stored.tooltip": "Pipes can put in only what the network already holds some of.",
+        "gui.ironvault.interface.accept.stored.tooltip": "Only what the network already holds some of can be put in.",
         "gui.ironvault.requester.tick": "Tick to start asking for this",
         "gui.ironvault.requester.untick": "Untick to stop asking for this",
         "gui.ironvault.requester.status.off": "Off",
@@ -2309,6 +2352,8 @@ def build_lang():
         "item.ironvault.speed_upgrade": "Speed Upgrade",
         "item.ironvault.stack_upgrade": "Stack Upgrade",
         "item.ironvault.redstone_card": "Redstone Card",
+        "item.ironvault.autocrafting_card": "Autocrafting Card",
+        "gui.ironvault.upgrade_slot.takes": "Takes: %s",
         "item.ironvault.magnet_card": "Magnet Card",
         "item.ironvault.restock_card": "Restock Card",
         "item.ironvault.pick_block_card": "Pick Block Card",
@@ -2546,10 +2591,12 @@ def build_lang():
                               "craft the grid refills from storage, so",
                               "shift-clicking the result crafts in bulk.",
                               "Use it on a cable to mount it as a thin panel."],
-        "disk_drive": ["Holds up to 8 Storage Disks.",
-                       "Disks are filled before linked chests.",
-                       "Settings: a filter, a priority, exact",
-                       "matching and voiding overflow."],
+        "disk_drive": ["Holds up to 10 Storage Disks.",
+                       "Disks are filled before linked chests."],
+        "advanced_disk_drive": ["Holds up to 20 Storage Disks. Settings:",
+                                "a filter, a priority, exact matching",
+                                "and voiding overflow. Its front shows",
+                                "one bay for each pair of disks."],
         "chest_link": ["Adds the inventory it faces to the network.",
                        "Sneak-use on a chest to mount it as a thin plate,",
                        "or use it on the side of a cable."],
@@ -2558,29 +2605,33 @@ def build_lang():
                         "insert/extract modes. Sneak-use on a chest.",
                         "On a tank it stores fluids; a bucket in",
                         "the filter lists that fluid."],
-        "interface": ["Where other mods' pipes meet the network:",
-                      "anything piped in goes into storage, and each",
-                      "of its 9 entries keeps a stack (or 16 buckets)",
-                      "of something ready for pipes to take out.",
+        "interface": ["Where pipes, hoppers and other blocks meet the",
+                      "network: anything put in goes into storage, and",
+                      "each of its 9 entries keeps a stack (or 16",
+                      "buckets) of something ready to take out.",
                       "Craft it alone for a Slim Interface."],
-        "network_lock": ["Locks the network it is part of: only you and",
-                         "the players you trust can open its windows,",
-                         "add to it or break it. Trust players in its",
-                         "window or with /ironvault trust <player>."],
+        "network_lock": ["Locks the network it is part of to you and the",
+                         "players you trust: users can use its terminals,",
+                         "admins can also change, extend and break it.",
+                         "Trust players in its window or with",
+                         "/ironvault trust <player> [admin]."],
         "advanced_interface": ["An Interface with more control: set how much",
                                "each entry keeps ready and how much to leave in",
-                               "the network, cap what pipes may add, and filter",
-                               "what they put in. Stack Upgrades add rows of 9.",
+                               "the network, and cap and filter what can be put",
+                               "in. Stack Upgrades add rows of 9; an",
+                               "Autocrafting Card crafts what runs out.",
                                "Craft it alone for a Slim Advanced Interface."],
         "level_emitter": ["Gives a redstone signal when the network holds",
                           "at least (or less than) a set amount of one",
                           "item or fluid. Powers the block it faces.",
                           "Use it on the side of a cable."],
-        "block_breaker": ["Breaks the block in front of it and stores",
-                          "the drops. A tool in its slot is used for the",
-                          "drops (Fortune, Silk Touch) and never wears",
-                          "out. Leaves containers and network devices",
-                          "alone. Use it on the side of a cable."],
+        "block_breaker": ["Breaks the block in front of it with the tool",
+                          "in its slot and stores the drops. It breaks",
+                          "only what the tool is made for, and wears it",
+                          "out. With an Autocrafting Card it restocks",
+                          "its tool from a pattern. Leaves containers",
+                          "and network devices alone. Use it on the",
+                          "side of a cable."],
         "block_placer": ["Places blocks from the network in front of it,",
                          "as a player would. List up to 9 blocks; it",
                          "places the first one stored.",
@@ -2720,14 +2771,14 @@ def build_lang():
                                   "facing one machine, so a cable and a",
                                   "provider share one block. Craft it on its",
                                   "own to get the full block back."],
-        "slim_interface": ["An Interface that mounts on a cable: pipes",
-                           "reach it only through its face, so a cable",
-                           "and an Interface share one block. Craft it",
-                           "on its own to get the full block back."],
+        "slim_interface": ["An Interface that mounts on a cable: other",
+                           "blocks reach it only through its face, so a",
+                           "cable and an Interface share one block. Craft",
+                           "it on its own to get the full block back."],
         "slim_advanced_interface": ["An Advanced Interface that mounts on a cable:",
-                                    "pipes reach it only through its face, so a",
-                                    "cable and an Interface share one block. Craft",
-                                    "it on its own to get the full block back."],
+                                    "other blocks reach it only through its",
+                                    "face, so a cable and an Interface share one",
+                                    "block. Craft it on its own to get the block back."],
         "vault_chest": ["One-block storage with a built-in terminal.",
                         "Holds one Storage Disk of any tier and",
                         "needs no power on its own. Connect it to",
@@ -2783,6 +2834,12 @@ def build_lang():
                            "Terminal, with Crafting, Pattern Encoding,",
                            "Pattern Access and Crafting Status tabs.",
                            "Change cards in its Crafting tab."],
+        "autocrafting_card": ["Block Breaker: give it a pattern for its tool;",
+                              "when the tool breaks it takes an unused one",
+                              "from storage or has one crafted.",
+                              "Advanced Interface: has what it keeps",
+                              "crafted when the network runs out.",
+                              "Sneak-use it on a device to insert it."],
         "redstone_card": ["Importer/Exporter, Block Breaker/Placer:",
                           "lets a redstone signal control it. A button",
                           "below the card slots picks: always on, with",

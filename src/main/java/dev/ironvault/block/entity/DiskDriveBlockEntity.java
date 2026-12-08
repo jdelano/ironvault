@@ -46,18 +46,25 @@ import net.neoforged.neoforge.model.data.ModelData;
 import net.neoforged.neoforge.model.data.ModelProperty;
 import org.jspecify.annotations.Nullable;
 
+/**
+ * A Disk Drive holds 10 disks; an Advanced Disk Drive holds 20 and has settings (a filter, a priority, exact matching
+ * and voiding overflow). Both fronts have 10 bays; on the advanced drive each bay stands for a pair of slots.
+ */
 public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, StorageProvider, PowerConsumer, QuickInsertTarget {
-    public static final int SLOTS = 8;
-    /** What the front shows: per slot, the disk kind ("iron", "gold_fluid"...) and its light, or null when empty. */
+    public static final int SLOTS = 10;
+    public static final int ADVANCED_SLOTS = 20;
+    /** Bays on the front (both drives). */
+    public static final int BAYS = 10;
+    /** What the front shows: per bay, the disk kind ("iron", "gold_fluid"...) and its light, or null when empty. */
     public static final ModelProperty<RenderState> RENDER_STATE = new ModelProperty<>();
 
     public record RenderState(@Nullable String[] disks, @Nullable String[] lights) {
     }
 
-    private final SimpleContainer disks = new SimpleContainer(SLOTS) {
+    private final SimpleContainer disks = new SimpleContainer(ADVANCED_SLOTS) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return stack.getItem() instanceof StorageDiskItem;
+            return slot < slots() && stack.getItem() instanceof StorageDiskItem;
         }
 
         @Override
@@ -113,14 +120,28 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         super(ModBlockEntities.DISK_DRIVE.get(), pos, state);
     }
 
-    /** 1 FE/t for the drive plus 1 FE/t per disk. */
+    public boolean isAdvanced() {
+        return getBlockState().is(dev.ironvault.setup.ModBlocks.ADVANCED_DISK_DRIVE.get());
+    }
+
+    /** How many disks it holds: 10, or 20 in an Advanced Disk Drive. */
+    public int slots() {
+        return isAdvanced() ? ADVANCED_SLOTS : SLOTS;
+    }
+
+    /** Which front bay shows a slot's disk: each its own, or on the advanced drive one per pair of slots. */
+    public static int bay(int slot, boolean advanced) {
+        return advanced ? slot / 2 : slot;
+    }
+
+    /** 1 FE/t for the drive (2 for the advanced one) plus 1 FE/t per disk. */
     @Override
     public int energyUpkeep() {
         int disks = 0;
-        for (int i = 0; i < SLOTS; i++) {
+        for (int i = 0; i < slots(); i++) {
             if (this.disks.getItem(i).getItem() instanceof StorageDiskItem) disks++;
         }
-        return 1 + disks;
+        return (isAdvanced() ? 2 : 1) + disks;
     }
 
     public SimpleContainer getDisks() {
@@ -144,37 +165,42 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         setPriority(priority + delta);
     }
 
-    /** Each disk lets in what the filter allows; with void excess on, a sink after them takes listed overflow. */
+    /**
+     * Each disk lets in what the filter allows; with void excess on, a sink after them takes listed overflow. Only the
+     * Advanced Disk Drive has settings: a plain drive takes anything at the default priority.
+     */
     @Override
     public void provideStorages(Consumer<ItemStorage> consumer) {
         if (!(level instanceof ServerLevel serverLevel)) return;
+        boolean advanced = isAdvanced();
         DiskSavedData data = DiskSavedData.get(serverLevel.getServer());
         List<DiskStorage> list = new ArrayList<>();
-        for (int i = 0; i < SLOTS; i++) {
+        for (int i = 0; i < slots(); i++) {
             ItemStack stack = disks.getItem(i);
             if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.isFluid()) continue;
             DiskStorage storage = new DiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true);
-            storage.configure(filter::accepts, priority);
+            if (advanced) storage.configure(filter::accepts, priority);
             list.add(storage);
             consumer.accept(storage);
         }
-        if (filter.voids() && !list.isEmpty()) consumer.accept(new VoidStorage.ForItems(list, filter::listed, priority));
+        if (advanced && filter.voids() && !list.isEmpty()) consumer.accept(new VoidStorage.ForItems(list, filter::listed, priority));
     }
 
     @Override
     public void provideFluidStorages(Consumer<FluidStorage> consumer) {
         if (!(level instanceof ServerLevel serverLevel)) return;
+        boolean advanced = isAdvanced();
         FluidDiskSavedData data = FluidDiskSavedData.get(serverLevel.getServer());
         List<FluidDiskStorage> list = new ArrayList<>();
-        for (int i = 0; i < SLOTS; i++) {
+        for (int i = 0; i < slots(); i++) {
             ItemStack stack = disks.getItem(i);
             if (!(stack.getItem() instanceof StorageDiskItem disk) || !disk.isFluid()) continue;
             FluidDiskStorage storage = new FluidDiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true);
-            storage.configure(filter::accepts, priority);
+            if (advanced) storage.configure(filter::accepts, priority);
             list.add(storage);
             consumer.accept(storage);
         }
-        if (filter.voids() && !list.isEmpty()) consumer.accept(new VoidStorage.ForFluids(list, filter::listed, priority));
+        if (advanced && filter.voids() && !list.isEmpty()) consumer.accept(new VoidStorage.ForFluids(list, filter::listed, priority));
     }
 
     private UUID ensureId(ItemStack stack) {
@@ -196,7 +222,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         }
         if (!usageDirty || serverLevel.getGameTime() % 20 != 0) return;
         usageDirty = false;
-        for (int i = 0; i < SLOTS; i++) {
+        for (int i = 0; i < slots(); i++) {
             ItemStack stack = disks.getItem(i);
             if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
             ResourceInventory<?> inv = disk.isFluid() ? FluidDiskSavedData.get(serverLevel.getServer()).getOrCreate(ensureId(stack))
@@ -240,6 +266,14 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         return fill < 0.75 ? "green" : fill < 0.95 ? "amber" : "red";
     }
 
+    private static int lightRank(@Nullable String light) {
+        return light == null ? -1 : switch (light) {
+            case "red" -> 2;
+            case "amber" -> 1;
+            default -> 0;
+        };
+    }
+
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return saveWithoutMetadata(registries);
@@ -250,15 +284,19 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
+    /** Each bay shows its disk (the first of its pair on the advanced drive) and the fuller light of the pair. */
     @Override
     public ModelData getModelData() {
-        String[] kinds = new String[SLOTS];
-        String[] lights = new String[SLOTS];
-        for (int i = 0; i < SLOTS; i++) {
+        String[] kinds = new String[BAYS];
+        String[] lights = new String[BAYS];
+        boolean advanced = isAdvanced();
+        for (int i = 0; i < slots(); i++) {
             ItemStack stack = disks.getItem(i);
             if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
-            kinds[i] = disk.tier().getSerializedName() + (disk.isFluid() ? "_fluid" : "");
-            lights[i] = light(stack);
+            int bay = bay(i, advanced);
+            if (kinds[bay] == null) kinds[bay] = disk.tier().getSerializedName() + (disk.isFluid() ? "_fluid" : "");
+            String light = light(stack);
+            if (lightRank(light) > lightRank(lights[bay])) lights[bay] = light;
         }
         return ModelData.builder().with(RENDER_STATE, new RenderState(kinds, lights)).build();
     }
@@ -276,7 +314,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new DiskDriveMenu(id, inventory, disks, filter.items(), data, this, filter.tags().text());
+        return new DiskDriveMenu(id, inventory, disks, filter.items(), data, this, isAdvanced(), filter.tags().text());
     }
     @Override
     public QuickInsertTarget.Result quickInsert(ItemStack stack, Player player) {

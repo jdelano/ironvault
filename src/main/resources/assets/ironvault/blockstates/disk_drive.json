@@ -30,6 +30,12 @@
           },
           {
             "model": "ironvault:block/drive/disk_copper_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_9"
           }
         ],
         "copper_fluid": [
@@ -56,6 +62,12 @@
           },
           {
             "model": "ironvault:block/drive/disk_copper_fluid_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_fluid_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_fluid_9"
           }
         ],
         "iron": [
@@ -82,6 +94,12 @@
           },
           {
             "model": "ironvault:block/drive/disk_iron_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_9"
           }
         ],
         "iron_fluid": [
@@ -108,6 +126,12 @@
           },
           {
             "model": "ironvault:block/drive/disk_iron_fluid_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_fluid_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_fluid_9"
           }
         ],
         "gold": [
@@ -134,6 +158,12 @@
           },
           {
             "model": "ironvault:block/drive/disk_gold_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_9"
           }
         ],
         "gold_fluid": [
@@ -160,6 +190,12 @@
           },
           {
             "model": "ironvault:block/drive/disk_gold_fluid_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_fluid_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_fluid_9"
           }
         ],
         "diamond": [
@@ -186,6 +222,12 @@
           },
           {
             "model": "ironvault:block/drive/disk_diamond_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_9"
           }
         ],
         "diamond_fluid": [
@@ -212,6 +254,12 @@
           },
           {
             "model": "ironvault:block/drive/disk_diamond_fluid_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_fluid_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_fluid_9"
           }
         ],
         "netherite": [
@@ -238,6 +286,12 @@
           },
           {
             "model": "ironvault:block/drive/disk_netherite_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_9"
           }
         ],
         "netherite_fluid": [
@@ -264,6 +318,12 @@
           },
           {
             "model": "ironvault:block/drive/disk_netherite_fluid_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_fluid_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_fluid_9"
           }
         ],
         "stellar": [
@@ -290,6 +350,12 @@
           },
           {
             "model": "ironvault:block/drive/disk_stellar_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_9"
           }
         ],
         "stellar_fluid": [
@@ -316,6 +382,12 @@
           },
           {
             "model": "ironvault:block/drive/disk_stellar_fluid_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_9"
           }
         ]
       },
@@ -344,6 +416,12 @@
           },
           {
             "model": "ironvault:block/drive/light_green_7"
+          },
+          {
+            "model": "ironvault:block/drive/light_green_8"
+          },
+          {
+            "model": "ironvault:block/drive/light_green_9"
           }
         ],
         "amber": [
@@ -370,6 +448,12 @@
           },
           {
             "model": "ironvault:block/drive/light_amber_7"
+          },
+          {
+            "model": "ironvault:block/drive/light_amber_8"
+          },
+          {
+            "model": "ironvault:block/drive/light_amber_9"
           }
         ],
         "red": [
@@ -396,6 +480,12 @@
           },
           {
             "model": "ironvault:block/drive/light_red_7"
+          },
+          {
+            "model": "ironvault:block/drive/light_red_8"
+          },
+          {
+            "model": "ironvault:block/drive/light_red_9"
           }
         ]
       }
@@ -439,6 +529,14 @@
           {
             "model": "ironvault:block/drive/disk_copper_7",
             "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_9",
+            "y": 90
           }
         ],
         "copper_fluid": [
@@ -472,6 +570,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_copper_fluid_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_fluid_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_fluid_9",
             "y": 90
           }
         ],
@@ -507,6 +613,14 @@
           {
             "model": "ironvault:block/drive/disk_iron_7",
             "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_9",
+            "y": 90
           }
         ],
         "iron_fluid": [
@@ -540,6 +654,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_iron_fluid_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_fluid_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_fluid_9",
             "y": 90
           }
         ],
@@ -575,6 +697,14 @@
           {
             "model": "ironvault:block/drive/disk_gold_7",
             "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_9",
+            "y": 90
           }
         ],
         "gold_fluid": [
@@ -608,6 +738,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_gold_fluid_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_fluid_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_fluid_9",
             "y": 90
           }
         ],
@@ -643,6 +781,14 @@
           {
             "model": "ironvault:block/drive/disk_diamond_7",
             "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_9",
+            "y": 90
           }
         ],
         "diamond_fluid": [
@@ -676,6 +822,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_diamond_fluid_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_fluid_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_fluid_9",
             "y": 90
           }
         ],
@@ -711,6 +865,14 @@
           {
             "model": "ironvault:block/drive/disk_netherite_7",
             "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_9",
+            "y": 90
           }
         ],
         "netherite_fluid": [
@@ -744,6 +906,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_netherite_fluid_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_fluid_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_fluid_9",
             "y": 90
           }
         ],
@@ -779,6 +949,14 @@
           {
             "model": "ironvault:block/drive/disk_stellar_7",
             "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_9",
+            "y": 90
           }
         ],
         "stellar_fluid": [
@@ -812,6 +990,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_stellar_fluid_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_9",
             "y": 90
           }
         ]
@@ -849,6 +1035,14 @@
           {
             "model": "ironvault:block/drive/light_green_7",
             "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/light_green_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/light_green_9",
+            "y": 90
           }
         ],
         "amber": [
@@ -883,6 +1077,14 @@
           {
             "model": "ironvault:block/drive/light_amber_7",
             "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/light_amber_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/light_amber_9",
+            "y": 90
           }
         ],
         "red": [
@@ -916,6 +1118,14 @@
           },
           {
             "model": "ironvault:block/drive/light_red_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/light_red_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/light_red_9",
             "y": 90
           }
         ]
@@ -960,6 +1170,14 @@
           {
             "model": "ironvault:block/drive/disk_copper_7",
             "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_9",
+            "y": 180
           }
         ],
         "copper_fluid": [
@@ -993,6 +1211,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_copper_fluid_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_fluid_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_fluid_9",
             "y": 180
           }
         ],
@@ -1028,6 +1254,14 @@
           {
             "model": "ironvault:block/drive/disk_iron_7",
             "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_9",
+            "y": 180
           }
         ],
         "iron_fluid": [
@@ -1061,6 +1295,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_iron_fluid_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_fluid_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_fluid_9",
             "y": 180
           }
         ],
@@ -1096,6 +1338,14 @@
           {
             "model": "ironvault:block/drive/disk_gold_7",
             "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_9",
+            "y": 180
           }
         ],
         "gold_fluid": [
@@ -1129,6 +1379,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_gold_fluid_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_fluid_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_fluid_9",
             "y": 180
           }
         ],
@@ -1164,6 +1422,14 @@
           {
             "model": "ironvault:block/drive/disk_diamond_7",
             "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_9",
+            "y": 180
           }
         ],
         "diamond_fluid": [
@@ -1197,6 +1463,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_diamond_fluid_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_fluid_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_fluid_9",
             "y": 180
           }
         ],
@@ -1232,6 +1506,14 @@
           {
             "model": "ironvault:block/drive/disk_netherite_7",
             "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_9",
+            "y": 180
           }
         ],
         "netherite_fluid": [
@@ -1265,6 +1547,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_netherite_fluid_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_fluid_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_fluid_9",
             "y": 180
           }
         ],
@@ -1300,6 +1590,14 @@
           {
             "model": "ironvault:block/drive/disk_stellar_7",
             "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_9",
+            "y": 180
           }
         ],
         "stellar_fluid": [
@@ -1333,6 +1631,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_stellar_fluid_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_9",
             "y": 180
           }
         ]
@@ -1370,6 +1676,14 @@
           {
             "model": "ironvault:block/drive/light_green_7",
             "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/light_green_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/light_green_9",
+            "y": 180
           }
         ],
         "amber": [
@@ -1404,6 +1718,14 @@
           {
             "model": "ironvault:block/drive/light_amber_7",
             "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/light_amber_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/light_amber_9",
+            "y": 180
           }
         ],
         "red": [
@@ -1437,6 +1759,14 @@
           },
           {
             "model": "ironvault:block/drive/light_red_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/light_red_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/light_red_9",
             "y": 180
           }
         ]
@@ -1481,6 +1811,14 @@
           {
             "model": "ironvault:block/drive/disk_copper_7",
             "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_9",
+            "y": 270
           }
         ],
         "copper_fluid": [
@@ -1514,6 +1852,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_copper_fluid_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_fluid_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_copper_fluid_9",
             "y": 270
           }
         ],
@@ -1549,6 +1895,14 @@
           {
             "model": "ironvault:block/drive/disk_iron_7",
             "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_9",
+            "y": 270
           }
         ],
         "iron_fluid": [
@@ -1582,6 +1936,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_iron_fluid_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_fluid_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_iron_fluid_9",
             "y": 270
           }
         ],
@@ -1617,6 +1979,14 @@
           {
             "model": "ironvault:block/drive/disk_gold_7",
             "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_9",
+            "y": 270
           }
         ],
         "gold_fluid": [
@@ -1650,6 +2020,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_gold_fluid_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_fluid_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_gold_fluid_9",
             "y": 270
           }
         ],
@@ -1685,6 +2063,14 @@
           {
             "model": "ironvault:block/drive/disk_diamond_7",
             "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_9",
+            "y": 270
           }
         ],
         "diamond_fluid": [
@@ -1718,6 +2104,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_diamond_fluid_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_fluid_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_diamond_fluid_9",
             "y": 270
           }
         ],
@@ -1753,6 +2147,14 @@
           {
             "model": "ironvault:block/drive/disk_netherite_7",
             "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_9",
+            "y": 270
           }
         ],
         "netherite_fluid": [
@@ -1786,6 +2188,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_netherite_fluid_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_fluid_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_netherite_fluid_9",
             "y": 270
           }
         ],
@@ -1821,6 +2231,14 @@
           {
             "model": "ironvault:block/drive/disk_stellar_7",
             "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_9",
+            "y": 270
           }
         ],
         "stellar_fluid": [
@@ -1854,6 +2272,14 @@
           },
           {
             "model": "ironvault:block/drive/disk_stellar_fluid_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_stellar_fluid_9",
             "y": 270
           }
         ]
@@ -1891,6 +2317,14 @@
           {
             "model": "ironvault:block/drive/light_green_7",
             "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/light_green_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/light_green_9",
+            "y": 270
           }
         ],
         "amber": [
@@ -1925,6 +2359,14 @@
           {
             "model": "ironvault:block/drive/light_amber_7",
             "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/light_amber_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/light_amber_9",
+            "y": 270
           }
         ],
         "red": [
@@ -1958,6 +2400,14 @@
           },
           {
             "model": "ironvault:block/drive/light_red_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/light_red_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/light_red_9",
             "y": 270
           }
         ]

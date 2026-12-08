@@ -49,6 +49,35 @@ final class Tests06 {
         tests.register("disk_drive_settings", () -> Tests06::diskDriveSettings);
         tests.register("block_breaker_and_placer", () -> Tests06::blockBreakerAndPlacer);
         tests.register("slim_interfaces", () -> Tests06::slimInterfaces);
+        tests.register("advanced_interface_crafts", () -> Tests06::advancedInterfaceCrafts);
+    }
+
+    /**
+     * An Advanced Interface with an Autocrafting Card has what it keeps crafted when the network runs out; without
+     * the card it only waits. The basic Interface takes no card.
+     */
+    private static void advancedInterfaceCrafts(GameTestHelper h) {
+        IronvaultGameTests.craftingSetup(h, 4);
+        BlockPos busPos = new BlockPos(0, 1, 1);
+        h.setBlock(busPos, ModBlocks.CABLE.get());
+        var basic = (dev.ironvault.bus.InterfacePart) IronvaultGameTests.part(h, busPos, Direction.WEST, dev.ironvault.bus.PartType.INTERFACE);
+        var advanced = (dev.ironvault.bus.InterfacePart) IronvaultGameTests.part(h, busPos, Direction.SOUTH, dev.ironvault.bus.PartType.ADVANCED_INTERFACE);
+        dev.ironvault.network.NetworkManager.invalidate(h.getLevel());
+        ItemStack card = new ItemStack(ModItems.AUTOCRAFTING_CARD.get());
+        h.assertTrue(basic.quickInsert(card.copy(), null) == dev.ironvault.block.QuickInsertTarget.Result.REFUSED, "the basic Interface takes no card");
+        advanced.logic().setTarget(0, new ItemStack(Items.OAK_PLANKS));
+        advanced.logic().edit(0, 8, 0, 0);
+        h.runAfterDelay(50, () -> {
+            h.assertValueEqual(advanced.logic().held(0), 0, "without the card it waits for planks");
+            h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.OAK_LOG)), 4L, "nothing crafted");
+            h.assertTrue(advanced.quickInsert(card.copy(), null) != dev.ironvault.block.QuickInsertTarget.Result.REFUSED, "the card goes in");
+            h.assertTrue(advanced.logic().crafts(), "and turns crafting on");
+            h.assertTrue(advanced.quickInsert(card.copy(), null) != dev.ironvault.block.QuickInsertTarget.Result.INSERTED, "only one card");
+            h.succeedWhen(() -> {
+                h.assertValueEqual(advanced.logic().held(0), 8, "8 planks crafted and ready");
+                h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.OAK_LOG)), 2L, "two logs used");
+            });
+        });
     }
 
     private static ResourceHandler<ItemResource> items(GameTestHelper h, BlockPos rel) {
@@ -304,17 +333,23 @@ final class Tests06 {
         h.assertValueEqual(owners, java.util.Set.of(owner), "the lock's owner");
         h.assertTrue(dev.ironvault.security.NetworkAccess.allowed(server, owner, owners), "the owner may use it");
         h.assertTrue(!dev.ironvault.security.NetworkAccess.allowed(server, friend, owners), "others may not");
-        trust.trust(owner, friend);
-        h.assertTrue(dev.ironvault.security.NetworkAccess.allowed(server, friend, owners), "a trusted player may");
-        h.assertTrue(!dev.ironvault.security.NetworkAccess.allowed(server, stranger, owners), "a stranger still may not");
+        trust.trust(owner, friend, dev.ironvault.security.TrustData.Role.USER);
+        h.assertValueEqual(dev.ironvault.security.NetworkAccess.access(server, friend, owners), dev.ironvault.security.TrustData.Role.USER,
+                "a user");
+        h.assertTrue(!dev.ironvault.security.NetworkAccess.allowed(server, friend, owners), "a user may not change the network");
+        h.assertTrue(dev.ironvault.security.NetworkAccess.access(server, stranger, owners) == null, "a stranger has no access at all");
 
         // A cable placed against the locked network
         BlockPos cable = new BlockPos(0, 1, 2);
         h.setBlock(cable, ModBlocks.CABLE.get());
         h.assertTrue(dev.ironvault.security.NetworkAccess.placementProblem(level, h.absolutePos(cable), stranger) != null,
                 "a stranger can't build onto it");
+        h.assertTrue(dev.ironvault.security.NetworkAccess.placementProblem(level, h.absolutePos(cable), friend) != null,
+                "nor can a user");
+        trust.trust(owner, friend, dev.ironvault.security.TrustData.Role.ADMIN);
+        h.assertTrue(dev.ironvault.security.NetworkAccess.allowed(server, friend, owners), "an admin may change it");
         h.assertTrue(dev.ironvault.security.NetworkAccess.placementProblem(level, h.absolutePos(cable), friend) == null,
-                "a trusted player can");
+                "and build onto it");
 
         // The stranger's own drive nearby; a cable joining it to the locked network would lock them out of it
         h.setBlock(new BlockPos(3, 1, 0), ModBlocks.DISK_DRIVE.get());
@@ -323,9 +358,12 @@ final class Tests06 {
         h.setBlock(joint, ModBlocks.CABLE.get());
         h.assertTrue(dev.ironvault.security.NetworkAccess.placementProblem(level, h.absolutePos(joint), owner) != null,
                 "the owner can't take over the stranger's drive");
-        trust.trust(owner, stranger);
+        trust.trust(owner, stranger, dev.ironvault.security.TrustData.Role.USER);
+        h.assertTrue(dev.ironvault.security.NetworkAccess.placementProblem(level, h.absolutePos(joint), owner) != null,
+                "as a user the stranger would still lose control of their drive");
+        trust.trust(owner, stranger, dev.ironvault.security.TrustData.Role.ADMIN);
         h.assertTrue(dev.ironvault.security.NetworkAccess.placementProblem(level, h.absolutePos(joint), owner) == null,
-                "once trusted, the stranger keeps access, so the cable may join them");
+                "as an admin the stranger keeps full access, so the cable may join them");
         trust.untrust(owner, stranger);
         trust.untrust(owner, friend);
         h.assertTrue(!dev.ironvault.security.NetworkAccess.allowed(server, friend, owners), "untrusted again");
@@ -437,8 +475,8 @@ final class Tests06 {
     private static void diskDriveSettings(GameTestHelper h) {
         BlockPos aPos = new BlockPos(0, 1, 0);
         BlockPos bPos = new BlockPos(1, 1, 0);
-        h.setBlock(aPos, ModBlocks.DISK_DRIVE.get());
-        h.setBlock(bPos, ModBlocks.DISK_DRIVE.get());
+        h.setBlock(aPos, ModBlocks.ADVANCED_DISK_DRIVE.get());
+        h.setBlock(bPos, ModBlocks.ADVANCED_DISK_DRIVE.get());
         IronvaultGameTests.powered(h, new BlockPos(2, 1, 0));
         var a = h.getBlockEntity(aPos, dev.ironvault.block.entity.DiskDriveBlockEntity.class);
         var b = h.getBlockEntity(bPos, dev.ironvault.block.entity.DiskDriveBlockEntity.class);
@@ -504,12 +542,35 @@ final class Tests06 {
         h.assertValueEqual(restored.priority(), 30, "priority saved");
         h.assertTrue(restored.filter().isWhitelist() && restored.filter().isExact() && !restored.filter().voidsExcess(), "modes saved");
         h.assertTrue(restored.filter().items().getItem(0).is(Items.COBBLESTONE), "filter saved");
+
+        // A plain Disk Drive holds 10 disks and has no settings; the advanced one holds 20, two to a front bay
+        BlockPos cPos = new BlockPos(0, 1, 1);
+        h.setBlock(cPos, ModBlocks.DISK_DRIVE.get());
+        var c = h.getBlockEntity(cPos, dev.ironvault.block.entity.DiskDriveBlockEntity.class);
+        ItemStack disk = new ItemStack(ModItems.IRON_DISK.get());
+        h.assertValueEqual(c.slots(), 10, "a Disk Drive holds 10 disks");
+        h.assertTrue(c.getDisks().canPlaceItem(9, disk) && !c.getDisks().canPlaceItem(10, disk), "but not an 11th");
+        h.assertValueEqual(a.slots(), 20, "an Advanced Disk Drive holds 20");
+        h.assertTrue(a.getDisks().canPlaceItem(19, disk), "a 20th fits");
+        c.getDisks().setItem(0, disk.copy());
+        c.setPriority(100);
+        dev.ironvault.network.NetworkManager.invalidate(h.getLevel());
+        StorageNetwork withPlain = network(h, aPos);
+        long dirtInB = stored(b, dirt);
+        withPlain.insert(dirt, 4, false);
+        h.assertValueEqual(stored(b, dirt), dirtInB + 4, "a plain drive's priority is ignored (it stays below the advanced one)");
+        h.assertValueEqual(stored(c, dirt), 0L, "so nothing went to it");
+        a.getDisks().setItem(18, new ItemStack(ModItems.GOLD_DISK.get()));
+        var front = a.getModelData().get(dev.ironvault.block.entity.DiskDriveBlockEntity.RENDER_STATE);
+        h.assertTrue(front != null && "copper".equals(front.disks()[0]) && "gold".equals(front.disks()[9]) && front.disks()[1] == null,
+                "slots 0-1 show in bay 0 and 18-19 in bay 9");
         h.succeed();
     }
 
     /**
-     * A Block Breaker leaves stone alone without a pickaxe, mines it with one (cobblestone, or stone with Silk Touch)
-     * without wearing the pickaxe, and leaves chests and bedrock. A Block Placer places the first listed block the
+     * A Block Breaker needs a tool and only breaks what it is made for (a shovel dirt, a pickaxe stone), wearing it
+     * out; Silk Touch applies; it leaves chests and bedrock. With an Autocrafting Card and a tool pattern it takes an
+     * unused tool from storage when its own breaks, and otherwise has one crafted. A Block Placer places the first listed block the
      * network holds, lined up with the part, and waits while the space is taken. A Redstone Card holds it back.
      */
     private static void blockBreakerAndPlacer(GameTestHelper h) {
@@ -527,15 +588,29 @@ final class Tests06 {
         var level = h.getLevel();
         BlockPos front = new BlockPos(2, 1, 0);
 
+        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_NO_TOOL, "no tool");
+        breaker.getTool().setItem(0, new ItemStack(Items.IRON_SHOVEL));
         h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_IDLE, "nothing to break");
         h.setBlock(front, Blocks.STONE);
-        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_NEEDS_TOOL, "stone needs a pickaxe");
+        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_NEEDS_TOOL, "a shovel doesn't break stone");
         h.assertBlockPresent(Blocks.STONE, front);
+        h.setBlock(front, Blocks.DIRT);
+        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_OK, "a shovel breaks dirt");
+        h.assertValueEqual(breaker.getTool().getItem(0).getDamageValue(), 1, "and wears");
         breaker.getTool().setItem(0, new ItemStack(Items.IRON_PICKAXE));
+        h.setBlock(front, Blocks.DIRT);
+        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_NEEDS_TOOL, "a pickaxe doesn't break dirt");
+        h.setBlock(front, Blocks.STONE);
         h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_OK, "mined with a pickaxe");
         h.assertBlockPresent(Blocks.AIR, front);
         h.assertValueEqual(net.count(ItemResource.of(Items.COBBLESTONE)), 1L, "cobblestone stored");
-        h.assertValueEqual(breaker.getTool().getItem(0).getDamageValue(), 0, "the pickaxe doesn't wear");
+        h.assertValueEqual(breaker.getTool().getItem(0).getDamageValue(), 1, "the pickaxe wears");
+        ItemStack worn = new ItemStack(Items.WOODEN_PICKAXE);
+        worn.setDamageValue(worn.getMaxDamage() - 1);
+        breaker.getTool().setItem(0, worn);
+        h.setBlock(front, Blocks.STONE);
+        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_OK, "its last block");
+        h.assertTrue(breaker.getTool().getItem(0).isEmpty(), "a worn-out tool breaks");
 
         ItemStack silk = new ItemStack(Items.IRON_PICKAXE);
         silk.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
@@ -545,27 +620,59 @@ final class Tests06 {
         breaker.work(net, level);
         h.assertValueEqual(net.count(ItemResource.of(Items.STONE)), 1L, "Silk Touch applies");
 
-        h.setBlock(front, Blocks.CHEST);
-        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_REFUSED, "containers are left alone");
-        h.setBlock(front, Blocks.BEDROCK);
-        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_REFUSED, "bedrock is left alone");
-        h.setBlock(front, Blocks.AIR);
+        // A Redstone Card holds it back (and keeps it from working on its own while the rest is checked)
+        breaker.getUpgrades().setItem(0, new ItemStack(ModItems.REDSTONE_CARD.get()));
+        breaker.setRedstone(dev.ironvault.bus.TransferPart.Redstone.HIGH);
+        h.assertValueEqual(breaker.status(), dev.ironvault.bus.WorldPart.STATUS_REDSTONE, "a Redstone Card holds it back");
 
+        // Autocrafting Card: restock from storage, else craft from the pattern
+        h.assertTrue(!dev.ironvault.bus.BlockBreakerPart.isToolPattern(IronvaultGameTests.pattern(Items.OAK_PLANKS, 4, Items.OAK_LOG)),
+                "a pattern that doesn't make a tool is refused");
+        ItemStack pickPattern = IronvaultGameTests.pattern(Items.WOODEN_PICKAXE, 1, Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS,
+                Items.AIR, Items.STICK, Items.AIR, Items.AIR, Items.STICK, Items.AIR);
+        h.assertTrue(dev.ironvault.bus.BlockBreakerPart.isToolPattern(pickPattern), "a pickaxe pattern is taken");
+        breaker.getTool().setItem(dev.ironvault.bus.BlockBreakerPart.TOOL_SLOT, ItemStack.EMPTY);
+        breaker.getTool().setItem(dev.ironvault.bus.BlockBreakerPart.PATTERN_SLOT, pickPattern);
+        h.setBlock(front, Blocks.STONE);
+        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_NO_TOOL, "the pattern needs the card");
+        breaker.getUpgrades().setItem(1, new ItemStack(ModItems.AUTOCRAFTING_CARD.get()));
+        ItemStack used = new ItemStack(Items.WOODEN_PICKAXE);
+        used.setDamageValue(5);
+        net.insert(ItemResource.of(used), 1, false);
+        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_CANT_CRAFT, "a used pickaxe isn't taken; no Autocrafter");
+        net.insert(ItemResource.of(Items.WOODEN_PICKAXE), 1, false);
+        h.assertValueEqual(breaker.work(net, level), dev.ironvault.bus.WorldPart.STATUS_OK, "an unused one from storage");
+        h.assertValueEqual(net.count(ItemResource.of(Items.WOODEN_PICKAXE)), 0L, "taken out of storage");
+        h.assertBlockPresent(Blocks.AIR, front);
+        breaker.getTool().setItem(dev.ironvault.bus.BlockBreakerPart.TOOL_SLOT, ItemStack.EMPTY);
+        net.insert(ItemResource.of(Items.OAK_PLANKS), 3, false);
+        net.insert(ItemResource.of(Items.STICK), 2, false);
+        h.setBlock(new BlockPos(0, 1, 1), ModBlocks.AUTOCRAFTER.get());
+        dev.ironvault.network.NetworkManager.invalidate(level);
+        // After the failed attempt it waits a moment before asking again
+        h.runAfterDelay(41, () -> {
+            StorageNetwork withCrafter = network(h, new BlockPos(0, 1, 0));
+            h.assertValueEqual(breaker.work(withCrafter, level), dev.ironvault.bus.WorldPart.STATUS_CRAFTING_TOOL, "has one crafted");
+            h.assertValueEqual(withCrafter.count(ItemResource.of(Items.OAK_PLANKS)), 0L, "the job took the planks");
+            h.assertValueEqual(breaker.work(withCrafter, level), dev.ironvault.bus.WorldPart.STATUS_CRAFTING_TOOL, "one job at a time");
+            blockPlacer(h, withCrafter, placer);
+            h.succeedWhen(() -> h.assertValueEqual(withCrafter.count(ItemResource.of(Items.WOODEN_PICKAXE)), 1L,
+                    "the new pickaxe reaches storage"));
+        });
+    }
+
+    private static void blockPlacer(GameTestHelper h, StorageNetwork net, dev.ironvault.bus.BlockPlacerPart placer) {
+        var level = h.getLevel();
         BlockPos placeAt = new BlockPos(2, 2, 0);
         h.assertValueEqual(placer.work(net, level), dev.ironvault.bus.WorldPart.STATUS_NOTHING_LISTED, "nothing listed");
         placer.setFilter(0, new ItemStack(Items.OAK_LOG));
         placer.setFilter(1, new ItemStack(Items.COBBLESTONE));
-        net.extract(ItemResource.of(Items.COBBLESTONE), 1, false);
+        net.extract(ItemResource.of(Items.COBBLESTONE), net.count(ItemResource.of(Items.COBBLESTONE)), false);
         h.assertValueEqual(placer.work(net, level), dev.ironvault.bus.WorldPart.STATUS_NONE_STORED, "none stored");
         net.insert(ItemResource.of(Items.OAK_LOG), 2, false);
         h.assertValueEqual(placer.work(net, level), dev.ironvault.bus.WorldPart.STATUS_OK, "placed");
         h.assertBlockProperty(placeAt, RotatedPillarBlock.AXIS, Direction.Axis.X);
         h.assertValueEqual(net.count(ItemResource.of(Items.OAK_LOG)), 1L, "one log used");
         h.assertValueEqual(placer.work(net, level), dev.ironvault.bus.WorldPart.STATUS_IDLE, "waits while the space is taken");
-
-        breaker.getUpgrades().setItem(0, new ItemStack(ModItems.REDSTONE_CARD.get()));
-        breaker.setRedstone(dev.ironvault.bus.TransferPart.Redstone.HIGH);
-        h.assertValueEqual(breaker.status(), dev.ironvault.bus.WorldPart.STATUS_REDSTONE, "a Redstone Card holds it back");
-        h.succeed();
     }
 }

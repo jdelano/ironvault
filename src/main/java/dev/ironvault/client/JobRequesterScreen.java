@@ -62,7 +62,7 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
         super.init();
         String[] keys = {"batch", "max", "keep"};
         for (int i = 0; i < fields.length; i++) {
-            EditBox box = new EditBox(font, leftPos + FIELD_X + 3, topPos + FIELD_Y[i] + 2, FIELD_W - 5, 10,
+            EditBox box = new dev.ironvault.client.widget.FlatEditBox(font, leftPos + FIELD_X + 3, topPos + FIELD_Y[i] + 2, FIELD_W - 5, 10,
                     Component.translatable("gui.ironvault.requester." + keys[i]));
             box.setBordered(false);
             box.setTextColor(GuiUtil.fieldText());

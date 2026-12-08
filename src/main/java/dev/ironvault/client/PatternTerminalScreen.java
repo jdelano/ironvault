@@ -60,8 +60,14 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
                 menu::substitutes, () -> Component.translatable(menu.substitutes() ? "gui.ironvault.pattern.substitutes.on" : "gui.ironvault.pattern.substitutes.off")
                         .append("\n").append(Component.translatable("gui.ironvault.pattern.substitutes.tooltip").withStyle(ChatFormatting.GRAY)),
                 b -> button(PatternTerminalMenu.BUTTON_SUBSTITUTES)));
+        // On: green arrows. Off: the arrows struck through
+        substitutesButton.tint(c -> menu.substitutes() ? (GuiUtil.system7() ? 0xFF1E8C2E : 0xFF55E05A) : c)
+                .overlay(() -> menu.substitutes() ? null : Icons.STRIKE, c -> GuiUtil.system7() ? 0xFFC0392B : 0xFFFF5555);
         substitutesButton.visible = !menu.isProcessing();
-        encodeButton = addRenderableWidget(new IconButton(x + PatternTerminalMenu.PATTERN_X + 1, y + 20, 14, 14, () -> Icons.CHECK, null,
+        // Centred in the gap between the blank and the encoded pattern slots
+        int gapTop = PatternTerminalMenu.BLANK_Y + 17;
+        int gapBottom = PatternTerminalMenu.ENCODED_Y - 1;
+        encodeButton = addRenderableWidget(new IconButton(x + PatternTerminalMenu.PATTERN_X + 1, y + (gapTop + gapBottom - 14) / 2, 14, 14, () -> Icons.CHECK, null,
                 () -> false, () -> Component.translatable("gui.ironvault.pattern.encode").append("\n")
                 .append(Component.translatable("gui.ironvault.pattern.encode.tooltip").withStyle(ChatFormatting.GRAY)),
                 b -> button(PatternTerminalMenu.BUTTON_ENCODE)));

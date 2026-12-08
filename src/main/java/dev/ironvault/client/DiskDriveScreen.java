@@ -1,6 +1,5 @@
 package dev.ironvault.client;
 
-import dev.ironvault.block.entity.DiskDriveBlockEntity;
 import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.client.widget.ThemedButton;
 import dev.ironvault.menu.DiskDriveMenu;
@@ -22,13 +21,15 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Disk Drive screen. The disks view shows a status light and fill bar per disk, plus a total for the whole drive;
- * the settings view holds the filter, exact matching, void excess and priority.
+ * the Advanced Disk Drive's settings view holds the filter, exact matching, void excess and priority.
  */
 public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
     private static final int BAR_OFFSET = 20;   // from slot item x to bar start
     private static final int BAR_W = 48;
+    /** The advanced drive's four columns leave room for shorter bars. */
+    private static final int ADVANCED_BAR_W = 10;
     private static final int BAR_H = 6;
-    private static final int TOTAL_Y = 104;
+    private static final int TOTAL_Y = DiskDriveMenu.DISK_Y + DiskDriveMenu.ROWS * 18 + 12;
     private static final int PRIORITY_Y = 36;
     private static final int VOID_Y = 92;
 
@@ -40,19 +41,25 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
     private Button voidButton;
 
     public DiskDriveScreen(DiskDriveMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, 176, DiskDriveMenu.INVENTORY_Y + 82);
-        this.inventoryLabelY = DiskDriveMenu.INVENTORY_Y - 11;
+        super(menu, inventory, title, 176, menu.inventoryY() + 82);
+        this.inventoryLabelY = menu.inventoryY() - 11;
         fields = new FieldSet(menu.containerId);
+    }
+
+    private int barWidth() {
+        return menu.isAdvanced() ? ADVANCED_BAR_W : BAR_W;
     }
 
     @Override
     protected void init() {
         super.init();
         settingsWidgets.clear();
+        viewButton = null;
+        if (!menu.isAdvanced()) return;
         int x = leftPos;
         int y = topPos;
         viewButton = addRenderableWidget(ThemedButton.builder(viewLabel(), b -> press(menu.showsSettings()
-                ? DiskDriveMenu.BUTTON_SHOW_DISKS : DiskDriveMenu.BUTTON_SHOW_SETTINGS)).bounds(x + imageWidth - 67, y + 112, 60, 13).build());
+                ? DiskDriveMenu.BUTTON_SHOW_DISKS : DiskDriveMenu.BUTTON_SHOW_SETTINGS)).bounds(x + imageWidth - 67, y + TOTAL_Y + 11, 60, 13).build());
         modeButton = setting(ThemedButton.builder(modeLabel(), b -> press(DiskDriveMenu.BUTTON_TOGGLE_MODE))
                 .bounds(x + 7, y + 17, 80, 16).tooltip(Tooltip.create(Component.translatable("gui.ironvault.drive.filter_tooltip"))).build());
         exactButton = setting(ThemedButton.builder(exactLabel(), b -> press(DiskDriveMenu.BUTTON_TOGGLE_EXACT))
@@ -112,6 +119,7 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
     @Override
     protected void containerTick() {
         super.containerTick();
+        if (viewButton == null) return;
         modeButton.setMessage(modeLabel());
         exactButton.setMessage(exactLabel());
         voidButton.setMessage(voidLabel());
@@ -168,7 +176,8 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
 
         long totalUsed = 0;
         long totalCapacity = 0;
-        for (int i = 0; i < DiskDriveBlockEntity.SLOTS; i++) {
+        int barW = barWidth();
+        for (int i = 0; i < menu.diskSlots(); i++) {
             Slot slot = menu.slots.get(i);
             ItemStack stack = slot.getItem();
             int sx = x + slot.x;
@@ -186,10 +195,10 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
             // Fill bar to the right
             int bx = sx + BAR_OFFSET;
             int by = sy + 5;
-            GuiUtil.inset(g, bx - 1, by - 1, BAR_W + 2, BAR_H + 2);
-            g.fill(bx, by, bx + BAR_W, by + BAR_H, GuiUtil.well());
+            GuiUtil.inset(g, bx - 1, by - 1, barW + 2, BAR_H + 2);
+            g.fill(bx, by, bx + barW, by + BAR_H, GuiUtil.well());
             if (hasDisk) {
-                int w = (int) Math.round(BAR_W * Math.min(1.0, fraction));
+                int w = (int) Math.round(barW * Math.min(1.0, fraction));
                 if (w > 0) g.fill(bx, by, bx + w, by + BAR_H, statusColor(fraction));
                 totalUsed += used(stack);
                 totalCapacity += capacity(stack);
@@ -219,7 +228,7 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
         }
         long used = 0;
         long capacity = 0;
-        for (int i = 0; i < DiskDriveBlockEntity.SLOTS; i++) {
+        for (int i = 0; i < menu.diskSlots(); i++) {
             ItemStack stack = menu.slots.get(i).getItem();
             used += used(stack);
             capacity += capacity(stack);
@@ -239,11 +248,11 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
             }
             return;
         }
-        for (int i = 0; i < DiskDriveBlockEntity.SLOTS; i++) {
+        for (int i = 0; i < menu.diskSlots(); i++) {
             Slot slot = menu.slots.get(i);
             ItemStack stack = slot.getItem();
             if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
-            if (!isHovering(slot.x + BAR_OFFSET - 1, slot.y + 4, BAR_W + 2, BAR_H + 2, mouseX, mouseY)
+            if (!isHovering(slot.x + BAR_OFFSET - 1, slot.y + 4, barWidth() + 2, BAR_H + 2, mouseX, mouseY)
                     && !isHovering(slot.x - 7, slot.y + 4, 5, 7, mouseX, mouseY)) continue;
             List<Component> lines = new java.util.ArrayList<>();
             lines.add(stack.getHoverName());

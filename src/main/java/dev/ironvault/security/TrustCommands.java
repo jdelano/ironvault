@@ -16,8 +16,9 @@ import net.minecraft.server.players.NameAndId;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * {@code /ironvault trust <players>}, {@code /ironvault untrust <players>} and {@code /ironvault trusted}: the
- * same list a Network Lock's window edits. Any player can run them for themselves.
+ * {@code /ironvault trust <players> [user|admin]}, {@code /ironvault untrust <players>} and {@code /ironvault trusted}:
+ * the same list a Network Lock's window edits. Players are trusted as users unless {@code admin} is given; trusting
+ * someone again with the other role changes it. Any player can run them for themselves.
  */
 public final class TrustCommands {
     private TrustCommands() {
@@ -27,13 +28,18 @@ public final class TrustCommands {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         dispatcher.register(Commands.literal("ironvault")
                 .then(Commands.literal("trust")
-                        .then(Commands.argument("players", GameProfileArgument.gameProfile()).executes(c -> change(c, true))))
+                        .then(Commands.argument("players", GameProfileArgument.gameProfile())
+                                .executes(c -> change(c, TrustData.Role.USER))
+                                .then(Commands.literal("user").executes(c -> change(c, TrustData.Role.USER)))
+                                .then(Commands.literal("admin").executes(c -> change(c, TrustData.Role.ADMIN)))))
                 .then(Commands.literal("untrust")
-                        .then(Commands.argument("players", GameProfileArgument.gameProfile()).executes(c -> change(c, false))))
+                        .then(Commands.argument("players", GameProfileArgument.gameProfile()).executes(c -> change(c, null))))
                 .then(Commands.literal("trusted").executes(TrustCommands::list)));
     }
 
-    private static int change(CommandContext<CommandSourceStack> context, boolean add) throws CommandSyntaxException {
+    /** Trusts the players with {@code role}, or (with null) stops trusting them. */
+    private static int change(CommandContext<CommandSourceStack> context, TrustData.@org.jspecify.annotations.Nullable Role role) throws CommandSyntaxException {
+        boolean add = role != null;
         ServerPlayer player = context.getSource().getPlayerOrException();
         MinecraftServer server = context.getSource().getServer();
         TrustData trust = TrustData.get(server);
@@ -42,11 +48,13 @@ public final class TrustCommands {
         for (NameAndId target : players) {
             trust.rememberName(target.id(), target.name());
             if (target.id().equals(player.getUUID())) continue;
-            boolean done = add ? trust.trust(player.getUUID(), target.id()) : trust.untrust(player.getUUID(), target.id());
+            boolean done = add ? trust.trust(player.getUUID(), target.id(), role) : trust.untrust(player.getUUID(), target.id());
             if (!done) continue;
             changed++;
-            String key = add ? "commands.ironvault.trust.added" : "commands.ironvault.trust.removed";
-            context.getSource().sendSuccess(() -> Component.translatable(key, target.name()), false);
+            Component message = add
+                    ? Component.translatable(role == TrustData.Role.ADMIN ? "commands.ironvault.trust.added_admin" : "commands.ironvault.trust.added_user", target.name())
+                    : Component.translatable("commands.ironvault.trust.removed", target.name());
+            context.getSource().sendSuccess(() -> message, false);
         }
         if (changed == 0) {
             context.getSource().sendFailure(Component.translatable(add ? "commands.ironvault.trust.nothing_added" : "commands.ironvault.trust.nothing_removed"));
@@ -62,7 +70,12 @@ public final class TrustCommands {
         if (trusted.isEmpty()) {
             context.getSource().sendSuccess(() -> Component.translatable("commands.ironvault.trust.none"), false);
         } else {
-            String names = String.join(", ", trust.names(server, trusted));
+            List<Component> parts = new java.util.ArrayList<>();
+            for (UUID id : trusted) {
+                String key = trust.role(player.getUUID(), id) == TrustData.Role.ADMIN ? "commands.ironvault.trust.as_admin" : "commands.ironvault.trust.as_user";
+                parts.add(Component.translatable(key, trust.name(server, id)));
+            }
+            Component names = net.minecraft.network.chat.ComponentUtils.formatList(parts, Component.literal(", "));
             context.getSource().sendSuccess(() -> Component.translatable("commands.ironvault.trust.list", trusted.size(), names), false);
         }
         return trusted.size();

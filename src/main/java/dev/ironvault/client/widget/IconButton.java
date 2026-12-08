@@ -22,6 +22,11 @@ public class IconButton extends Button {
     private final @Nullable Supplier<Component> tooltip;
     private @Nullable Component lastTooltip;
     private boolean frameless;
+    /** Maps the theme's icon colour to the one to draw, for icons whose colour shows a state. */
+    private java.util.function.IntUnaryOperator tint = java.util.function.IntUnaryOperator.identity();
+    /** A second icon drawn over the first in its own colour (e.g. a strike-through), or null. */
+    private @Nullable Supplier<String @Nullable []> overlay;
+    private java.util.function.IntUnaryOperator overlayColor = java.util.function.IntUnaryOperator.identity();
 
     public IconButton(int x, int y, int w, int h, Supplier<String[]> icon, @Nullable Supplier<ItemStack> item, BooleanSupplier on,
                       @Nullable Supplier<Component> tooltip, Button.OnPress onPress) {
@@ -45,6 +50,19 @@ public class IconButton extends Button {
     /** Draws only the icon (darker on hover), e.g. for the clear button inside a text field. */
     public IconButton frameless() {
         this.frameless = true;
+        return this;
+    }
+
+    /** Draws the icon in {@code tint} applied to the theme's icon colour. */
+    public IconButton tint(java.util.function.IntUnaryOperator tint) {
+        this.tint = tint;
+        return this;
+    }
+
+    /** Draws {@code overlay} (when it gives one) over the icon, in {@code color} applied to the theme's icon colour. */
+    public IconButton overlay(Supplier<String @Nullable []> overlay, java.util.function.IntUnaryOperator color) {
+        this.overlay = overlay;
+        this.overlayColor = color;
         return this;
     }
 
@@ -73,7 +91,9 @@ public class IconButton extends Button {
         if (item != null) {
             g.item(item.get(), getX() + (getWidth() - 16) / 2 + shift, getY() + (getHeight() - 16) / 2 + shift);
         } else {
-            GuiUtil.icon(g, icon.get(), getX() + shift, getY() + shift, getWidth(), getHeight(), color);
+            GuiUtil.icon(g, icon.get(), getX() + shift, getY() + shift, getWidth(), getHeight(), active ? tint.applyAsInt(color) : color);
+            String[] over = overlay != null ? overlay.get() : null;
+            if (over != null) GuiUtil.icon(g, over, getX() + shift, getY() + shift, getWidth(), getHeight(), active ? overlayColor.applyAsInt(color) : color);
         }
     }
 }

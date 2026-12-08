@@ -73,7 +73,7 @@ public final class WirelessCards {
         StorageNetwork network = NetworkManager.get(level, link.pos());
         if (network == null || !network.isPowered()) return null;
         SimpleContainer upgrades = ItemUpgradeContainer.read(terminal);
-        return WirelessTerminalItem.canReach(player, network, upgrades) && dev.ironvault.security.NetworkAccess.canUse(player, network) ? network : null;
+        return WirelessTerminalItem.canReach(player, network, upgrades) && dev.ironvault.security.NetworkAccess.canUseTerminals(player, network) ? network : null;
     }
 
     @SubscribeEvent

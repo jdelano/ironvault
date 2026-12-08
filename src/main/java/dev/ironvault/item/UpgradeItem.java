@@ -11,13 +11,16 @@ import net.minecraft.world.item.ItemStack;
 /**
  * An upgrade card. Wireless terminals and Antennas take Range and Dimensional cards; wireless terminals also take the
  * Magnet, Restock, Pick Block and Universal expansion cards; Wireless Hubs take Range and Link cards;
- * Importers/Exporters take Speed, Stack and Redstone cards; Block Breakers and Placers take Speed and Redstone cards.
+ * Importers/Exporters take Speed, Stack and Redstone cards; Block Breakers and Placers take Speed and Redstone cards,
+ * and Block Breakers an Autocrafting Card too; Advanced Interfaces take Stack Upgrades and an Autocrafting Card.
  */
 public class UpgradeItem extends Item {
     public enum Type {
         RANGE, DIMENSIONAL, SPEED, STACK, LINK, REDSTONE,
         /** Wireless terminal expansion cards. */
-        MAGNET, RESTOCK, PICK_BLOCK, UNIVERSAL;
+        MAGNET, RESTOCK, PICK_BLOCK, UNIVERSAL,
+        /** Lets a Block Breaker craft its own tools, and an Advanced Interface craft what it stocks. */
+        AUTOCRAFTING;
 
         /** Wireless range cards: Wireless Antennas and wireless terminals take them. */
         public boolean forWireless() {
@@ -34,9 +37,24 @@ public class UpgradeItem extends Item {
             return this == SPEED || this == STACK || this == REDSTONE;
         }
 
-        /** Block Breakers and Block Placers take Speed and Redstone cards. */
+        /** Block Placers take Speed and Redstone cards. */
         public boolean forWorld() {
             return this == SPEED || this == REDSTONE;
+        }
+
+        /** Block Breakers also take an Autocrafting Card. */
+        public boolean forBreaker() {
+            return forWorld() || this == AUTOCRAFTING;
+        }
+
+        /** Advanced Interfaces take Stack Upgrades and an Autocrafting Card. */
+        public boolean forInterface() {
+            return this == STACK || this == AUTOCRAFTING;
+        }
+
+        /** How many of this card one device can use: one Redstone or Autocrafting Card, otherwise every slot. */
+        public int maxPerDevice() {
+            return this == REDSTONE || this == AUTOCRAFTING ? 1 : Integer.MAX_VALUE;
         }
 
         /** Wireless Hubs take Range Upgrades (further reach) and Link Upgrades (more clients). */
@@ -69,6 +87,17 @@ public class UpgradeItem extends Item {
         if (player == null || !player.isSecondaryUseActive()) return InteractionResult.PASS;
         InteractionResult result = QuickInsertTarget.use(context);
         return result != null ? result : InteractionResult.PASS;
+    }
+
+    /** Whether {@code container} has room for another card of {@code type} in {@code slot} (see {@link Type#maxPerDevice()}). */
+    public static boolean roomFor(Container container, int slot, Type type) {
+        int max = type.maxPerDevice();
+        if (max == Integer.MAX_VALUE) return true;
+        int others = 0;
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            if (i != slot && is(container.getItem(i), type)) others++;
+        }
+        return others < max;
     }
 
     public static int count(Container upgrades, Type type) {

@@ -30,9 +30,9 @@ import static dev.ironvault.iface.InterfaceLogic.MAX_ENTRIES;
 import static dev.ironvault.iface.InterfaceMenu.*;
 
 /**
- * An Interface: a row of entries, each showing what it keeps ready for pipes and how much it holds now. The
- * Advanced Interface adds rows (Stack Upgrades), the chosen entry's amounts on the right, and the filter on what pipes
- * may put in under the entries.
+ * An Interface: a row of entries, each showing what it keeps ready for the blocks next to it and how much it holds now.
+ * The Advanced Interface adds rows (Stack Upgrades), the chosen entry's amounts on the right, and the filter on what
+ * can be put in under the entries.
  */
 public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
     private static final int BASIC_W = 176;
@@ -71,7 +71,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
         super.init();
         if (!menu.advanced()) return;
         for (int i = 0; i < fields.length; i++) {
-            EditBox box = new EditBox(font, leftPos + EDITOR_X + 3, topPos + FIELD_Y[i] + 2, EDITOR_W - 5, 10,
+            EditBox box = new dev.ironvault.client.widget.FlatEditBox(font, leftPos + EDITOR_X + 3, topPos + FIELD_Y[i] + 2, EDITOR_W - 5, 10,
                     Component.translatable("gui.ironvault.interface." + FIELD_KEYS[i]));
             box.setBordered(false);
             box.setTextColor(GuiUtil.fieldText());
@@ -255,7 +255,8 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
         super.renderSlotContents(g, stack, slot, null);
         int held = menu.entry(slot.index).held();
         if (held <= 0) {
-            g.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, GuiUtil.system7() ? 0x88DDDDDD : 0x888B8B8B);
+            // An entry with nothing ready shows its item faded; an empty entry stays a plain cell
+            if (!stack.isEmpty()) g.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, GuiUtil.system7() ? 0x88DDDDDD : 0x888B8B8B);
             return;
         }
         String text = GhostFluid.isFluid(stack)
@@ -272,6 +273,8 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
         if (!menu.advanced()) return;
         int dividerColor = GuiUtil.system7() ? 0xFF888888 : 0xFF8B8B8B;
         g.fill(leftPos + EDITOR_X - 5, topPos + 18, leftPos + EDITOR_X - 4, topPos + ADVANCED_INVENTORY_Y - 6, dividerColor);
+        // Every row as one grid, flat like the inventory; rows a Stack Upgrade hasn't opened are striped over
+        GuiUtil.cellGrid(g, leftPos + GRID_X, topPos + ADVANCED_GRID_Y, COLUMNS, InterfaceLogic.MAX_ROWS);
         extractLockedRows(g);
         if (selected < menu.unlockedEntries()) {
             Slot s = menu.slots.get(selected);
@@ -285,12 +288,6 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
         }
         textFields.drawFrames(g);
         GuiUtil.checkbox(g, leftPos + exactX, topPos + FILTER_Y + 4, 9, menu.exact(), true);
-        if (!menu.slots.get(UPGRADE_SLOT).hasItem()) {
-            int x = leftPos + UPGRADE_X;
-            int y = topPos + UPGRADE_Y;
-            g.item(new ItemStack(ModItems.STACK_UPGRADE.get()), x, y);
-            g.fill(x, y, x + 16, y + 16, GuiUtil.system7() ? 0xAADDDDDD : 0xAA8B8B8B);
-        }
     }
 
     /** Rows a Stack Upgrade hasn't opened: striped, with any entry left in them faded. */
@@ -302,7 +299,6 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             Slot s = menu.slots.get(i);
             int x = leftPos + s.x;
             int y = topPos + s.y;
-            GuiUtil.slot(g, x - 1, y - 1);
             ItemStack target = menu.target(i);
             if (!target.isEmpty()) {
                 var fluid = GhostFluid.resource(target);
@@ -318,9 +314,12 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         if (!menu.advanced()) {
             super.extractLabels(g, mouseX, mouseY);
-            g.text(font, Component.translatable("gui.ironvault.interface.stock"), 8, 19, GuiUtil.label(), false);
-            GuiUtil.fittedText(g, font, Component.translatable("gui.ironvault.interface.basic_hint"), 8, BASIC_GRID_Y + 21,
-                    imageWidth - 16, GuiUtil.hint());
+            GuiUtil.fittedText(g, font, Component.translatable("gui.ironvault.interface.stock"), 8, 19, imageWidth - 16, GuiUtil.label());
+            // Up to three lines under the entries (the window is tall enough for them); anything longer is cut short
+            var lines = font.split(Component.translatable("gui.ironvault.interface.basic_hint"), imageWidth - 16);
+            for (int i = 0; i < Math.min(3, lines.size()); i++) {
+                g.text(font, lines.get(i), 8, BASIC_GRID_Y + 21 + i * (font.lineHeight + 1), GuiUtil.hint(), false);
+            }
             return;
         }
         g.text(font, Component.translatable("gui.ironvault.interface.exact"), exactX + 11, FILTER_Y + 5, GuiUtil.label(), false);
@@ -348,9 +347,11 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             GuiUtil.fittedText(g, font, Component.translatable("gui.ironvault.interface.stored", amount(selected, entry.stored())),
                     x, 127, EDITOR_W, GuiUtil.hint());
         }
-        g.text(font, Component.translatable("gui.ironvault.requester.upgrades"), UPGRADE_X, UPGRADE_Y - 15, GuiUtil.label(), false);
+        g.text(font, Component.translatable("gui.ironvault.interface.upgrades"), UPGRADE_X, UPGRADE_Y - 15, GuiUtil.label(), false);
         g.text(font, Component.translatable("gui.ironvault.requester.rows", menu.unlockedRows(), InterfaceLogic.MAX_ROWS),
                 UPGRADE_X + 22, UPGRADE_Y + 5, GuiUtil.hint(), false);
+        GuiUtil.fittedText(g, font, Component.translatable(menu.hasAutocraftingCard() ? "gui.ironvault.interface.crafts.on" : "gui.ironvault.interface.crafts.off"),
+                UPGRADE_X + 22, CARD_Y + 5, imageWidth - UPGRADE_X - 22 - 6, GuiUtil.hint());
     }
 
     // ------------------------------------------------------------------ tooltips
@@ -377,10 +378,14 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
         if (slot.index < MAX_ENTRIES) {
             g.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.ironvault.interface.slot"),
                     Component.translatable("gui.ironvault.interface.slot.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
-        } else if (slot.index == UPGRADE_SLOT) {
-            g.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.ironvault.requester.upgrades"),
-                    Component.translatable("gui.ironvault.interface.upgrades.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
         }
+    }
+
+    @Override
+    protected @Nullable Component slotGhostTooltip(Slot slot) {
+        if (slot.index == UPGRADE_SLOT) return Component.translatable("gui.ironvault.interface.upgrades.hint");
+        if (slot.index == CARD_SLOT) return Component.translatable("gui.ironvault.interface.card.hint");
+        return super.slotGhostTooltip(slot);
     }
 
     @Override

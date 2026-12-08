@@ -21,7 +21,8 @@ public class WorldPartScreen extends IronvaultScreen<WorldPartMenu> {
     private static final int PANEL_W = TransferScreen.PANEL_W;
     private static final int PANEL_H = TransferScreen.PANEL_H;
     private static final int REDSTONE_H = 22;
-    private static final int HINT_X = 30;
+    private static final net.minecraft.world.item.ItemStack TOOL_GHOST = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE);
+    private static final net.minecraft.world.item.ItemStack PATTERN_GHOST = new net.minecraft.world.item.ItemStack(dev.ironvault.setup.ModItems.ENCODED_PATTERN.get());
 
     private IconButton redstoneButton;
 
@@ -97,11 +98,16 @@ public class WorldPartScreen extends IronvaultScreen<WorldPartMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractLabels(g, mouseX, mouseY);
-        g.text(font, Component.translatable(key("label")), 8, 19, GuiUtil.label(), false);
+        // The placer's Clear button sits at the right of the label line
+        int labelW = menu.isBreaker() ? imageWidth - 16 : imageWidth - 41 - 4 - 8;
+        GuiUtil.fittedText(g, font, Component.translatable(key("label")), 8, 19, labelW, GuiUtil.label());
         if (menu.isBreaker()) {
-            List<FormattedCharSequence> lines = font.split(Component.translatable("gui.ironvault.block_breaker.tool_hint"), imageWidth - HINT_X - 8);
+            boolean pattern = menu.slots.get(dev.ironvault.bus.BlockBreakerPart.PATTERN_SLOT).isActive();
+            int hintX = (pattern ? WorldPartMenu.PATTERN_X : WorldPartMenu.TOOL_X) + 22;
+            String hint = pattern ? "gui.ironvault.block_breaker.pattern_hint" : "gui.ironvault.block_breaker.tool_hint";
+            List<FormattedCharSequence> lines = font.split(Component.translatable(hint), imageWidth - hintX - 8);
             for (int i = 0; i < lines.size() && i < 2; i++) {
-                g.text(font, lines.get(i), HINT_X, WorldPartMenu.ROW_Y + 1 + i * 10, GuiUtil.hint(), false);
+                g.text(font, lines.get(i), hintX, WorldPartMenu.ROW_Y + 1 + i * 10, GuiUtil.hint(), false);
             }
         }
         int status = menu.status();
@@ -114,6 +120,20 @@ public class WorldPartScreen extends IronvaultScreen<WorldPartMenu> {
                 && mouseY < topPos + WorldPartMenu.STATUS_Y + 9) {
             g.setTooltipForNextFrame(font, text, mouseX, mouseY);
         }
+    }
+
+    @Override
+    protected net.minecraft.world.item.ItemStack slotGhost(net.minecraft.world.inventory.Slot slot) {
+        if (menu.isBreaker() && slot.index == dev.ironvault.bus.BlockBreakerPart.TOOL_SLOT) return TOOL_GHOST;
+        if (menu.isBreaker() && slot.index == dev.ironvault.bus.BlockBreakerPart.PATTERN_SLOT) return PATTERN_GHOST;
+        return super.slotGhost(slot);
+    }
+
+    @Override
+    protected @org.jspecify.annotations.Nullable Component slotGhostTooltip(net.minecraft.world.inventory.Slot slot) {
+        if (menu.isBreaker() && slot.index == dev.ironvault.bus.BlockBreakerPart.TOOL_SLOT) return Component.translatable("gui.ironvault.block_breaker.tool_slot");
+        if (menu.isBreaker() && slot.index == dev.ironvault.bus.BlockBreakerPart.PATTERN_SLOT) return Component.translatable("gui.ironvault.block_breaker.pattern_slot");
+        return super.slotGhostTooltip(slot);
     }
 
     @Override

@@ -64,6 +64,7 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> ADVANCED_INTERFACE = ITEMS.registerSimpleBlockItem("advanced_interface", ModBlocks.ADVANCED_INTERFACE);
     public static final DeferredItem<BlockItem> NETWORK_LOCK = ITEMS.registerSimpleBlockItem("network_lock", ModBlocks.NETWORK_LOCK);
     public static final DeferredItem<BlockItem> DISK_DRIVE = ITEMS.registerSimpleBlockItem("disk_drive", ModBlocks.DISK_DRIVE);
+    public static final DeferredItem<BlockItem> ADVANCED_DISK_DRIVE = ITEMS.registerSimpleBlockItem("advanced_disk_drive", ModBlocks.ADVANCED_DISK_DRIVE);
     // Cable bus parts: use on a cable, or sneak-use on the face of a chest or machine.
     public static final DeferredItem<PartItem> CHEST_LINK = ITEMS.registerItem("chest_link", p -> new PartItem(p, PartType.CHEST_LINK));
     public static final DeferredItem<PartItem> STORAGE_BUS = ITEMS.registerItem("storage_bus", p -> new PartItem(p, PartType.STORAGE_BUS));
@@ -143,6 +144,8 @@ public final class ModItems {
             p -> new UpgradeItem(p, UpgradeItem.Type.STACK), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> REDSTONE_CARD = ITEMS.registerItem("redstone_card",
             p -> new UpgradeItem(p, UpgradeItem.Type.REDSTONE), p -> p.stacksTo(16));
+    public static final DeferredItem<UpgradeItem> AUTOCRAFTING_CARD = ITEMS.registerItem("autocrafting_card",
+            p -> new UpgradeItem(p, UpgradeItem.Type.AUTOCRAFTING), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> MAGNET_CARD = ITEMS.registerItem("magnet_card",
             p -> new UpgradeItem(p, UpgradeItem.Type.MAGNET), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> RESTOCK_CARD = ITEMS.registerItem("restock_card",

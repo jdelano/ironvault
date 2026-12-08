@@ -47,11 +47,17 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
     public static final int STATUS_REFUSED = 7;
     public static final int STATUS_NOTHING_LISTED = 8;
     public static final int STATUS_NONE_STORED = 9;
+    /** Block Breaker: no tool in its slot. */
+    public static final int STATUS_NO_TOOL = 10;
+    /** Block Breaker: out of tools, and a job is crafting a new one. */
+    public static final int STATUS_CRAFTING_TOOL = 11;
+    /** Block Breaker: out of tools, and the network can't craft one now. */
+    public static final int STATUS_CANT_CRAFT = 12;
 
     private final SimpleContainer upgrades = new SimpleContainer(UpgradeItem.SLOTS) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return stack.getItem() instanceof UpgradeItem u && u.type().forWorld();
+            return stack.getItem() instanceof UpgradeItem u && acceptsUpgrade(u.type()) && UpgradeItem.roomFor(this, slot, u.type());
         }
 
         @Override
@@ -80,6 +86,7 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
             };
         }
 
+
         @Override
         public void set(int id, int value) {
         }
@@ -92,6 +99,11 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
 
     protected WorldPart(CableBusBlockEntity host, Direction side) {
         super(host, side);
+    }
+
+    /** Which cards go in the upgrade slots: Speed and Redstone; the Block Breaker adds the Autocrafting Card. */
+    public boolean acceptsUpgrade(UpgradeItem.Type type) {
+        return type.forWorld();
     }
 
     public SimpleContainer getUpgrades() {
@@ -161,6 +173,9 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
             case STATUS_REDSTONE -> "gui.ironvault.status.redstone";
             case STATUS_IDLE -> pulse ? "gui.ironvault.status.pulse" : kind + "idle";
             case STATUS_NEEDS_TOOL -> "gui.ironvault.block_breaker.needs_tool";
+            case STATUS_NO_TOOL -> "gui.ironvault.block_breaker.no_tool";
+            case STATUS_CRAFTING_TOOL -> "gui.ironvault.block_breaker.crafting_tool";
+            case STATUS_CANT_CRAFT -> "gui.ironvault.block_breaker.cant_craft";
             case STATUS_FULL -> "gui.ironvault.block_breaker.full";
             case STATUS_REFUSED -> kind + "refused";
             case STATUS_NOTHING_LISTED -> "gui.ironvault.block_placer.nothing_listed";
@@ -171,7 +186,7 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
 
     /** Whether a status is a problem to fix (shown in the alert colour) rather than normal waiting. */
     public static boolean isAlert(int status) {
-        return status != STATUS_OK && status != STATUS_IDLE && status != STATUS_REDSTONE;
+        return status != STATUS_OK && status != STATUS_IDLE && status != STATUS_REDSTONE && status != STATUS_CRAFTING_TOOL;
     }
 
     public String statusKey() {

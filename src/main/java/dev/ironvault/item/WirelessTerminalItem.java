@@ -124,7 +124,7 @@ public class WirelessTerminalItem extends Item {
             player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.no_antenna").withStyle(ChatFormatting.RED));
             return false;
         }
-        if (!dev.ironvault.security.NetworkAccess.canUse(player, network)) {
+        if (!dev.ironvault.security.NetworkAccess.canUseTerminals(player, network)) {
             player.sendOverlayMessage(dev.ironvault.security.NetworkAccess.lockedMessage(player.level().getServer(),
                     dev.ironvault.security.NetworkAccess.lockOwners(network)));
             return false;
@@ -133,7 +133,8 @@ public class WirelessTerminalItem extends Item {
             player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.out_of_range").withStyle(ChatFormatting.RED));
             return false;
         }
-        TerminalHost universal = universalHost(player, slot);
+        // The Universal Card's other tabs (patterns, jobs) are for the network's admins
+        TerminalHost universal = dev.ironvault.security.NetworkAccess.canUse(player, network) ? universalHost(player, slot) : null;
         if (universal != null) {
             universal.openFor(player);
         } else {
@@ -231,7 +232,7 @@ public class WirelessTerminalItem extends Item {
 
         boolean inRange(Container upgrades) {
             StorageNetwork network = getNetwork();
-            return network != null && canReach(player, network, upgrades) && dev.ironvault.security.NetworkAccess.canUse(player, network);
+            return network != null && canReach(player, network, upgrades) && dev.ironvault.security.NetworkAccess.canUseTerminals(player, network);
         }
 
         @Override

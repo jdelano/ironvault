@@ -45,6 +45,45 @@ public abstract class IronvaultScreen<T extends AbstractContainerMenu> extends A
         FluidRender.icon(g, fluid, slot.x, slot.y);
     }
 
+    /** Faded cards in empty upgrade slots, worked out once per frame. */
+    private java.util.Map<Slot, net.minecraft.world.item.ItemStack> upgradeGhosts = java.util.Map.of();
+
+    /**
+     * What to draw faded in an empty slot to show what goes there, or an empty stack for nothing. Upgrade slots show
+     * the cards they take; screens add their own (a tool, a pattern).
+     */
+    protected net.minecraft.world.item.ItemStack slotGhost(Slot slot) {
+        return upgradeGhosts.getOrDefault(slot, net.minecraft.world.item.ItemStack.EMPTY);
+    }
+
+    /** The tooltip for an empty slot with a ghost, or null for none. Upgrade slots list the cards they take. */
+    protected @Nullable Component slotGhostTooltip(Slot slot) {
+        return slot instanceof dev.ironvault.menu.UpgradeSlot u ? SlotGhosts.takes(u) : null;
+    }
+
+    @Override
+    protected void extractSlots(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        upgradeGhosts = SlotGhosts.upgrades(menu);
+        super.extractSlots(g, mouseX, mouseY);
+    }
+
+    @Override
+    protected void extractSlot(GuiGraphicsExtractor g, Slot slot, int mouseX, int mouseY) {
+        super.extractSlot(g, slot, mouseX, mouseY);
+        if (slot.hasItem() || !slot.isActive()) return;
+        net.minecraft.world.item.ItemStack ghost = slotGhost(slot);
+        if (ghost.isEmpty()) return;
+        GuiUtil.ghostItem(g, ghost, slot.x, slot.y);
+    }
+
+    @Override
+    protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        super.extractTooltip(g, mouseX, mouseY);
+        if (hoveredSlot == null || hoveredSlot.hasItem() || !menu.getCarried().isEmpty() || slotGhost(hoveredSlot).isEmpty()) return;
+        Component tip = slotGhostTooltip(hoveredSlot);
+        if (tip != null) g.setTooltipForNextFrame(font, font.split(tip, 200), mouseX, mouseY);
+    }
+
     /** Adds a Universal Terminal's mode tabs, if this screen is one of its tabs. Call from init. */
     protected void addTerminalTabs() {
         tabAreas = TerminalTabs.add(menu, leftPos, topPos, this::addRenderableWidget);

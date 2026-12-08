@@ -87,6 +87,7 @@ public final class ModBlocks {
     public static final DeferredBlock<dev.ironvault.security.NetworkLockBlock> NETWORK_LOCK = BLOCKS.registerBlock("network_lock",
             dev.ironvault.security.NetworkLockBlock::new, p -> machine(p).explosionResistance(1200f));
     public static final DeferredBlock<DiskDriveBlock> DISK_DRIVE = BLOCKS.registerBlock("disk_drive", DiskDriveBlock::new, ModBlocks::machine);
+    public static final DeferredBlock<DiskDriveBlock> ADVANCED_DISK_DRIVE = BLOCKS.registerBlock("advanced_disk_drive", DiskDriveBlock::new, ModBlocks::machine);
 
     public static final DeferredBlock<PowerCellBlock> POWER_CELL = BLOCKS.registerBlock("power_cell", PowerCellBlock::new, ModBlocks::machine);
     /** Unlimited power for testing; no recipe. */

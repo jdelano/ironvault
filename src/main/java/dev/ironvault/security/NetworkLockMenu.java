@@ -10,6 +10,7 @@ import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
@@ -21,33 +22,51 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A Network Lock's window: who owns it and whom they trust. The owner (or an operator) can add players by
- * name and remove them; the list is the owner's, so it applies to every lock they own.
+ * A Network Lock's window: who owns it and whom they trust, as users or admins. The owner (or an operator) can add
+ * players by name (as users), switch them between user and admin, and remove them; the list is the owner's, so it
+ * applies to every lock they own.
  */
 public class NetworkLockMenu extends AbstractContainerMenu implements TextMenu {
     public static final int FIELD_ADD = 0;
+    /** Menu buttons: n removes the n-th trusted player; ROLE_BUTTONS + n switches their role. */
+    public static final int ROLE_BUTTONS = 1000;
+
+    /** A trusted player as the window shows them. */
+    public record Entry(String name, boolean admin) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, Entry> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(64), Entry::name,
+                ByteBufCodecs.BOOL, Entry::admin,
+                Entry::new);
+        public static final StreamCodec<RegistryFriendlyByteBuf, List<Entry>> LIST_CODEC = STREAM_CODEC.apply(ByteBufCodecs.list(TrustData.MAX_TRUSTED));
+
+        static List<Entry> of(MinecraftServer server, UUID owner) {
+            TrustData trust = TrustData.get(server);
+            List<Entry> list = new ArrayList<>();
+            for (UUID id : trust.trusted(owner)) list.add(new Entry(trust.name(server, id), trust.role(owner, id) == TrustData.Role.ADMIN));
+            return list;
+        }
+    }
 
     /** What the window shows; sent when it opens. */
-    public record View(String owner, boolean canEdit, boolean enabled, List<String> trusted) {
+    public record View(String owner, boolean canEdit, boolean enabled, List<Entry> trusted) {
         static View of(NetworkLockBlockEntity lock, ServerPlayer player) {
             MinecraftServer server = player.level().getServer();
             UUID owner = NetworkAccess.owner(lock);
             TrustData trust = TrustData.get(server);
             boolean canEdit = owner != null && (owner.equals(player.getUUID()) || NetworkAccess.isAdmin(player));
             return new View(owner == null ? "" : trust.name(server, owner), canEdit, NetworkAccess.enabled(),
-                    owner == null ? List.of() : trust.names(server, trust.trusted(owner)));
+                    owner == null ? List.of() : Entry.of(server, owner));
         }
 
         void write(RegistryFriendlyByteBuf buf) {
             buf.writeUtf(owner);
             buf.writeBoolean(canEdit);
             buf.writeBoolean(enabled);
-            ByteBufCodecs.stringUtf8(64).apply(ByteBufCodecs.list(TrustData.MAX_TRUSTED)).encode(buf, trusted);
+            Entry.LIST_CODEC.encode(buf, trusted);
         }
 
         static View read(RegistryFriendlyByteBuf buf) {
-            return new View(buf.readUtf(), buf.readBoolean(), buf.readBoolean(),
-                    ByteBufCodecs.stringUtf8(64).apply(ByteBufCodecs.list(TrustData.MAX_TRUSTED)).decode(buf));
+            return new View(buf.readUtf(), buf.readBoolean(), buf.readBoolean(), Entry.LIST_CODEC.decode(buf));
         }
     }
 
@@ -55,7 +74,7 @@ public class NetworkLockMenu extends AbstractContainerMenu implements TextMenu {
     private final String owner;
     private final boolean canEdit;
     private final boolean enabled;
-    private List<String> trusted;
+    private List<Entry> trusted;
 
     private NetworkLockMenu(int id, @Nullable NetworkLockBlockEntity lock, View view) {
         super(ModMenus.NETWORK_LOCK.get(), id);
@@ -88,12 +107,12 @@ public class NetworkLockMenu extends AbstractContainerMenu implements TextMenu {
         return enabled;
     }
 
-    public List<String> trusted() {
+    public List<Entry> trusted() {
         return trusted;
     }
 
-    public void setClientTrusted(List<String> names) {
-        trusted = new ArrayList<>(names);
+    public void setClientTrusted(List<Entry> entries) {
+        trusted = new ArrayList<>(entries);
     }
 
     private @Nullable UUID lockOwner(Player player) {
@@ -103,16 +122,24 @@ public class NetworkLockMenu extends AbstractContainerMenu implements TextMenu {
         return id;
     }
 
-    /** Button n stops trusting the n-th player in the list. */
+    /** Button n stops trusting the n-th player in the list; button ROLE_BUTTONS + n switches them between user and admin. */
     @Override
-    public boolean clickMenuButton(Player player, int index) {
+    public boolean clickMenuButton(Player player, int button) {
         UUID owner = lockOwner(player);
         if (owner == null) return false;
         MinecraftServer server = ((ServerPlayer) player).level().getServer();
         TrustData trust = TrustData.get(server);
         List<UUID> list = trust.trusted(owner);
+        boolean role = button >= ROLE_BUTTONS;
+        int index = role ? button - ROLE_BUTTONS : button;
         if (index < 0 || index >= list.size()) return false;
-        trust.untrust(owner, list.get(index));
+        UUID target = list.get(index);
+        if (role) {
+            TrustData.Role now = trust.role(owner, target);
+            if (now != null) trust.trust(owner, target, now.other());
+        } else {
+            trust.untrust(owner, target);
+        }
         send((ServerPlayer) player, owner);
         return true;
     }
@@ -134,7 +161,11 @@ public class NetworkLockMenu extends AbstractContainerMenu implements TextMenu {
         TrustData trust = TrustData.get(server);
         trust.rememberName(found.get().id(), found.get().name());
         if (found.get().id().equals(owner)) return;
-        if (!trust.trust(owner, found.get().id()) && trust.trusted(owner).size() >= TrustData.MAX_TRUSTED) {
+        if (trust.trusts(owner, found.get().id())) {
+            send(sp, owner);
+            return;
+        }
+        if (!trust.trust(owner, found.get().id(), TrustData.Role.USER)) {
             sp.sendSystemMessage(Component.translatable("message.ironvault.lock.full", TrustData.MAX_TRUSTED).withStyle(net.minecraft.ChatFormatting.RED));
         }
         send(sp, owner);
@@ -142,8 +173,7 @@ public class NetworkLockMenu extends AbstractContainerMenu implements TextMenu {
 
     private void send(ServerPlayer player, UUID owner) {
         MinecraftServer server = player.level().getServer();
-        TrustData trust = TrustData.get(server);
-        PacketDistributor.sendToPlayer(player, new LockStatePayload(containerId, trust.names(server, trust.trusted(owner))));
+        PacketDistributor.sendToPlayer(player, new LockStatePayload(containerId, Entry.of(server, owner)));
     }
 
     @Override

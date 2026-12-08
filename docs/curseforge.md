@@ -21,11 +21,11 @@ When you want more, add a Power Cell, a Terminal, and a Chest Link on each chest
 
 ## Storage
 
-- **Storage Disks** in six tiers, from Copper (1,024 items) to Stellar (over a million). A Disk Drive holds 8 and shows each one's fill on its front.
+- **Storage Disks** in six tiers, from Copper (1,024 items) to Stellar (over a million). A Disk Drive holds 10 and shows each one's fill on its front.
 - **Fluid Disks** keep fluids beside your items. Fill and empty buckets right in the Terminal.
 - **Chest Links** add the chests, barrels and other mods' inventories you already have to the network. **Storage Buses** do the same with filters, priorities and access modes, and work on tanks too.
-- **Disk Drive settings:** a filter and a priority decide what each drive stores, and **Void excess** destroys a farm's overflow once the drive is full.
-- **Interfaces** let any mod's pipes put items and fluids into the network and take out what they keep ready. The **Advanced Interface** sets how much to keep, how much to leave in the network, and what pipes may put in. Slim versions of both mount on a cable.
+- **Advanced Disk Drive:** holds 20 disks, and a filter and a priority decide what it stores. **Void excess** destroys a farm's overflow once the drive is full.
+- **Interfaces** let any mod's pipes put items and fluids into the network and take out what they keep ready. The **Advanced Interface** sets how much to keep, how much to leave in the network, and what pipes may put in, and with an **Autocrafting Card** it crafts what runs out. Slim versions of both mount on a cable.
 - **The Terminal** searches by name, by mod (`@create`) or by tag (`#c:ingots`), and combines them (`#c:ingots iron`). Sort by count, name or mod, show only what you can craft, and resize it up to 15 columns wide. Hold Shift and drag across your inventory to store many stacks at once.
 - **Crafting Terminal:** a 3×3 grid that refills from storage, so one shift-click crafts as many as you can afford.
 
@@ -37,7 +37,7 @@ Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers
 
 - **Filters** take items, tags and mods, to allow or to block.
 - **Exporters** can keep a set amount in a machine, and order what's missing from your Autocrafters.
-- **Block Breakers** mine the block in front of them into storage with the tool you give them (Fortune and Silk Touch work, and it never wears out). **Block Placers** put blocks from storage back into the world.
+- **Block Breakers** mine the block in front of them into storage with the tool you give them: only what that tool is made for, with its enchantments, and it wears out as in your hand. Give one an **Autocrafting Card** and a pattern, and it replaces a worn-out tool from storage or the Autocrafters. **Block Placers** put blocks from storage back into the world.
 - **Speed, Stack and Redstone cards** make Importers, Exporters, Breakers and Placers faster, move more, or run on redstone.
 - **Facades** cover cables with any block's look.
 
@@ -73,7 +73,7 @@ Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers
 
 ## Multiplayer
 
-A **Network Lock** keeps a network to you and the players you trust: nobody else can open its windows, use its wireless terminals, cable into it or break it. Trust friends in the lock's window or with `/ironvault trust <player>`. Operators can always get in, and servers can turn locks off in the config.
+A **Network Lock** keeps a network to you and the players you trust: nobody else can open its windows, use its wireless terminals, cable into it or break it. Trust friends as **Users** (its terminals) or **Admins** (everything) in the lock's window or with `/ironvault trust <player> [admin]`. Operators can always get in, and servers can turn locks off in the config.
 
 ## Power
 

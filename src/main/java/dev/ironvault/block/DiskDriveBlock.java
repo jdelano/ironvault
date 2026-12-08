@@ -22,7 +22,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
-/** Holds up to eight storage disks. */
+/** Holds up to 10 storage disks; the Advanced Disk Drive 20, with settings. */
 public class DiskDriveBlock extends NetworkEntityBlock {
     public static final MapCodec<DiskDriveBlock> CODEC = simpleCodec(DiskDriveBlock::new);
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -65,7 +65,10 @@ public class DiskDriveBlock extends NetworkEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof DiskDriveBlockEntity drive) {
-            player.openMenu(drive, buf -> buf.writeUtf(drive.filter().tags().text(), dev.ironvault.storage.TagFilter.MAX_LENGTH));
+            player.openMenu(drive, buf -> {
+                buf.writeBoolean(drive.isAdvanced());
+                buf.writeUtf(drive.filter().tags().text(), dev.ironvault.storage.TagFilter.MAX_LENGTH);
+            });
         }
         return InteractionResult.SUCCESS;
     }

@@ -19,18 +19,21 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Disk Drive window has two views: the disks with their fill bars, and the drive's settings (filter, exact match,
- * void excess, priority). Disk slots come first, then the player's inventory, then the nine filter ghost slots.
+ * The Disk Drive window shows its 10 disks with their fill bars, in two columns of five. The Advanced Disk Drive's
+ * shows 20 in four columns, and has a second view with its settings (filter, exact match, void excess, priority).
+ * Disk slots come first, then the player's inventory, then the nine filter ghost slots.
  */
 public class DiskDriveMenu extends AbstractContainerMenu implements TextMenu {
     /** Item-area x of the first disk slot in each column; rows are 18 px apart starting at DISK_Y. */
     public static final int[] COLUMN_X = {15, 99};
+    public static final int[] ADVANCED_COLUMN_X = {15, 55, 95, 135};
+    public static final int ROWS = 5;
     public static final int DISK_Y = 19;
     public static final int FILTER_X = 8;
     public static final int FILTER_Y = 55;
     public static final int TAGS_Y = 75;
-    public static final int INVENTORY_Y = 129;
-    public static final int FIRST_FILTER_SLOT = DiskDriveBlockEntity.SLOTS + 36;
+    public static final int INVENTORY_Y = 143;
+    public static final int ADVANCED_INVENTORY_Y = 160;
 
     public static final int BUTTON_SHOW_DISKS = 0;
     public static final int BUTTON_SHOW_SETTINGS = 1;
@@ -47,20 +50,26 @@ public class DiskDriveMenu extends AbstractContainerMenu implements TextMenu {
     private final Container filter;
     private final ContainerData data;
     private final @Nullable DiskDriveBlockEntity drive;
+    private final boolean advanced;
+    private final int diskSlots;
+    private final int firstFilterSlot;
     private final String tags;
     /** Which view is showing; the server follows the client's choice so shift-clicks go to the right place. */
     private boolean settings;
 
     public DiskDriveMenu(int id, Inventory inventory, Container disks, Container filter, ContainerData data,
-                         @Nullable DiskDriveBlockEntity drive, String tags) {
+                         @Nullable DiskDriveBlockEntity drive, boolean advanced, String tags) {
         super(ModMenus.DISK_DRIVE.get(), id);
         this.disks = disks;
         this.filter = filter;
         this.data = data;
         this.drive = drive;
+        this.advanced = advanced;
         this.tags = tags;
-        for (int i = 0; i < DiskDriveBlockEntity.SLOTS; i++) {
-            addSlot(new Slot(disks, i, COLUMN_X[i / 4], DISK_Y + (i % 4) * 18) {
+        diskSlots = advanced ? DiskDriveBlockEntity.ADVANCED_SLOTS : DiskDriveBlockEntity.SLOTS;
+        firstFilterSlot = diskSlots + 36;
+        for (int i = 0; i < diskSlots; i++) {
+            addSlot(new Slot(disks, i, diskX(i, advanced), DISK_Y + diskRow(i, advanced) * 18) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
                     return stack.getItem() instanceof StorageDiskItem;
@@ -77,7 +86,7 @@ public class DiskDriveMenu extends AbstractContainerMenu implements TextMenu {
                 }
             });
         }
-        addStandardInventorySlots(inventory, 8, INVENTORY_Y);
+        addStandardInventorySlots(inventory, 8, advanced ? ADVANCED_INVENTORY_Y : INVENTORY_Y);
         for (int i = 0; i < StorageFilter.SLOTS; i++) {
             addSlot(new Slot(filter, i, FILTER_X + i * 18, FILTER_Y) {
                 @Override
@@ -100,8 +109,40 @@ public class DiskDriveMenu extends AbstractContainerMenu implements TextMenu {
     }
 
     public static DiskDriveMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
-        return new DiskDriveMenu(id, inventory, new SimpleContainer(DiskDriveBlockEntity.SLOTS), new SimpleContainer(StorageFilter.SLOTS),
-                new SimpleContainerData(DiskDriveBlockEntity.DATA_COUNT), null, buf.readUtf(TagFilter.MAX_LENGTH));
+        boolean advanced = buf.readBoolean();
+        return new DiskDriveMenu(id, inventory, new SimpleContainer(DiskDriveBlockEntity.ADVANCED_SLOTS), new SimpleContainer(StorageFilter.SLOTS),
+                new SimpleContainerData(DiskDriveBlockEntity.DATA_COUNT), null, advanced, buf.readUtf(TagFilter.MAX_LENGTH));
+    }
+
+    /**
+     * Where a disk slot sits. The window lines up with the front: a plain drive's slots run down the left column
+     * then the right, like its bays; an advanced drive's go in pairs across two columns, each pair one bay.
+     */
+    private static int diskX(int slot, boolean advanced) {
+        if (!advanced) return COLUMN_X[slot / ROWS];
+        int bay = DiskDriveBlockEntity.bay(slot, true);
+        return ADVANCED_COLUMN_X[(bay / ROWS) * 2 + slot % 2];
+    }
+
+    private static int diskRow(int slot, boolean advanced) {
+        return DiskDriveBlockEntity.bay(slot, advanced) % ROWS;
+    }
+
+    public boolean isAdvanced() {
+        return advanced;
+    }
+
+    /** How many disk slots the window has: 10, or 20 for the advanced drive. */
+    public int diskSlots() {
+        return diskSlots;
+    }
+
+    public int inventoryY() {
+        return advanced ? ADVANCED_INVENTORY_Y : INVENTORY_Y;
+    }
+
+    public int firstFilterSlot() {
+        return firstFilterSlot;
     }
 
     public boolean showsSettings() {
@@ -141,16 +182,17 @@ public class DiskDriveMenu extends AbstractContainerMenu implements TextMenu {
 
     @Override
     public void clicked(int slotIndex, int buttonNum, ContainerInput input, Player player) {
-        if (slotIndex >= FIRST_FILTER_SLOT && slotIndex < FIRST_FILTER_SLOT + StorageFilter.SLOTS) {
-            if (settings) setFilter(slotIndex - FIRST_FILTER_SLOT, getCarried());
+        if (slotIndex >= firstFilterSlot && slotIndex < firstFilterSlot + StorageFilter.SLOTS) {
+            if (settings) setFilter(slotIndex - firstFilterSlot, getCarried());
             return;
         }
-        if (settings && slotIndex >= 0 && slotIndex < DiskDriveBlockEntity.SLOTS) return;
+        if (settings && slotIndex >= 0 && slotIndex < diskSlots) return;
         super.clicked(slotIndex, buttonNum, input, player);
     }
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (!advanced) return false;
         if (id == BUTTON_SHOW_DISKS || id == BUTTON_SHOW_SETTINGS) {
             settings = id == BUTTON_SHOW_SETTINGS;
             return true;
@@ -175,11 +217,11 @@ public class DiskDriveMenu extends AbstractContainerMenu implements TextMenu {
     /** Disks view: shift-click moves disks in and out. Settings view: shift-clicking an inventory item lists it. */
     @Override
     public ItemStack quickMoveStack(Player player, int slotIndex) {
-        if (slotIndex >= FIRST_FILTER_SLOT) return ItemStack.EMPTY;
+        if (slotIndex >= firstFilterSlot) return ItemStack.EMPTY;
         Slot slot = slots.get(slotIndex);
         if (!slot.hasItem()) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
-        int drive = DiskDriveBlockEntity.SLOTS;
+        int drive = diskSlots;
         if (settings) {
             if (slotIndex < drive) return ItemStack.EMPTY;
             int free = -1;
