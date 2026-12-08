@@ -1,10 +1,11 @@
-# Ironvault downloads
+# Iron Vault downloads
 
 Built mod jars for testing. Install into a NeoForge 26.1.2 `mods` folder.
-JEI is optional: Ironvault works with or without it (JEI 29.54+ for 26.1.2).
+JEI is optional: Iron Vault works with or without it (JEI 29.54+ for 26.1.2).
 Mystical Agriculture is optional too (9.0.11 recommended; 9.0.10's creative tab crashes on its own).
 
-- `ironvault-0.5.0-beta.12.jar` (newest test build of the 0.5 work in progress): everything in beta.11, plus Shift-drag across your inventory to store several stacks at once (in any Ironvault window), and the Job Requester listing which ingredients a waiting job is short of, and by how many
+- `ironvault-0.5.0-beta.13.jar` (newest test build of the 0.5 work in progress): everything in beta.12, with the mod shown as Iron Vault in game (mod list, creative tab, advancement tab and settings) and the Vault Circuit advancement naming the Ferrite Ingot instead of gold
+- `ironvault-0.5.0-beta.12.jar` (test build of the 0.5 work in progress): everything in beta.11, plus Shift-drag across your inventory to store several stacks at once (in any Ironvault window), and the Job Requester listing which ingredients a waiting job is short of, and by how many
 - `ironvault-0.5.0-beta.11.jar` (test build of the 0.5 work in progress): everything in beta.10, plus tag search in terminals (`#logs`, `#c:ingots`, or JEI's `$tag`; words combine, as in `#c:ingots iron`) and a button to show everything, only craftable items, or only items that aren't craftable
 - `ironvault-0.5.0-beta.10.jar` (test build of the 0.5 work in progress): everything in beta.9, plus the Creative Power Cell (creative mode only, no recipe: runs its network for free), wiping a pattern back to a Blank Pattern (sneak-use it in the air, or encode an empty grid over it), patterns shown as what they make in the Pattern Access Terminal, pick block on cable parts (and other mods such as Mekanism naming a part next to them by its own name, not "Cable"), and a fix for networks low on power shutting off whenever a network block was placed or removed elsewhere
 - `ironvault-0.5.0-beta.9.jar` (test build of the 0.5 work in progress): everything in beta.8, plus the Level Emitter (a redstone signal by how much of an item or fluid the network holds), the Redstone Card for Importers and Exporters, tag (`#minecraft:logs`) and mod (`@create`) filters with allow and block modes on buses, an Exporter Keep amount and Craft if missing, blocking mode on Pattern Providers, fluid jobs in the Job Requester, and expansion cards for wireless terminals (Magnet, Restock, Pick Block and Universal)
