@@ -171,9 +171,8 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
      */
     @Override
     public void clicked(int slotIndex, int button, ContainerInput input, Player player) {
-        InteractionHand hand = host == null ? null : host.heldIn();
-        if (hand != null) {
-            int held = hand == InteractionHand.MAIN_HAND ? playerInventory.getSelectedSlot() : Inventory.SLOT_OFFHAND;
+        int held = host == null ? -1 : host.terminalSlot();
+        if (held >= 0) {
             if (input == ContainerInput.SWAP && button == held) return;
             if (slotIndex >= 0 && slotIndex < slots.size()) {
                 Slot slot = slots.get(slotIndex);

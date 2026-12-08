@@ -34,6 +34,7 @@ final class Tests06 {
         tests.register("advanced_interface_filters", () -> Tests06::advancedInterfaceFilters);
         tests.register("pattern_substitutes", () -> Tests06::patternSubstitutes);
         tests.register("network_lock", () -> Tests06::networkLock);
+        tests.register("wireless_terminal_key", () -> Tests06::wirelessTerminalKey);
     }
 
     private static ResourceHandler<ItemResource> items(GameTestHelper h, BlockPos rel) {
@@ -250,6 +251,27 @@ final class Tests06 {
         trust.untrust(owner, stranger);
         trust.untrust(owner, friend);
         h.assertTrue(!dev.ironvault.security.NetworkAccess.allowed(server, friend, owners), "untrusted again");
+        h.succeed();
+    }
+
+    /** The Open Wireless Terminal key finds a linked terminal anywhere in the inventory and opens it where it is. */
+    private static void wirelessTerminalKey(GameTestHelper h) {
+        var player = IronvaultGameTests.wirelessPlayer(h, ModItems.UNIVERSAL_CARD.get());
+        var inv = player.getInventory();
+        int from = inv.getSelectedSlot();
+        ItemStack terminal = inv.getItem(from);
+        inv.setItem(from, ItemStack.EMPTY);
+        inv.setItem(20, terminal);
+        inv.setItem(2, new ItemStack(ModItems.WIRELESS_TERMINAL.get()));
+        h.assertValueEqual(dev.ironvault.item.WirelessTerminalItem.findTerminal(player), 20, "the linked one in the backpack, not the unlinked one");
+        var host = dev.ironvault.item.WirelessTerminalItem.universalHost(player, 20);
+        h.assertTrue(host != null, "it opens where it is");
+        var menu = (dev.ironvault.menu.CraftingTerminalMenu) host.createShownMenu(1, inv, java.util.List.of());
+        menu.clicked(menu.playerSlotStart() + 11, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        h.assertTrue(menu.getCarried().isEmpty() && inv.getItem(20).is(ModItems.WIRELESS_TERMINAL.get()), "and can't be moved while open");
+        host.setTab(dev.ironvault.menu.TerminalKind.PATTERN);
+        h.assertValueEqual(inv.getItem(20).get(dev.ironvault.setup.ModComponents.TERMINAL_TAB.get()), dev.ironvault.menu.TerminalKind.PATTERN,
+                "its settings are kept on the item in that slot");
         h.succeed();
     }
 }

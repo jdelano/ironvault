@@ -95,55 +95,93 @@ public class WirelessTerminalItem extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (level.isClientSide() || !(player instanceof ServerPlayer serverPlayer)) return InteractionResult.SUCCESS;
-        ItemStack stack = player.getItemInHand(hand);
+        return open(serverPlayer, slotOf(player, hand)) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+    }
+
+    /** The inventory slot of what the player holds in that hand. */
+    public static int slotOf(Player player, InteractionHand hand) {
+        return hand == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : Inventory.SLOT_OFFHAND;
+    }
+
+    /**
+     * Opens the terminal in inventory slot {@code slot} (held or not, as the Open Wireless Terminal key does), or
+     * tells the player why it can't. Returns whether it opened.
+     */
+    public boolean open(ServerPlayer player, int slot) {
+        ItemStack stack = player.getInventory().getItem(slot);
         GlobalPos link = stack.get(ModComponents.WIRELESS_LINK.get());
         if (link == null) {
             player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.unlinked").withStyle(ChatFormatting.YELLOW));
-            return InteractionResult.FAIL;
+            return false;
         }
-        Host host = new Host(serverPlayer, link, hand, this);
+        Host host = new Host(player, link, slot, this);
         StorageNetwork network = host.getNetwork();
         if (network == null) {
             player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.no_network").withStyle(ChatFormatting.RED));
-            return InteractionResult.FAIL;
+            return false;
         }
         if (!host.hasAntenna(network)) {
             player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.no_antenna").withStyle(ChatFormatting.RED));
-            return InteractionResult.FAIL;
+            return false;
         }
-        if (!dev.ironvault.security.NetworkAccess.canUse(serverPlayer, network)) {
-            player.sendOverlayMessage(dev.ironvault.security.NetworkAccess.lockedMessage(serverPlayer.level().getServer(),
+        if (!dev.ironvault.security.NetworkAccess.canUse(player, network)) {
+            player.sendOverlayMessage(dev.ironvault.security.NetworkAccess.lockedMessage(player.level().getServer(),
                     dev.ironvault.security.NetworkAccess.lockOwners(network)));
-            return InteractionResult.FAIL;
+            return false;
         }
         if (!host.inRange(ItemUpgradeContainer.read(stack))) {
             player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.out_of_range").withStyle(ChatFormatting.RED));
-            return InteractionResult.FAIL;
+            return false;
         }
-        TerminalHost universal = universalHost(serverPlayer, hand);
+        TerminalHost universal = universalHost(player, slot);
         if (universal != null) {
-            universal.openFor(serverPlayer);
+            universal.openFor(player);
         } else {
-            openPlain(serverPlayer, host);
+            openPlain(player, host);
         }
-        return InteractionResult.SUCCESS;
+        return true;
+    }
+
+    /**
+     * The terminal the Open Wireless Terminal key opens: the first linked one in the main hand, the off hand, the
+     * hotbar, then the rest of the inventory. Returns its slot, or -1 if there is none.
+     */
+    public static int findTerminal(Player player) {
+        Inventory inv = player.getInventory();
+        int[] order = new int[2 + Inventory.INVENTORY_SIZE];
+        order[0] = inv.getSelectedSlot();
+        order[1] = Inventory.SLOT_OFFHAND;
+        for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) order[2 + i] = i;
+        int unlinked = -1;
+        for (int slot : order) {
+            ItemStack stack = inv.getItem(slot);
+            if (!(stack.getItem() instanceof WirelessTerminalItem)) continue;
+            if (stack.has(ModComponents.WIRELESS_LINK.get())) return slot;
+            if (unlinked < 0) unlinked = slot;
+        }
+        return unlinked;
     }
 
     /** The Universal Terminal a linked wireless terminal with a Universal Card opens as, or null. */
     public static @Nullable TerminalHost universalHost(ServerPlayer player, InteractionHand hand) {
-        ItemStack stack = player.getItemInHand(hand);
+        return universalHost(player, slotOf(player, hand));
+    }
+
+    /** The same for a terminal anywhere in the inventory. */
+    public static @Nullable TerminalHost universalHost(ServerPlayer player, int slot) {
+        ItemStack stack = player.getInventory().getItem(slot);
         GlobalPos link = stack.get(ModComponents.WIRELESS_LINK.get());
         if (!(stack.getItem() instanceof WirelessTerminalItem item) || link == null
                 || UpgradeItem.count(ItemUpgradeContainer.read(stack), UpgradeItem.Type.UNIVERSAL) == 0) return null;
-        return new UniversalHost(player, link, hand, item);
+        return new UniversalHost(player, link, slot, item);
     }
 
     /** Opens the terminal's own screen (Terminal or Crafting Terminal) with its card slots. */
     private void openPlain(ServerPlayer player, Host host) {
-        ItemUpgradeContainer upgrades = new ItemUpgradeContainer(player, host.hand);
+        ItemUpgradeContainer upgrades = new ItemUpgradeContainer(player, host.slot);
         player.openMenu(new SimpleMenuProvider((id, inv, p) -> crafting
                 ? new CraftingTerminalMenu(id, inv, host, upgrades)
-                : new GridMenu(id, inv, host, upgrades), player.getItemInHand(host.hand).getHoverName()), buf -> {
+                : new GridMenu(id, inv, host, upgrades), host.stack().getHoverName()), buf -> {
                     buf.writeBoolean(true);
                     TerminalKind.writeTab(buf, null);
                 });
@@ -165,18 +203,23 @@ public class WirelessTerminalItem extends Item {
         }
     }
 
-    /** Keeps the wireless menu open only while the item is held and the player is in range. */
+    /** Keeps the wireless menu open only while the terminal stays in its slot and the player is in range. */
     private static class Host implements GridHost {
         final ServerPlayer player;
         final GlobalPos link;
-        final InteractionHand hand;
+        /** The inventory slot holding the terminal. */
+        final int slot;
         final WirelessTerminalItem item;
 
-        Host(ServerPlayer player, GlobalPos link, InteractionHand hand, WirelessTerminalItem item) {
+        Host(ServerPlayer player, GlobalPos link, int slot, WirelessTerminalItem item) {
             this.player = player;
             this.link = link;
-            this.hand = hand;
+            this.slot = slot;
             this.item = item;
+        }
+
+        ItemStack stack() {
+            return player.getInventory().getItem(slot);
         }
 
         boolean hasAntenna(StorageNetwork network) {
@@ -198,13 +241,13 @@ public class WirelessTerminalItem extends Item {
         }
 
         @Override
-        public @Nullable InteractionHand heldIn() {
-            return hand;
+        public int terminalSlot() {
+            return slot;
         }
 
         @Override
         public boolean isStillValid(Player p) {
-            ItemStack held = p.getItemInHand(hand);
+            ItemStack held = p.getInventory().getItem(slot);
             return held.getItem() == item && inRange(ItemUpgradeContainer.read(held));
         }
     }
@@ -216,17 +259,14 @@ public class WirelessTerminalItem extends Item {
     private static final class UniversalHost extends Host implements TerminalHost {
         private final PatternEncoder encoder = new PatternEncoder(this::saveEncoder);
 
-        UniversalHost(ServerPlayer player, GlobalPos link, InteractionHand hand, WirelessTerminalItem item) {
-            super(player, link, hand, item);
+        UniversalHost(ServerPlayer player, GlobalPos link, int slot, WirelessTerminalItem item) {
+            super(player, link, slot, item);
             CustomData data = stack().get(ModComponents.ENCODER.get());
             if (data != null) {
                 encoder.load(TagValueInput.create(ProblemReporter.DISCARDING, player.registryAccess(), data.copyTag()));
             }
         }
 
-        private ItemStack stack() {
-            return player.getItemInHand(hand);
-        }
 
         private void saveEncoder() {
             ItemStack held = stack();
@@ -266,7 +306,7 @@ public class WirelessTerminalItem extends Item {
         @Override
         public AbstractContainerMenu createShownMenu(int id, Inventory inventory, List<PatternHolder> holders) {
             if (shownKind() != TerminalKind.CRAFTING) return TerminalHost.super.createShownMenu(id, inventory, holders);
-            CraftingTerminalMenu menu = new CraftingTerminalMenu(id, inventory, this, new ItemUpgradeContainer(player, hand));
+            CraftingTerminalMenu menu = new CraftingTerminalMenu(id, inventory, this, new ItemUpgradeContainer(player, slot));
             menu.setUniversalTab(TerminalKind.CRAFTING);
             return menu;
         }

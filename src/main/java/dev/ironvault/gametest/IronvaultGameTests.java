@@ -320,7 +320,7 @@ public final class IronvaultGameTests {
     }
 
     /** A survival player beside an antenna on a disk network, holding a wireless terminal linked to it with these cards. */
-    private static net.minecraft.server.level.ServerPlayer wirelessPlayer(GameTestHelper h, Item... cards) {
+    static net.minecraft.server.level.ServerPlayer wirelessPlayer(GameTestHelper h, Item... cards) {
         diskNetwork(h);
         h.setBlock(new BlockPos(2, 1, 0), ModBlocks.ANTENNA.get());
         net.minecraft.server.level.ServerPlayer player = h.makeMockServerPlayerInLevel();

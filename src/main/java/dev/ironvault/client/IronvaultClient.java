@@ -40,6 +40,27 @@ public class IronvaultClient {
         NeoForge.EVENT_BUS.addListener(IronvaultClient::onTooltip);
         NeoForge.EVENT_BUS.addListener(IronvaultClient::onGatherTooltip);
         NeoForge.EVENT_BUS.addListener(IronvaultClient::onPickBlock);
+        modBus.addListener(IronvaultClient::registerKeys);
+        NeoForge.EVENT_BUS.addListener(IronvaultClient::onClientTick);
+    }
+
+    private static final net.minecraft.client.KeyMapping.Category KEY_CATEGORY = new net.minecraft.client.KeyMapping.Category(Ironvault.id("keys"));
+    /** Opens a Wireless Terminal from anywhere in the inventory. Unbound until the player picks a key. */
+    public static final net.minecraft.client.KeyMapping OPEN_TERMINAL = new net.minecraft.client.KeyMapping("key.ironvault.open_terminal",
+            net.neoforged.neoforge.client.settings.KeyConflictContext.IN_GAME, com.mojang.blaze3d.platform.InputConstants.UNKNOWN, KEY_CATEGORY);
+
+    private static void registerKeys(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent event) {
+        event.registerCategory(KEY_CATEGORY);
+        event.register(OPEN_TERMINAL);
+    }
+
+    private static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        while (OPEN_TERMINAL.consumeClick()) {
+            if (mc.player != null && mc.screen == null) {
+                net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(dev.ironvault.packet.OpenTerminalPayload.INSTANCE);
+            }
+        }
     }
 
     /**
