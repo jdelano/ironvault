@@ -1,7 +1,7 @@
 # Handoff notes (for continuing in a new Claude Code session)
 
-`main` is release 0.4.0 (jars for every release are on the `downloads` branch). `v0.4-wip` is the branch the 0.4 work
-was done on.
+`main` is release 0.5.0, tagged `v0.5.0` with a GitHub release (jars for every release are on the `downloads` branch).
+`v0.5-wip` is the branch the 0.5 work was done on, and `v0.4-wip` the 0.4 work.
 
 ## In 0.4.0
 - Fluid Disks (Fluid Disk Housing + Storage Chip); fluids show in the Terminal, buckets fill and empty there, and

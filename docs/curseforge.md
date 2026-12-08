@@ -94,7 +94,7 @@ Every Iron Vault window is styled after the classic Mac OS: close and zoom boxes
 Yes. Iron Vault is MIT-licensed, so use it in any pack.
 
 **Is it stable?**
-Iron Vault is in beta. It has automated in-world tests for storage, power, crafting and wireless, but back up your world before updating.
+It has automated in-world tests covering storage, power, crafting and wireless. As with any mod, back up your world before updating.
 
 **Do I need Applied Energistics 2?**
 No. Iron Vault stands alone and doesn't need any other mod besides NeoForge.
