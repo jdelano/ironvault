@@ -152,6 +152,32 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
         return lastStatus;
     }
 
+    /** The text for a status, shared by the window and Jade. */
+    public static String statusKey(int status, boolean breaker, boolean pulse) {
+        String kind = "gui.ironvault." + (breaker ? "block_breaker." : "block_placer.");
+        return switch (status) {
+            case STATUS_NO_NETWORK -> "gui.ironvault.status.no_network";
+            case STATUS_NO_POWER -> "gui.ironvault.status.no_power";
+            case STATUS_REDSTONE -> "gui.ironvault.status.redstone";
+            case STATUS_IDLE -> pulse ? "gui.ironvault.status.pulse" : kind + "idle";
+            case STATUS_NEEDS_TOOL -> "gui.ironvault.block_breaker.needs_tool";
+            case STATUS_FULL -> "gui.ironvault.block_breaker.full";
+            case STATUS_REFUSED -> kind + "refused";
+            case STATUS_NOTHING_LISTED -> "gui.ironvault.block_placer.nothing_listed";
+            case STATUS_NONE_STORED -> "gui.ironvault.block_placer.none_stored";
+            default -> pulse ? "gui.ironvault.status.pulse" : kind + "working";
+        };
+    }
+
+    /** Whether a status is a problem to fix (shown in the alert colour) rather than normal waiting. */
+    public static boolean isAlert(int status) {
+        return status != STATUS_OK && status != STATUS_IDLE && status != STATUS_REDSTONE;
+    }
+
+    public String statusKey() {
+        return statusKey(status(), this instanceof BlockBreakerPart, hasRedstoneCard() && redstone == TransferPart.Redstone.PULSE);
+    }
+
     @Override
     public void serverTick() {
         boolean pulse = false;

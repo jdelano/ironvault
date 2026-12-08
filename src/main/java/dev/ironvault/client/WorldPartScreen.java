@@ -105,19 +105,8 @@ public class WorldPartScreen extends IronvaultScreen<WorldPartMenu> {
         }
         int status = menu.status();
         boolean pulse = menu.hasRedstoneCard() && menu.redstone() == TransferPart.Redstone.PULSE;
-        String textKey = switch (status) {
-            case WorldPart.STATUS_NO_NETWORK -> "gui.ironvault.status.no_network";
-            case WorldPart.STATUS_NO_POWER -> "gui.ironvault.status.no_power";
-            case WorldPart.STATUS_REDSTONE -> "gui.ironvault.status.redstone";
-            case WorldPart.STATUS_IDLE -> pulse ? "gui.ironvault.status.pulse" : key("idle");
-            case WorldPart.STATUS_NEEDS_TOOL -> "gui.ironvault.block_breaker.needs_tool";
-            case WorldPart.STATUS_FULL -> "gui.ironvault.block_breaker.full";
-            case WorldPart.STATUS_REFUSED -> key("refused");
-            case WorldPart.STATUS_NOTHING_LISTED -> "gui.ironvault.block_placer.nothing_listed";
-            case WorldPart.STATUS_NONE_STORED -> "gui.ironvault.block_placer.none_stored";
-            default -> pulse ? "gui.ironvault.status.pulse" : key("working");
-        };
-        boolean ok = status == WorldPart.STATUS_OK || status == WorldPart.STATUS_IDLE || status == WorldPart.STATUS_REDSTONE;
+        String textKey = WorldPart.statusKey(status, menu.isBreaker(), pulse);
+        boolean ok = !WorldPart.isAlert(status);
         Component text = Component.translatable(textKey);
         boolean cut = GuiUtil.fittedText(g, font, text, 8, WorldPartMenu.STATUS_Y, imageWidth - 16, ok ? GuiUtil.hint() : GuiUtil.alert());
         if (cut && mouseX >= leftPos + 8 && mouseX < leftPos + imageWidth - 8 && mouseY >= topPos + WorldPartMenu.STATUS_Y - 1

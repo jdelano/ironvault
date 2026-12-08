@@ -143,6 +143,11 @@ dependencies {
         localRuntime "curse.maven:mystical-agriculture-246640:${mystical_agriculture_file}"
         localRuntime "curse.maven:cucumber-272335:${cucumber_file}"
     }
+    // Jade: compile against its API; add -PwithJade to run it in the dev client too.
+    compileOnly "curse.maven:jade-324717:${jade_file}"
+    if (project.hasProperty("withJade")) {
+        localRuntime "curse.maven:jade-324717:${jade_file}"
+    }
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"

@@ -95,6 +95,14 @@ file="META-INF/accesstransformer.cfg"
     ordering="NONE"
     side="CLIENT"
 
+# Optional: device status under the crosshair (power, locks, disk usage, jobs, part status).
+[[dependencies.${mod_id}]]
+    modId="jade"
+    type="optional"
+    versionRange="[26.1,)"
+    ordering="NONE"
+    side="BOTH"
+
 # Optional: adds a Ferrite crop (seeds and essence) through Mystical Agriculture's plugin API.
 [[dependencies.${mod_id}]]
     modId="mysticalagriculture"
