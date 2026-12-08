@@ -1,0 +1,150 @@
+package dev.ironvault.gametest;
+
+import static dev.ironvault.gametest.IronvaultGameTests.diskNetwork;
+import static dev.ironvault.gametest.IronvaultGameTests.network;
+
+import dev.ironvault.iface.InterfaceBlockEntity;
+import dev.ironvault.iface.InterfaceLogic;
+import dev.ironvault.network.StorageNetwork;
+import dev.ironvault.setup.ModBlocks;
+import dev.ironvault.setup.ModItems;
+import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+
+/** Game tests for what's new in 0.6. */
+final class Tests06 {
+    private Tests06() {
+    }
+
+    static void register(DeferredRegister<Consumer<GameTestHelper>> tests) {
+        tests.register("interface_pipes_in_and_out", () -> Tests06::interfacePipesInAndOut);
+        tests.register("advanced_interface_filters", () -> Tests06::advancedInterfaceFilters);
+    }
+
+    private static ResourceHandler<ItemResource> items(GameTestHelper h, BlockPos rel) {
+        ResourceHandler<ItemResource> handler = h.getLevel().getCapability(Capabilities.Item.BLOCK, h.absolutePos(rel), Direction.UP);
+        h.assertTrue(handler != null, "expected an item handler at " + rel);
+        return handler;
+    }
+
+    private static int insert(ResourceHandler<ItemResource> handler, net.minecraft.world.item.Item item, int amount) {
+        try (var tx = Transaction.openRoot()) {
+            int n = handler.insert(ItemResource.of(item), amount, tx);
+            tx.commit();
+            return n;
+        }
+    }
+
+    private static int extract(ResourceHandler<ItemResource> handler, ItemResource resource, int amount) {
+        try (var tx = Transaction.openRoot()) {
+            int n = handler.extract(resource, amount, tx);
+            tx.commit();
+            return n;
+        }
+    }
+
+    /**
+     * An Interface takes whatever a pipe (or a hopper) puts in into storage, and keeps a stack of its entry's item ready
+     * for pipes to take out, topped up from the network.
+     */
+    private static void interfacePipesInAndOut(GameTestHelper h) {
+        StorageNetwork net = diskNetwork(h);
+        BlockPos at = new BlockPos(0, 1, 1);
+        h.setBlock(at, ModBlocks.INTERFACE.get());
+        InterfaceBlockEntity be = h.getBlockEntity(at, InterfaceBlockEntity.class);
+        ResourceHandler<ItemResource> handler = items(h, at);
+        h.assertValueEqual(insert(handler, Items.COBBLESTONE, 20), 20, "a pipe puts cobblestone in");
+        // A hopper above feeds it too
+        h.setBlock(new BlockPos(0, 2, 1), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
+        h.getBlockEntity(new BlockPos(0, 2, 1), HopperBlockEntity.class).setItem(0, new ItemStack(Items.DIRT, 3));
+        net.insert(ItemResource.of(Items.IRON_INGOT), 100, false);
+        be.logic().setTarget(0, new ItemStack(Items.IRON_INGOT));
+        ItemResource iron = ItemResource.of(Items.IRON_INGOT);
+        h.startSequence()
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(net.count(ItemResource.of(Items.COBBLESTONE)), 20L, "cobblestone stored");
+                    h.assertValueEqual(net.count(ItemResource.of(Items.DIRT)), 3L, "the hopper's dirt stored");
+                    h.assertValueEqual(be.logic().held(0), 64, "a stack of iron ready");
+                    h.assertValueEqual(net.count(iron), 36L, "the rest left in storage");
+                })
+                .thenExecute(() -> {
+                    h.assertValueEqual(extract(handler, iron, 10), 10, "a pipe takes 10 iron out");
+                    h.assertValueEqual(extract(handler, ItemResource.of(Items.COBBLESTONE), 10), 0, "only entries can be taken out");
+                })
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(be.logic().held(0), 64, "topped up again");
+                    h.assertValueEqual(net.count(iron), 26L, "from storage");
+                })
+                .thenExecute(() -> be.logic().setTarget(0, ItemStack.EMPTY))
+                .thenWaitUntil(() -> h.assertValueEqual(net.count(iron), 90L, "a cleared entry hands its stack back"))
+                .thenSucceed();
+    }
+
+    /** An Advanced Interface's filter modes, exact matching, per-entry minimum and accept limit, and Stack Upgrade rows. */
+    private static void advancedInterfaceFilters(GameTestHelper h) {
+        StorageNetwork net = diskNetwork(h);
+        BlockPos at = new BlockPos(0, 1, 1);
+        h.setBlock(at, ModBlocks.ADVANCED_INTERFACE.get());
+        InterfaceLogic logic = h.getBlockEntity(at, InterfaceBlockEntity.class).logic();
+        ResourceHandler<ItemResource> handler = items(h, at);
+        h.assertValueEqual(logic.entries(), 9, "one row to start");
+        logic.upgrades().setItem(0, new ItemStack(ModItems.STACK_UPGRADE.get(), 2));
+        h.assertValueEqual(logic.entries(), 27, "a row per Stack Upgrade");
+
+        logic.setTarget(0, new ItemStack(Items.DIAMOND_SWORD));
+        logic.setAccept(InterfaceLogic.Accept.LISTED);
+        h.assertValueEqual(insert(handler, Items.COBBLESTONE, 5), 0, "listed only: cobblestone refused");
+        ItemStack damaged = new ItemStack(Items.DIAMOND_SWORD);
+        damaged.set(DataComponents.DAMAGE, 100);
+        int taken;
+        try (var tx = Transaction.openRoot()) {
+            taken = handler.insert(ItemResource.of(damaged), 1, tx);
+        }
+        h.assertValueEqual(taken, 1, "any diamond sword matches while Exact is off");
+        logic.toggleExact();
+        try (var tx = Transaction.openRoot()) {
+            taken = handler.insert(ItemResource.of(damaged), 1, tx);
+        }
+        h.assertValueEqual(taken, 0, "with Exact on, a damaged sword isn't the listed one");
+        logic.toggleExact();
+
+        logic.setAccept(InterfaceLogic.Accept.NOT_LISTED);
+        h.assertValueEqual(insert(handler, Items.COBBLESTONE, 5), 5, "all but listed: cobblestone taken");
+        logic.setAccept(InterfaceLogic.Accept.STORED);
+        h.assertValueEqual(insert(handler, Items.DIRT, 5), 0, "already stored only: no dirt stored yet");
+        net.insert(ItemResource.of(Items.DIRT), 1, false);
+        h.assertValueEqual(insert(handler, Items.DIRT, 5), 5, "now there is dirt in the network");
+
+        // Iron: pipes may add only while the network holds fewer than 50
+        logic.setAccept(InterfaceLogic.Accept.ANYTHING);
+        net.insert(ItemResource.of(Items.IRON_INGOT), 36, false);
+        logic.setTarget(1, new ItemStack(Items.IRON_INGOT));
+        logic.edit(1, 0, 0, 50);
+        h.assertValueEqual(insert(handler, Items.IRON_INGOT, 100), 14, "capped at 50 in the network");
+        // Gold: keep 64 ready but leave 10 in the network
+        net.insert(ItemResource.of(Items.GOLD_INGOT), 30, false);
+        logic.setTarget(2, new ItemStack(Items.GOLD_INGOT));
+        logic.edit(2, 64, 10, 0);
+        h.startSequence()
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(logic.held(2), 20, "20 gold ready");
+                    h.assertValueEqual(net.count(ItemResource.of(Items.GOLD_INGOT)), 10L, "10 gold left in the network");
+                    h.assertValueEqual(net.count(ItemResource.of(Items.IRON_INGOT)), 50L, "piped iron stored");
+                    h.assertValueEqual(net.count(ItemResource.of(Items.COBBLESTONE)), 5L, "piped cobblestone stored");
+                })
+                .thenSucceed();
+    }
+}

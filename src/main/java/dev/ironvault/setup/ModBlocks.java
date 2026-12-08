@@ -79,6 +79,11 @@ public final class ModBlocks {
     /** Asks the Autocrafters for jobs to keep items in stock. */
     public static final DeferredBlock<dev.ironvault.crafting.JobRequesterBlock> JOB_REQUESTER = BLOCKS.registerBlock("job_requester",
             dev.ironvault.crafting.JobRequesterBlock::new, ModBlocks::machine);
+    /** The network as pipes see them: they put anything in, and take out what it keeps ready. */
+    public static final DeferredBlock<dev.ironvault.iface.InterfaceBlock> INTERFACE = BLOCKS.registerBlock("interface",
+            dev.ironvault.iface.InterfaceBlock::new, ModBlocks::machine);
+    public static final DeferredBlock<dev.ironvault.iface.InterfaceBlock> ADVANCED_INTERFACE = BLOCKS.registerBlock("advanced_interface",
+            dev.ironvault.iface.InterfaceBlock::new, ModBlocks::machine);
     public static final DeferredBlock<DiskDriveBlock> DISK_DRIVE = BLOCKS.registerBlock("disk_drive", DiskDriveBlock::new, ModBlocks::machine);
 
     public static final DeferredBlock<PowerCellBlock> POWER_CELL = BLOCKS.registerBlock("power_cell", PowerCellBlock::new, ModBlocks::machine);

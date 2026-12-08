@@ -37,6 +37,8 @@ public final class ModBlockEntities {
             () -> new BlockEntityType<>(dev.ironvault.crafting.PatternProviderBlockEntity::new, ModBlocks.PATTERN_PROVIDER.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.crafting.JobRequesterBlockEntity>> JOB_REQUESTER = BLOCK_ENTITIES.register("job_requester",
             () -> new BlockEntityType<>(dev.ironvault.crafting.JobRequesterBlockEntity::new, ModBlocks.JOB_REQUESTER.get()));
+    public static final Supplier<BlockEntityType<dev.ironvault.iface.InterfaceBlockEntity>> INTERFACE = BLOCK_ENTITIES.register("interface",
+            () -> new BlockEntityType<>(dev.ironvault.iface.InterfaceBlockEntity::new, ModBlocks.INTERFACE.get(), ModBlocks.ADVANCED_INTERFACE.get()));
     public static final Supplier<BlockEntityType<DiskDriveBlockEntity>> DISK_DRIVE = BLOCK_ENTITIES.register("disk_drive",
             () -> new BlockEntityType<>(DiskDriveBlockEntity::new, ModBlocks.DISK_DRIVE.get()));
 

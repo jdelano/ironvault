@@ -281,6 +281,31 @@ def tex_pattern_provider():
     save(img, "block", "pattern_provider")
 
 
+def interface_face(img, d, window, arrow_in, arrow_out):
+    """Copper ports on every edge (pipes connect on any side) round a window with an arrow in and an arrow out."""
+    edge_ports(d, ("top", "bottom", "left", "right"))
+    inset(d, 4, 4, 11, 11, fill=window)
+    for x in range(5, 10):                       # in: pointing right, along the top
+        img.putpixel((x, 6), rgb(arrow_in))
+    for x, y in ((10, 6), (9, 5), (9, 7)):
+        img.putpixel((x, y), rgb(arrow_in))
+    for x in range(6, 11):                       # out: pointing left, along the bottom
+        img.putpixel((x, 9), rgb(arrow_out))
+    for x, y in ((5, 9), (6, 8), (6, 10)):
+        img.putpixel((x, y), rgb(arrow_out))
+
+
+def tex_interface():
+    img = new()
+    d = case(img)
+    interface_face(img, d, INSET, LED_ON, AMBER)
+    save(img, "block", "interface")
+    img = new()
+    d = case(img, top=True)
+    interface_face(img, d, "#1E1A2E", STELLAR_GLOW, "#FFF3B0")
+    save(img, "block", "advanced_interface")
+
+
 def tex_slim_pattern_provider_front():
     """The slim provider's cable-side face: the provider's pattern, with a port at the top and bottom."""
     img = new()
@@ -812,6 +837,7 @@ def textures():
     tex_universal_terminal_front()
     tex_pattern_provider()
     tex_slim_pattern_provider_front()
+    tex_interface()
     tex_disk_drive_front()
     tex_drive_disks()
     # Each ring sits where the part's face shows around its body
@@ -1335,6 +1361,11 @@ def models():
     horizontal_block("pattern_terminal", "pattern_terminal_front")
     for t in ["crafting_status_terminal", "pattern_access_terminal", "universal_terminal"]:
         horizontal_block(t, t + "_front")
+    for name in ["interface", "advanced_interface"]:
+        write_json(os.path.join(ASSETS, "models", "block", name + ".json"), {
+            "parent": "minecraft:block/cube_all", "textures": {"all": m("block/" + name)}})
+        write_json(os.path.join(ASSETS, "blockstates", name + ".json"), {"variants": {"": {"model": m("block/" + name)}}})
+        block_item(name)
     write_json(os.path.join(ASSETS, "models", "block", "pattern_provider.json"), {
         "parent": "minecraft:block/cube_all", "textures": {"all": m("block/pattern_provider")}})
     write_json(os.path.join(ASSETS, "blockstates", "pattern_provider.json"), {"variants": {"": {"model": m("block/pattern_provider")}}})
@@ -1570,7 +1601,7 @@ def ferrite_data():
 
 # Blocks that drop themselves (the cable bus drops its pieces from code instead).
 BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "advanced_autocrafter", "job_requester", "terminal", "crafting_terminal", "pattern_terminal", "pattern_provider",
-          "crafting_status_terminal", "pattern_access_terminal", "universal_terminal",
+          "interface", "advanced_interface", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal",
           "disk_drive", "power_cell", "creative_power_cell", "coal_generator", "solar_panel", "potato_battery",
           "wireless_hub", "advanced_wireless_hub", "wireless_client", "advanced_wireless_client"]
 # Blocks whose drop keeps data from the block: Wireless Clients keep their link.
@@ -1639,6 +1670,10 @@ def recipes():
     shapeless("importer", [m("cable"), C, "minecraft:hopper"])
     shapeless("exporter", [m("cable"), C, "minecraft:dropper"])
     shapeless("level_emitter", [m("cable"), C, "minecraft:comparator", "minecraft:redstone_torch"])
+    # Interfaces: where other mods' pipes meet the network. The advanced one costs diamonds, gold and an ender pearl.
+    shaped("interface", ["IHI", "CXC", "IHI"], {"I": I, "H": "minecraft:hopper", "C": C, "X": "#c:chests"})
+    shaped("advanced_interface", ["DGD", "CXC", "GEG"], {"D": "minecraft:diamond", "G": G, "C": C, "X": m("interface"),
+                                                         "E": "minecraft:ender_pearl"})
     # Disks: a housing plus a storage chip. Each chip tier needs three of the tier below.
     D, N = "minecraft:diamond", "minecraft:netherite_ingot"
     Cu = "minecraft:copper_ingot"
@@ -1721,7 +1756,7 @@ def recipes():
     shaped("pick_block_card", [" S ", "RCR", " E "], {"S": "minecraft:spyglass", "R": R, "C": C, "E": E}, category="misc")
     shaped("universal_card", [" U ", "ECE", " R "], {"U": m("universal_terminal"), "E": E, "C": C, "R": R}, category="misc")
     RECIPES.extend(["magnet_card", "restock_card", "pick_block_card", "universal_card"])
-    RECIPES.extend(["storage_bus", "level_emitter"])
+    RECIPES.extend(["storage_bus", "level_emitter", "interface", "advanced_interface"])
     RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "chest_link", "importer",
                     "exporter", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
                     "netherite_storage_disk", "wireless_terminal"])
@@ -1769,6 +1804,8 @@ GUIDE = [
      "A Million Little Things", "Craft a Stellar Storage Disk: over a million items in one disk."),
     ("automation", "terminal", "importer", [m("importer"), m("exporter")], "Hands Off",
      "Craft an Importer or Exporter to move items between the network and machines automatically."),
+    ("interface", "automation", "interface", [m("interface"), m("advanced_interface")], "Open Door Policy",
+     "Craft an Interface. Other mods' pipes can put items and fluids into the network through it, and take out what it keeps ready."),
     ("level_emitter", "automation", "level_emitter", [m("level_emitter")], "A Watched Pot",
      "Craft a Level Emitter: a redstone signal when the network holds enough of something, or too little."),
     ("pattern_terminal", "crafting_terminal", "pattern_terminal", [m("pattern_terminal")], "Write It Down",
@@ -1922,6 +1959,8 @@ def build_lang():
         "block.ironvault.autocrafter": "Autocrafter",
         "block.ironvault.advanced_autocrafter": "Advanced Autocrafter",
         "block.ironvault.job_requester": "Job Requester",
+        "block.ironvault.interface": "Interface",
+        "block.ironvault.advanced_interface": "Advanced Interface",
         "gui.ironvault.provider.blocking": "Blocking mode",
         "gui.ironvault.provider.blocking.tooltip": "Waits until a machine has used up the last batch before sending it another: nothing is sent while it still holds an ingredient of one of these patterns. Use it for machines that would mix two recipes' inputs.",
         "gui.ironvault.requester.batch": "Batch",
@@ -1941,6 +1980,34 @@ def build_lang():
         "gui.ironvault.requester.slot.levels": "%s in storage, stops at %s, batches of %s",
         "gui.ironvault.requester.slot.keep": "Keeps %s of each ingredient",
         "gui.ironvault.requester.slot.clear": "Right-click to clear",
+        "gui.ironvault.interface.stock": "Kept ready for pipes",
+        "gui.ironvault.interface.basic_hint": "Pipes can put anything in; it goes into storage.",
+        "gui.ironvault.interface.empty": "Pick an item for pipes to take out: click a slot with it, shift-click it in your inventory, or drag it in from JEI. A bucket picks its fluid. Anything piped in goes into the network.",
+        "gui.ironvault.interface.locked": "Add a Stack Upgrade for another row of entries.",
+        "gui.ironvault.interface.slot": "Empty entry",
+        "gui.ironvault.interface.slot.hint": "Click with an item to keep it ready for pipes. Left-click with a bucket for its fluid, right-click for the bucket itself.",
+        "gui.ironvault.interface.slot.min": "Leaves %s in the network",
+        "gui.ironvault.interface.slot.limit": "Pipes can add more only below %s",
+        "gui.ironvault.interface.keep": "Keep ready (max)",
+        "gui.ironvault.interface.keep.tooltip": "The most this entry holds for pipes to take out. It tops itself up from the network.",
+        "gui.ironvault.interface.min": "Leave in network (min)",
+        "gui.ironvault.interface.min.tooltip": "It never takes the network below this many, so the rest stays for crafting and terminals.",
+        "gui.ironvault.interface.limit": "Accept only below",
+        "gui.ironvault.interface.limit.tooltip": "Pipes can put this in only while the network holds fewer than this. 0: no limit.",
+        "gui.ironvault.interface.held": "Ready: %s of %s",
+        "gui.ironvault.interface.stored": "In the network: %s",
+        "gui.ironvault.interface.upgrades.hint": "Each one adds a row of 9 entries (up to 4).",
+        "gui.ironvault.interface.exact": "Exact",
+        "gui.ironvault.interface.exact.tooltip": "Listed items must match exactly: damage, enchantments and every other detail. Off, any of that item matches.",
+        "gui.ironvault.interface.tags.tooltip": "Lists whole groups for the filter on what pipes put in, separated by spaces: #c:ingots lists every ingot, @create everything from Create. Tags list fluids too (#c:water).",
+        "gui.ironvault.interface.accept.anything": "Accepts: anything",
+        "gui.ironvault.interface.accept.anything.tooltip": "Pipes can put anything in.",
+        "gui.ironvault.interface.accept.listed": "Accepts: listed only",
+        "gui.ironvault.interface.accept.listed.tooltip": "Pipes can put in only the entries' items and fluids, and what the tags and mods below list.",
+        "gui.ironvault.interface.accept.not_listed": "Accepts: all but listed",
+        "gui.ironvault.interface.accept.not_listed.tooltip": "Pipes can put in anything except the entries' items and fluids and what the tags and mods below list.",
+        "gui.ironvault.interface.accept.stored": "Accepts: already stored",
+        "gui.ironvault.interface.accept.stored.tooltip": "Pipes can put in only what the network already holds some of.",
         "gui.ironvault.requester.tick": "Tick to start asking for this",
         "gui.ironvault.requester.untick": "Untick to stop asking for this",
         "gui.ironvault.requester.status.off": "Off",
@@ -2308,6 +2375,14 @@ def build_lang():
                         "insert/extract modes. Sneak-use on a chest.",
                         "On a tank it stores fluids; a bucket in",
                         "the filter lists that fluid."],
+        "interface": ["Where other mods' pipes meet the network:",
+                      "anything piped in goes into storage, and each",
+                      "of its 9 entries keeps a stack (or 16 buckets)",
+                      "of something ready for pipes to take out."],
+        "advanced_interface": ["An Interface with more control: set how much",
+                               "each entry keeps ready and how much to leave in",
+                               "the network, cap what pipes may add, and filter",
+                               "what they put in. Stack Upgrades add rows of 9."],
         "level_emitter": ["Gives a redstone signal when the network holds",
                           "at least (or less than) a set amount of one",
                           "item or fluid. Powers the block it faces.",

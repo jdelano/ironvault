@@ -58,6 +58,9 @@ public final class ModMenus {
     public static final Supplier<MenuType<dev.ironvault.crafting.JobRequesterMenu>> JOB_REQUESTER = MENUS.register("job_requester",
             () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.crafting.JobRequesterMenu.client(id, inv)));
 
+    public static final Supplier<MenuType<dev.ironvault.iface.InterfaceMenu>> INTERFACE = MENUS.register("interface",
+            () -> IMenuTypeExtension.create(dev.ironvault.iface.InterfaceMenu::client));
+
     private ModMenus() {
     }
 }

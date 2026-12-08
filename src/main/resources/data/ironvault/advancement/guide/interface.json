@@ -1,0 +1,42 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:interface"
+    },
+    "title": {
+      "translate": "advancements.ironvault.interface.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.interface.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:interface"
+          }
+        ]
+      }
+    },
+    "has_1": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:advanced_interface"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0",
+      "has_1"
+    ]
+  ],
+  "parent": "ironvault:guide/automation"
+}

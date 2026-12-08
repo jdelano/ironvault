@@ -124,6 +124,7 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("exporter_crafts_missing", () -> IronvaultGameTests::exporterCraftsMissing);
         TEST_FUNCTIONS.register("wireless_cards", () -> IronvaultGameTests::wirelessCards);
         TEST_FUNCTIONS.register("wireless_universal_card", () -> IronvaultGameTests::wirelessUniversalCard);
+        Tests06.register(TEST_FUNCTIONS);
     }
 
     private IronvaultGameTests() {
@@ -149,6 +150,7 @@ public final class IronvaultGameTests {
                 case "crafting_memory_disks" -> 1000;
                 case "fluid_pattern_chain", "results_reach_storage_as_made", "advanced_autocrafter_runs_steps_side_by_side" -> 300;
                 case "advanced_wireless_loads_chunks" -> 1200;
+                case "interface_pipes_in_and_out", "advanced_interface_filters" -> 200;
                 default -> 20;
             };
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(env, Identifier.withDefaultNamespace("empty"),
@@ -158,7 +160,7 @@ public final class IronvaultGameTests {
     }
 
     /** Mounts a part on a core-less cable bus at {@code rel}, facing {@code side}. */
-    private static Part part(GameTestHelper h, BlockPos rel, Direction side, PartType type) {
+    static Part part(GameTestHelper h, BlockPos rel, Direction side, PartType type) {
         if (!(h.getLevel().getBlockEntity(h.absolutePos(rel)) instanceof CableBusBlockEntity)) {
             h.setBlock(rel, ModBlocks.CABLE.get());
             h.getBlockEntity(rel, CableBusBlockEntity.class).setCore(false);
@@ -166,7 +168,7 @@ public final class IronvaultGameTests {
         return h.getBlockEntity(rel, CableBusBlockEntity.class).addPart(side, type);
     }
 
-    private static int count(Container container, Item item) {
+    static int count(Container container, Item item) {
         int n = 0;
         for (int i = 0; i < container.getContainerSize(); i++) {
             ItemStack s = container.getItem(i);
@@ -176,18 +178,18 @@ public final class IronvaultGameTests {
     }
 
     /** Places a fully charged Power Cell so the network can run. */
-    private static PowerCellBlockEntity powerCell(GameTestHelper h, BlockPos rel, int energy) {
+    static PowerCellBlockEntity powerCell(GameTestHelper h, BlockPos rel, int energy) {
         h.setBlock(rel, ModBlocks.POWER_CELL.get());
         PowerCellBlockEntity cell = h.getBlockEntity(rel, PowerCellBlockEntity.class);
         cell.setEnergy(energy);
         return cell;
     }
 
-    private static void powered(GameTestHelper h, BlockPos rel) {
+    static void powered(GameTestHelper h, BlockPos rel) {
         powerCell(h, rel, PowerCellBlockEntity.CAPACITY);
     }
 
-    private static StorageNetwork network(GameTestHelper h, BlockPos rel) {
+    static StorageNetwork network(GameTestHelper h, BlockPos rel) {
         StorageNetwork net = NetworkManager.get(h.getLevel(), h.absolutePos(rel));
         h.assertTrue(net != null, "expected a network at " + rel);
         return net;
@@ -448,7 +450,7 @@ public final class IronvaultGameTests {
     }
 
     /** A disk drive with an Iron Disk at (0,1,0) and a charged Power Cell at (1,1,0). */
-    private static StorageNetwork diskNetwork(GameTestHelper h) {
+    static StorageNetwork diskNetwork(GameTestHelper h) {
         h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
         powered(h, new BlockPos(1, 1, 0));
         h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
@@ -885,7 +887,7 @@ public final class IronvaultGameTests {
         h.succeed();
     }
 
-    private static ItemStack pattern(Item output, int count, Item... grid) {
+    static ItemStack pattern(Item output, int count, Item... grid) {
         java.util.List<ItemStack> inputs = new java.util.ArrayList<>();
         for (Item item : grid) inputs.add(item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item));
         ItemStack stack = new ItemStack(ModItems.ENCODED_PATTERN.get());
@@ -895,7 +897,7 @@ public final class IronvaultGameTests {
     }
 
     /** A drive with logs, an Autocrafter with plank and chest patterns, and a Power Cell. */
-    private static dev.ironvault.crafting.AutocrafterBlockEntity craftingSetup(GameTestHelper h, int logs) {
+    static dev.ironvault.crafting.AutocrafterBlockEntity craftingSetup(GameTestHelper h, int logs) {
         h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
         h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
         powered(h, new BlockPos(2, 1, 0));
@@ -976,7 +978,7 @@ public final class IronvaultGameTests {
     }
 
     /** Water as a fluid resource (made on use: components are not bound while this class loads). */
-    private static net.neoforged.neoforge.transfer.fluid.FluidResource water() {
+    static net.neoforged.neoforge.transfer.fluid.FluidResource water() {
         return net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.WATER);
     }
 
@@ -1930,13 +1932,13 @@ public final class IronvaultGameTests {
         h.succeed();
     }
 
-    private static ItemStack encoded(dev.ironvault.crafting.PatternData data) {
+    static ItemStack encoded(dev.ironvault.crafting.PatternData data) {
         ItemStack stack = new ItemStack(ModItems.ENCODED_PATTERN.get());
         stack.set(dev.ironvault.setup.ModComponents.PATTERN.get(), data);
         return stack;
     }
 
-    private static net.neoforged.neoforge.transfer.fluid.FluidResource lava() {
+    static net.neoforged.neoforge.transfer.fluid.FluidResource lava() {
         return net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.LAVA);
     }
 

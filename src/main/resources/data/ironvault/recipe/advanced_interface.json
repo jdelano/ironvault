@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "D": "minecraft:diamond",
+    "G": "minecraft:gold_ingot",
+    "C": "ironvault:vault_circuit",
+    "X": "ironvault:interface",
+    "E": "minecraft:ender_pearl"
+  },
+  "pattern": [
+    "DGD",
+    "CXC",
+    "GEG"
+  ],
+  "result": {
+    "id": "ironvault:advanced_interface"
+  }
+}

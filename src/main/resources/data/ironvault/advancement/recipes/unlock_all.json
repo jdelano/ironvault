@@ -81,6 +81,8 @@
       "ironvault:universal_card",
       "ironvault:storage_bus",
       "ironvault:level_emitter",
+      "ironvault:interface",
+      "ironvault:advanced_interface",
       "ironvault:vault_circuit",
       "ironvault:cable",
       "ironvault:terminal",

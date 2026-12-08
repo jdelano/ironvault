@@ -60,6 +60,8 @@ public final class ModItems {
             p -> new TerminalItem(ModBlocks.UNIVERSAL_TERMINAL.get(), p, PartType.UNIVERSAL_TERMINAL), p -> p.useBlockDescriptionPrefix());
     public static final DeferredItem<BlockItem> PATTERN_PROVIDER = ITEMS.registerSimpleBlockItem("pattern_provider", ModBlocks.PATTERN_PROVIDER);
     public static final DeferredItem<BlockItem> JOB_REQUESTER = ITEMS.registerSimpleBlockItem("job_requester", ModBlocks.JOB_REQUESTER);
+    public static final DeferredItem<BlockItem> INTERFACE = ITEMS.registerSimpleBlockItem("interface", ModBlocks.INTERFACE);
+    public static final DeferredItem<BlockItem> ADVANCED_INTERFACE = ITEMS.registerSimpleBlockItem("advanced_interface", ModBlocks.ADVANCED_INTERFACE);
     public static final DeferredItem<BlockItem> DISK_DRIVE = ITEMS.registerSimpleBlockItem("disk_drive", ModBlocks.DISK_DRIVE);
     // Cable bus parts: use on a cable, or sneak-use on the face of a chest or machine.
     public static final DeferredItem<PartItem> CHEST_LINK = ITEMS.registerItem("chest_link", p -> new PartItem(p, PartType.CHEST_LINK));
