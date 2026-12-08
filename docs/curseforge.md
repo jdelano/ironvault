@@ -1,0 +1,100 @@
+# Ironvault
+
+**Searchable storage from day one that grows into a full network with autocrafting, wireless terminals and a classic Mac look.**
+
+Ironvault is a storage and autocrafting mod for NeoForge. If you've played Applied Energistics 2, the pieces will feel familiar: disks, terminals, cable parts, patterns and autocrafters. The difference is how easy it is to start, and how far it goes once you have:
+
+- **No channels.** Every cable and device you connect is one network. Connect as many devices as you like.
+- **Useful on day one.** One Vault Chest is searchable storage, with no power and no redstone.
+- **Simple power, or none.** A Solar Panel or a few Potato Batteries run a starter network. A network whose devices cost nothing needs no power at all, and power can be turned off in the config.
+- **It teaches itself.** Hold Shift over any Ironvault item for a short how-to, and follow the *Ironvault* advancement tab for a guided path.
+
+![Ironvault devices in a world](overview.png)
+
+## Start with one chest
+
+Craft a **Vault Chest** from planks, a glass pane, a Copper Storage Chip and two Cables. It comes with a disk inside: right-click it for a searchable terminal, and swap in a bigger disk any time. Link several with Cable and they share one inventory.
+
+When you want more, add a Power Cell, a Terminal, and a Chest Link on each chest you already own. The same cables carry the whole network, so nothing you built on day one goes to waste.
+
+![The Vault Chest](vault_chest.png)
+
+## Storage
+
+- **Storage Disks** in six tiers, from Copper (1,024 items) to Stellar (over a million). A Disk Drive holds 8 and shows each one's fill on its front.
+- **Fluid Disks** keep fluids beside your items. Fill and empty buckets right in the Terminal.
+- **Chest Links** add the chests, barrels and other mods' inventories you already have to the network. **Storage Buses** do the same with filters, priorities and access modes, and work on tanks too.
+- **The Terminal** searches by name, by mod (`@create`) or by tag (`#c:ingots`), and combines them (`#c:ingots iron`). Sort by count, name or mod, show only what you can craft, and resize it up to 15 columns wide. Hold Shift and drag across your inventory to store many stacks at once.
+- **Crafting Terminal:** a 3×3 grid that refills from storage, so one shift-click crafts as many as you can afford.
+
+## Cable parts
+
+Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Slim Pattern Providers and terminals mount as thin plates on a cable. Sneak-use one on a chest or machine and it takes no extra block space.
+
+- **Filters** take items, tags and mods, to allow or to block.
+- **Exporters** can keep a set amount in a machine, and order what's missing from your Autocrafters.
+- **Speed, Stack and Redstone cards** make Importers and Exporters faster, move more, or run on redstone.
+- **Facades** cover cables with any block's look.
+
+![Cable parts and facades](cable_bus.png)
+
+## Autocrafting
+
+- **Encode patterns without the ingredients** in a Pattern Encoding Terminal. With JEI, press "+" on any recipe, from any mod, to fill the grid.
+- **Crafting patterns** go in an Autocrafter. **Processing patterns** go in a Pattern Provider next to a furnace or any mod's machine. It finds the right faces by itself, and fluids work too.
+- **Request items from any Terminal.** A preview shows what will be crafted, what it uses and what's missing. Sub-ingredients are crafted first, and results reach storage as each one is made.
+- **Big jobs are fine.** The planner handles recipe trees with over a thousand different items in a few milliseconds.
+- **Crafting Status Terminal:** every job on the network, its progress, and what it's waiting on, down to the furnace it's using and how much fuel it has left. Cancel any job and everything goes back to storage.
+- **Pattern Access Terminal:** every pattern on the network in one window, shown as what it makes.
+- **Job Requester:** keeps items in stock, with a safety stock for ingredients, and tells you exactly what it's short of.
+- **Advanced Autocrafter:** four times as fast, works on several steps of a job at once, and holds up to 45 patterns.
+
+![Pattern Encoding Terminal with a smelting pattern](pattern_terminal.png)
+![Requesting a craft](craft_request.png)
+
+## Wireless
+
+- **Wireless Terminals** work within 64 blocks of a Wireless Antenna. Range Upgrades reach further, and a Dimensional Upgrade removes the limit.
+- **Expansion cards** for wireless terminals: a **Magnet** that pulls drops into your inventory or straight into storage, **Restock** to keep your hotbar full, **Pick Block** to pull blocks out of storage with a middle click, and **Universal** for all the crafting terminals in your pocket.
+- **Wireless Hubs and Clients** join outposts to your main network as if a cable ran between them. Advanced ones link across any distance and between dimensions, and keep both ends loaded so far-off farms keep working while you're away. Chunk loading can be limited or turned off in the config.
+
+## Power
+
+- **Power Cell:** stores 100,000 FE and takes power from any mod's FE generators.
+- **Solar Panel** (8 FE/t in daylight), **Coal Generator** (20 FE/t from any furnace fuel) and **Potato Battery** (2 FE/t forever, from a potato and two nuggets).
+- **Running out loses nothing:** the network pauses and restarts on its own once there's power again.
+- **Creative Power Cell** for testing in creative mode.
+
+## Ferrite
+
+A new ore, about as common as iron, mined with a stone pickaxe and smelted into the Ferrite Ingots that Ironvault's circuits and cables use. It uses the shared `c:` tags, so ferrite from other mods works in Ironvault's recipes and Ironvault's works in theirs. With **Mystical Agriculture** installed, you can grow it too.
+
+## A 90s desktop look
+
+Every Ironvault window is styled after the classic Mac OS: close and zoom boxes, striped title bars and crisp black-and-white controls. Devices wear a platinum case with CRT screens, drive slots and copper cable ports. Prefer the vanilla look? Set `theme = "VANILLA"` in `config/ironvault-client.toml`.
+
+![Crafting Terminal](crafting_terminal.png)
+
+## Compatibility
+
+- **Minecraft 26.1.2 with NeoForge.** Install it on both the client and the server.
+- **JEI (optional):** fill the Crafting Terminal from storage, encode any recipe as a pattern, look up recipes and uses from the Terminal, drag items into filters, and sync the Terminal's search with JEI's.
+- **Mystical Agriculture (optional):** adds a Ferrite crop.
+- **Other mods:** any mod's chests, tanks and machines work with Chest Links, Storage Buses, Importers, Exporters and Pattern Providers, and any mod's FE generators charge Power Cells.
+- **Not yet supported:** EMI and REI.
+
+## Configuration
+
+- `config/ironvault-common.toml`: turn power requirements off, set the generators' output, and set how many chunks an Advanced Wireless Hub or Client keeps loaded.
+- `config/ironvault-client.toml`: the window theme, the Terminal's default size, and JEI search sync.
+
+## FAQ
+
+**Can I use Ironvault in my modpack?**
+Yes. Ironvault is MIT-licensed, so use it in any pack.
+
+**Is it stable?**
+Ironvault is in beta. It has automated in-world tests for storage, power, crafting and wireless, but back up your world before updating.
+
+**Do I need Applied Energistics 2?**
+No. Ironvault stands alone and doesn't need any other mod besides NeoForge.
