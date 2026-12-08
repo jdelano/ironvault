@@ -39,18 +39,22 @@ public class JobRequesterMenu extends AbstractContainerMenu {
     private static final int SYNC_INTERVAL = 5;
 
     /** One job as the screen sees it. */
-    public record JobView(boolean enabled, int batch, int max, int keep, int status, long stock, long crafting) {
-        public static final JobView EMPTY = new JobView(false, 0, 0, 0, JobRequesterBlockEntity.STATUS_OFF, 0, 0);
-        public static final StreamCodec<ByteBuf, JobView> STREAM_CODEC = new StreamCodec<>() {
+    /** {@code shortOf}: what a job is short of while it waits for ingredients (status missing or keeping). */
+    public record JobView(boolean enabled, int batch, int max, int keep, int status, long stock, long crafting,
+                          List<dev.ironvault.packet.ResourceEntry> shortOf) {
+        public static final JobView EMPTY = new JobView(false, 0, 0, 0, JobRequesterBlockEntity.STATUS_OFF, 0, 0, List.of());
+        private static final StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, List<dev.ironvault.packet.ResourceEntry>> SHORT_CODEC =
+                dev.ironvault.packet.ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(JobRequesterBlockEntity.MAX_SHORT));
+        public static final StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, JobView> STREAM_CODEC = new StreamCodec<>() {
             @Override
-            public JobView decode(ByteBuf buf) {
+            public JobView decode(net.minecraft.network.RegistryFriendlyByteBuf buf) {
                 return new JobView(buf.readBoolean(), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
                         ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf),
-                        ByteBufCodecs.VAR_LONG.decode(buf));
+                        ByteBufCodecs.VAR_LONG.decode(buf), SHORT_CODEC.decode(buf));
             }
 
             @Override
-            public void encode(ByteBuf buf, JobView v) {
+            public void encode(net.minecraft.network.RegistryFriendlyByteBuf buf, JobView v) {
                 buf.writeBoolean(v.enabled());
                 ByteBufCodecs.VAR_INT.encode(buf, v.batch());
                 ByteBufCodecs.VAR_INT.encode(buf, v.max());
@@ -58,6 +62,7 @@ public class JobRequesterMenu extends AbstractContainerMenu {
                 ByteBufCodecs.VAR_INT.encode(buf, v.status());
                 ByteBufCodecs.VAR_LONG.encode(buf, v.stock());
                 ByteBufCodecs.VAR_LONG.encode(buf, v.crafting());
+                SHORT_CODEC.encode(buf, v.shortOf());
             }
         };
     }

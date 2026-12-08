@@ -386,11 +386,24 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
             }
             g.text(font, Component.translatable("gui.ironvault.requester.stock", amount(selected, job.stock())), x, 97, GuiUtil.label(), false);
             int y = 110;
-            for (var line : font.split(Component.translatable("gui.ironvault.requester.help." + statusKey(job.status()),
-                    amount(selected, job.max()), String.format("%,d", job.keep())), EDITOR_W)) {
-                if (y > INVENTORY_Y - 16) break;
-                g.text(font, line, x, y, GuiUtil.hint(), false);
+            if (hasShortfall(job)) {
+                // What it's short of, in place of the help text
+                g.text(font, shortHeader(job), x, y, statusColor(job.status()), false);
                 y += font.lineHeight + 1;
+                for (int i = 0; i < job.shortOf().size() && y <= INVENTORY_Y - 16; i++) {
+                    boolean last = y + font.lineHeight + 1 > INVENTORY_Y - 16 && i < job.shortOf().size() - 1;
+                    Component line = last ? Component.translatable("gui.ironvault.requester.short.more", job.shortOf().size() - i)
+                            : shortItem(job.shortOf().get(i));
+                    GuiUtil.fittedText(g, font, line, x, y, EDITOR_W, last ? GuiUtil.hint() : GuiUtil.label());
+                    y += font.lineHeight + 1;
+                }
+            } else {
+                for (var line : font.split(Component.translatable("gui.ironvault.requester.help." + statusKey(job.status()),
+                        amount(selected, job.max()), String.format("%,d", job.keep())), EDITOR_W)) {
+                    if (y > INVENTORY_Y - 16) break;
+                    g.text(font, line, x, y, GuiUtil.hint(), false);
+                    y += font.lineHeight + 1;
+                }
             }
         }
         g.text(font, Component.translatable("gui.ironvault.requester.upgrades"), UPGRADE_X, UPGRADE_Y - 15, GuiUtil.label(), false);
@@ -407,10 +420,20 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
         int box = checkboxAt(mouseX, mouseY);
         if (box >= 0 && hasTarget(box)) {
             JobRequesterMenu.JobView job = menu.job(box);
-            g.setComponentTooltipForNextFrame(font, List.of(
+            List<Component> lines = new ArrayList<>(List.of(
                     Component.translatable(job.enabled() ? "gui.ironvault.requester.untick" : "gui.ironvault.requester.tick"),
-                    statusText(box, job).copy().withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
+                    statusText(box, job).copy().withStyle(ChatFormatting.GRAY)));
+            lines.addAll(shortLines(job));
+            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
             return;
+        }
+        // The chosen job's status line in the editor
+        if (hasTarget(selected) && isHovering(EDITOR_X, 36, EDITOR_W, 10, mouseX, mouseY)) {
+            List<Component> lines = shortLines(menu.job(selected));
+            if (!lines.isEmpty()) {
+                g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+                return;
+            }
         }
         for (int i = 0; i < FIELD_Y.length; i++) {
             if (hasTarget(selected) && isHovering(EDITOR_X, FIELD_Y[i], EDITOR_W, 13, mouseX, mouseY) && !fields[i].isFocused()) {
@@ -439,6 +462,7 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
             lines = new ArrayList<>(lines.subList(0, 1));
             int index = hoveredSlot.index;
             lines.add(statusText(index, job).copy().withStyle(ChatFormatting.GRAY));
+            lines.addAll(shortLines(job));
             lines.add(Component.translatable("gui.ironvault.requester.slot.levels", amount(index, job.stock()), amount(index, job.max()),
                     amount(index, job.batch())).withStyle(ChatFormatting.GRAY));
             if (job.keep() > 0) {
@@ -447,6 +471,37 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
             lines.add(Component.translatable("gui.ironvault.requester.slot.clear").withStyle(ChatFormatting.DARK_GRAY));
         }
         return lines;
+    }
+
+    /**
+     * What a job waiting for ingredients is short of: "Short of:" (or, when it is holding back to keep a safety
+     * stock, how far each ingredient would drop below it), then one line per ingredient. Empty otherwise.
+     */
+    private static List<Component> shortLines(JobRequesterMenu.JobView job) {
+        if (!hasShortfall(job)) return List.of();
+        List<Component> lines = new ArrayList<>();
+        lines.add(shortHeader(job).copy().withStyle(job.status() == STATUS_KEEPING ? ChatFormatting.GOLD : ChatFormatting.RED));
+        for (dev.ironvault.packet.ResourceEntry e : job.shortOf()) {
+            lines.add(Component.literal("  ").append(shortItem(e)).withStyle(ChatFormatting.GRAY));
+        }
+        return lines;
+    }
+
+    private static boolean hasShortfall(JobRequesterMenu.JobView job) {
+        return !job.shortOf().isEmpty() && (job.status() == STATUS_MISSING || job.status() == STATUS_KEEPING);
+    }
+
+    private static Component shortHeader(JobRequesterMenu.JobView job) {
+        return job.status() == STATUS_KEEPING
+                ? Component.translatable("gui.ironvault.requester.short.keep", String.format("%,d", job.keep()))
+                : Component.translatable("gui.ironvault.requester.short");
+    }
+
+    /** "64x Raw Iron", or "2 B Lava" for a fluid. */
+    private static Component shortItem(dev.ironvault.packet.ResourceEntry e) {
+        String amount = dev.ironvault.crafting.Resources.isFluid(e.resource())
+                ? dev.ironvault.crafting.Resources.fluidAmount(e.amount()) : String.format("%,dx", e.amount());
+        return Component.literal(amount + " ").append(dev.ironvault.crafting.Resources.name(e.resource()));
     }
 
     private List<Component> upgradeTooltip(List<Component> itemLines) {

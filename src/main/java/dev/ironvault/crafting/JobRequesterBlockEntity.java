@@ -128,6 +128,10 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
     private final Settings[] settings = new Settings[MAX_JOBS];
     // What each job is doing (not saved: worked out again within half a second)
     private final int[] status = new int[MAX_JOBS];
+    /** Most ingredients listed as short for one job. */
+    public static final int MAX_SHORT = 8;
+    /** What each job waiting for ingredients is short of (empty for every other status). Not saved. */
+    private final List<List<dev.ironvault.packet.ResourceEntry>> shortOf = new ArrayList<>(java.util.Collections.nCopies(MAX_JOBS, List.of()));
     private final long[] crafting = new long[MAX_JOBS];
     private final long[] retryAt = new long[MAX_JOBS];
     private final int[] backoff = new int[MAX_JOBS];
@@ -284,7 +288,9 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
             if (snapshot == null) snapshot = network.resourceSnapshot();
             plans++;
             int amount = (int) Math.min(s.batch(), s.max() - stock);
-            int result = request(network, new CraftingJob.Source(here, i), item, amount, s.keep(), snapshot, patterns);
+            Map<Resource, Long> shortage = new java.util.LinkedHashMap<>();
+            int result = request(network, new CraftingJob.Source(here, i), item, amount, s.keep(), snapshot, patterns, shortage);
+            shortOf.set(i, shortList(shortage));
             if (result == STATUS_CRAFTING) {
                 status[i] = STATUS_CRAFTING;
                 crafting[i] = amount;
@@ -295,6 +301,19 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
                 failed(i, result, now);
             }
         }
+        for (int i = 0; i < MAX_JOBS; i++) {
+            if (status[i] != STATUS_MISSING && status[i] != STATUS_KEEPING) shortOf.set(i, List.of());
+        }
+    }
+
+    /** The biggest shortfalls first, at most {@link #MAX_SHORT}. */
+    private static List<dev.ironvault.packet.ResourceEntry> shortList(Map<Resource, Long> shortage) {
+        if (shortage.isEmpty()) return List.of();
+        return shortage.entrySet().stream()
+                .sorted(Map.Entry.<Resource, Long>comparingByValue().reversed())
+                .limit(MAX_SHORT)
+                .map(e -> new dev.ironvault.packet.ResourceEntry(e.getKey(), e.getValue()))
+                .toList();
     }
 
     private void failed(int job, int why, long now) {
@@ -306,10 +325,25 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
     /** Asks for {@code amount} of {@code item}; returns {@link #STATUS_CRAFTING} if a job started, or why not. */
     public static int request(StorageNetwork network, CraftingJob.Source source, Resource item, int amount, int keep,
                        Map<Resource, Long> snapshot, Map<Resource, List<PatternData>> patterns) {
+        return request(network, source, item, amount, keep, snapshot, patterns, null);
+    }
+
+    /**
+     * As above; when ingredients are short, also fills {@code shortOut} with how much of each is missing (for
+     * {@link #STATUS_KEEPING}, how far each would drop below the amount to keep).
+     */
+    public static int request(StorageNetwork network, CraftingJob.Source source, Resource item, int amount, int keep,
+                       Map<Resource, Long> snapshot, Map<Resource, List<PatternData>> patterns, @Nullable Map<Resource, Long> shortOut) {
         CraftingPlan plan = CraftingPlan.plan(item, amount, keep > 0 ? spare(snapshot, keep) : snapshot, patterns);
         if (!plan.isPossible()) {
-            if (keep > 0 && CraftingPlan.plan(item, amount, snapshot, patterns).isPossible()) return STATUS_KEEPING;
-            return STATUS_MISSING;
+            int why = STATUS_MISSING;
+            CraftingPlan fullPlan = plan;
+            if (keep > 0) {
+                fullPlan = CraftingPlan.plan(item, amount, snapshot, patterns);
+                if (fullPlan.isPossible()) why = STATUS_KEEPING;
+            }
+            if (shortOut != null) shortOut.putAll(why == STATUS_KEEPING ? plan.missing : fullPlan.missing);
+            return why;
         }
         List<AutocrafterBlockEntity> crafters = network.autocrafters();
         if (crafters.isEmpty()) return STATUS_NO_AUTOCRAFTER;
@@ -392,7 +426,7 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
             ItemStack target = targets.getItem(i);
             long stock = !target.isEmpty() && network != null ? stock(network, resource(target)) : 0;
             Settings s = settings[i];
-            views.add(new JobRequesterMenu.JobView(s.enabled(), s.batch(), s.max(), s.keep(), status[i], stock, crafting[i]));
+            views.add(new JobRequesterMenu.JobView(s.enabled(), s.batch(), s.max(), s.keep(), status[i], stock, crafting[i], shortOf.get(i)));
         }
         return views;
     }

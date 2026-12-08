@@ -62,6 +62,7 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("creative_power_cell_runs_network", () -> IronvaultGameTests::creativePowerCellRunsNetwork);
         TEST_FUNCTIONS.register("patterns_can_be_wiped", () -> IronvaultGameTests::patternsCanBeWiped);
         TEST_FUNCTIONS.register("terminal_search_by_tag", () -> IronvaultGameTests::terminalSearchByTag);
+        TEST_FUNCTIONS.register("job_requester_lists_shortfalls", () -> IronvaultGameTests::jobRequesterListsShortfalls);
         TEST_FUNCTIONS.register("cable_bus_names_its_parts", () -> IronvaultGameTests::cableBusNamesItsParts);
         TEST_FUNCTIONS.register("coal_generator_charges_cell", () -> IronvaultGameTests::coalGeneratorChargesCell);
         TEST_FUNCTIONS.register("stack_upgrades_speed_up_importer", () -> IronvaultGameTests::stackUpgradesSpeedUpImporter);
@@ -138,7 +139,7 @@ public final class IronvaultGameTests {
                 case "pattern_provider_blocking_mode", "redstone_card_controls_exporter", "exporter_crafts_missing" -> 400;
                 case "exporter_keeps_tagged_items", "tag_and_mod_filters", "level_emitter_signals" -> 200;
                 case "crafting_status_shows_machine" -> 400;
-                case "job_requester_keeps_stock", "job_requester_stops_at_max" -> 600;
+                case "job_requester_keeps_stock", "job_requester_stops_at_max", "job_requester_lists_shortfalls" -> 600;
                 case "upkeep_drains_power_cell", "generator_charges_cell_through_cable", "potato_battery_charges_cell",
                      "creative_power_cell_runs_network" -> 100;
                 case "stack_upgrades_speed_up_importer" -> 40;
@@ -2640,8 +2641,36 @@ public final class IronvaultGameTests {
             h.assertValueEqual(n.count(ItemResource.of(Items.OAK_PLANKS)), 16L, "two batches of planks");
             h.assertValueEqual(n.count(ItemResource.of(Items.OAK_LOG)), 6L, "six logs kept");
             h.assertValueEqual(requester.status(0), dev.ironvault.crafting.JobRequesterBlockEntity.STATUS_KEEPING, "waiting to keep the logs");
+            var shortOf = requester.views(n).get(0).shortOf();
+            h.assertTrue(shortOf.size() == 1 && shortOf.get(0).resource().equals(ItemResource.of(Items.OAK_LOG)) && shortOf.get(0).amount() >= 1,
+                    "lists the logs it is keeping back, got " + shortOf);
             h.assertValueEqual(crafter.queueSize(), 0, "nothing running");
             h.assertValueEqual(most[0], 1, "one job at a time");
+        });
+    }
+
+    /** A job that can't start for want of ingredients lists what it is short of, and stops listing once it can run. */
+    private static void jobRequesterListsShortfalls(GameTestHelper h) {
+        craftingSetup(h, 1);
+        var requester = requester(h, new BlockPos(1, 2, 0));
+        requester.setTarget(0, new ItemStack(Items.CHEST));
+        requester.edit(0, 1, 1, 0);
+        requester.toggle(0);
+        boolean[] stocked = {false};
+        h.succeedWhen(() -> {
+            StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+            if (!stocked[0]) {
+                h.assertValueEqual(requester.status(0), dev.ironvault.crafting.JobRequesterBlockEntity.STATUS_MISSING, "missing ingredients");
+                var shortOf = requester.views(n).get(0).shortOf();
+                // A chest is 8 planks, 2 logs; storage has 1
+                h.assertTrue(shortOf.size() == 1 && shortOf.get(0).resource().equals(ItemResource.of(Items.OAK_LOG))
+                        && shortOf.get(0).amount() == 1, "short of 1 log, got " + shortOf);
+                n.insert(ItemResource.of(Items.OAK_LOG), 1, false);
+                stocked[0] = true;
+                h.fail("now with enough logs");
+            }
+            h.assertValueEqual(n.count(ItemResource.of(Items.CHEST)), 1L, "the chest got made");
+            h.assertTrue(requester.views(n).get(0).shortOf().isEmpty(), "nothing listed as short any more");
         });
     }
 

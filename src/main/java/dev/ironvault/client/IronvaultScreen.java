@@ -8,14 +8,24 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Base for Ironvault container screens: draws the themed window (System 7 title bar or vanilla
  * panel) with the title, makes the System 7 close and zoom boxes work, and draws the inventory label.
+ * Holding Shift while dragging across slots shift-clicks each stack the mouse passes over.
  */
 public abstract class IronvaultScreen<T extends AbstractContainerMenu> extends AbstractContainerScreen<T> {
     /** Where a Universal Terminal's tabs are (outside the window, left of it); empty for other screens. */
     private List<Rect2i> tabAreas = List.of();
+    /**
+     * During a shift-drag: the slot it started on (only slots of the same inventory are moved) and the slots
+     * already moved, so each is moved once. Null when no shift-drag is going on.
+     */
+    private @Nullable Slot shiftDragStart;
+    private final java.util.Set<Slot> shiftDragged = new java.util.HashSet<>();
 
     protected IronvaultScreen(T menu, Inventory inventory, Component title, int width, int height) {
         super(menu, inventory, title, width, height);
@@ -91,6 +101,44 @@ public abstract class IronvaultScreen<T extends AbstractContainerMenu> extends A
             zoom();
             return true;
         }
-        return super.mouseClicked(event, doubleClick);
+        Slot start = event.button() == 0 && event.hasShiftDown() && menu.getCarried().isEmpty() ? slotAt(event.x(), event.y()) : null;
+        boolean handled = super.mouseClicked(event, doubleClick);
+        // The click itself shift-clicked this slot; dragging on moves the others
+        shiftDragged.clear();
+        shiftDragStart = start;
+        if (start != null) shiftDragged.add(start);
+        return handled;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (shiftDragStart != null && event.button() == 0) {
+            if (event.hasShiftDown() && menu.getCarried().isEmpty()) {
+                Slot slot = slotAt(event.x(), event.y());
+                if (slot != null && slot.hasItem() && slot.isSameInventory(shiftDragStart) && slot.mayPickup(minecraft.player)
+                        && shiftDragged.add(slot)) {
+                    slotClicked(slot, slot.index, 0, ContainerInput.QUICK_MOVE);
+                }
+            }
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.button() == 0) {
+            shiftDragStart = null;
+            shiftDragged.clear();
+        }
+        return super.mouseReleased(event);
+    }
+
+    /** The real (not ghost) slot under the mouse, if any. */
+    private @Nullable Slot slotAt(double mx, double my) {
+        for (Slot slot : menu.slots) {
+            if (slot.isActive() && !slot.isFake() && isHovering(slot.x, slot.y, 16, 16, mx, my)) return slot;
+        }
+        return null;
     }
 }
