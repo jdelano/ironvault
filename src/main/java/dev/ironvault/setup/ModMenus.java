@@ -65,6 +65,9 @@ public final class ModMenus {
     public static final Supplier<MenuType<dev.ironvault.security.NetworkLockMenu>> NETWORK_LOCK = MENUS.register("network_lock",
             () -> IMenuTypeExtension.create(dev.ironvault.security.NetworkLockMenu::client));
 
+    public static final Supplier<MenuType<dev.ironvault.workbench.DiskWorkbenchMenu>> DISK_WORKBENCH = MENUS.register("disk_workbench",
+            () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.workbench.DiskWorkbenchMenu.client(id, inv)));
+
     private ModMenus() {
     }
 }

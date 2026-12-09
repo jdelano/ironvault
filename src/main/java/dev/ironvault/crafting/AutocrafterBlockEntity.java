@@ -142,8 +142,14 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private final Deque<CraftingJob> jobs = new ArrayDeque<>();
     /** The disks' tooltips (items stored) need refreshing. */
     private boolean usageDirty = true;
-    /** The game tick a busy Autocrafter last borrowed this idle one's speed (each one lends to one at a time). */
-    private long lentAt = Long.MIN_VALUE;
+    /** The game tick a busy Autocrafter last took this idle one on as a helper (each one helps one at a time). */
+    private long claimedAt = Long.MIN_VALUE;
+    /** The game tick this idle one last did work on another Autocrafter's job. */
+    private long helpedAt = Long.MIN_VALUE;
+    /** What it last helped with: the job's target and amount, and the output of the step it worked on. */
+    private @Nullable Resource helpTarget;
+    private int helpAmount;
+    private @Nullable Resource helpStep;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -398,23 +404,86 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         return working ? 4 : 2;
     }
 
-    /** Whether this idle Autocrafter is lending its speed to a busy one. */
+    /** Whether this idle Autocrafter is working on steps of a busy one's job. */
     public boolean isHelping() {
-        return jobs.isEmpty() && level != null && level.getGameTime() - lentAt <= 2L * INTERVAL;
+        return jobs.isEmpty() && level != null && level.getGameTime() - helpedAt <= 2L * INTERVAL;
+    }
+
+    /** The target of the job it is helping with, or null when it isn't helping. */
+    public @Nullable Resource helpTarget() {
+        return isHelping() ? helpTarget : null;
+    }
+
+    public int helpAmount() {
+        return helpAmount;
+    }
+
+    /** What the step it is helping with makes, or null when it isn't helping. */
+    public @Nullable Resource helpStep() {
+        return isHelping() ? helpStep : null;
+    }
+
+    /** This Autocrafter's share of an operation: its crafts per step and how many steps at once. */
+    private CraftingJob.Worker worker() {
+        return new CraftingJob.Worker(craftsPerOperation(), lanes());
     }
 
     /**
-     * Idle Autocrafters on the network lend their speed to a busy one: it runs as many more crafts (or
-     * batches) per operation as each of them would. So a big job goes faster for every spare Autocrafter.
+     * Spare Autocrafters on the network that can help with this one's job this operation: idle ones (no job of their
+     * own) that no other busy Autocrafter has taken on yet. Each works on steps of the job with its own crafts and
+     * lanes, so a big job goes faster, and its steps run side by side, for every spare Autocrafter.
      */
-    private int borrowedCrafts(StorageNetwork network, long time) {
-        int extra = 0;
+    private List<AutocrafterBlockEntity> helpers(StorageNetwork network, long time) {
+        List<AutocrafterBlockEntity> list = new ArrayList<>();
         for (AutocrafterBlockEntity other : network.autocrafters()) {
-            if (other == this || !other.jobs.isEmpty() || other.lentAt == time) continue;
-            other.lentAt = time;
-            extra += other.craftsPerOperation();
+            if (other == this || !other.jobs.isEmpty() || other.claimedAt == time) continue;
+            other.claimedAt = time;
+            list.add(other);
         }
-        return extra;
+        return list;
+    }
+
+    private void helped(CraftingJob job, int step, long time) {
+        if (step < 0) return;
+        helpedAt = time;
+        helpTarget = job.target;
+        helpAmount = job.amount;
+        helpStep = job.step(step).pattern().mainOutput();
+    }
+
+    /**
+     * An idle Autocrafter takes over a job waiting in another one's queue, if its memory has room for it: queued jobs
+     * start sooner, side by side, instead of each waiting for the one before it.
+     */
+    private boolean takeQueuedJob(StorageNetwork network) {
+        AutocrafterBlockEntity from = null;
+        CraftingJob pick = null;
+        for (AutocrafterBlockEntity other : network.autocrafters()) {
+            if (other == this || other.jobs.size() < 2 || from != null && other.jobs.size() <= from.jobs.size()) continue;
+            CraftingJob queued = other.firstQueued(j -> hasMemoryFor(j.memoryItems(), j.memoryTypes(), j.memoryFluid(), j.memoryFluidTypes()));
+            if (queued != null) {
+                from = other;
+                pick = queued;
+            }
+        }
+        if (from == null || !from.jobs.remove(pick)) return false;
+        from.setChanged();
+        jobs.add(pick);
+        setChanged();
+        return true;
+    }
+
+    /** The first job waiting behind the running one that {@code fits}, or null. */
+    private @Nullable CraftingJob firstQueued(java.util.function.Predicate<CraftingJob> fits) {
+        boolean head = true;
+        for (CraftingJob job : jobs) {
+            if (head) {
+                head = false;
+                continue;
+            }
+            if (fits.test(job)) return job;
+        }
+        return null;
     }
 
     public void serverTick() {
@@ -425,6 +494,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         StorageNetwork network = NetworkManager.get(serverLevel, worldPosition);
         if (network == null || !network.isPowered()) return;
         CraftingJob job = jobs.peek();
+        if (job == null && takeQueuedJob(network)) job = jobs.peek();
         if (job == null) {
             // Leftovers of a job cancelled while storage was full or out of reach go home once there's room
             if (time % 20 == 0) {
@@ -438,8 +508,15 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         }
         CraftingMemory memory = memory();
         if (!job.stepsDone()) {
-            job.tick(serverLevel, network, craftsPerOperation() + borrowedCrafts(network, time), lanes(), memory);
+            List<AutocrafterBlockEntity> helpers = helpers(network, time);
+            List<CraftingJob.Worker> workers = new ArrayList<>(1 + helpers.size());
+            workers.add(worker());
+            for (AutocrafterBlockEntity helper : helpers) workers.add(helper.worker());
+            int[] worked = job.tick(serverLevel, network, workers, memory);
+            for (int i = 0; i < helpers.size(); i++) helpers.get(i).helped(job, worked[i + 1], time);
+            job.setHelpers((int) java.util.Arrays.stream(worked, 1, worked.length).filter(w -> w >= 0).count());
         } else if (job.isAwaiting()) {
+            job.setHelpers(0);
             job.setWaitingForResults();
         } else if (job.flush(network, memory)) {
             jobs.poll();

@@ -94,22 +94,30 @@ public final class StorageFilter {
     }
 
     public boolean listed(ItemResource resource) {
+        return listed(items.getItems(), exact, tags, resource);
+    }
+
+    /** Fluids go by a fluid marker or the fluid inside a listed container (a lava bucket lists lava). */
+    public boolean listed(FluidResource resource) {
+        return listed(items.getItems(), exact, tags, resource);
+    }
+
+    /** Whether ghost {@code items} (ignoring fluid markers) or {@code tags} list an item; {@code exact} also compares components. */
+    public static boolean listed(java.util.List<ItemStack> items, boolean exact, TagFilter tags, ItemResource resource) {
         if (resource.isEmpty()) return false;
         if (tags.matches(resource)) return true;
-        for (int i = 0; i < SLOTS; i++) {
-            ItemStack f = items.getItem(i);
+        for (ItemStack f : items) {
             if (f.isEmpty() || GhostFluid.isFluid(f)) continue;
             if (exact ? resource.equals(ItemResource.of(f)) : resource.is(f.getItem())) return true;
         }
         return false;
     }
 
-    /** Fluids go by a fluid marker or the fluid inside a listed container (a lava bucket lists lava). */
-    public boolean listed(FluidResource resource) {
+    /** Whether a fluid marker, the fluid in a listed container, or {@code tags} list a fluid. */
+    public static boolean listed(java.util.List<ItemStack> items, boolean exact, TagFilter tags, FluidResource resource) {
         if (resource.isEmpty()) return false;
         if (tags.matches(resource)) return true;
-        for (int i = 0; i < SLOTS; i++) {
-            ItemStack f = items.getItem(i);
+        for (ItemStack f : items) {
             if (f.isEmpty()) continue;
             FluidResource fluid = GhostFluid.isFluid(f) ? GhostFluid.resource(f) : Fluids.contained(f);
             if (fluid.isEmpty()) continue;

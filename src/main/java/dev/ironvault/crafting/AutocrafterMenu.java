@@ -19,6 +19,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.resource.Resource;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -280,10 +281,14 @@ public class AutocrafterMenu extends AbstractContainerMenu {
         // A steady order (items, then fluids), so entries don't jump about under the mouse as amounts change
         contents.sort(Comparator.comparing(ResourceEntry::resource, Resources.ORDER));
         CraftingJob job = be.jobs().isEmpty() ? null : be.jobs().iterator().next();
-        return new AutocrafterMemoryPayload.State(job == null ? ItemResource.EMPTY : job.target, memory.used(), memory.capacity(),
+        Resource helpTarget = job == null ? be.helpTarget() : null;
+        Resource helpStep = helpTarget == null ? null : be.helpStep();
+        Resource target = job != null ? job.target : helpTarget != null ? helpTarget : ItemResource.EMPTY;
+        return new AutocrafterMemoryPayload.State(target, memory.used(), memory.capacity(),
                 memory.types(), memory.maxTypes(), job == null ? 0 : job.memoryItems(), be.lockedDisks(),
                 memory.fluidUsed(), memory.fluidCapacity(), memory.fluidTypes(), memory.fluidMaxTypes(),
-                job == null ? 0 : job.memoryFluid(), contents);
+                job == null ? 0 : job.memoryFluid(), contents, helpStep == null ? ItemResource.EMPTY : helpStep,
+                helpTarget == null ? 0 : be.helpAmount());
     }
 
     public void setClientState(AutocrafterMemoryPayload.State state) {

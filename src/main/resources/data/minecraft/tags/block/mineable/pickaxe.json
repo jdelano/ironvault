@@ -18,6 +18,7 @@
     "ironvault:universal_terminal",
     "ironvault:disk_drive",
     "ironvault:advanced_disk_drive",
+    "ironvault:disk_workbench",
     "ironvault:power_cell",
     "ironvault:creative_power_cell",
     "ironvault:coal_generator",

@@ -1,7 +1,7 @@
 # Handoff notes (for continuing in a new Claude Code session)
 
-`main` is release 0.5.1 (jars for every release are on the `downloads` branch). `v0.6-wip` holds 0.6.0, ready to
-merge. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
+`main` was fast-forwarded to 0.6.0 at 8838b28 but isn't released yet (jars for every release are on the `downloads`
+branch). `v0.6-wip` holds the newer 0.6.0 work; fast-forward `main` again before releasing. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
 
 ## In 0.6.0
@@ -12,7 +12,11 @@ merge. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each versi
   locks limit use, building and breaking to the lock owners and the players they trust (`TrustData`, `/ironvault
   trust`), as Users (terminals only) or Admins. `accessControl` in the common config turns it off.
 - Pattern substitutes (`CraftingPlan`, `CraftingJob.attemptWithSubstitutes`), byproducts the planner counts on, and
-  idle Autocrafters lending their speed.
+  spare Autocrafters sharing the work: an idle one takes over another's queued job (`takeQueuedJob`) or works steps of
+  a running job (`CraftingJob.tick` with a `Worker` per Autocrafter; each Autocrafter's lanes take different steps).
+- Disk Workbench (`workbench/`): a disk's own filter (`storage/DiskFilter`, a data component; `InventoryStorage` applies
+  it and `ResourceStorage.prefers` routes listed items to it first), AE2 cell partitions (`Ae2Cells.setPartition`), and
+  moving contents between disks and cells (`DiskMedia`). Move results reach the window by `MenuMessagePayload`.
 - Open Wireless Terminal key (`IronvaultClient.OPEN_TERMINAL`, unbound by default).
 - Disk Drive holds 10 disks; the Advanced Disk Drive (same block entity, `isAdvanced()`) holds 20 and has the settings
   (`storage/StorageFilter`, `storage/VoidStorage`, `DiskDriveMenu` settings view).
@@ -29,12 +33,11 @@ merge. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each versi
 - `docs/TRANSLATING.md` for translators.
 
 ## Ideas not done yet
-- Running one job's steps on several Autocrafters at once.
 - EMI and Mekanism chemicals (no official 26.1 builds of either when 0.6.0 was made).
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (84 tests; 86 with `-PwithAe2`).
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (88 tests; 91 with `-PwithAe2`).
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,
   piston-meta.mojang.com, piston-data.mojang.com, launchermeta.mojang.com, libraries.minecraft.net,

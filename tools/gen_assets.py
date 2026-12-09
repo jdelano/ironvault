@@ -634,6 +634,35 @@ def tex_job_requester():
     save(img, "block", "job_requester_front")
 
 
+def tex_disk_workbench():
+    """Two disk slots with an arrow between them (contents move across), under a filter funnel."""
+    img = new()
+    d = case(img, top=True)
+    for x0 in (2, 11):
+        inset(d, x0, 7, x0 + 2, 10)
+    body, dark, light = DISK_COLORS["copper"]
+    for x in range(2, 5):
+        img.putpixel((x, 8), rgb(light))
+        img.putpixel((x, 9), rgb(body))
+    img.putpixel((3, 9), rgb("#F4F1E6"))
+    body, dark, light = DISK_COLORS["iron"]
+    for x in range(11, 14):
+        img.putpixel((x, 8), rgb(light))
+        img.putpixel((x, 9), rgb(body))
+    img.putpixel((12, 9), rgb("#F4F1E6"))
+    for x in range(6, 9):                                   # the arrow
+        img.putpixel((x, 8), rgb(SEAM))
+    for x, y in ((8, 7), (9, 8), (8, 9)):
+        img.putpixel((x, y), rgb(SEAM))
+    d.line([5, 2, 10, 2], fill=rgb(AMBER))                  # the filter funnel
+    d.line([6, 3, 9, 3], fill=rgb(AMBER))
+    d.line([7, 4, 8, 4], fill=rgb(AMBER))
+    img.putpixel((7, 5), rgb(AMBER))
+    img.putpixel((8, 5), rgb("#C88A30"))
+    img.putpixel((2, 13), rgb(LED_ON))
+    save(img, "block", "disk_workbench_front")
+
+
 def tex_advanced_autocrafter():
     """The Autocrafter's grid on a dark case, its cells lit violet, with a star in the middle."""
     img = new()
@@ -961,6 +990,7 @@ def textures():
     tex_vault_chest()
     tex_autocrafter()
     tex_job_requester()
+    tex_disk_workbench()
     tex_advanced_autocrafter()
     tex_patterns()
     tex_chip("copper_storage_chip", "#C8743F", "#F0B07A")
@@ -1436,6 +1466,7 @@ def models():
     write_json(os.path.join(ASSETS, "blockstates", "autocrafter.json"), {"variants": {"": {"model": m("block/autocrafter")}}})
     block_item("autocrafter")
     horizontal_block("job_requester", "job_requester_front")
+    horizontal_block("disk_workbench", "disk_workbench_front")
     write_json(os.path.join(ASSETS, "models", "block", "advanced_autocrafter.json"), {
         "parent": "minecraft:block/cube_bottom_top",
         "textures": {"top": m("block/advanced_autocrafter_front"), "side": m("block/advanced_autocrafter_side"),
@@ -1711,7 +1742,7 @@ def ferrite_data():
 # Blocks that drop themselves (the cable bus drops its pieces from code instead).
 BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "advanced_autocrafter", "job_requester", "terminal", "crafting_terminal", "pattern_terminal", "pattern_provider",
           "interface", "advanced_interface", "network_lock", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal",
-          "disk_drive", "advanced_disk_drive", "power_cell", "creative_power_cell", "coal_generator", "solar_panel", "potato_battery",
+          "disk_drive", "advanced_disk_drive", "disk_workbench", "power_cell", "creative_power_cell", "coal_generator", "solar_panel", "potato_battery",
           "wireless_hub", "advanced_wireless_hub", "wireless_client", "advanced_wireless_client"]
 # Blocks whose drop keeps data from the block: Wireless Clients keep their link.
 KEEPS_COMPONENTS = {"wireless_client": [m("wireless_link")], "advanced_wireless_client": [m("wireless_link")]}
@@ -1857,6 +1888,8 @@ def recipes():
     shaped("job_requester", ["FKF", "CTC", "FWF"], {"F": "#c:ingots/ferrite", "K": "minecraft:comparator", "C": C,
                                                     "T": m("terminal"), "W": "minecraft:clock"})
     shapeless("pattern_access_terminal", [m("terminal"), m("blank_pattern"), "minecraft:ender_pearl"])
+    shaped("disk_workbench", ["ICI", "HWH", "III"], {"I": I, "C": C, "H": m("disk_housing"), "W": "minecraft:crafting_table"})
+    RECIPES.append("disk_workbench")
     # One terminal for every crafting job: the four job terminals combined
     shapeless("universal_terminal", [m("crafting_terminal"), m("pattern_terminal"), m("pattern_access_terminal"),
                                      m("crafting_status_terminal")])
@@ -1930,6 +1963,8 @@ GUIDE = [
      "Craft an Importer or Exporter to move items between the network and machines automatically."),
     ("interface", "automation", "interface", [m("interface"), m("advanced_interface"), m("slim_interface"), m("slim_advanced_interface")], "Open Door Policy",
      "Craft an Interface. Pipes, hoppers and any other block next to it can put items and fluids into the network through it, and take out what it keeps ready."),
+    ("disk_workbench", "disk_drive", "disk_workbench", [m("disk_workbench")], "A Place for Everything",
+     "Craft a Disk Workbench: give a disk its own filter, or move its contents to another disk."),
     ("network_lock", "terminal", "network_lock", [m("network_lock")], "Members Only",
      "Craft a Network Lock: only you and the players you trust can use, build onto or break the network it is part of."),
     ("level_emitter", "automation", "level_emitter", [m("level_emitter")], "A Watched Pot",
@@ -2002,6 +2037,8 @@ def build_lang():
         "gui.ironvault.status.none": "No crafting jobs",
         "gui.ironvault.status.job": "%s",
         "gui.ironvault.status.queued": "Queued (#%s)",
+        "gui.ironvault.status.step_helped": "Step %s of %s, +%s helping",
+        "gui.ironvault.status.helpers": "Spare Autocrafters helping: %s",
         "gui.ironvault.status.waiting_for": "Waiting for %s",
         "gui.ironvault.status.awaiting": "Waiting for machines to return:",
         "gui.ironvault.status.machine": "Machine",
@@ -2066,6 +2103,7 @@ def build_lang():
         "jade.ironvault.filter.exact": ", exact",
         "jade.ironvault.filter.voids": ", voids excess",
         "jade.ironvault.priority": "Priority: %s",
+        "jade.ironvault.helping": "Helping: making %s",
         "item.ironvault.block_breaker": "Block Breaker",
         "item.ironvault.block_placer": "Block Placer",
         "gui.ironvault.block_breaker.label": "Tool",
@@ -2123,6 +2161,33 @@ def build_lang():
         "block.ironvault.interface": "Interface",
         "block.ironvault.advanced_interface": "Advanced Interface",
         "block.ironvault.network_lock": "Network Lock",
+        "block.ironvault.disk_workbench": "Disk Workbench",
+        "gui.ironvault.workbench.move.tooltip": "Move everything on the disk at left into the disk at right, as much as it takes",
+        "gui.ironvault.workbench.mode_tooltip": "Allow: the disk only takes what's listed. Block: it takes anything else.",
+        "gui.ironvault.workbench.ae2_modes": "An AE2 cell's partition is an allow list. AE2's Inverter and Fuzzy Cards change how it matches.",
+        "gui.ironvault.workbench.from_contents": "From contents",
+        "gui.ironvault.workbench.from_contents.tooltip": "List what the disk holds now, as an allow list",
+        "gui.ironvault.workbench.insert": "No disk in yet",
+        "gui.ironvault.workbench.hint": "Put a disk in the top-left slot to give it its own filter. Put a second disk at top right to move contents into it.",
+        "gui.ironvault.workbench.no_filter": "This cell has no filter to set. Its contents can still move to another disk.",
+        "gui.ironvault.workbench.ae2_note": "AE2 partition (an allow list)",
+        "gui.ironvault.workbench.hidden": "+%s more in the partition (see AE2's Cell Workbench)",
+        "gui.ironvault.workbench.disk_slot": "Disk to set up, or move from",
+        "gui.ironvault.workbench.target_slot": "Disk to move into",
+        "gui.ironvault.workbench.move.no_disk": "Put a disk in both slots",
+        "gui.ironvault.workbench.move.same": "That's the same disk",
+        "gui.ironvault.workbench.move.kinds": "Item and fluid disks can't share contents",
+        "gui.ironvault.workbench.move.empty": "The disk at left is empty",
+        "gui.ironvault.workbench.move.nothing_fit": "Nothing fit: full, or its filter refuses them",
+        "gui.ironvault.workbench.move.done": "Moved %s",
+        "gui.ironvault.workbench.move.partly": "Moved %s; %s didn't fit",
+        "gui.ironvault.workbench.items": "%s items",
+        "gui.ironvault.workbench.buckets": "%s buckets",
+        "gui.ironvault.workbench.both": "%s and %s",
+        "tooltip.ironvault.disk.filter.allow": "Filter: allow list (%s)",
+        "tooltip.ironvault.disk.filter.block": "Filter: block list (%s)",
+        "tooltip.ironvault.disk.filter.entries": "%s",
+        "tooltip.ironvault.disk.filter.entries_tags": "%s + %s",
         "key.category.ironvault.keys": "Iron Vault",
         "key.ironvault.open_terminal": "Open Wireless Terminal",
         "message.ironvault.wireless.none": "No Wireless Terminal in your inventory",
@@ -2136,8 +2201,8 @@ def build_lang():
         "gui.ironvault.lock.add": "Trust this player",
         "gui.ironvault.lock.add.hint": "Player name",
         "gui.ironvault.ae2.cell": "Applied Energistics 2 cell",
-        "gui.ironvault.ae2.bytes": "%s of %s bytes used",
-        "gui.ironvault.ae2.types": "%s of %s types",
+        "gui.ironvault.ae2.bytes": "Bytes: %s / %s",
+        "gui.ironvault.ae2.types": "Types: %s / %s",
         "gui.ironvault.ae2.state.absent": "No cell",
         "gui.ironvault.ae2.state.empty": "Empty",
         "gui.ironvault.ae2.state.not_empty": "Has room",
@@ -2285,7 +2350,8 @@ def build_lang():
         "gui.ironvault.autocrafter.queued": "+%s queued",
         "gui.ironvault.autocrafter.idle": "Idle",
         "gui.ironvault.autocrafter.helping": "Helping",
-        "gui.ironvault.autocrafter.helping.hint": "No job of its own, so it lends its speed to a busy Autocrafter on the network.",
+        "gui.ironvault.autocrafter.helping.hint": "No job of its own, so it works on steps of a busy Autocrafter's job.",
+        "gui.ironvault.autocrafter.helping.for": "For another Autocrafter's job: %s",
         "gui.ironvault.autocrafter.hint": "Insert patterns",
         "gui.ironvault.autocrafter.ready": "Request what its patterns make from any Terminal",
         "gui.ironvault.autocrafter.cancel": "Cancel",
@@ -2626,6 +2692,10 @@ def build_lang():
                       "each of its 9 entries keeps a stack (or 16",
                       "buckets) of something ready to take out.",
                       "Craft it alone for a Slim Interface."],
+        "disk_workbench": ["Gives a disk its own filter: it then only",
+                           "takes what that allows, in any drive.",
+                           "Moves a disk's contents to another disk.",
+                           "Works with AE2 cells too."],
         "network_lock": ["Locks the network it is part of to you and the",
                          "players you trust: users can use its terminals,",
                          "admins can also change, extend and break it.",

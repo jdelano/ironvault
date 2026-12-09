@@ -358,7 +358,7 @@ public class StorageNetwork {
         long remaining = amount;
         for (ResourceStorage<R> s : storages) {
             if (remaining <= 0) break;
-            if (s.contains(resource)) remaining -= s.insert(resource, remaining, simulate);
+            if (s.prefers(resource)) remaining -= s.insert(resource, remaining, simulate);
         }
         for (ResourceStorage<R> s : storages) {
             if (remaining <= 0) break;

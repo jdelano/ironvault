@@ -47,7 +47,7 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
      * one most in need of attention first.
      */
     public record JobView(Resource target, int amount, int step, int steps, int done, int crafts, int status, int queue,
-                          List<ResourceEntry> awaiting, int progressPermille, List<MachineStatus> machines) {
+                          List<ResourceEntry> awaiting, int progressPermille, List<MachineStatus> machines, int helpers) {
         public static final StreamCodec<RegistryFriendlyByteBuf, JobView> STREAM_CODEC = StreamCodec.of((buf, v) -> {
             Resources.STREAM_CODEC.encode(buf, v.target);
             buf.writeVarInt(v.amount);
@@ -60,10 +60,11 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
             ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_AWAITED)).encode(buf, v.awaiting);
             buf.writeVarInt(v.progressPermille);
             MachineStatus.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_MACHINES)).encode(buf, v.machines);
+            buf.writeVarInt(v.helpers);
         }, buf -> new JobView(Resources.STREAM_CODEC.decode(buf), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
                 buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
                 ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_AWAITED)).decode(buf), buf.readVarInt(),
-                MachineStatus.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_MACHINES)).decode(buf)));
+                MachineStatus.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_MACHINES)).decode(buf), buf.readVarInt()));
 
         /** Progress through the job, 0..1 (processing counts as its results come back). */
         public double progress() {
@@ -156,7 +157,8 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
         if (sorted.size() > MAX_MACHINES) sorted = new ArrayList<>(sorted.subList(0, MAX_MACHINES));
         int progress = (int) Math.round(job.progress(i -> underWay.getOrDefault(i, 0.0)) * 1000);
         return new JobView(job.target, job.amount, job.stepIndex(), job.stepCount(), step == null ? 0 : step.done(),
-                step == null ? 0 : step.crafts(), job.displayStatus(), queue, awaiting, progress, List.copyOf(sorted));
+                step == null ? 0 : step.crafts(), job.displayStatus(), queue, awaiting, progress, List.copyOf(sorted),
+                queue > 0 ? 0 : job.helpers());
     }
 
     @Override
@@ -184,6 +186,15 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
         if (id < 0 || id >= rows.size()) return false;
         Row row = rows.get(id);
         boolean cancelled = row.crafter().cancel(row.job());
+        // A queued job may have moved to a spare Autocrafter since the list was sent
+        if (!cancelled && host != null && host.getNetwork() != null) {
+            for (AutocrafterBlockEntity crafter : host.getNetwork().autocrafters()) {
+                if (crafter.cancel(row.job())) {
+                    cancelled = true;
+                    break;
+                }
+            }
+        }
         syncTimer = 0;
         return cancelled;
     }

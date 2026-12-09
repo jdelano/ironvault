@@ -86,6 +86,9 @@ public final class ModBlocks {
             dev.ironvault.iface.InterfaceBlock::new, ModBlocks::machine);
     public static final DeferredBlock<dev.ironvault.security.NetworkLockBlock> NETWORK_LOCK = BLOCKS.registerBlock("network_lock",
             dev.ironvault.security.NetworkLockBlock::new, p -> machine(p).explosionResistance(1200f));
+    /** Sets a disk's own filter and moves contents between disks (AE2 cells too). */
+    public static final DeferredBlock<dev.ironvault.workbench.DiskWorkbenchBlock> DISK_WORKBENCH = BLOCKS.registerBlock("disk_workbench",
+            dev.ironvault.workbench.DiskWorkbenchBlock::new, ModBlocks::machine);
     public static final DeferredBlock<DiskDriveBlock> DISK_DRIVE = BLOCKS.registerBlock("disk_drive", DiskDriveBlock::new, ModBlocks::machine);
     public static final DeferredBlock<DiskDriveBlock> ADVANCED_DISK_DRIVE = BLOCKS.registerBlock("advanced_disk_drive", DiskDriveBlock::new, ModBlocks::machine);
 

@@ -1,0 +1,31 @@
+{
+  "display": {
+    "icon": {
+      "id": "ironvault:disk_workbench"
+    },
+    "title": {
+      "translate": "advancements.ironvault.disk_workbench.title"
+    },
+    "description": {
+      "translate": "advancements.ironvault.disk_workbench.description"
+    }
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:disk_workbench"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_0"
+    ]
+  ],
+  "parent": "ironvault:guide/disk_drive"
+}

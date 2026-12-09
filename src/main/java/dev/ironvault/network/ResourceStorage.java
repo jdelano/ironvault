@@ -20,6 +20,14 @@ public interface ResourceStorage<R extends Resource> {
     /** @return whether this storage already holds some of {@code resource}. */
     boolean contains(R resource);
 
+    /**
+     * Whether {@code resource} belongs here first: storages that prefer it are filled before the rest, whatever their
+     * priority. By default, those already holding some; a disk whose own filter allows it also counts.
+     */
+    default boolean prefers(R resource) {
+        return contains(resource);
+    }
+
     /** Storages with a higher priority are filled first. */
     default int priority() {
         return 0;

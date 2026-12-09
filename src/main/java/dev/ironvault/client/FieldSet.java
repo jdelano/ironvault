@@ -74,6 +74,16 @@ public final class FieldSet {
         for (Field f : fields) if (f.sendIn > 0) send(f);
     }
 
+    /** Shows a new value in a field nobody is typing in (the server changed it), without sending it back. */
+    public void show(int id, String value) {
+        for (Field f : fields) {
+            if (f.id != id || f.box.isFocused() || f.sendIn > 0 || f.box.getValue().equals(value)) continue;
+            f.box.setValue(value);
+            f.sent = value;
+            f.sendIn = -1;
+        }
+    }
+
     public boolean typing() {
         for (Field f : fields) if (f.box.visible && f.box.isFocused()) return true;
         return false;

@@ -196,7 +196,9 @@ public class CraftingStatusScreen extends IronvaultScreen<CraftingStatusMenu> {
                     ? Component.translatable("gui.ironvault.autocrafter.waiting_results")
                     : Component.translatable("gui.ironvault.status.waiting_for",
                     Resources.line(job.awaiting().get(0).resource(), job.awaiting().get(0).amount()));
-            default -> Component.translatable("gui.ironvault.autocrafter.step", Math.min(job.step() + 1, job.steps()), job.steps());
+            default -> job.helpers() > 0
+                    ? Component.translatable("gui.ironvault.status.step_helped", Math.min(job.step() + 1, job.steps()), job.steps(), job.helpers())
+                    : Component.translatable("gui.ironvault.autocrafter.step", Math.min(job.step() + 1, job.steps()), job.steps());
         };
     }
 
@@ -236,6 +238,9 @@ public class CraftingStatusScreen extends IronvaultScreen<CraftingStatusMenu> {
             if (job.steps() > 0) {
                 lines.add(Component.translatable("gui.ironvault.autocrafter.step", Math.min(job.step() + 1, job.steps()), job.steps())
                         .withStyle(ChatFormatting.GRAY).getVisualOrderText());
+            }
+            if (job.helpers() > 0) {
+                lines.add(Component.translatable("gui.ironvault.status.helpers", job.helpers()).withStyle(ChatFormatting.GRAY).getVisualOrderText());
             }
             if (!job.awaiting().isEmpty()) {
                 lines.add(Component.translatable("gui.ironvault.status.awaiting").withStyle(ChatFormatting.GRAY).getVisualOrderText());

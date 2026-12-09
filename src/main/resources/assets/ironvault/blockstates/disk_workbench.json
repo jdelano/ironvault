@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ironvault:block/disk_workbench"
+    },
+    "facing=east": {
+      "model": "ironvault:block/disk_workbench",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ironvault:block/disk_workbench",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ironvault:block/disk_workbench",
+      "y": 270
+    }
+  }
+}

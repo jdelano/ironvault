@@ -59,7 +59,10 @@ enum DeviceData implements IServerDataProvider<BlockAccessor> {
         if (be instanceof AutocrafterBlockEntity crafter) {
             CraftingJob job = crafter.jobs().stream().findFirst().orElse(null);
             if (job == null) {
-                if (crafter.isHelping()) data.putBoolean("helping", true);
+                if (crafter.isHelping()) {
+                    data.putBoolean("helping", true);
+                    if (crafter.helpStep() != null) data.put("helpStep", accessor.encodeAsNbt(Resources.STREAM_CODEC, crafter.helpStep()));
+                }
             } else {
                 data.put("job", accessor.encodeAsNbt(Resources.STREAM_CODEC, job.target));
                 data.putInt("amount", job.amount);

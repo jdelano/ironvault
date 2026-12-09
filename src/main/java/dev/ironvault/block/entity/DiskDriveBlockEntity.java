@@ -10,6 +10,7 @@ import dev.ironvault.network.PowerConsumer;
 import dev.ironvault.network.StorageProvider;
 import dev.ironvault.setup.ModBlockEntities;
 import dev.ironvault.setup.ModComponents;
+import dev.ironvault.storage.DiskFilter;
 import dev.ironvault.storage.DiskSavedData;
 import dev.ironvault.storage.DiskStorage;
 import dev.ironvault.storage.FluidDiskSavedData;
@@ -252,6 +253,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
             }
             if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.isFluid()) continue;
             DiskStorage storage = new DiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true);
+            storage.withDiskFilter(DiskFilter.of(stack));
             if (advanced) storage.configure(filter::accepts, priority);
             list.add(storage);
         }
@@ -275,6 +277,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
             }
             if (!(stack.getItem() instanceof StorageDiskItem disk) || !disk.isFluid()) continue;
             FluidDiskStorage storage = new FluidDiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true);
+            storage.withDiskFilter(DiskFilter.of(stack));
             if (advanced) storage.configure(filter::accepts, priority);
             list.add(storage);
         }

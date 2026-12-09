@@ -37,6 +37,8 @@ public final class ModBlockEntities {
             () -> new BlockEntityType<>(dev.ironvault.crafting.PatternProviderBlockEntity::new, ModBlocks.PATTERN_PROVIDER.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.crafting.JobRequesterBlockEntity>> JOB_REQUESTER = BLOCK_ENTITIES.register("job_requester",
             () -> new BlockEntityType<>(dev.ironvault.crafting.JobRequesterBlockEntity::new, ModBlocks.JOB_REQUESTER.get()));
+    public static final Supplier<BlockEntityType<dev.ironvault.workbench.DiskWorkbenchBlockEntity>> DISK_WORKBENCH = BLOCK_ENTITIES.register("disk_workbench",
+            () -> new BlockEntityType<>(dev.ironvault.workbench.DiskWorkbenchBlockEntity::new, ModBlocks.DISK_WORKBENCH.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.security.NetworkLockBlockEntity>> NETWORK_LOCK = BLOCK_ENTITIES.register("network_lock",
             () -> new BlockEntityType<>(dev.ironvault.security.NetworkLockBlockEntity::new, ModBlocks.NETWORK_LOCK.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.iface.InterfaceBlockEntity>> INTERFACE = BLOCK_ENTITIES.register("interface",

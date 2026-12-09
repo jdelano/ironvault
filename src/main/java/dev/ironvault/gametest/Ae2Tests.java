@@ -38,6 +38,7 @@ final class Ae2Tests {
     static void register(DeferredRegister<Consumer<GameTestHelper>> tests) {
         tests.register("ae2_cells_in_drive", () -> Ae2Tests::cellsInDrive);
         tests.register("ae2_infinite_cell", () -> Ae2Tests::infiniteCell);
+        tests.register("ae2_cells_in_disk_workbench", () -> Ae2Tests::cellsInWorkbench);
     }
 
     private static ItemStack ae2(String id) {
@@ -97,6 +98,60 @@ final class Ae2Tests {
         StorageCell savedFluid = StorageCells.getCellInventory(drive.getDisks().getItem(1), null);
         h.assertValueEqual(savedFluid.getAvailableStacks().get(appeng.api.stacks.AEFluidKey.of(Fluids.WATER)), 4000L,
                 "a save writes the cell's contents onto it");
+        h.succeed();
+    }
+
+    /**
+     * A Disk Workbench edits an AE2 cell's partition (AE2's own list, so it works in an ME Drive too), and moves contents
+     * between AE2 cells and Iron Vault disks either way. In a drive, a partitioned cell takes its items first.
+     */
+    static void cellsInWorkbench(GameTestHelper h) {
+        var bench = Tests06.workbench(h, new BlockPos(2, 1, 2));
+        int DISK = dev.ironvault.workbench.DiskWorkbenchBlockEntity.DISK;
+        int TARGET = dev.ironvault.workbench.DiskWorkbenchBlockEntity.TARGET;
+        ItemResource cobble = ItemResource.of(Items.COBBLESTONE);
+        ItemResource dirt = ItemResource.of(Items.DIRT);
+
+        ItemStack cell = ae2("item_storage_cell_1k");
+        bench.slots().setItem(DISK, cell);
+        h.assertTrue(dev.ironvault.workbench.DiskWorkbenchBlockEntity.editable(cell), "the workbench can partition an AE2 cell");
+        bench.setFilterSlot(0, new ItemStack(Items.COBBLESTONE));
+        var listed = dev.ironvault.compat.ForeignCells.partition(bench.disk());
+        h.assertTrue(!listed.isEmpty() && listed.getFirst().is(Items.COBBLESTONE), "the cell's own partition lists cobblestone");
+        cell = bench.slots().removeItemNoUpdate(DISK);
+
+        // In a drive after a plain disk, the partitioned cell gets the cobblestone first and refuses dirt
+        BlockPos drivePos = new BlockPos(0, 1, 0);
+        h.setBlock(drivePos, ModBlocks.DISK_DRIVE.get());
+        IronvaultGameTests.powered(h, new BlockPos(1, 1, 0));
+        DiskDriveBlockEntity drive = h.getBlockEntity(drivePos, DiskDriveBlockEntity.class);
+        drive.getDisks().setItem(0, new ItemStack(ModItems.COPPER_DISK.get()));
+        drive.getDisks().setItem(1, cell);
+        StorageNetwork net = IronvaultGameTests.network(h, drivePos);
+        h.assertValueEqual(net.insert(cobble, 60, false), 60L, "cobblestone goes in");
+        h.assertValueEqual(net.insert(dirt, 20, false), 20L, "dirt goes in");
+        cell = drive.getDisks().removeItem(1, 1);
+        StorageCell onCell = StorageCells.getCellInventory(cell, null);
+        h.assertValueEqual(onCell.getAvailableStacks().get(AEItemKey.of(Items.COBBLESTONE)), 60L, "the cobblestone went to the cell");
+        h.assertValueEqual(onCell.getAvailableStacks().get(AEItemKey.of(Items.DIRT)), 0L, "the dirt didn't");
+
+        // Cell to disk, and back
+        ItemStack disk = new ItemStack(ModItems.COPPER_DISK.get());
+        bench.slots().setItem(DISK, cell);
+        bench.slots().setItem(TARGET, disk);
+        var out = bench.moveContents();
+        h.assertTrue(out.outcome() == dev.ironvault.workbench.DiskWorkbenchBlockEntity.Outcome.MOVED, "everything moved: " + out);
+        h.assertValueEqual(Tests06.onDisk(h, bench.slots().getItem(TARGET)).getOrDefault(cobble, 0L), 60L, "the disk has the cobblestone");
+        h.assertValueEqual(StorageCells.getCellInventory(bench.disk(), null).getAvailableStacks().get(AEItemKey.of(Items.COBBLESTONE)), 0L,
+                "and the cell is empty");
+        ItemStack fromDisk = bench.slots().removeItemNoUpdate(TARGET);
+        ItemStack emptyCell = bench.slots().removeItemNoUpdate(DISK);
+        bench.slots().setItem(DISK, fromDisk);
+        bench.slots().setItem(TARGET, emptyCell);
+        var back = bench.moveContents();
+        h.assertTrue(back.outcome() == dev.ironvault.workbench.DiskWorkbenchBlockEntity.Outcome.MOVED, "and back again: " + back);
+        h.assertValueEqual(StorageCells.getCellInventory(bench.slots().getItem(TARGET), null).getAvailableStacks().get(AEItemKey.of(Items.COBBLESTONE)),
+                60L, "the cell has it again");
         h.succeed();
     }
 

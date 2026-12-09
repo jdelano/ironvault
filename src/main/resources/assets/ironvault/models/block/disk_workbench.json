@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ironvault:block/machine_side",
+    "north": "ironvault:block/disk_workbench_front",
+    "south": "ironvault:block/machine_back",
+    "east": "ironvault:block/machine_side",
+    "west": "ironvault:block/machine_side",
+    "up": "ironvault:block/machine_top",
+    "down": "ironvault:block/machine_top"
+  }
+}

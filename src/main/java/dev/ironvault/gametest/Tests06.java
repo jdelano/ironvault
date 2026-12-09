@@ -46,6 +46,10 @@ final class Tests06 {
         tests.register("wireless_terminal_key", () -> Tests06::wirelessTerminalKey);
         tests.register("planner_uses_byproducts", () -> Tests06::plannerUsesByproducts);
         tests.register("autocrafters_share_a_job", () -> Tests06::autocraftersShareAJob);
+        tests.register("helpers_run_steps_side_by_side", () -> Tests06::helpersRunStepsSideBySide);
+        tests.register("queued_job_moves_to_spare_autocrafter", () -> Tests06::queuedJobMovesToSpareAutocrafter);
+        tests.register("disk_filters", () -> Tests06::diskFilters);
+        tests.register("disk_workbench_moves_contents", () -> Tests06::diskWorkbenchMovesContents);
         tests.register("disk_drive_settings", () -> Tests06::diskDriveSettings);
         // Applied Energistics 2 cells in drives: only with AE2 installed (./gradlew runGameTestServer -PwithAe2)
         if (dev.ironvault.compat.ForeignCells.ae2()) Ae2Tests.register(tests);
@@ -443,7 +447,7 @@ final class Tests06 {
         h.succeed();
     }
 
-    /** An idle Autocrafter lends its speed to a busy one on the same network. */
+    /** An idle Autocrafter works on a busy one's job on the same network, and says what it's making. */
     private static void autocraftersShareAJob(GameTestHelper h) {
         var busy = IronvaultGameTests.craftingSetup(h, 20);
         h.setBlock(new BlockPos(1, 2, 0), ModBlocks.AUTOCRAFTER.get());
@@ -453,13 +457,227 @@ final class Tests06 {
         h.assertTrue(plan.isPossible(), "plan is possible");
         busy.addJob(dev.ironvault.crafting.CraftingJob.start(plan, net, null));
         boolean[] helped = {false};
-        h.onEachTick(() -> helped[0] |= idle.isHelping());
+        boolean[] named = {false};
+        h.onEachTick(() -> {
+            helped[0] |= idle.isHelping();
+            named[0] |= ItemResource.of(Items.OAK_PLANKS).equals(idle.helpStep()) && ItemResource.of(Items.OAK_PLANKS).equals(idle.helpTarget());
+        });
         h.succeedWhen(() -> {
             h.assertTrue(helped[0], "the idle Autocrafter helped");
+            h.assertTrue(named[0], "it said which step and job it was helping with");
             h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.OAK_PLANKS)), 64L, "64 planks");
             h.assertValueEqual(busy.queueSize(), 0, "job finished");
             h.assertTrue(!idle.isHelping() || busy.queueSize() == 0, "helping stops with the job");
         });
+    }
+
+    /**
+     * A job's steps run side by side on several Autocrafters: while the current step waits (here a charcoal step with no
+     * machine to run it), a lone regular Autocrafter does nothing more, but a spare one works on a later step whose
+     * ingredients are in hand.
+     */
+    private static void helpersRunStepsSideBySide(GameTestHelper h) {
+        IronvaultGameTests.craftingSetup(h, 0);
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        var log = ItemResource.of(Items.OAK_LOG);
+        var planks = ItemResource.of(Items.OAK_PLANKS);
+        var charcoal = ItemResource.of(Items.CHARCOAL);
+        var stick = ItemResource.of(Items.STICK);
+        var torch = ItemResource.of(Items.TORCH);
+        net.insert(log, 64, false);
+        net.insert(planks, 64, false);
+        var A = Items.AIR;
+        var burn = dev.ironvault.crafting.PatternData.processing(java.util.List.of(new ItemStack(Items.OAK_LOG)),
+                java.util.List.of(new ItemStack(Items.CHARCOAL)));
+        var sticks = dev.ironvault.crafting.PatternItem.data(IronvaultGameTests.pattern(Items.STICK, 4, Items.OAK_PLANKS, A, A, Items.OAK_PLANKS, A, A, A, A, A));
+        var torches = dev.ironvault.crafting.PatternItem.data(IronvaultGameTests.pattern(Items.TORCH, 4, Items.CHARCOAL, A, A, Items.STICK, A, A, A, A, A));
+        java.util.Map<net.neoforged.neoforge.transfer.resource.Resource, java.util.List<dev.ironvault.crafting.PatternData>> patterns =
+                java.util.Map.of(charcoal, java.util.List.of(burn), stick, java.util.List.of(sticks), torch, java.util.List.of(torches));
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(torch, 32, net.resourceSnapshot(), patterns);
+        h.assertTrue(plan.isPossible(), "the torches can be planned");
+        h.assertTrue(plan.steps.getFirst().pattern().processing(), "the charcoal step comes first");
+        int stickStep = -1;
+        for (int i = 0; i < plan.steps.size(); i++) if (plan.steps.get(i).pattern().mainOutput().equals(stick)) stickStep = i;
+        h.assertTrue(stickStep > 0, "the sticks come after the charcoal");
+        var memory = dev.ironvault.crafting.CraftingMemory.NONE;
+
+        var alone = dev.ironvault.crafting.CraftingJob.start(plan, net, null);
+        int[] worked = alone.tick(h.getLevel(), net, java.util.List.of(new dev.ironvault.crafting.CraftingJob.Worker(2, 1)), memory);
+        h.assertValueEqual(alone.status(), dev.ironvault.crafting.CraftingJob.STATUS_NO_MACHINE, "the charcoal step has no machine");
+        h.assertValueEqual(worked[0], -1, "the lone Autocrafter did nothing");
+        h.assertValueEqual(alone.step(stickStep).done(), 0, "so the sticks wait");
+
+        var shared = dev.ironvault.crafting.CraftingJob.start(plan, net, null);
+        worked = shared.tick(h.getLevel(), net, java.util.List.of(new dev.ironvault.crafting.CraftingJob.Worker(2, 1),
+                new dev.ironvault.crafting.CraftingJob.Worker(2, 1)), memory);
+        h.assertValueEqual(worked[1], stickStep, "the helper took the stick step");
+        h.assertValueEqual(shared.step(stickStep).done(), 2, "and made two batches of sticks");
+        h.assertValueEqual(shared.helpers(), 0, "helpers are only counted by an Autocrafter's operation");
+
+        // Two helpers on a long step add their crafts to it
+        net.insert(log, 64, false);
+        var planksPlan = dev.ironvault.crafting.CraftingPlan.plan(planks, 64, net.resourceSnapshot(),
+                java.util.Map.of(planks, java.util.List.of(dev.ironvault.crafting.PatternItem.data(
+                        IronvaultGameTests.pattern(Items.OAK_PLANKS, 4, Items.OAK_LOG, A, A, A, A, A, A, A, A)))));
+        var big = dev.ironvault.crafting.CraftingJob.start(planksPlan, net, null);
+        big.tick(h.getLevel(), net, java.util.List.of(new dev.ironvault.crafting.CraftingJob.Worker(2, 1),
+                new dev.ironvault.crafting.CraftingJob.Worker(2, 1), new dev.ironvault.crafting.CraftingJob.Worker(2, 1)), memory);
+        h.assertValueEqual(big.step(0).done(), 6, "three Autocrafters craft three times as much");
+        h.succeed();
+    }
+
+    /** A job waiting in a busy Autocrafter's queue moves to a spare one, so the two run side by side. */
+    private static void queuedJobMovesToSpareAutocrafter(GameTestHelper h) {
+        var busy = IronvaultGameTests.craftingSetup(h, 40);
+        h.setBlock(new BlockPos(1, 2, 0), ModBlocks.AUTOCRAFTER.get());
+        var spare = h.getBlockEntity(new BlockPos(1, 2, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        var planks = ItemResource.of(Items.OAK_PLANKS);
+        for (int i = 0; i < 2; i++) {
+            var plan = net.plan(planks, 64, net.resourceSnapshot(), net.patterns());
+            h.assertTrue(plan.isPossible(), "plan " + i + " is possible");
+            busy.addJob(dev.ironvault.crafting.CraftingJob.start(plan, net, null));
+        }
+        h.assertValueEqual(busy.queueSize(), 2, "both jobs start in one Autocrafter");
+        boolean[] moved = {false};
+        h.onEachTick(() -> moved[0] |= spare.queueSize() == 1 && busy.queueSize() == 1);
+        h.succeedWhen(() -> {
+            h.assertTrue(moved[0], "the queued job moved to the spare Autocrafter");
+            h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(planks), 128L, "both jobs made their planks");
+            h.assertValueEqual(busy.queueSize() + spare.queueSize(), 0, "both jobs finished");
+        });
+    }
+
+    /** What is on a disk, by its id (empty if it was never used). */
+    static java.util.Map<ItemResource, Long> onDisk(GameTestHelper h, ItemStack disk) {
+        java.util.UUID id = disk.get(dev.ironvault.setup.ModComponents.DISK_ID.get());
+        var inv = id == null ? null : dev.ironvault.storage.DiskSavedData.get(h.getLevel().getServer()).find(id);
+        return inv == null ? java.util.Map.of() : inv.contents();
+    }
+
+    static dev.ironvault.workbench.DiskWorkbenchBlockEntity workbench(GameTestHelper h, BlockPos pos) {
+        h.setBlock(pos, ModBlocks.DISK_WORKBENCH.get());
+        return h.getBlockEntity(pos, dev.ironvault.workbench.DiskWorkbenchBlockEntity.class);
+    }
+
+    /**
+     * A disk's own filter, set in a Disk Workbench: it only takes what the filter allows, an allow list makes it the first
+     * place its items go, and in an Advanced Disk Drive the drive's filter applies as well (both must allow).
+     */
+    private static void diskFilters(GameTestHelper h) {
+        var bench = workbench(h, new BlockPos(2, 1, 2));
+        var cobble = ItemResource.of(Items.COBBLESTONE);
+        var dirt = ItemResource.of(Items.DIRT);
+        ItemStack cobbleDisk = new ItemStack(ModItems.COPPER_DISK.get());
+        bench.slots().setItem(dev.ironvault.workbench.DiskWorkbenchBlockEntity.DISK, cobbleDisk);
+        bench.setFilterSlot(0, new ItemStack(Items.COBBLESTONE));
+        cobbleDisk = bench.slots().removeItemNoUpdate(dev.ironvault.workbench.DiskWorkbenchBlockEntity.DISK);
+        var filter = dev.ironvault.storage.DiskFilter.of(cobbleDisk);
+        h.assertTrue(filter.whitelist() && filter.listed(cobble) && !filter.listed(dirt), "the disk allows cobblestone only");
+
+        // In a drive after a plain disk, it still gets the cobblestone first, and nothing else
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        IronvaultGameTests.powered(h, new BlockPos(1, 1, 0));
+        var drive = h.getBlockEntity(new BlockPos(0, 1, 0), dev.ironvault.block.entity.DiskDriveBlockEntity.class);
+        ItemStack plain = new ItemStack(ModItems.COPPER_DISK.get());
+        drive.getDisks().setItem(0, plain);
+        drive.getDisks().setItem(1, cobbleDisk);
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        h.assertValueEqual(net.insert(cobble, 100, false), 100L, "cobblestone goes in");
+        h.assertValueEqual(net.insert(dirt, 50, false), 50L, "and dirt");
+        h.assertValueEqual(onDisk(h, drive.getDisks().getItem(1)).getOrDefault(cobble, 0L), 100L, "the cobblestone went to its disk");
+        h.assertTrue(!onDisk(h, drive.getDisks().getItem(1)).containsKey(dirt), "the dirt didn't");
+        h.assertValueEqual(onDisk(h, drive.getDisks().getItem(0)).getOrDefault(dirt, 0L), 50L, "it went to the plain disk");
+
+        // A block list keeps things out
+        ItemStack noDirt = new ItemStack(ModItems.COPPER_DISK.get());
+        bench.slots().setItem(dev.ironvault.workbench.DiskWorkbenchBlockEntity.DISK, noDirt);
+        bench.setFilterSlot(3, new ItemStack(Items.DIRT));
+        bench.toggleWhitelist();
+        noDirt = bench.slots().removeItemNoUpdate(dev.ironvault.workbench.DiskWorkbenchBlockEntity.DISK);
+        h.assertTrue(!dev.ironvault.storage.DiskFilter.of(noDirt).accepts(dirt) && dev.ironvault.storage.DiskFilter.of(noDirt).accepts(cobble),
+                "a block list refuses what it lists");
+
+        // In an Advanced Disk Drive, both filters have to let a thing in
+        h.setBlock(new BlockPos(0, 1, 3), ModBlocks.ADVANCED_DISK_DRIVE.get());
+        IronvaultGameTests.powered(h, new BlockPos(1, 1, 3));
+        var advanced = h.getBlockEntity(new BlockPos(0, 1, 3), dev.ironvault.block.entity.DiskDriveBlockEntity.class);
+        ItemStack another = cobbleDisk.copy();
+        another.remove(dev.ironvault.setup.ModComponents.DISK_ID.get());
+        advanced.getDisks().setItem(0, another);
+        advanced.filter().setItem(0, new ItemStack(Items.DIRT));
+        StorageNetwork second = network(h, new BlockPos(0, 1, 3));
+        h.assertValueEqual(second.insert(dirt, 5, false), 0L, "the drive lets dirt in, but the disk doesn't");
+        h.assertValueEqual(second.insert(cobble, 5, false), 0L, "the disk lets cobblestone in, but the drive doesn't");
+        advanced.filter().setItem(1, new ItemStack(Items.COBBLESTONE));
+        h.assertValueEqual(second.insert(cobble, 5, false), 5L, "once both allow it, it goes in");
+
+        // The filter shows on the disk's tooltip, and "from contents" lists what a disk holds
+        java.util.List<Component> lines = new java.util.ArrayList<>();
+        dev.ironvault.item.StorageDiskItem.filterLine(cobbleDisk, lines::add);
+        h.assertTrue(lines.size() == 1, "the disk's tooltip mentions its filter");
+        ItemStack full = drive.getDisks().removeItemNoUpdate(0);
+        bench.slots().setItem(dev.ironvault.workbench.DiskWorkbenchBlockEntity.DISK, full);
+        bench.filterFromContents();
+        var fromContents = dev.ironvault.storage.DiskFilter.of(bench.disk());
+        h.assertTrue(fromContents.whitelist() && fromContents.listed(dirt) && fromContents.count() == 1, "from contents lists the dirt it holds");
+        bench.clearFilter();
+        h.assertTrue(dev.ironvault.storage.DiskFilter.of(bench.disk()).isEmpty(), "clear empties the list");
+        h.succeed();
+    }
+
+    /** A Disk Workbench moves a disk's contents to another, as much as fits, and says when it can't. */
+    private static void diskWorkbenchMovesContents(GameTestHelper h) {
+        var bench = workbench(h, new BlockPos(2, 1, 2));
+        var cobble = ItemResource.of(Items.COBBLESTONE);
+        var dirt = ItemResource.of(Items.DIRT);
+        StorageNetwork net = diskNetwork(h);
+        var drive = h.getBlockEntity(new BlockPos(0, 1, 0), dev.ironvault.block.entity.DiskDriveBlockEntity.class);
+        net.insert(cobble, 2000, false);
+        net.insert(dirt, 30, false);
+        ItemStack iron = drive.getDisks().removeItemNoUpdate(0);
+        int DISK = dev.ironvault.workbench.DiskWorkbenchBlockEntity.DISK;
+        int TARGET = dev.ironvault.workbench.DiskWorkbenchBlockEntity.TARGET;
+
+        bench.slots().setItem(DISK, iron);
+        var none = bench.moveContents();
+        h.assertTrue(none.outcome() == dev.ironvault.workbench.DiskWorkbenchBlockEntity.Outcome.NO_DISK, "no target, no move");
+
+        // A copper disk takes 1,024 of the 2,030
+        bench.slots().setItem(TARGET, new ItemStack(ModItems.COPPER_DISK.get()));
+        var partly = bench.moveContents();
+        h.assertTrue(partly.outcome() == dev.ironvault.workbench.DiskWorkbenchBlockEntity.Outcome.PARTLY, "only part fits");
+        h.assertValueEqual(partly.items(), 1024L, "1,024 moved");
+        h.assertValueEqual(partly.itemsLeft(), 1006L, "1,006 left behind");
+        long onIron = onDisk(h, bench.disk()).values().stream().mapToLong(Long::longValue).sum();
+        long onCopper = onDisk(h, bench.slots().getItem(TARGET)).values().stream().mapToLong(Long::longValue).sum();
+        h.assertValueEqual(onIron + onCopper, 2030L, "nothing lost or made");
+        h.assertValueEqual(bench.slots().getItem(TARGET).get(dev.ironvault.setup.ModComponents.DISK_USAGE.get()).used(), 1024L,
+                "the target's tooltip count is up to date");
+
+        // Into a disk that refuses cobblestone, only the dirt moves
+        ItemStack picky = new ItemStack(ModItems.IRON_DISK.get());
+        dev.ironvault.storage.DiskFilter.set(picky, dev.ironvault.storage.DiskFilter.NONE.withSlot(0, new ItemStack(Items.DIRT)));
+        bench.slots().setItem(TARGET, picky);
+        var filtered = bench.moveContents();
+        h.assertValueEqual(onDisk(h, picky).getOrDefault(dirt, 0L), onDisk(h, picky).values().stream().mapToLong(Long::longValue).sum(),
+                "the filtered disk took only dirt");
+        h.assertTrue(!onDisk(h, picky).containsKey(cobble), "no cobblestone");
+        h.assertTrue(filtered.items() >= 0, "moved what it could");
+        var again = bench.moveContents();
+        h.assertTrue(again.outcome() == dev.ironvault.workbench.DiskWorkbenchBlockEntity.Outcome.NOTHING_FIT, "then nothing more fits");
+
+        // Kinds, the same disk, and an empty disk
+        bench.slots().setItem(TARGET, new ItemStack(ModItems.COPPER_FLUID_DISK.get()));
+        h.assertTrue(bench.moveContents().outcome() == dev.ironvault.workbench.DiskWorkbenchBlockEntity.Outcome.KINDS_DIFFER,
+                "items don't go to a fluid disk");
+        bench.slots().setItem(TARGET, bench.disk().copy());
+        h.assertTrue(bench.moveContents().outcome() == dev.ironvault.workbench.DiskWorkbenchBlockEntity.Outcome.SAME_DISK,
+                "a copy is the same disk");
+        bench.slots().setItem(DISK, new ItemStack(ModItems.COPPER_DISK.get()));
+        bench.slots().setItem(TARGET, new ItemStack(ModItems.COPPER_DISK.get()));
+        h.assertTrue(bench.moveContents().outcome() == dev.ironvault.workbench.DiskWorkbenchBlockEntity.Outcome.EMPTY, "an empty disk has nothing to move");
+        h.succeed();
     }
 
     /** How much of {@code resource} sits on a drive's own disks. */

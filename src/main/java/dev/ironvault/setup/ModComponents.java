@@ -70,6 +70,10 @@ public final class ModComponents {
     public static final Supplier<DataComponentType<dev.ironvault.crafting.GhostFluid>> GHOST_FLUID = COMPONENTS.registerComponentType("ghost_fluid",
             b -> b.persistent(dev.ironvault.crafting.GhostFluid.CODEC).networkSynchronized(dev.ironvault.crafting.GhostFluid.STREAM_CODEC));
 
+    /** A disk's own filter, set in a Disk Workbench. */
+    public static final Supplier<DataComponentType<dev.ironvault.storage.DiskFilter>> DISK_FILTER = COMPONENTS.registerComponentType("disk_filter",
+            b -> b.persistent(dev.ironvault.storage.DiskFilter.CODEC).networkSynchronized(dev.ironvault.storage.DiskFilter.STREAM_CODEC));
+
     private ModComponents() {
     }
 }

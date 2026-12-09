@@ -110,6 +110,8 @@ public class CraftingJob {
     /** The Job Requester row that asked for this job, if one did. */
     private final @Nullable Source source;
     private int status = STATUS_RUNNING;
+    /** How many spare Autocrafters did work on this job in its last operation (not saved). */
+    private int helpers;
 
     private CraftingJob(Resource target, int amount, List<StepState> steps, int stepIndex, List<Entry> buffer, Optional<UUID> requester,
                         List<Entry> awaiting, long memoryItems, int memoryTypes, long memoryFluid, int memoryFluidTypes,
@@ -263,6 +265,15 @@ public class CraftingJob {
         return status;
     }
 
+    /** How many spare Autocrafters worked on this job in its last operation. */
+    public int helpers() {
+        return helpers;
+    }
+
+    public void setHelpers(int helpers) {
+        this.helpers = helpers;
+    }
+
     /**
      * The status to show: a job whose processing results are still out is waiting for its machines, even when
      * its next step lacks ingredients (they are those results) or every machine is full (they are busy with it).
@@ -358,6 +369,13 @@ public class CraftingJob {
     }
 
     /**
+     * One Autocrafter's share of an operation on a job: up to {@code crafts} crafts (or processing batches) on each of
+     * up to {@code lanes} different steps.
+     */
+    public record Worker(int crafts, int lanes) {
+    }
+
+    /**
      * Performs up to {@code crafts} crafts of the current step and, with more than one lane, up to
      * {@code crafts} crafts each of as many as {@code lanes - 1} later steps whose ingredients are already in
      * hand (in the buffer or memory; nothing is taken from storage for them). A later step never blocks: it
@@ -365,22 +383,62 @@ public class CraftingJob {
      * later steps early only uses their own share and can't hold up the current one.
      */
     public void tick(ServerLevel level, StorageNetwork network, int crafts, int lanes, CraftingMemory memory) {
-        for (int n = 0; n < crafts && !stepsDone(); n++) {
-            Attempt result = attempt(level, network, stepIndex, memory, true);
+        tick(level, network, List.of(new Worker(crafts, lanes)), memory);
+    }
+
+    /**
+     * One operation of the job, shared out between Autocrafters: the first worker runs it, the rest are spare
+     * Autocrafters on the network helping. The first worker's first lane works on the current step as
+     * {@link #tick(ServerLevel, StorageNetwork, int, int, CraftingMemory)} describes, and its other lanes on later steps.
+     * Each helper's lanes then take the earliest steps that can run: the current step (topping up from storage, so a
+     * long step goes faster for every helper) or, while it waits, a later step whose ingredients are in hand. One
+     * Autocrafter's lanes each work a different step; several Autocrafters may work the same one.
+     *
+     * @return for each worker, the first step it did any work on, or -1 if it found nothing it could do
+     */
+    public int[] tick(ServerLevel level, StorageNetwork network, List<Worker> workers, CraftingMemory memory) {
+        int[] worked = new int[workers.size()];
+        java.util.Arrays.fill(worked, -1);
+        if (workers.isEmpty()) return worked;
+        java.util.Set<Integer> blocked = new java.util.HashSet<>();
+        Worker owner = workers.getFirst();
+        int first = stepIndex;
+        for (int n = 0; n < owner.crafts() && !stepsDone(); n++) {
+            int at = stepIndex;
+            Attempt result = attempt(level, network, at, memory, true);
             if (result != Attempt.DONE) {
                 status = result == Attempt.NO_MACHINE ? STATUS_NO_MACHINE : STATUS_WAITING_INPUT;
+                blocked.add(at);
                 break;
             }
             status = STATUS_RUNNING;
+            if (worked[0] < 0) worked[0] = first;
             advance();
         }
-        int busy = 1;
-        for (int i = stepIndex + 1; i < steps.size() && busy < lanes; i++) {
-            int done = 0;
-            while (done < crafts && !finished(i) && attempt(level, network, i, memory, false) == Attempt.DONE) done++;
-            if (done > 0) busy++;
+        for (int w = 0; w < workers.size(); w++) {
+            Worker worker = workers.get(w);
+            java.util.Set<Integer> mine = new java.util.HashSet<>();
+            int lanes = worker.lanes();
+            if (w == 0) {
+                // The owner's first lane had the current step
+                lanes--;
+                mine.add(stepIndex);
+            }
+            for (int i = stepIndex; i < steps.size() && lanes > 0; i++) {
+                if (finished(i) || blocked.contains(i) || mine.contains(i)) continue;
+                boolean current = i == stepIndex;
+                int done = 0;
+                Attempt result = Attempt.DONE;
+                while (done < worker.crafts() && !finished(i) && (result = attempt(level, network, i, memory, current)) == Attempt.DONE) done++;
+                if (result != Attempt.DONE) blocked.add(i);
+                if (done == 0) continue;
+                mine.add(i);
+                lanes--;
+                if (worked[w] < 0) worked[w] = i;
+            }
+            advance();
         }
-        advance();
+        return worked;
     }
 
     private boolean finished(int index) {

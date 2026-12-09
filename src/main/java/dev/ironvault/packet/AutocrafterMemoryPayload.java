@@ -18,15 +18,17 @@ import net.neoforged.neoforge.transfer.resource.Resource;
  */
 public record AutocrafterMemoryPayload(int containerId, State state) implements CustomPacketPayload {
     /**
-     * @param target  what the running job makes (empty when idle)
+     * @param target  what the running job makes (empty when idle; while helping, what the job it helps with makes)
      * @param needed  the crafting memory the running job was planned to need at most (items, then fluid in mB)
      * @param locked  bit i set: memory disk slot i can't be emptied right now
      * @param contents items first, then fluids
+     * @param helpStep while helping another Autocrafter's job, what the step it works on makes (else empty)
+     * @param helpAmount while helping, how many the job it helps with makes
      */
     public record State(Resource target, long used, long capacity, int types, int maxTypes, long needed, int locked,
                         long fluidUsed, long fluidCapacity, int fluidTypes, int fluidMaxTypes, long fluidNeeded,
-                        List<ResourceEntry> contents) {
-        public static final State EMPTY = new State(ItemResource.EMPTY, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of());
+                        List<ResourceEntry> contents, Resource helpStep, int helpAmount) {
+        public static final State EMPTY = new State(ItemResource.EMPTY, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), ItemResource.EMPTY, 0);
 
         public static final StreamCodec<RegistryFriendlyByteBuf, State> STREAM_CODEC = StreamCodec.of((buf, s) -> {
             Resources.STREAM_CODEC.encode(buf, s.target);
@@ -42,9 +44,12 @@ public record AutocrafterMemoryPayload(int containerId, State state) implements 
             buf.writeVarInt(s.fluidMaxTypes);
             buf.writeVarLong(s.fluidNeeded);
             ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(4096)).encode(buf, s.contents);
+            Resources.STREAM_CODEC.encode(buf, s.helpStep);
+            buf.writeVarInt(s.helpAmount);
         }, buf -> new State(Resources.STREAM_CODEC.decode(buf), buf.readVarLong(), buf.readVarLong(), buf.readVarInt(),
                 buf.readVarInt(), buf.readVarLong(), buf.readVarInt(), buf.readVarLong(), buf.readVarLong(), buf.readVarInt(),
-                buf.readVarInt(), buf.readVarLong(), ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(4096)).decode(buf)));
+                buf.readVarInt(), buf.readVarLong(), ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(4096)).decode(buf),
+                Resources.STREAM_CODEC.decode(buf), buf.readVarInt()));
     }
 
     public static final Type<AutocrafterMemoryPayload> TYPE = new Type<>(Ironvault.id("autocrafter_memory"));

@@ -6,9 +6,11 @@ import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.AEKeyType;
+import appeng.api.stacks.GenericStack;
 import appeng.api.storage.StorageCells;
 import appeng.api.storage.cells.CellState;
 import appeng.api.storage.cells.IBasicCellItem;
+import appeng.api.storage.cells.ICellWorkbenchItem;
 import appeng.api.storage.cells.ISaveProvider;
 import appeng.api.storage.cells.StorageCell;
 import dev.ironvault.compat.ForeignCells;
@@ -53,6 +55,49 @@ public final class Ae2Cells {
     public static @Nullable MountedCell mount(ItemStack stack, Runnable onChange) {
         Mounted mounted = new Mounted(stack, onChange);
         return mounted.cell == null ? null : mounted;
+    }
+
+    // ------------------------------------------------------------------ partition (a Disk Workbench edits it)
+
+    /** Whether the cell has a partition list that can be edited (AE2's own cells do). */
+    public static boolean canPartition(ItemStack stack) {
+        return stack.getItem() instanceof ICellWorkbenchItem item && item.isEditable(stack);
+    }
+
+    /** The cell's partition list, slot by slot, as ghost stacks: items as themselves, fluids as fluid markers. */
+    public static List<ItemStack> partition(ItemStack stack) {
+        if (!canPartition(stack)) return List.of();
+        appeng.util.ConfigInventory config = ((ICellWorkbenchItem) stack.getItem()).getConfigInventory(stack);
+        List<ItemStack> out = new ArrayList<>(config.size());
+        for (int i = 0; i < config.size(); i++) out.add(ghost(config.getKey(i)));
+        return out;
+    }
+
+    /** Lists a ghost stack (or nothing) in one slot of the cell's partition; a bucket on a fluid cell lists its fluid. */
+    public static void setPartition(ItemStack stack, int slot, ItemStack ghost) {
+        if (!canPartition(stack)) return;
+        appeng.util.ConfigInventory config = ((ICellWorkbenchItem) stack.getItem()).getConfigInventory(stack);
+        if (slot < 0 || slot >= config.size()) return;
+        AEKey key = ghost.isEmpty() ? null : key(ghost, stack);
+        config.setStack(slot, key == null ? null : new GenericStack(key, 0));
+    }
+
+    private static ItemStack ghost(@Nullable AEKey key) {
+        if (key instanceof AEItemKey item) return item.toStack(1);
+        if (key instanceof AEFluidKey fluid) return dev.ironvault.crafting.GhostFluid.stack(fluid.toResource(), 1000);
+        return ItemStack.EMPTY;
+    }
+
+    private static @Nullable AEKey key(ItemStack ghost, ItemStack cell) {
+        if (dev.ironvault.crafting.GhostFluid.isFluid(ghost)) {
+            FluidResource fluid = dev.ironvault.crafting.GhostFluid.resource(ghost);
+            return fluid.isEmpty() ? null : AEFluidKey.of(fluid);
+        }
+        if (cell.getItem() instanceof IBasicCellItem basic && basic.getKeyType() == AEKeyType.fluids()) {
+            FluidResource fluid = dev.ironvault.storage.Fluids.contained(ghost);
+            return fluid.isEmpty() ? null : AEFluidKey.of(fluid);
+        }
+        return AEItemKey.of(ItemResource.of(ghost));
     }
 
     /** How full a cell is, its size in items (0 if it has none we can tell) and its tooltip lines. */
@@ -157,8 +202,24 @@ public final class Ae2Cells {
         public void provide(Consumer<ItemStorage> itemOut, Consumer<FluidStorage> fluidOut, Predicate<ItemResource> acceptsItem,
                 Predicate<FluidResource> acceptsFluid, int priority) {
             if (cell == null) return;
-            if (items) itemOut.accept(new Items(cell, acceptsItem, priority));
-            if (fluids) fluidOut.accept(new Fluids(cell, acceptsFluid, priority));
+            java.util.Set<AEKey> listed = partitioned(stack, cell);
+            if (items) itemOut.accept(new Items(cell, acceptsItem, priority, listed));
+            if (fluids) fluidOut.accept(new Fluids(cell, acceptsFluid, priority, listed));
+        }
+    }
+
+    /**
+     * What a cell's partition (an allow list) names: in AE2's ME Drive such a cell gets those first, and so it does in a
+     * Disk Drive. Empty for a cell without one, or with an Inverter Card making it a block list.
+     */
+    private static java.util.Set<AEKey> partitioned(ItemStack stack, StorageCell cell) {
+        if (!(stack.getItem() instanceof ICellWorkbenchItem item)) return java.util.Set.of();
+        try {
+            if (cell instanceof appeng.me.cells.BasicCellInventory basic
+                    && basic.getPartitionListMode() == appeng.api.config.IncludeExclude.BLACKLIST) return java.util.Set.of();
+            return java.util.Set.copyOf(item.getConfigInventory(stack).keySet());
+        } catch (LinkageError e) {
+            return java.util.Set.of();
         }
     }
 
@@ -168,11 +229,13 @@ public final class Ae2Cells {
         private final StorageCell cell;
         private final Predicate<R> accepts;
         private final int priority;
+        private final java.util.Set<AEKey> listed;
 
-        CellStorage(StorageCell cell, Predicate<R> accepts, int priority) {
+        CellStorage(StorageCell cell, Predicate<R> accepts, int priority, java.util.Set<AEKey> listed) {
             this.cell = cell;
             this.accepts = accepts;
             this.priority = priority;
+            this.listed = listed;
         }
 
         abstract @Nullable AEKey key(R resource);
@@ -209,6 +272,14 @@ public final class Ae2Cells {
             return key != null && cell.extract(key, 1, Actionable.SIMULATE, SOURCE) > 0;
         }
 
+        /** As in AE2's ME Drive: a cell holding some, or partitioned for it, takes it first. */
+        @Override
+        public boolean prefers(R resource) {
+            if (contains(resource)) return true;
+            AEKey key = key(resource);
+            return key != null && accepts.test(resource) && (listed.contains(key) || cell.isPreferredStorageFor(key, SOURCE));
+        }
+
         @Override
         public int priority() {
             return priority;
@@ -216,8 +287,8 @@ public final class Ae2Cells {
     }
 
     private static final class Items extends CellStorage<ItemResource> implements ItemStorage {
-        Items(StorageCell cell, Predicate<ItemResource> accepts, int priority) {
-            super(cell, accepts, priority);
+        Items(StorageCell cell, Predicate<ItemResource> accepts, int priority, java.util.Set<AEKey> listed) {
+            super(cell, accepts, priority, listed);
         }
 
         @Override
@@ -232,8 +303,8 @@ public final class Ae2Cells {
     }
 
     private static final class Fluids extends CellStorage<FluidResource> implements FluidStorage {
-        Fluids(StorageCell cell, Predicate<FluidResource> accepts, int priority) {
-            super(cell, accepts, priority);
+        Fluids(StorageCell cell, Predicate<FluidResource> accepts, int priority, java.util.Set<AEKey> listed) {
+            super(cell, accepts, priority, listed);
         }
 
         @Override

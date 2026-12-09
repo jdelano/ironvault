@@ -261,6 +261,7 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
             if (stack.getItem() instanceof StorageDiskItem disk) {
                 lines.add(stack.getHoverName());
                 disk.usageLines(stack, lines::add);
+                StorageDiskItem.filterLine(stack, lines::add);
             } else {
                 lines.addAll(ForeignCells.info(stack).lines());
             }

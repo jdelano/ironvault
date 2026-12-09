@@ -63,6 +63,15 @@ public final class GhostTargets {
                 if (!menu.showsSettings()) yield List.of();
                 yield row(s, either, StorageFilter.SLOTS, DiskDriveMenu.FILTER_X, DiskDriveMenu.FILTER_Y, menu.containerId, menu::setFilter);
             }
+            case DiskWorkbenchScreen s -> {
+                dev.ironvault.workbench.DiskWorkbenchMenu menu = s.getMenu();
+                if (!menu.editable()) yield List.of();
+                int first = dev.ironvault.workbench.DiskWorkbenchMenu.FIRST_FILTER_SLOT;
+                yield slots(s, either, first, first + dev.ironvault.storage.DiskFilter.SLOTS, i -> true, (i, v) -> {
+                    menu.setFilter(i - first, v);
+                    ClientPacketDistributor.sendToServer(new SetFilterPayload(menu.containerId, i - first, v));
+                });
+            }
             case WorldPartScreen s -> {
                 WorldPartMenu menu = s.getMenu();
                 if (menu.isBreaker() || !BlockPlacerPart.placeable(one)) yield List.of();

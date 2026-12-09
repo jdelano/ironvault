@@ -256,6 +256,22 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             boolean fine = menu.status() == CraftingJob.STATUS_RUNNING || menu.status() == CraftingJob.STATUS_WAITING_RESULTS;
             GuiUtil.fittedText(g, font, status, statusX, JOB_Y + 22, statusW, fine ? GuiUtil.hint() : GuiUtil.alert());
             if (menu.queueSize() > 1) g.text(font, Component.translatable("gui.ironvault.autocrafter.queued", menu.queueSize() - 1), statusX, JOB_Y + 43, GuiUtil.hint(), false);
+        } else if (menu.helping() && !state.helpStep().isEmpty()) {
+            // Working on a step of another Autocrafter's job: what the step makes, and for which job
+            var step = state.helpStep();
+            if (step instanceof FluidResource fluid) FluidRender.icon(g, fluid, statusX, JOB_Y);
+            else g.item(Resources.icon(step), statusX, JOB_Y);
+            g.fill(statusX, JOB_Y, statusX + 16, JOB_Y + 16, GuiUtil.system7() ? 0x88DDDDDD : 0x88C6C6C6);
+            int textX = statusX + 20;
+            g.text(font, Component.translatable("gui.ironvault.autocrafter.helping"), textX, JOB_Y, GuiUtil.label(), false);
+            GuiUtil.fittedText(g, font, Resources.name(step), textX, JOB_Y + 9, statusX + statusW - textX, GuiUtil.hint());
+            Component forJob = Component.translatable("gui.ironvault.autocrafter.helping.for",
+                    Resources.line(state.target(), state.helpAmount()));
+            int y = JOB_Y + 22;
+            for (var line : font.split(forJob, statusW)) {
+                g.text(font, line, statusX, y, 0xFF808080, false);
+                y += 10;
+            }
         } else {
             boolean hasPatterns = false;
             for (int i = 0, n = menu.unlockedPatterns(); i < n; i++) hasPatterns |= menu.slots.get(i).hasItem();

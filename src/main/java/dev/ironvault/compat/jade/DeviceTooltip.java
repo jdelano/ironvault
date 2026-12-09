@@ -96,6 +96,12 @@ enum DeviceTooltip implements IBlockComponentProvider {
         Tag jobTag = data.get("job");
         Resource target = jobTag == null ? null : accessor.decodeFromNbt(Resources.STREAM_CODEC, jobTag).orElse(null);
         if (target == null) {
+            Tag stepTag = data.get("helpStep");
+            Resource step = stepTag == null ? null : accessor.decodeFromNbt(Resources.STREAM_CODEC, stepTag).orElse(null);
+            if (step != null) {
+                tooltip.add(Component.translatable("jade.ironvault.helping", Resources.name(step)).withStyle(ChatFormatting.GRAY));
+                return;
+            }
             tooltip.add(Component.translatable(data.getBooleanOr("helping", false) ? "gui.ironvault.autocrafter.helping"
                     : "gui.ironvault.autocrafter.idle").withStyle(ChatFormatting.GRAY));
             return;

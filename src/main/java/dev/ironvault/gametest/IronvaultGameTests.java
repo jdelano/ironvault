@@ -151,7 +151,7 @@ public final class IronvaultGameTests {
                 case "fluid_pattern_chain", "results_reach_storage_as_made", "advanced_autocrafter_runs_steps_side_by_side" -> 300;
                 case "advanced_wireless_loads_chunks" -> 1200;
                 case "interface_pipes_in_and_out", "advanced_interface_filters", "pattern_substitutes", "autocrafters_share_a_job",
-                     "slim_interfaces", "block_breaker_and_placer" -> 200;
+                     "slim_interfaces", "block_breaker_and_placer", "queued_job_moves_to_spare_autocrafter" -> 200;
                 case "advanced_interface_crafts" -> 400;
                 default -> 20;
             };

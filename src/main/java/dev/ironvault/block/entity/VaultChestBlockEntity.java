@@ -74,7 +74,9 @@ public class VaultChestBlockEntity extends BlockEntity implements MenuProvider, 
         if (!(level instanceof ServerLevel serverLevel)) return;
         ItemStack stack = disk.getItem(0);
         if (!(stack.getItem() instanceof StorageDiskItem item) || item.isFluid()) return;
-        consumer.accept(new DiskStorage(DiskSavedData.get(serverLevel.getServer()).getOrCreate(ensureId(stack)), item.tier(), () -> usageDirty = true));
+        DiskStorage storage = new DiskStorage(DiskSavedData.get(serverLevel.getServer()).getOrCreate(ensureId(stack)), item.tier(), () -> usageDirty = true);
+        storage.withDiskFilter(dev.ironvault.storage.DiskFilter.of(stack));
+        consumer.accept(storage);
     }
 
     /** A Vault Chest holding a fluid disk stores fluids instead. */
@@ -83,7 +85,9 @@ public class VaultChestBlockEntity extends BlockEntity implements MenuProvider, 
         if (!(level instanceof ServerLevel serverLevel)) return;
         ItemStack stack = disk.getItem(0);
         if (!(stack.getItem() instanceof StorageDiskItem item) || !item.isFluid()) return;
-        consumer.accept(new FluidDiskStorage(FluidDiskSavedData.get(serverLevel.getServer()).getOrCreate(ensureId(stack)), item.tier(), () -> usageDirty = true));
+        FluidDiskStorage storage = new FluidDiskStorage(FluidDiskSavedData.get(serverLevel.getServer()).getOrCreate(ensureId(stack)), item.tier(), () -> usageDirty = true);
+        storage.withDiskFilter(dev.ironvault.storage.DiskFilter.of(stack));
+        consumer.accept(storage);
     }
 
     private UUID ensureId(ItemStack stack) {

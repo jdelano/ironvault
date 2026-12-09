@@ -105,6 +105,7 @@ public class IronvaultClient {
         event.register(ModMenus.JOB_REQUESTER.get(), JobRequesterScreen::new);
         event.register(ModMenus.INTERFACE.get(), InterfaceScreen::new);
         event.register(ModMenus.NETWORK_LOCK.get(), NetworkLockScreen::new);
+        event.register(ModMenus.DISK_WORKBENCH.get(), DiskWorkbenchScreen::new);
         event.register(ModMenus.CRAFTING_STATUS.get(), CraftingStatusScreen::new);
         event.register(ModMenus.PATTERN_ACCESS.get(), PatternAccessScreen::new);
         event.register(ModMenus.VAULT_CHEST.get(), (dev.ironvault.menu.VaultChestMenu m, Inventory inv, Component title) -> new GridScreen<>(m, inv, title));

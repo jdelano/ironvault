@@ -63,6 +63,20 @@ public final class ForeignCells {
         event.setCanceled(true);
     }
 
+    /** Whether a Disk Workbench can edit the cell's partition list (AE2's own cells). */
+    public static boolean canPartition(ItemStack stack) {
+        return isCell(stack) && Ae2Cells.canPartition(stack);
+    }
+
+    /** The cell's partition list as ghost stacks, one per slot (empty where nothing is listed). */
+    public static List<ItemStack> partition(ItemStack stack) {
+        return canPartition(stack) ? Ae2Cells.partition(stack) : List.of();
+    }
+
+    public static void setPartition(ItemStack stack, int slot, ItemStack ghost) {
+        if (canPartition(stack)) Ae2Cells.setPartition(stack, slot, ghost);
+    }
+
     /** What the drive's window shows for a cell (read from the item, so it works on the client). */
     public static Info info(ItemStack stack) {
         if (!isCell(stack)) return Info.NONE;

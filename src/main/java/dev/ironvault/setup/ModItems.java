@@ -63,6 +63,7 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> INTERFACE = ITEMS.registerSimpleBlockItem("interface", ModBlocks.INTERFACE);
     public static final DeferredItem<BlockItem> ADVANCED_INTERFACE = ITEMS.registerSimpleBlockItem("advanced_interface", ModBlocks.ADVANCED_INTERFACE);
     public static final DeferredItem<BlockItem> NETWORK_LOCK = ITEMS.registerSimpleBlockItem("network_lock", ModBlocks.NETWORK_LOCK);
+    public static final DeferredItem<BlockItem> DISK_WORKBENCH = ITEMS.registerSimpleBlockItem("disk_workbench", ModBlocks.DISK_WORKBENCH);
     public static final DeferredItem<BlockItem> DISK_DRIVE = ITEMS.registerSimpleBlockItem("disk_drive", ModBlocks.DISK_DRIVE);
     public static final DeferredItem<BlockItem> ADVANCED_DISK_DRIVE = ITEMS.registerSimpleBlockItem("advanced_disk_drive", ModBlocks.ADVANCED_DISK_DRIVE);
     // Cable bus parts: use on a cable, or sneak-use on the face of a chest or machine.

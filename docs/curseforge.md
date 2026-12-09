@@ -25,6 +25,7 @@ When you want more, add a Power Cell, a Terminal, and a Chest Link on each chest
 - **Fluid Disks** keep fluids beside your items. Fill and empty buckets right in the Terminal.
 - **Chest Links** add the chests, barrels and other mods' inventories you already have to the network. **Storage Buses** do the same with filters, priorities and access modes, and work on tanks too.
 - **Advanced Disk Drive:** holds 20 disks, and a filter and a priority decide what it stores. **Void excess** destroys a farm's overflow once the drive is full.
+- **Disk Workbench:** give a single disk its own filter, which travels with it into any drive, or move a disk's contents onto another disk. It handles AE2 cells too.
 - **Interfaces** let any mod's pipes put items and fluids into the network and take out what they keep ready. The **Advanced Interface** sets how much to keep, how much to leave in the network, and what pipes may put in, and with an **Autocrafting Card** it crafts what runs out. Slim versions of both mount on a cable.
 - **The Terminal** searches by name, by mod (`@create`) or by tag (`#c:ingots`), and combines them (`#c:ingots iron`). Sort by count, name or mod, show only what you can craft, and resize it up to 15 columns wide. Hold Shift and drag across your inventory to store many stacks at once.
 - **Crafting Terminal:** a 3×3 grid that refills from storage, so one shift-click crafts as many as you can afford.
@@ -48,7 +49,7 @@ Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers
 - **Encode patterns without the ingredients** in a Pattern Encoding Terminal. With JEI or REI, press "+" on any recipe, from any mod, to fill the grid. Crafting patterns can allow **substitutes**, so any planks do for oak.
 - **Crafting patterns** go in an Autocrafter. **Processing patterns** go in a Pattern Provider next to a furnace or any mod's machine. It finds the right faces by itself, and fluids work too.
 - **Request items from any Terminal.** A preview shows what will be crafted, what it uses and what's missing. Sub-ingredients are crafted first, and results reach storage as each one is made.
-- **Big jobs are fine.** The planner handles recipe trees with over a thousand different items in a few milliseconds, counts on a machine's byproducts for later steps, and idle Autocrafters lend their speed to busy ones.
+- **Big jobs are fine.** The planner handles recipe trees with over a thousand different items in a few milliseconds, counts on a machine's byproducts for later steps, and spare Autocrafters take over queued jobs or work on a running job's steps side by side.
 - **Crafting Status Terminal:** every job on the network, its progress, and what it's waiting on, down to the furnace it's using and how much fuel it has left. Cancel any job and everything goes back to storage.
 - **Pattern Access Terminal:** every pattern on the network in one window, shown as what it makes.
 - **Job Requester:** keeps items in stock, with a safety stock for ingredients, and tells you exactly what it's short of.
@@ -98,7 +99,7 @@ Every Iron Vault window is styled after the classic Mac OS: close and zoom boxes
 - **JEI or REI (optional):** fill the Crafting Terminal from storage, encode any recipe as a pattern, look up recipes and uses from the Terminal, drag items and fluids into filters, and sync the Terminal's search with the viewer's.
 - **Jade (optional):** see a device's power, lock, disks, job or part status by looking at it.
 - **Mystical Agriculture (optional):** adds a Ferrite crop.
-- **Applied Energistics 2 (optional):** Disk Drives take AE2 storage cells and other mods' cells built on them (infinite cells included). Their contents join the network and stay on the cell, so you can bring an AE2 base's storage across cell by cell.
+- **Applied Energistics 2 (optional):** Disk Drives take AE2 storage cells and other mods' cells built on them (infinite cells included). Their contents join the network and stay on the cell, so you can bring an AE2 base's storage across cell by cell, and a Disk Workbench moves them onto Iron Vault disks when you're ready.
 - **Other mods:** any mod's chests, tanks and machines work with Chest Links, Storage Buses, Importers, Exporters and Pattern Providers, any mod's pipes work with Interfaces, and any mod's FE generators charge Power Cells.
 - **EMI:** no official build for this Minecraft version yet. EMI loads JEI plugins, so Iron Vault's JEI support should work there.
 - **Translations:** all text is in the language file, ready to translate.

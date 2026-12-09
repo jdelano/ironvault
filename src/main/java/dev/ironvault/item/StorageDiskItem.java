@@ -115,6 +115,17 @@ public class StorageDiskItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag flag) {
         usageLines(stack, builder);
+        filterLine(stack, builder);
+    }
+
+    /** "Filter: allows 3 items, #c:ores" when the disk has its own filter (set in a Disk Workbench). */
+    public static void filterLine(ItemStack stack, Consumer<Component> builder) {
+        dev.ironvault.storage.DiskFilter filter = dev.ironvault.storage.DiskFilter.of(stack);
+        if (filter.isEmpty()) return;
+        String key = filter.whitelist() ? "tooltip.ironvault.disk.filter.allow" : "tooltip.ironvault.disk.filter.block";
+        Component what = filter.tagText().isBlank() ? Component.translatable("tooltip.ironvault.disk.filter.entries", filter.count())
+                : Component.translatable("tooltip.ironvault.disk.filter.entries_tags", filter.count(), filter.tagText().trim());
+        builder.accept(Component.translatable(key, what).withStyle(ChatFormatting.DARK_AQUA));
     }
 
     /** "Items: 120 / 1,024" and "Types: 3 / 63" (buckets and fluids for fluid disks), in gray. */

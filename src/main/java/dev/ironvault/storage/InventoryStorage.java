@@ -16,6 +16,7 @@ public abstract class InventoryStorage<R extends Resource> implements ResourceSt
     private final Runnable onChange;
     private Predicate<R> accepts = r -> true;
     private int priority = DEFAULT_PRIORITY;
+    private DiskFilter diskFilter = DiskFilter.NONE;
 
     protected InventoryStorage(ResourceInventory<R> inventory, long capacity, int maxTypes, Runnable onChange) {
         this.inventory = inventory;
@@ -41,9 +42,15 @@ public abstract class InventoryStorage<R extends Resource> implements ResourceSt
         return this;
     }
 
+    /** The disk's own filter (set in a Disk Workbench), on top of the drive's. */
+    public InventoryStorage<R> withDiskFilter(DiskFilter filter) {
+        this.diskFilter = filter;
+        return this;
+    }
+
     @Override
     public long insert(R resource, long amount, boolean simulate) {
-        if (!accepts.test(resource)) return 0;
+        if (!accepts.test(resource) || !diskFilter.accepts(resource)) return 0;
         long n = inventory.insert(resource, amount, capacity, maxTypes, simulate);
         if (n > 0 && !simulate) onChange.run();
         return n;
@@ -59,6 +66,12 @@ public abstract class InventoryStorage<R extends Resource> implements ResourceSt
     @Override
     public boolean contains(R resource) {
         return inventory.contents().containsKey(resource);
+    }
+
+    /** Holds some already, or its own allow list names it (and the drive's filter lets it in). */
+    @Override
+    public boolean prefers(R resource) {
+        return contains(resource) || diskFilter.prefers(resource) && accepts.test(resource);
     }
 
     @Override
