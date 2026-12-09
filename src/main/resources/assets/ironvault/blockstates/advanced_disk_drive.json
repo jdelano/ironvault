@@ -390,6 +390,134 @@
             "model": "ironvault:block/drive/disk_stellar_fluid_9"
           }
         ],
+        "galactic": [
+          {
+            "model": "ironvault:block/drive/disk_galactic_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_9"
+          }
+        ],
+        "galactic_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_9"
+          }
+        ],
+        "cosmic": [
+          {
+            "model": "ironvault:block/drive/disk_cosmic_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_9"
+          }
+        ],
+        "cosmic_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_9"
+          }
+        ],
         "cell": [
           {
             "model": "ironvault:block/drive/disk_cell_0"
@@ -1030,6 +1158,174 @@
           },
           {
             "model": "ironvault:block/drive/disk_stellar_fluid_9",
+            "y": 90
+          }
+        ],
+        "galactic": [
+          {
+            "model": "ironvault:block/drive/disk_galactic_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_9",
+            "y": 90
+          }
+        ],
+        "galactic_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_9",
+            "y": 90
+          }
+        ],
+        "cosmic": [
+          {
+            "model": "ironvault:block/drive/disk_cosmic_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_9",
+            "y": 90
+          }
+        ],
+        "cosmic_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_9",
             "y": 90
           }
         ],
@@ -1716,6 +2012,174 @@
             "y": 180
           }
         ],
+        "galactic": [
+          {
+            "model": "ironvault:block/drive/disk_galactic_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_9",
+            "y": 180
+          }
+        ],
+        "galactic_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_9",
+            "y": 180
+          }
+        ],
+        "cosmic": [
+          {
+            "model": "ironvault:block/drive/disk_cosmic_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_9",
+            "y": 180
+          }
+        ],
+        "cosmic_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_9",
+            "y": 180
+          }
+        ],
         "cell": [
           {
             "model": "ironvault:block/drive/disk_cell_0",
@@ -2396,6 +2860,174 @@
           },
           {
             "model": "ironvault:block/drive/disk_stellar_fluid_9",
+            "y": 270
+          }
+        ],
+        "galactic": [
+          {
+            "model": "ironvault:block/drive/disk_galactic_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_9",
+            "y": 270
+          }
+        ],
+        "galactic_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_galactic_fluid_9",
+            "y": 270
+          }
+        ],
+        "cosmic": [
+          {
+            "model": "ironvault:block/drive/disk_cosmic_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_9",
+            "y": 270
+          }
+        ],
+        "cosmic_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_cosmic_fluid_9",
             "y": 270
           }
         ],

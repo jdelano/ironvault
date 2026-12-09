@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "Q": "#c:gems/quartz",
+    "G": "#c:ingots/gold",
+    "C": "ironvault:vault_circuit",
+    "D": "#c:gems/diamond"
+  },
+  "pattern": [
+    "QGQ",
+    "CDC",
+    "QGQ"
+  ],
+  "result": {
+    "id": "ironvault:advanced_vault_circuit",
+    "count": 2
+  }
+}

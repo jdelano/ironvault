@@ -4,11 +4,12 @@
   "key": {
     "E": "minecraft:ender_eye",
     "D": "minecraft:diamond",
+    "A": "ironvault:advanced_vault_circuit",
     "X": "ironvault:range_upgrade"
   },
   "pattern": [
     "EDE",
-    "DXD",
+    "AXA",
     "EDE"
   ],
   "result": {

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": "minecraft:echo_shard",
+    "A": "ironvault:advanced_vault_circuit",
+    "N": "minecraft:netherite_scrap"
+  },
+  "pattern": [
+    " E ",
+    "ANA",
+    " E "
+  ],
+  "result": {
+    "id": "ironvault:stellar_vault_circuit"
+  }
+}

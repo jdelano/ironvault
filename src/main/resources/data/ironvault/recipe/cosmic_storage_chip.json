@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:dragon_breath",
+    "H": "minecraft:heavy_core",
+    "C": "ironvault:stellar_vault_circuit",
+    "X": "ironvault:galactic_storage_chip"
+  },
+  "pattern": [
+    "BXB",
+    "XHX",
+    "BCB"
+  ],
+  "result": {
+    "id": "ironvault:cosmic_storage_chip"
+  }
+}

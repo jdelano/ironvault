@@ -21,6 +21,10 @@ public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Ironvault.MODID);
 
     public static final DeferredItem<Item> VAULT_CIRCUIT = ITEMS.registerSimpleItem("vault_circuit");
+    /** For the advanced devices and the Gold, Diamond and Netherite chips: quartz, gold and a diamond on two Vault Circuits. */
+    public static final DeferredItem<Item> ADVANCED_VAULT_CIRCUIT = ITEMS.registerSimpleItem("advanced_vault_circuit", p -> p.rarity(Rarity.UNCOMMON));
+    /** For the largest disks (Stellar, Galactic, Cosmic): Echo Shards and Netherite Scrap on two Advanced Vault Circuits. */
+    public static final DeferredItem<Item> STELLAR_VAULT_CIRCUIT = ITEMS.registerSimpleItem("stellar_vault_circuit", p -> p.rarity(Rarity.EPIC).fireResistant());
 
     public static final DeferredItem<BlockItem> FERRITE_ORE = ITEMS.registerSimpleBlockItem("ferrite_ore", ModBlocks.FERRITE_ORE);
     public static final DeferredItem<BlockItem> DEEPSLATE_FERRITE_ORE = ITEMS.registerSimpleBlockItem("deepslate_ferrite_ore", ModBlocks.DEEPSLATE_FERRITE_ORE);
@@ -99,6 +103,8 @@ public final class ModItems {
     public static final DeferredItem<Item> DIAMOND_CHIP = ITEMS.registerSimpleItem("diamond_storage_chip", p -> p.rarity(Rarity.UNCOMMON));
     public static final DeferredItem<Item> NETHERITE_CHIP = ITEMS.registerSimpleItem("netherite_storage_chip", p -> p.rarity(Rarity.RARE).fireResistant());
     public static final DeferredItem<Item> STELLAR_CHIP = ITEMS.registerSimpleItem("stellar_storage_chip", p -> p.rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<Item> GALACTIC_CHIP = ITEMS.registerSimpleItem("galactic_storage_chip", p -> p.rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<Item> COSMIC_CHIP = ITEMS.registerSimpleItem("cosmic_storage_chip", p -> p.rarity(Rarity.EPIC).fireResistant());
 
     public static final DeferredItem<StorageDiskItem> COPPER_DISK = ITEMS.registerItem("copper_storage_disk",
             p -> new StorageDiskItem(p, DiskTier.COPPER, COPPER_CHIP), p -> p.stacksTo(1));
@@ -112,6 +118,10 @@ public final class ModItems {
             p -> new StorageDiskItem(p, DiskTier.NETHERITE, NETHERITE_CHIP), p -> p.stacksTo(1).rarity(Rarity.RARE).fireResistant());
     public static final DeferredItem<StorageDiskItem> STELLAR_DISK = ITEMS.registerItem("stellar_storage_disk",
             p -> new StorageDiskItem(p, DiskTier.STELLAR, STELLAR_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<StorageDiskItem> GALACTIC_DISK = ITEMS.registerItem("galactic_storage_disk",
+            p -> new StorageDiskItem(p, DiskTier.GALACTIC, GALACTIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<StorageDiskItem> COSMIC_DISK = ITEMS.registerItem("cosmic_storage_disk",
+            p -> new StorageDiskItem(p, DiskTier.COSMIC, COSMIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
 
     // Fluid disks: a Fluid Disk Housing (made with a bucket) and the same storage chips
     public static final DeferredItem<Item> FLUID_DISK_HOUSING = ITEMS.registerSimpleItem("fluid_disk_housing");
@@ -127,6 +137,10 @@ public final class ModItems {
             p -> new FluidDiskItem(p, DiskTier.NETHERITE, NETHERITE_CHIP), p -> p.stacksTo(1).rarity(Rarity.RARE).fireResistant());
     public static final DeferredItem<FluidDiskItem> STELLAR_FLUID_DISK = ITEMS.registerItem("stellar_fluid_disk",
             p -> new FluidDiskItem(p, DiskTier.STELLAR, STELLAR_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<FluidDiskItem> GALACTIC_FLUID_DISK = ITEMS.registerItem("galactic_fluid_disk",
+            p -> new FluidDiskItem(p, DiskTier.GALACTIC, GALACTIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<FluidDiskItem> COSMIC_FLUID_DISK = ITEMS.registerItem("cosmic_fluid_disk",
+            p -> new FluidDiskItem(p, DiskTier.COSMIC, COSMIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
 
     public static final DeferredItem<WirelessTerminalItem> WIRELESS_TERMINAL = ITEMS.registerItem("wireless_terminal",
             p -> new WirelessTerminalItem(p, false), p -> p.stacksTo(1));

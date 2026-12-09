@@ -21,7 +21,7 @@ When you want more, add a Power Cell, a Terminal, and a Chest Link on each chest
 
 ## Storage
 
-- **Storage Disks** in six tiers, from Copper (1,024 items) to Stellar (over a million). A Disk Drive holds 10 and shows each one's fill on its front.
+- **Storage Disks** in eight tiers, from Copper (1,024 items) to Cosmic (almost 17 million), built from ever-pricier chips and circuits. A Disk Drive holds 10 and shows each one's fill on its front.
 - **Fluid Disks** keep fluids beside your items. Fill and empty buckets right in the Terminal.
 - **Chest Links** add the chests, barrels and other mods' inventories you already have to the network. **Storage Buses** do the same with filters, priorities and access modes, and work on tanks too.
 - **Advanced Disk Drive:** holds 20 disks, and a filter and a priority decide what it stores. **Void excess** destroys a farm's overflow once the drive is full.

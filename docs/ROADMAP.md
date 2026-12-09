@@ -6,10 +6,6 @@ AE2WTLib, Applied Flux, Applied Mekanistics, Merequester and others). Effort: S 
 Last checked against the code in December 2026 (0.6.0). The add-on survey behind it came from GitHub and CurseForge
 pages, so add-ons may have gained features since.
 
-## In progress
-
-- **Bigger disks:** tiers above Stellar. The recipe material is still to be decided. (S)
-
 ## Storage
 
 - **Bulk Disk:** one item type, a practically unlimited count, and nugget↔ingot↔block compression. (M–L)
@@ -18,6 +14,7 @@ pages, so add-ons may have gained features since.
 - **IO Port:** empties a disk or AE2 cell into the network, or fills one from it, automatically. The Disk Workbench
   already moves contents from one disk or cell to another by hand. (S–M)
 - **A disk with no type limit, and a disk that holds items and fluids together.** (S–M)
+- **Tiers past Cosmic** (16.7M items), to match MEGA Cells' largest (256M). (S)
 - **Portable disk** with its own terminal. (S)
 - **One-disk cable part.** (S)
 - **A per-item limit on the Storage Bus.** (S)
@@ -84,4 +81,5 @@ terminal hotkey, Interface and Advanced Interface (block and slim part), pattern
 spare Autocrafters lending speed, Network Lock with User and Admin roles, the Advanced Disk Drive (20 disks, filter,
 priority, Void excess), Exact and fuzzy filters, Block Breaker and Block Placer with the Autocrafting Card, REI and Jade
 support, translation-ready text, AE2 storage cells in Disk Drives, one job's steps run on several Autocrafters at
-once, and the Disk Workbench (a disk's own filter, AE2 cell partitions, moving contents between disks and cells).
+once, the Disk Workbench (a disk's own filter, AE2 cell partitions, moving contents between disks and cells), Galactic
+and Cosmic disk tiers (4M and 16M), and the Advanced and Stellar Vault Circuits.

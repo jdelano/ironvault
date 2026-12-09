@@ -4,12 +4,12 @@
   "key": {
     "D": "minecraft:diamond",
     "R": "minecraft:redstone",
-    "C": "ironvault:vault_circuit",
+    "A": "ironvault:advanced_vault_circuit",
     "X": "ironvault:gold_storage_chip"
   },
   "pattern": [
     "DRD",
-    "XCX",
+    "XAX",
     "DXD"
   ],
   "result": {

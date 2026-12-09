@@ -49,6 +49,7 @@ final class Tests06 {
         tests.register("helpers_run_steps_side_by_side", () -> Tests06::helpersRunStepsSideBySide);
         tests.register("queued_job_moves_to_spare_autocrafter", () -> Tests06::queuedJobMovesToSpareAutocrafter);
         tests.register("disk_filters", () -> Tests06::diskFilters);
+        tests.register("galactic_and_cosmic_disks", () -> Tests06::galacticAndCosmicDisks);
         tests.register("disk_workbench_moves_contents", () -> Tests06::diskWorkbenchMovesContents);
         tests.register("disk_drive_settings", () -> Tests06::diskDriveSettings);
         // Applied Energistics 2 cells in drives: only with AE2 installed (./gradlew runGameTestServer -PwithAe2)
@@ -546,6 +547,36 @@ final class Tests06 {
             h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(planks), 128L, "both jobs made their planks");
             h.assertValueEqual(busy.queueSize() + spare.queueSize(), 0, "both jobs finished");
         });
+    }
+
+    /**
+     * The tiers past Stellar hold 4 and 16 times as much (a Cosmic Fluid Disk's millibuckets need a long), and the
+     * circuit recipes and the chips that use them all load.
+     */
+    private static void galacticAndCosmicDisks(GameTestHelper h) {
+        h.assertValueEqual(dev.ironvault.storage.DiskTier.GALACTIC.capacity(), 4_194_304L, "a Galactic disk holds 4M");
+        h.assertValueEqual(dev.ironvault.storage.DiskTier.COSMIC.capacity(), 16_777_216L, "a Cosmic disk holds 16M");
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        IronvaultGameTests.powered(h, new BlockPos(1, 1, 0));
+        var drive = h.getBlockEntity(new BlockPos(0, 1, 0), dev.ironvault.block.entity.DiskDriveBlockEntity.class);
+        drive.getDisks().setItem(0, new ItemStack(ModItems.COSMIC_DISK.get()));
+        drive.getDisks().setItem(1, new ItemStack(ModItems.COSMIC_FLUID_DISK.get()));
+        StorageNetwork storage = network(h, new BlockPos(0, 1, 0));
+        var cobble = ItemResource.of(Items.COBBLESTONE);
+        h.assertValueEqual(storage.insert(cobble, 16_000_000, false), 16_000_000L, "16 million items fit");
+        h.assertValueEqual(storage.insert(cobble, 1_000_000, false), 777_216L, "and no more than the disk holds");
+        var water = net.minecraft.world.level.material.Fluids.WATER;
+        long buckets = 16_000_000L * 1000;
+        h.assertValueEqual(storage.insertFluid(net.neoforged.neoforge.transfer.fluid.FluidResource.of(water), buckets, false), buckets,
+                "16 million buckets fit");
+        var recipes = h.getLevel().getServer().getRecipeManager();
+        for (String id : java.util.List.of("advanced_vault_circuit", "stellar_vault_circuit", "gold_storage_chip", "diamond_storage_chip",
+                "netherite_storage_chip", "stellar_storage_chip", "galactic_storage_chip", "cosmic_storage_chip", "galactic_storage_disk",
+                "cosmic_fluid_disk", "advanced_disk_drive", "advanced_interface", "autocrafter_upgrade_kit", "dimensional_upgrade")) {
+            var key = net.minecraft.resources.ResourceKey.create(Registries.RECIPE, dev.ironvault.Ironvault.id(id));
+            h.assertTrue(recipes.byKey(key).isPresent(), "the " + id + " recipe loads");
+        }
+        h.succeed();
     }
 
     /** What is on a disk, by its id (empty if it was never used). */

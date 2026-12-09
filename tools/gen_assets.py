@@ -716,7 +716,8 @@ DRIVE_ROWS = [1, 4, 7, 10, 13]
 DRIVE_BAYS = len(DRIVE_COLS) * len(DRIVE_ROWS)
 # drive_disks.png palette: a 4x2 disk face per kind at ((k % 4) * 4, (k // 4) * 2); lights on row 12; casing at (15, 15).
 # "cell": another mod's storage cell (Applied Energistics 2), drawn as a grey cell with a teal label.
-DRIVE_KINDS = [f"{t}{'_fluid' if f else ''}" for t in ["copper", "iron", "gold", "diamond", "netherite", "stellar"] for f in (False, True)] + ["cell"]
+DRIVE_KINDS = [f"{t}{'_fluid' if f else ''}" for t in ["copper", "iron", "gold", "diamond", "netherite", "stellar", "galactic", "cosmic"]
+               for f in (False, True)] + ["cell"]
 DRIVE_LIGHTS = {"green": "#3FD14A", "amber": "#F0B030", "red": "#E8402F"}
 
 
@@ -749,19 +750,27 @@ def tex_drive_disks():
     save(img, "block", "drive_disks")
 
 
-def tex_circuit():
+def tex_circuit(name="vault_circuit", board="#2F7D3A", edge="#1C4D24", trace="#E8C04A", chip="#26282C", led="#E04040",
+                pins="#C0C0C0", crystal=None):
+    """A circuit board: traces, a chip with a status light, and pins top and bottom. The better circuits add a crystal."""
     img = new()
     d = ImageDraw.Draw(img)
-    d.rectangle([2, 3, 13, 12], fill=rgb("#2F7D3A"), outline=rgb("#1C4D24"))
-    d.line([3, 6, 12, 6], fill=rgb("#E8C04A"))
-    d.line([3, 9, 12, 9], fill=rgb("#E8C04A"))
-    d.line([6, 4, 6, 11], fill=rgb("#E8C04A"))
-    d.rectangle([8, 5, 11, 10], fill=rgb("#26282C"))
-    img.putpixel((9, 7), rgb("#E04040"))
+    d.rectangle([2, 3, 13, 12], fill=rgb(board), outline=rgb(edge))
+    d.line([3, 6, 12, 6], fill=rgb(trace))
+    d.line([3, 9, 12, 9], fill=rgb(trace))
+    d.line([6, 4, 6, 11], fill=rgb(trace))
+    d.rectangle([8, 5, 11, 10], fill=rgb(chip))
+    img.putpixel((9, 7), rgb(led))
+    if crystal:
+        # A small crystal on the left of the board: a quartz oscillator, or a shard of echo
+        d.rectangle([3, 4, 4, 5], fill=rgb(crystal[0]))
+        img.putpixel((3, 4), rgb(crystal[1]))
+        d.rectangle([3, 10, 4, 11], fill=rgb(crystal[0]))
+        img.putpixel((3, 10), rgb(crystal[1]))
     for x in (3, 5, 10, 12):
-        img.putpixel((x, 2), rgb("#C0C0C0"))
-        img.putpixel((x, 13), rgb("#C0C0C0"))
-    save(img, "item", "vault_circuit")
+        img.putpixel((x, 2), rgb(pins))
+        img.putpixel((x, 13), rgb(pins))
+    save(img, "item", name)
 
 
 FLUID_LABEL = "#2E62C9"
@@ -948,6 +957,8 @@ DISK_COLORS = {
     "diamond": ("#4EE6D6", "#1C7F78", "#B8FFF6"),
     "netherite": ("#4A3F42", "#1E1A1B", "#7A6A6E"),
     "stellar": ("#3A2E6E", "#171233", "#C9B8FF"),
+    "galactic": ("#24407A", "#0D1733", "#8FC0FF"),
+    "cosmic": ("#38102F", "#12040F", "#FF8AD8"),
 }
 TIERS = list(DISK_COLORS)
 
@@ -979,11 +990,18 @@ def textures():
     tex_machine_back()
     tex_cable()
     tex_circuit()
+    # Advanced: a blue board with gold traces and quartz crystals; Stellar: a violet board that glows, with echo shards
+    tex_circuit("advanced_vault_circuit", board="#2A4D8F", edge="#16295A", trace="#F2C94C", chip="#1E1F24", led="#4FC9D9",
+                pins="#F2C94C", crystal=("#E8E2D6", "#FFFFFF"))
+    tex_circuit("stellar_vault_circuit", board="#3A2E6E", edge="#171233", trace="#C9B8FF", chip="#100C1E", led="#FF7AD9",
+                pins="#C9B8FF", crystal=("#0F5B66", "#3FE0D0"))
     tex_disk("iron_storage_disk", "#C9CBD0", "#5C5E64", "#EDEEF0")
     tex_disk("gold_storage_disk", "#F2C94C", "#8A6420", "#FFF0A8")
     tex_disk("diamond_storage_disk", "#4EE6D6", "#1C7F78", "#B8FFF6")
     tex_disk("netherite_storage_disk", "#4A3F42", "#1E1A1B", "#7A6A6E")
     tex_disk("stellar_storage_disk", *DISK_COLORS["stellar"])
+    tex_disk("galactic_storage_disk", *DISK_COLORS["galactic"])
+    tex_disk("cosmic_storage_disk", *DISK_COLORS["cosmic"])
     tex_wireless()
     tex_power_cell()
     tex_creative_power_cell()
@@ -1004,6 +1022,8 @@ def textures():
     tex_chip("diamond_storage_chip", "#4EE6D6", "#B8FFF6")
     tex_chip("netherite_storage_chip", "#4A3F42", "#7A6A6E")
     tex_chip("stellar_storage_chip", "#3A2E6E", "#C9B8FF")
+    tex_chip("galactic_storage_chip", "#24407A", "#8FC0FF")
+    tex_chip("cosmic_storage_chip", "#38102F", "#FF8AD8")
     tex_card("range_upgrade", "#4FD1E8", "range")
     tex_card("dimensional_upgrade", "#7A3FB0", "dim")
     tex_card("speed_upgrade", "#E8C04A", "speed")
@@ -1513,11 +1533,12 @@ def models():
     disk_drive()
     cable()
     for item in ["vault_circuit", "copper_storage_disk", "copper_storage_chip", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
-                 "netherite_storage_disk", "stellar_storage_disk", "wireless_terminal"]:
+                 "netherite_storage_disk", "stellar_storage_disk", "galactic_storage_disk", "cosmic_storage_disk", "wireless_terminal",
+                 "advanced_vault_circuit", "stellar_vault_circuit"]:
         flat_item(item)
     power_models()
     for item in ["disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
-                 "stellar_storage_chip",
+                 "stellar_storage_chip", "galactic_storage_chip", "cosmic_storage_chip",
                  "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "link_upgrade", "redstone_card", "wireless_crafting_terminal",
                  "magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card",
                  "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "autocrafter_upgrade_kit"]:
@@ -1798,6 +1819,15 @@ def recipes():
     C = m("vault_circuit")
     # Ferrite from any mod (the c:ingots/ferrite tag) works.
     shaped("vault_circuit", [" R ", "IFI", " R "], {"R": R, "I": I, "F": "#c:ingots/ferrite"}, count=2, category="misc")
+    # The better circuits: quartz (the oscillator), gold (the contacts) and a diamond (the processor) on two Vault
+    # Circuits; then Echo Shards and Netherite Scrap on two of those for the largest disks.
+    A = m("advanced_vault_circuit")
+    SC = m("stellar_vault_circuit")
+    shaped("advanced_vault_circuit", ["QGQ", "CDC", "QGQ"], {"Q": "#c:gems/quartz", "G": "#c:ingots/gold", "C": C,
+                                                            "D": "#c:gems/diamond"}, count=2, category="misc")
+    shaped("stellar_vault_circuit", [" E ", "ANA", " E "], {"E": "minecraft:echo_shard", "A": A, "N": "minecraft:netherite_scrap"},
+           category="misc")
+    RECIPES.extend(["advanced_vault_circuit", "stellar_vault_circuit"])
     # Copper only, so Vault Chests can be linked before the player has found redstone.
     # Copper either side of a Ferrite Ingot (any mod's, via c:ingots/ferrite).
     shaped("cable", ["CFC"], {"C": "minecraft:copper_ingot", "F": "#c:ingots/ferrite"}, count=8)
@@ -1805,7 +1835,7 @@ def recipes():
     shapeless("crafting_terminal", [m("terminal"), "minecraft:crafting_table", C])
     shaped("disk_drive", ["III", "CHC", "III"], {"I": I, "C": C, "H": "#c:chests"})
     # Twice the bays, and settings: two drives joined with diamonds and a comparator to sort what goes where
-    shaped("advanced_disk_drive", ["DXD", "CRC", "DXD"], {"D": "minecraft:diamond", "X": m("disk_drive"), "C": C,
+    shaped("advanced_disk_drive", ["GXG", "ARA", "DGD"], {"D": "minecraft:diamond", "G": G, "X": m("disk_drive"), "A": A,
                                                           "R": "minecraft:comparator"})
     shapeless("chest_link", [m("cable"), C, "#c:chests"])
     shapeless("storage_bus", [m("chest_link"), C, G, G])
@@ -1817,7 +1847,7 @@ def recipes():
     shapeless("block_placer", [m("cable"), C, "minecraft:dispenser"])
     # Interfaces: where other mods' pipes meet the network. The advanced one costs diamonds, gold and an ender pearl.
     shaped("interface", ["IHI", "CXC", "IHI"], {"I": I, "H": "minecraft:hopper", "C": C, "X": "#c:chests"})
-    shaped("advanced_interface", ["DGD", "CXC", "GEG"], {"D": "minecraft:diamond", "G": G, "C": C, "X": m("interface"),
+    shaped("advanced_interface", ["GDG", "AXA", "GEG"], {"D": "minecraft:diamond", "G": G, "A": A, "X": m("interface"),
                                                          "E": "minecraft:ender_pearl"})
     # The slim (cable part) Interfaces and the blocks convert into each other.
     shapeless("slim_interface", [m("interface")])
@@ -1841,13 +1871,20 @@ def recipes():
         "result": {"id": m("vault_chest"), "components": {
             "minecraft:container": [{"slot": 0, "item": {"id": m("copper_storage_disk")}}]}},
     })
-    shaped("gold_storage_chip", ["GRG", "XCX", "GXG"], {"G": G, "R": R, "C": C, "X": m("iron_storage_chip")}, category="misc")
-    shaped("diamond_storage_chip", ["DRD", "XCX", "DXD"], {"D": D, "R": R, "C": C, "X": m("gold_storage_chip")}, category="misc")
-    shaped("netherite_storage_chip", ["DND", "XCX", "DXD"], {"D": D, "N": N, "C": C, "X": m("diamond_storage_chip")}, category="misc")
+    # From gold up the chips take an Advanced Vault Circuit; from Stellar up, a Stellar Vault Circuit
+    shaped("gold_storage_chip", ["GRG", "XAX", "GXG"], {"G": G, "R": R, "A": A, "X": m("iron_storage_chip")}, category="misc")
+    shaped("diamond_storage_chip", ["DRD", "XAX", "DXD"], {"D": D, "R": R, "A": A, "X": m("gold_storage_chip")}, category="misc")
+    shaped("netherite_storage_chip", ["DND", "XAX", "DXD"], {"D": D, "N": N, "A": A, "X": m("diamond_storage_chip")}, category="misc")
     # End game: three Netherite chips around a Nether Star, with four End Crystals
-    shaped("stellar_storage_chip", ["EXE", "XSX", "ECE"], {"E": "minecraft:end_crystal", "S": "minecraft:nether_star", "C": C,
+    shaped("stellar_storage_chip", ["EXE", "XSX", "ECE"], {"E": "minecraft:end_crystal", "S": "minecraft:nether_star", "C": SC,
                                                          "X": m("netherite_storage_chip")}, category="misc")
-    for tier in ("copper", "iron", "gold", "diamond", "netherite", "stellar"):
+    # Past it: three Stellar chips around an Echo Shard with Shulker Shells, then three Galactic chips around a Heavy
+    # Core with Dragon's Breath
+    shaped("galactic_storage_chip", ["SXS", "XEX", "SCS"], {"S": "minecraft:shulker_shell", "E": "minecraft:echo_shard", "C": SC,
+                                                          "X": m("stellar_storage_chip")}, category="misc")
+    shaped("cosmic_storage_chip", ["BXB", "XHX", "BCB"], {"B": "minecraft:dragon_breath", "H": "minecraft:heavy_core", "C": SC,
+                                                        "X": m("galactic_storage_chip")}, category="misc")
+    for tier in TIERS:
         shapeless(f"{tier}_storage_disk", [m("disk_housing"), m(f"{tier}_storage_chip")], category="misc")
     # Fluid disks: the same chips in a housing built around a bucket.
     shaped("fluid_disk_housing", ["CPC", "CBC", "CCC"], {"C": Cu, "P": "#c:glass_panes", "B": "minecraft:bucket"}, category="misc")
@@ -1855,7 +1892,8 @@ def recipes():
         shapeless(f"{tier}_fluid_disk", [m("fluid_disk_housing"), m(f"{tier}_storage_chip")], category="misc")
     RECIPES.extend(["fluid_disk_housing"] + [f"{tier}_fluid_disk" for tier in TIERS])
     RECIPES.extend(["vault_chest", "copper_storage_chip", "copper_storage_disk", "disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
-                    "stellar_storage_chip", "stellar_storage_disk"])
+                    "stellar_storage_chip", "stellar_storage_disk", "galactic_storage_chip", "galactic_storage_disk",
+                    "cosmic_storage_chip", "cosmic_storage_disk"])
     shaped("wireless_terminal", [" E ", "GTG", " G "], {"E": "minecraft:ender_pearl", "G": G, "T": m("terminal")})
     Cu = "minecraft:copper_ingot"
     shaped("coal_generator", ["CCC", "CFC", "SSS"], {"C": Cu, "F": "minecraft:furnace", "S": "#minecraft:stone_crafting_materials"})
@@ -1875,8 +1913,8 @@ def recipes():
     RECIPES.extend(["wireless_hub", "wireless_client", "advanced_wireless_hub", "advanced_wireless_client", "link_upgrade"])
     shaped("autocrafter", ["ICI", "RTR", "ICI"], {"I": I, "C": C, "R": R, "T": "minecraft:crafting_table"})
     # The kit turns an Autocrafter into an Advanced one: crafted together, or sneak-used on one already placed
-    shaped("autocrafter_upgrade_kit", ["NEN", "CSC", "NAN"], {"N": N, "E": "minecraft:end_crystal", "A": m("autocrafter"),
-                                                            "S": "minecraft:nether_star", "C": C})
+    shaped("autocrafter_upgrade_kit", ["NEN", "VSV", "NAN"], {"N": N, "E": "minecraft:end_crystal", "A": m("autocrafter"),
+                                                            "S": "minecraft:nether_star", "V": m("advanced_vault_circuit")})
     shapeless("advanced_autocrafter", [m("autocrafter"), m("autocrafter_upgrade_kit")])
     shaped("blank_pattern", [" P ", "PCP", " P "], {"P": "minecraft:paper", "C": C}, count=4, category="misc")
     shapeless("pattern_terminal", [m("terminal"), m("blank_pattern"), C])
@@ -1897,8 +1935,8 @@ def recipes():
                     "pattern_provider_from_slim", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal", "job_requester"])
     shapeless("wireless_crafting_terminal", [m("wireless_terminal"), "minecraft:crafting_table", C])
     shaped("range_upgrade", [" E ", "GCG", " R "], {"E": "minecraft:ender_pearl", "G": G, "C": C, "R": R}, category="misc")
-    shaped("dimensional_upgrade", ["EDE", "DXD", "EDE"],
-           {"E": "minecraft:ender_eye", "D": "minecraft:diamond", "X": m("range_upgrade")}, category="misc")
+    shaped("dimensional_upgrade", ["EDE", "AXA", "EDE"],
+           {"E": "minecraft:ender_eye", "D": "minecraft:diamond", "A": m("advanced_vault_circuit"), "X": m("range_upgrade")}, category="misc")
     shaped("speed_upgrade", ["RSR", "SCS", "RSR"], {"R": R, "S": "minecraft:sugar", "C": C}, category="misc")
     shaped("stack_upgrade", ["RHR", "ICI", "RHR"], {"R": R, "H": "#c:chests", "I": I, "C": C}, category="misc")
     shaped("redstone_card", ["RTR", "QCQ", "RTR"], {"R": R, "T": "minecraft:redstone_torch", "Q": "minecraft:quartz", "C": C}, category="misc")
@@ -1959,6 +1997,8 @@ GUIDE = [
      "Bigger on the Inside", "Craft a Diamond or Netherite Storage Disk."),
     ("stellar_disk", "diamond_disk", "stellar_storage_disk", [m("stellar_storage_disk"), m("stellar_fluid_disk")],
      "A Million Little Things", "Craft a Stellar Storage Disk: over a million items in one disk."),
+    ("cosmic_disk", "stellar_disk", "cosmic_storage_disk", [m("cosmic_storage_disk"), m("cosmic_fluid_disk")],
+     "Bigger Than Big", "Craft a Cosmic Storage Disk: almost 17 million items in one disk."),
     ("automation", "terminal", "importer", [m("importer"), m("exporter")], "Hands Off",
      "Craft an Importer or Exporter to move items between the network and machines automatically."),
     ("interface", "automation", "interface", [m("interface"), m("advanced_interface"), m("slim_interface"), m("slim_advanced_interface")], "Open Door Policy",
@@ -2140,6 +2180,8 @@ def build_lang():
         "gui.ironvault.storage_bus.filter_tooltip": "The filter limits what the network may store here. Everything stored is still visible.",
         "gui.ironvault.storage_bus.access_tooltip": "In Only: the network can store here but not see or take items. Out Only: the network never adds items.",
         "item.ironvault.vault_circuit": "Vault Circuit",
+        "item.ironvault.advanced_vault_circuit": "Advanced Vault Circuit",
+        "item.ironvault.stellar_vault_circuit": "Stellar Vault Circuit",
         "block.ironvault.vault_chest": "Vault Chest",
         "block.ironvault.ferrite_ore": "Ferrite Ore",
         "block.ironvault.deepslate_ferrite_ore": "Deepslate Ferrite Ore",
@@ -2414,6 +2456,8 @@ def build_lang():
         "item.ironvault.diamond_storage_disk": "Diamond Storage Disk",
         "item.ironvault.netherite_storage_disk": "Netherite Storage Disk",
         "item.ironvault.stellar_storage_disk": "Stellar Storage Disk",
+        "item.ironvault.galactic_storage_disk": "Galactic Storage Disk",
+        "item.ironvault.cosmic_storage_disk": "Cosmic Storage Disk",
         "item.ironvault.wireless_terminal": "Wireless Terminal",
         "item.ironvault.wireless_crafting_terminal": "Wireless Crafting Terminal",
         "item.ironvault.disk_housing": "Disk Housing",
@@ -2424,11 +2468,15 @@ def build_lang():
         "item.ironvault.diamond_fluid_disk": "Diamond Fluid Disk",
         "item.ironvault.netherite_fluid_disk": "Netherite Fluid Disk",
         "item.ironvault.stellar_fluid_disk": "Stellar Fluid Disk",
+        "item.ironvault.galactic_fluid_disk": "Galactic Fluid Disk",
+        "item.ironvault.cosmic_fluid_disk": "Cosmic Fluid Disk",
         "item.ironvault.iron_storage_chip": "Iron Storage Chip",
         "item.ironvault.gold_storage_chip": "Gold Storage Chip",
         "item.ironvault.diamond_storage_chip": "Diamond Storage Chip",
         "item.ironvault.netherite_storage_chip": "Netherite Storage Chip",
         "item.ironvault.stellar_storage_chip": "Stellar Storage Chip",
+        "item.ironvault.galactic_storage_chip": "Galactic Storage Chip",
+        "item.ironvault.cosmic_storage_chip": "Cosmic Storage Chip",
         "item.ironvault.range_upgrade": "Range Upgrade",
         "item.ironvault.dimensional_upgrade": "Dimensional Upgrade",
         "item.ironvault.speed_upgrade": "Speed Upgrade",
@@ -2662,6 +2710,8 @@ def build_lang():
         "ferrite_ingot": ["Vault Circuits are made with it.",
                           "Ferrite from other mods works too."],
         "vault_circuit": ["Crafting component used by every Iron Vault device."],
+        "advanced_vault_circuit": ["For the advanced devices and the Gold,", "Diamond and Netherite Storage Chips."],
+        "stellar_vault_circuit": ["For the largest Storage Chips:", "Stellar, Galactic and Cosmic."],
         "terminal": ["Shows every item and fluid in the network.",
                      "Use it on a cable to mount it as a thin panel.",
                      "Click to take, right-click for half,",
@@ -2750,6 +2800,10 @@ def build_lang():
                                    "Sneak-use in the air while empty to take it apart."],
         "stellar_storage_disk": ["Stores 1,048,576 items of up to 512 types.", "Put it in a Disk Drive (or sneak-use it on one).",
                                  "Sneak-use in the air while empty to take it apart."],
+        "galactic_storage_disk": ["Stores 4,194,304 items of up to 1,024 types.", "Put it in a Disk Drive (or sneak-use it on one).",
+                                  "Sneak-use in the air while empty to take it apart."],
+        "cosmic_storage_disk": ["Stores 16,777,216 items of up to 2,048 types.", "Put it in a Disk Drive (or sneak-use it on one).",
+                                "Sneak-use in the air while empty to take it apart."],
         "power_cell": ["Stores 100,000 FE for the network it touches.",
                        "Every network needs one. Feed it from a",
                        "generator or any mod's FE source, next to",
@@ -2804,6 +2858,10 @@ def build_lang():
                                  "Sneak-use in the air while empty to take it apart."],
         "stellar_fluid_disk": ["Stores 1,048,576 buckets of up to 128 fluids.", "Put it in a Disk Drive (or sneak-use it on one).",
                                "Sneak-use in the air while empty to take it apart."],
+        "galactic_fluid_disk": ["Stores 4,194,304 buckets of up to 256 fluids.", "Put it in a Disk Drive (or sneak-use it on one).",
+                                "Sneak-use in the air while empty to take it apart."],
+        "cosmic_fluid_disk": ["Stores 16,777,216 buckets of up to 512 fluids.", "Put it in a Disk Drive (or sneak-use it on one).",
+                              "Sneak-use in the air while empty to take it apart."],
         "copper_storage_chip": ["Combine with a Disk Housing: 1,024 items,", "or a Fluid Disk Housing: 1,024 buckets."],
         "copper_storage_disk": ["Stores 1,024 items of up to 32 types.", "Put it in a Vault Chest or Disk Drive, or sneak-",
                                 "use it on one to insert it.",
@@ -2874,6 +2932,8 @@ def build_lang():
         "diamond_storage_chip": ["Combine with a Disk Housing: 65,536 items,", "or a Fluid Disk Housing: 65,536 buckets."],
         "netherite_storage_chip": ["Combine with a Disk Housing: 262,144 items,", "or a Fluid Disk Housing: 262,144 buckets."],
         "stellar_storage_chip": ["Combine with a Disk Housing: 1,048,576 items,", "or a Fluid Disk Housing: 1,048,576 buckets."],
+        "galactic_storage_chip": ["Combine with a Disk Housing: 4,194,304 items,", "or a Fluid Disk Housing: 4,194,304 buckets."],
+        "cosmic_storage_chip": ["Combine with a Disk Housing: 16,777,216 items,", "or a Fluid Disk Housing: 16,777,216 buckets."],
         "range_upgrade": ["+64 blocks wireless range each, up to 4.",
                           "Goes in a Wireless Antenna or Hub (or a",
                           "wireless terminal for a personal bonus).",

@@ -13,7 +13,7 @@ Iron Vault is a full storage, management and retrieval system in the spirit of A
 - **Fluids too.** Fluid Disks store fluids alongside your items. Fill and empty buckets right in the Terminal, and Importers, Exporters and Storage Buses work on tanks. Processing patterns can take and make fluids.
 - **Wireless terminals with extras.** Plug expansion cards into a Wireless Terminal: a **Magnet** that pulls drops into your inventory or straight into storage, **Restock** to keep your hotbar full, **Pick Block** to pull blocks out of storage with a middle click, and **Universal** for all the crafting terminals' tabs in your pocket.
 - **Wireless links.** A **Wireless Hub** on your main network and **Wireless Clients** on outposts join them into one network, exactly as if a cable ran between them. Basic versions stay in their own dimension; Advanced versions link across any distance and between dimensions, and keep both ends' chunks loaded.
-- **End game.** Stellar Disks hold over a million items each, and the Advanced Autocrafter works on several steps of a job at once and takes Stack and Speed Upgrades for up to 45 patterns and five times the speed.
+- **End game.** Stellar Disks hold over a million items each (Galactic and Cosmic Disks 4 and 16 times that), and the Advanced Autocrafter works on several steps of a job at once and takes Stack and Speed Upgrades for up to 45 patterns and five times the speed.
 - **Ferrite.** A new ore, about as common as copper, smelted into the Ferrite Ingots that Vault Circuits need. It uses the shared `c:` tags, so ferrite from another mod works in Iron Vault recipes and Iron Vault's works in theirs. With **Mystical Agriculture** installed, you can grow it too.
 - **Autocrafting.** Encode patterns in a Pattern Encoding Terminal (no ingredients needed), put crafting patterns in an Autocrafter and processing patterns in a Pattern Provider next to a furnace or any mod's machine, then request items from any Terminal. Sub-ingredients are crafted or processed automatically, and you see a preview of what a craft will use first. Keep items in stock with a Job Requester, watch and cancel jobs in a Crafting Status Terminal, manage every pattern from a Pattern Access Terminal, or combine the crafting terminals into one tabbed Universal Terminal.
 - **A 90s desktop look.** Devices wear a platinum case with CRT screens, drive slots and copper cable ports, to match the System 7 windows.
@@ -118,8 +118,8 @@ A filter slot matches any version of its item: a damaged or enchanted sword matc
 | **Disk Drive** | Holds 10 Storage or Fluid Disks, with a fill bar and a green/amber/red light per disk plus a drive total. Its front shows every inserted disk in its tier's colours, with the same fill light. New item types go to disks before linked chests. With Applied Energistics 2 installed it also takes AE2 storage cells, item or fluid, and other mods' cells built on them (such as infinite cells): see [Applied Energistics 2 cells](#applied-energistics-2-cells). |
 | **Advanced Disk Drive** | Holds 20 disks. Its front has the same 10 bays, each showing a pair of slots. Its **Settings** button opens a [filter](#filters) (allow or block, with Exact matching) for what the network may store on its disks, a **priority** (drives with a higher one fill first and are emptied last; the default is 10), and **Void excess**: with an allow list, listed items that keep coming once the disks are full are destroyed instead of spilling into other storage, which suits farm overflow. |
 | **Disk Workbench** | Sets up one disk at a time. A disk's own **filter** (up to 18 items or fluids plus tag and mod terms, as an allow or block list, with Exact matching) goes with the disk into any drive or Vault Chest: the disk then takes only what its filter lets in, and an allow list makes it the first place those things go, ahead of other disks. In an Advanced Disk Drive the drive's filter applies as well, so a disk takes only what both let in. **From contents** lists what the disk holds now. The **→** button moves everything on the disk into the disk in the slot beside it, as much as fits there (its filter and type limit apply), and says how much moved. With Applied Energistics 2 installed it works on AE2 cells too: see [Applied Energistics 2 cells](#applied-energistics-2-cells). |
-| **Storage Disks** | Copper 1,024 items / 32 types · Iron 4,096 / 64 · Gold 16,384 / 64 · Diamond 65,536 / 128 · Netherite 262,144 / 256 · Stellar 1,048,576 / 512. Made from a Disk Housing plus a Storage Chip. Sneak-use a disk on a Disk Drive, Vault Chest or Autocrafter to put it in; sneak-use an empty disk in the air to get both parts back. |
-| **Fluid Disks** | Store fluids: one bucket per item the same chip holds, so Copper 1,024 buckets / 8 fluids · Iron 4,096 / 16 · Gold 16,384 / 16 · Diamond 65,536 / 32 · Netherite 262,144 / 64 · Stellar 1,048,576 / 128. Made from a Fluid Disk Housing plus a Storage Chip. They go in the same Disk Drive and Vault Chest slots as item disks. |
+| **Storage Disks** | Copper 1,024 items / 32 types · Iron 4,096 / 64 · Gold 16,384 / 64 · Diamond 65,536 / 128 · Netherite 262,144 / 256 · Stellar 1,048,576 / 512 · Galactic 4,194,304 / 1,024 · Cosmic 16,777,216 / 2,048. Made from a Disk Housing plus a Storage Chip. Sneak-use a disk on a Disk Drive, Vault Chest or Autocrafter to put it in; sneak-use an empty disk in the air to get both parts back. |
+| **Fluid Disks** | Store fluids: one bucket per item the same chip holds, so Copper 1,024 buckets / 8 fluids · Iron 4,096 / 16 · Gold 16,384 / 16 · Diamond 65,536 / 32 · Netherite 262,144 / 64 · Stellar 1,048,576 / 128 · Galactic 4,194,304 / 256 · Cosmic 16,777,216 / 512. Made from a Fluid Disk Housing plus a Storage Chip. They go in the same Disk Drive and Vault Chest slots as item disks. |
 | **Interface** | Where other mods' pipes meet the network. Anything a pipe, hopper or other block next to it puts in goes into storage. Each of its 9 entries keeps a stack of one item (or 16 buckets of a fluid) ready for them to take out, topped up from storage. Pick an entry's item by clicking with it, shift-clicking it in your inventory or dragging it from JEI or REI; a bucket picks its fluid. |
 | **Advanced Interface** | An Interface with more control. Each entry sets how much to keep ready, how much to always leave in the network (so pipes don't drain what terminals and crafting need), and a cap above which pipes can't add more of it. An **Accepts** button picks what pipes may put in: anything, only listed things, all but listed, or only what the network already holds; listed means the entries plus a tag and mod field, with Exact matching if you want it. Stack Upgrades add a row of 9 entries each (up to 45). With an **Autocrafting Card**, when the network runs out of what an entry keeps ready, it asks the Autocrafters for enough to top the entry up. |
 | **Slim Interface** / **Slim Advanced Interface** | The Interfaces as cable parts: a thin plate on a cable that pipes reach only through its face, so a cable and an Interface share one block. Same window, entries, filter and Stack Upgrades as the block. Craft the block on its own for the slim one, and the slim one on its own to get the block back. |
@@ -228,21 +228,25 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Power Cell | `ICI` / `CBC` / `ICI`: iron, copper ingot, block of copper |
 | Ferrite Ingot | smelt or blast Ferrite Ore or Raw Ferrite; or (with Mystical Agriculture) `EEE` / `E E` / `EEE`: Ferrite Essence, makes 4 |
 | Vault Circuit ×2 | ` R ` / `IFI` / ` R `: iron ingot, Ferrite Ingot, redstone |
+| Advanced Vault Circuit ×2 | `QGQ` / `CDC` / `QGQ`: Nether Quartz, gold ingot, Vault Circuit, diamond (any mod's quartz, gold and diamonds, by their `c:` tags) |
+| Stellar Vault Circuit | ` E ` / `ANA` / ` E `: echo shard, Advanced Vault Circuit, Netherite Scrap |
 | Cable ×8 | `CFC`: copper ingot, Ferrite Ingot, copper ingot in a row |
 | Terminal | `IGI` / `ICI` / `IRI`: iron, glass pane, circuit, redstone |
 | Crafting Terminal | Terminal + crafting table + circuit (shapeless) |
 | Disk Drive | `III` / `CHC` / `III`: iron, circuit, chest |
-| Advanced Disk Drive | `DXD` / `CRC` / `DXD`: diamond, Disk Drive, circuit, comparator |
+| Advanced Disk Drive | `GXG` / `ARA` / `DGD`: gold, Disk Drive, Advanced Vault Circuit, comparator, diamond |
 | Disk Workbench | `ICI` / `HWH` / `III`: iron, circuit, Disk Housing, crafting table |
 | Chest Link | Cable + circuit + chest (shapeless) |
 | Storage Bus | Chest Link + circuit + 2 gold ingots (shapeless) |
 | Importer / Exporter | Cable + circuit + hopper / dropper (shapeless) |
 | Facade ×4 | ` C ` / `CBC` / ` C `: four Cables around any full block |
 | Iron Storage Chip | `IRI` / `XCX` / `IXI`: iron, redstone, circuit, **3 Copper Chips** |
-| Gold Storage Chip | `GRG` / `XCX` / `GXG`: gold, redstone, circuit, **3 Iron Chips** |
-| Diamond Storage Chip | `DRD` / `XCX` / `DXD`: diamond, redstone, circuit, **3 Gold Chips** |
-| Netherite Storage Chip | `DND` / `XCX` / `DXD`: diamond, netherite ingot, circuit, **3 Diamond Chips** |
-| Stellar Storage Chip | `EXE` / `XSX` / `ECE`: end crystal, Nether Star, circuit, **3 Netherite Chips** |
+| Gold Storage Chip | `GRG` / `XAX` / `GXG`: gold, redstone, Advanced Vault Circuit, **3 Iron Chips** |
+| Diamond Storage Chip | `DRD` / `XAX` / `DXD`: diamond, redstone, Advanced Vault Circuit, **3 Gold Chips** |
+| Netherite Storage Chip | `DND` / `XAX` / `DXD`: diamond, netherite ingot, Advanced Vault Circuit, **3 Diamond Chips** |
+| Stellar Storage Chip | `EXE` / `XSX` / `ECE`: end crystal, Nether Star, Stellar Vault Circuit, **3 Netherite Chips** |
+| Galactic Storage Chip | `SXS` / `XEX` / `SCS`: Shulker Shell, echo shard, Stellar Vault Circuit, **3 Stellar Chips** |
+| Cosmic Storage Chip | `BXB` / `XHX` / `BCB`: Dragon's Breath, Heavy Core, Stellar Vault Circuit, **3 Galactic Chips** |
 | Storage Disk (any tier) | Disk Housing + Storage Chip (shapeless) |
 | Fluid Disk Housing | `CPC` / `CBC` / `CCC`: copper ingot, glass pane, bucket |
 | Fluid Disk (any tier) | Fluid Disk Housing + Storage Chip (shapeless) |
@@ -254,7 +258,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Advanced Wireless Hub | `NXN` / `YHY` / `NXN`: netherite ingot, Dimensional Upgrade, eye of ender, Wireless Hub |
 | Advanced Wireless Client | ` X ` / `NWN` / ` Y `: Dimensional Upgrade, netherite ingot, Wireless Client, eye of ender |
 | Autocrafter | `ICI` / `RTR` / `ICI`: iron, circuit, redstone, crafting table |
-| Autocrafter Upgrade Kit | `NEN` / `CSC` / `NAN`: netherite ingot, end crystal, circuit, Nether Star, Autocrafter |
+| Autocrafter Upgrade Kit | `NEN` / `VSV` / `NAN`: netherite ingot, end crystal, Advanced Vault Circuit, Nether Star, Autocrafter |
 | Advanced Autocrafter | Autocrafter + Autocrafter Upgrade Kit (shapeless), or sneak-use the kit on a placed Autocrafter |
 | Pattern Encoding Terminal | Terminal + Blank Pattern + circuit (shapeless) |
 | Crafting Status Terminal | Terminal + circuit + clock (shapeless) |
@@ -265,7 +269,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Slim Pattern Provider | a Pattern Provider on its own |
 | Blank Pattern ×4 | ` P ` / `PCP` / ` P `: paper, circuit |
 | Range Upgrade | ` E ` / `GCG` / ` R `: ender pearl, gold, circuit, redstone |
-| Dimensional Upgrade | `EDE` / `DXD` / `EDE`: eye of ender, diamond, Range Upgrade |
+| Dimensional Upgrade | `EDE` / `AXA` / `EDE`: eye of ender, diamond, Advanced Vault Circuit, Range Upgrade |
 | Speed Upgrade | `RSR` / `SCS` / `RSR`: redstone, sugar, circuit |
 | Stack Upgrade | `RHR` / `ICI` / `RHR`: redstone, chest, iron, circuit |
 | Link Upgrade | `IEI` / `CRC` / `IEI`: iron, ender pearl, circuit, redstone |
@@ -275,7 +279,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Block Breaker | Cable + circuit + iron pickaxe (shapeless) |
 | Block Placer | Cable + circuit + dispenser (shapeless) |
 | Interface | `IHI` / `CXC` / `IHI`: iron, hopper, circuit, chest; or a Slim Interface on its own |
-| Advanced Interface | `DGD` / `CXC` / `GEG`: diamond, gold, circuit, Interface, ender pearl; or a Slim Advanced Interface on its own |
+| Advanced Interface | `GDG` / `AXA` / `GEG`: gold, diamond, Advanced Vault Circuit, Interface, ender pearl; or a Slim Advanced Interface on its own |
 | Slim Interface | an Interface on its own |
 | Slim Advanced Interface | an Advanced Interface on its own |
 | Network Lock | `IGI` / `ITI` / `ICI`: iron, gold, tripwire hook, Cable |
@@ -307,7 +311,7 @@ With Applied Energistics 2 installed (optional; 26.1 or later), Disk Drives and 
 
 ## Upgrading from 0.5
 
-Worlds load as they are, and nothing needs re-placing. Disk Drives now hold 10 disks and store what they did before; the new filter, priority and Void excess settings are on the **Advanced Disk Drive** (a Disk Drive plus diamonds), which holds 20. Network blocks placed before 0.6 don't record who placed them. A Network Lock still covers them like any other block, but nobody counts as their owner: their builder can't break them past someone else's lock, and they don't stop a lock going onto their network. Existing patterns don't allow substitutes; re-encode a crafting pattern to turn them on.
+Worlds load as they are, and nothing needs re-placing. Disks and devices you already have keep working; from now on, the Gold, Diamond and Netherite Storage Chips and the advanced devices take an **Advanced Vault Circuit**, and the Stellar chip a **Stellar Vault Circuit**. Disk Drives now hold 10 disks and store what they did before; the new filter, priority and Void excess settings are on the **Advanced Disk Drive** (a Disk Drive plus diamonds), which holds 20. Network blocks placed before 0.6 don't record who placed them. A Network Lock still covers them like any other block, but nobody counts as their owner: their builder can't break them past someone else's lock, and they don't stop a lock going onto their network. Existing patterns don't allow substitutes; re-encode a crafting pattern to turn them on.
 
 ## Upgrading from 0.4
 

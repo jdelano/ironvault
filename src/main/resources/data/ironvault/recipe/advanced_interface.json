@@ -4,13 +4,13 @@
   "key": {
     "D": "minecraft:diamond",
     "G": "minecraft:gold_ingot",
-    "C": "ironvault:vault_circuit",
+    "A": "ironvault:advanced_vault_circuit",
     "X": "ironvault:interface",
     "E": "minecraft:ender_pearl"
   },
   "pattern": [
-    "DGD",
-    "CXC",
+    "GDG",
+    "AXA",
     "GEG"
   ],
   "result": {

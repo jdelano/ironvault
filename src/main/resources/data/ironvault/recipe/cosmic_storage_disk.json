@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "ironvault:disk_housing",
+    "ironvault:cosmic_storage_chip"
+  ],
+  "result": {
+    "id": "ironvault:cosmic_storage_disk"
+  }
+}

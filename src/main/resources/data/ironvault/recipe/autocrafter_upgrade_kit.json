@@ -6,11 +6,11 @@
     "E": "minecraft:end_crystal",
     "A": "ironvault:autocrafter",
     "S": "minecraft:nether_star",
-    "C": "ironvault:vault_circuit"
+    "V": "ironvault:advanced_vault_circuit"
   },
   "pattern": [
     "NEN",
-    "CSC",
+    "VSV",
     "NAN"
   ],
   "result": {

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "minecraft:shulker_shell",
+    "E": "minecraft:echo_shard",
+    "C": "ironvault:stellar_vault_circuit",
+    "X": "ironvault:stellar_storage_chip"
+  },
+  "pattern": [
+    "SXS",
+    "XEX",
+    "SCS"
+  ],
+  "result": {
+    "id": "ironvault:galactic_storage_chip"
+  }
+}

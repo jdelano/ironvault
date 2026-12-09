@@ -1,0 +1,67 @@
+{
+  "textures": {
+    "t": "ironvault:block/drive_disks",
+    "particle": "ironvault:block/drive_disks"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        1,
+        -0.5
+      ],
+      "to": [
+        7,
+        3,
+        0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#t",
+          "uv": [
+            4,
+            6,
+            8,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#t",
+          "uv": [
+            15,
+            15,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#t",
+          "uv": [
+            15,
+            15,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#t",
+          "uv": [
+            15,
+            15,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#t",
+          "uv": [
+            15,
+            15,
+            16,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}

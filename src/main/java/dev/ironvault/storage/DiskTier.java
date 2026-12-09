@@ -11,7 +11,11 @@ public enum DiskTier {
     DIAMOND("diamond", 65_536, 128, 32),
     NETHERITE("netherite", 262_144, 256, 64),
     /** End game: a million items. The chip takes a Nether Star, End Crystals and three Netherite chips. */
-    STELLAR("stellar", 1_048_576, 512, 128);
+    STELLAR("stellar", 1_048_576, 512, 128),
+    /** Past the end game: three Stellar chips, Shulker Shells and an Echo Shard. */
+    GALACTIC("galactic", 4_194_304, 1_024, 256),
+    /** The largest disk: three Galactic chips, Dragon's Breath and a Heavy Core. */
+    COSMIC("cosmic", 16_777_216, 2_048, 512);
 
     /** Millibuckets in a bucket. */
     public static final long BUCKET = 1_000;

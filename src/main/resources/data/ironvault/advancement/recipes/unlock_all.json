@@ -30,6 +30,8 @@
   ],
   "rewards": {
     "recipes": [
+      "ironvault:advanced_vault_circuit",
+      "ironvault:stellar_vault_circuit",
       "ironvault:fluid_disk_housing",
       "ironvault:copper_fluid_disk",
       "ironvault:iron_fluid_disk",
@@ -37,6 +39,8 @@
       "ironvault:diamond_fluid_disk",
       "ironvault:netherite_fluid_disk",
       "ironvault:stellar_fluid_disk",
+      "ironvault:galactic_fluid_disk",
+      "ironvault:cosmic_fluid_disk",
       "ironvault:vault_chest",
       "ironvault:copper_storage_chip",
       "ironvault:copper_storage_disk",
@@ -47,6 +51,10 @@
       "ironvault:netherite_storage_chip",
       "ironvault:stellar_storage_chip",
       "ironvault:stellar_storage_disk",
+      "ironvault:galactic_storage_chip",
+      "ironvault:galactic_storage_disk",
+      "ironvault:cosmic_storage_chip",
+      "ironvault:cosmic_storage_disk",
       "ironvault:coal_generator",
       "ironvault:solar_panel",
       "ironvault:potato_battery",

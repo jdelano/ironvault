@@ -3,14 +3,15 @@
   "category": "redstone",
   "key": {
     "D": "minecraft:diamond",
+    "G": "minecraft:gold_ingot",
     "X": "ironvault:disk_drive",
-    "C": "ironvault:vault_circuit",
+    "A": "ironvault:advanced_vault_circuit",
     "R": "minecraft:comparator"
   },
   "pattern": [
-    "DXD",
-    "CRC",
-    "DXD"
+    "GXG",
+    "ARA",
+    "DGD"
   ],
   "result": {
     "id": "ironvault:advanced_disk_drive"
