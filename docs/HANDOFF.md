@@ -1,7 +1,8 @@
 # Handoff notes (for continuing in a new Claude Code session)
 
-`main` was fast-forwarded to 0.6.0 at 8838b28 but isn't released yet (jars for every release are on the `downloads`
-branch). `v0.6-wip` holds the newer 0.6.0 work; fast-forward `main` again before releasing. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
+`main` is release 0.6.0 (jars for every release are on the `downloads` branch); `v0.6-wip` is the same commit.
+On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
+0.6.0 changelog includes 0.5.1's ferrite change. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
 
 ## In 0.6.0
