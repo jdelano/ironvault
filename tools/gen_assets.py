@@ -2531,6 +2531,7 @@ def build_lang():
         "gui.ironvault.stored": "Stored: %s",
         "gui.ironvault.fluid.fill": "Click with a bucket to fill it",
         "gui.ironvault.no_network": "No network connected",
+        "gui.ironvault.no_network.hint": "Run a cable to it, or mount it on a network device",
         "gui.ironvault.empty": "Network storage is empty",
         "gui.ironvault.no_results": "No matching items",
         "gui.ironvault.sort.count": "Count",

@@ -262,7 +262,7 @@ public final class NetworkAccess {
         List<Member> seeds = new ArrayList<>();
         for (Direction dir : Direction.values()) {
             BlockPos next = pos.relative(dir);
-            if (level.isLoaded(next) && level.getBlockState(next).getBlock() instanceof NetworkBlock) seeds.add(new Member(level, next.immutable()));
+            if (level.isLoaded(next) && NetworkBlock.joined(level, pos, dir)) seeds.add(new Member(level, next.immutable()));
         }
         if (level.getBlockEntity(pos) instanceof NetworkLink link) {
             link.linkedBlocks((otherLevel, other) -> seeds.add(new Member(otherLevel, other.immutable())));
@@ -292,7 +292,7 @@ public final class NetworkAccess {
             Set<BlockPos> inLevel = seen.get(here);
             for (Direction dir : Direction.values()) {
                 BlockPos next = current.pos().relative(dir);
-                if (inLevel.contains(next) || !here.isLoaded(next) || !(here.getBlockState(next).getBlock() instanceof NetworkBlock)) continue;
+                if (inLevel.contains(next) || !here.isLoaded(next) || !NetworkBlock.joined(here, current.pos(), dir)) continue;
                 inLevel.add(next);
                 size++;
                 queue.add(new Member(here, next));

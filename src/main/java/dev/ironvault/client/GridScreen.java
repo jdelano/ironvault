@@ -551,10 +551,9 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             boolean power = menu.isClientConnected();
             if (!s7) g.fill(gx, gy, gx + columns * 18 - 2, gy + rows * 18 - 2, 0xA0000000);
             Component msg = Component.translatable(power ? "gui.ironvault.no_power" : "gui.ironvault.no_network");
-            GuiUtil.centeredText(g, font, msg, cx, power ? cy - 10 : cy - 4, GuiUtil.alert());
-            if (power) {
-                GuiUtil.centeredText(g, font, Component.translatable("gui.ironvault.no_power.hint"), cx, cy + 2, s7 ? 0xFF000000 : 0xFFE0E0E0);
-            }
+            GuiUtil.centeredText(g, font, msg, cx, cy - 14, GuiUtil.alert());
+            Component hint = Component.translatable(power ? "gui.ironvault.no_power.hint" : "gui.ironvault.no_network.hint");
+            GuiUtil.centeredWrapped(g, font, hint, cx, cy + 4, columns * 18 - 12, s7 ? 0xFF000000 : 0xFFE0E0E0);
         } else if (view.isEmpty() && !menu.hasClientStorage()) {
             // Nothing to show because there's nowhere to keep anything, not because the storage is empty
             if (!s7) g.fill(gx, gy, gx + columns * 18 - 2, gy + rows * 18 - 2, 0xA0000000);

@@ -92,6 +92,15 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
         builder.add(PROPS.values().toArray(new BooleanProperty[0]));
     }
 
+    /**
+     * A bus with a cable joins through every side. Without one, its parts only join the network through the blocks they
+     * are mounted on, as in AE2: a part on the side of an empty space isn't connected to whatever else is next to it.
+     */
+    @Override
+    public boolean joinsOn(BlockGetter level, BlockPos pos, Direction side) {
+        return !(level.getBlockEntity(pos) instanceof CableBusBlockEntity bus) || bus.hasCore() || bus.getPart(side) != null;
+    }
+
     public static boolean isConnected(BlockState state, Direction dir) {
         return state.hasProperty(PROPS.get(dir)) && state.getValue(PROPS.get(dir));
     }
@@ -104,7 +113,8 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
      */
     private static boolean connectsTo(BlockGetter level, BlockPos neighbourPos, BlockState neighbour, Direction dir) {
         if (neighbour.getBlock() instanceof CableBusBlock) {
-            return !(level.getBlockEntity(neighbourPos) instanceof CableBusBlockEntity bus) || bus.hasCore();
+            return !(level.getBlockEntity(neighbourPos) instanceof CableBusBlockEntity bus) || bus.hasCore()
+                    || bus.getPart(dir.getOpposite()) != null;
         }
         if (neighbour.getBlock() instanceof NetworkBlock) return true;
         return neighbour.getBlock() instanceof dev.ironvault.power.Generator generator && generator.cableReaches(dir.getOpposite());

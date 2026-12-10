@@ -50,6 +50,7 @@ final class Tests06 {
         tests.register("queued_job_moves_to_spare_autocrafter", () -> Tests06::queuedJobMovesToSpareAutocrafter);
         tests.register("disk_filters", () -> Tests06::diskFilters);
         tests.register("galactic_and_cosmic_disks", () -> Tests06::galacticAndCosmicDisks);
+        tests.register("lone_part_joins_only_where_mounted", () -> Tests06::lonePartJoinsOnlyWhereMounted);
         tests.register("disk_workbench_moves_contents", () -> Tests06::diskWorkbenchMovesContents);
         tests.register("disk_drive_settings", () -> Tests06::diskDriveSettings);
         // Applied Energistics 2 cells in drives: only with AE2 installed (./gradlew runGameTestServer -PwithAe2)
@@ -576,6 +577,37 @@ final class Tests06 {
             var key = net.minecraft.resources.ResourceKey.create(Registries.RECIPE, dev.ironvault.Ironvault.id(id));
             h.assertTrue(recipes.byKey(key).isPresent(), "the " + id + " recipe loads");
         }
+        h.succeed();
+    }
+
+    /**
+     * A part with no cable in its space joins the network only through the block it's mounted on. A Crafting Terminal
+     * on a cable above a Vault Chest joins it; take the cable out and the terminal, left on the side of an empty space,
+     * doesn't. Mounted on the chest itself, a terminal joins it. A world saved before this rule gives such a part the
+     * cable it was relying on, so nothing goes offline.
+     */
+    private static void lonePartJoinsOnlyWhereMounted(GameTestHelper h) {
+        BlockPos vault = new BlockPos(1, 1, 1);
+        BlockPos above = new BlockPos(1, 2, 1);
+        h.setBlock(vault, ModBlocks.VAULT_CHEST.get());
+        IronvaultGameTests.part(h, above, Direction.NORTH, dev.ironvault.bus.PartType.CRAFTING_TERMINAL);
+        h.assertTrue(network(h, above) == network(h, vault), "on a cable, the terminal joins the chest below");
+        var bus = h.getBlockEntity(above, dev.ironvault.bus.CableBusBlockEntity.class);
+        bus.setCore(false);
+        h.assertTrue(network(h, above) != network(h, vault), "with the cable taken out, it doesn't");
+
+        BlockPos side = new BlockPos(2, 1, 1);
+        IronvaultGameTests.lonePart(h, side, Direction.WEST, dev.ironvault.bus.PartType.TERMINAL);
+        h.assertTrue(network(h, side) == network(h, vault), "mounted on the chest itself, a terminal joins it");
+
+        // The terminal above, as a world from before the rule saved it, gets its cable back on its first tick
+        var registries = h.getLevel().registryAccess();
+        CompoundTag saved = bus.saveWithoutMetadata(registries);
+        saved.remove("connections");
+        bus.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, saved));
+        bus.serverTick();
+        h.assertTrue(bus.hasCore(), "an older world's part next to the network gets a cable");
+        h.assertTrue(network(h, above) == network(h, vault), "so it stays joined");
         h.succeed();
     }
 

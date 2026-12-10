@@ -48,6 +48,11 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
     private boolean core = true;
     /** Neighbouring cables' arms toward this bus were checked since it loaded. */
     private boolean neighboursChecked;
+    /**
+     * Loaded from a save made before parts without a cable joined only through the block they're mounted on. Back then
+     * such a part joined through every side, so on its first tick it gets the cable it was relying on.
+     */
+    private boolean oldConnections;
     private final EnumMap<Direction, Part> parts = new EnumMap<>(Direction.class);
     private final EnumMap<Direction, BlockState> facades = new EnumMap<>(Direction.class);
     private @Nullable VoxelShape shapeCache;
@@ -153,11 +158,27 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
 
     // ------------------------------------------------------------------ behaviour
 
+    /** Whether a network block touches this bus on a side with no part (where only a cable would join it). */
+    private boolean joinedElsewhere() {
+        if (level == null) return false;
+        for (Direction dir : Direction.values()) {
+            if (parts.containsKey(dir)) continue;
+            BlockPos next = worldPosition.relative(dir);
+            if (level.isLoaded(next) && level.getBlockState(next).getBlock() instanceof dev.ironvault.network.NetworkBlock) return true;
+        }
+        return false;
+    }
+
     public void serverTick() {
         if (!neighboursChecked) {
             // Worlds from before 0.5.0-beta.8 may have cables reaching for a part that has no cable of its own
             neighboursChecked = true;
             if (!core && level != null) CableBusBlock.refreshNeighbours(level, worldPosition);
+        }
+        if (oldConnections) {
+            oldConnections = false;
+            if (!core && joinedElsewhere()) setCore(true);
+            setChanged();
         }
         for (Part part : List.copyOf(parts.values())) part.serverTick();
     }
@@ -218,6 +239,7 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.putBoolean("core", core);
+        output.putInt("connections", 2);
         ValueOutput.ValueOutputList list = output.childrenList("parts");
         for (Map.Entry<Direction, Part> e : parts.entrySet()) {
             ValueOutput child = list.addChild();
@@ -237,6 +259,7 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         core = input.getBooleanOr("core", true);
+        oldConnections = input.getIntOr("connections", 1) < 2;
         EnumMap<Direction, Part> loaded = new EnumMap<>(Direction.class);
         for (ValueInput child : input.childrenListOrEmpty("parts")) {
             Direction side = Direction.byName(child.getStringOr("side", ""));

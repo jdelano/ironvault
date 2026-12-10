@@ -46,7 +46,7 @@ public final class NetworkManager {
             for (Direction dir : Direction.values()) {
                 BlockPos next = current.pos().relative(dir);
                 if (inLevel.contains(next) || !here.isLoaded(next)) continue;
-                if (here.getBlockState(next).getBlock() instanceof NetworkBlock) {
+                if (NetworkBlock.joined(here, current.pos(), dir)) {
                     inLevel.add(next);
                     size[0]++;
                     queue.add(new Member(here, next));

@@ -162,7 +162,14 @@ public final class IronvaultGameTests {
     }
 
     /** Mounts a part on a core-less cable bus at {@code rel}, facing {@code side}. */
+    /** A part on a cable at {@code rel} (the cable is added if there isn't one), on its side {@code side}. */
     static Part part(GameTestHelper h, BlockPos rel, Direction side, PartType type) {
+        if (!(h.getLevel().getBlockEntity(h.absolutePos(rel)) instanceof CableBusBlockEntity)) h.setBlock(rel, ModBlocks.CABLE.get());
+        return h.getBlockEntity(rel, CableBusBlockEntity.class).addPart(side, type);
+    }
+
+    /** A part mounted without a cable (sneak-used on the block it faces): a bus with no core. */
+    static Part lonePart(GameTestHelper h, BlockPos rel, Direction side, PartType type) {
         if (!(h.getLevel().getBlockEntity(h.absolutePos(rel)) instanceof CableBusBlockEntity)) {
             h.setBlock(rel, ModBlocks.CABLE.get());
             h.getBlockEntity(rel, CableBusBlockEntity.class).setCore(false);
@@ -795,6 +802,16 @@ public final class IronvaultGameTests {
         CableBusBlockEntity bus = h.getBlockEntity(busPos, CableBusBlockEntity.class);
         h.assertTrue(!bus.hasCore(), "a part placed on a chest needs no cable core");
         h.assertTrue(bus.getPart(Direction.WEST) instanceof TransferPart t && t.isImporter(), "importer mounted facing the chest");
+        // Mounted on the chest alone, it only touches the chest: the cable beside its space doesn't reach it
+        h.assertTrue(network(h, busPos) != network(h, new BlockPos(2, 1, 0)), "not joined to the cable beside it");
+        // A Cable used on the importer's space puts a cable in with it, which joins them
+        ItemStack cable = new ItemStack(ModItems.CABLE.get());
+        player.setShiftKeyDown(false);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, cable);
+        BlockPos busAbs = h.absolutePos(busPos);
+        cable.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(busAbs), Direction.UP, busAbs, false)));
+        h.assertTrue(bus.hasCore(), "the cable went in");
         h.succeedWhen(() -> h.assertValueEqual(count(chest, Items.IRON_INGOT), 0, "iron left in chest"));
     }
 
@@ -1441,7 +1458,7 @@ public final class IronvaultGameTests {
         h.assertTrue(level.getBlockState(h.absolutePos(new BlockPos(3, 2, 1))).isAir(), "no facade on a bare wall");
 
         BlockPos partBus = new BlockPos(1, 1, 3);
-        part(h, partBus, Direction.DOWN, PartType.CHEST_LINK);
+        lonePart(h, partBus, Direction.DOWN, PartType.CHEST_LINK);
         use.apply(partBus, Direction.UP);
         h.assertTrue(h.getBlockEntity(partBus, CableBusBlockEntity.class).getFacade(Direction.UP) == null, "no facade on a bus without a cable");
         h.succeed();
@@ -1597,15 +1614,17 @@ public final class IronvaultGameTests {
         BlockPos busPos = new BlockPos(1, 1, 1);
         h.setBlock(new BlockPos(1, 0, 1), Blocks.FURNACE);
         h.setBlock(cablePos, ModBlocks.CABLE.get());
-        part(h, busPos, Direction.DOWN, PartType.PATTERN_PROVIDER);
+        lonePart(h, busPos, Direction.DOWN, PartType.PATTERN_PROVIDER);
         java.util.function.BooleanSupplier arm = () -> dev.ironvault.bus.CableBusBlock.isConnected(h.getBlockState(cablePos), Direction.DOWN);
         h.assertTrue(!arm.getAsBoolean(), "the cable above draws no arm down to a provider without a cable");
-        h.assertTrue(network(h, cablePos) == network(h, busPos), "...but they share a network");
+        h.assertTrue(network(h, cablePos) != network(h, busPos), "...and they aren't joined: the provider only touches the furnace");
         CableBusBlockEntity bus = h.getBlockEntity(busPos, CableBusBlockEntity.class);
         bus.setCore(true);
         h.assertTrue(arm.getAsBoolean(), "a cable added to the provider's space brings the arm back");
+        h.assertTrue(network(h, cablePos) == network(h, busPos), "...and joins them");
         bus.setCore(false);
         h.assertTrue(!arm.getAsBoolean(), "...and taking it out removes it");
+        h.assertTrue(network(h, cablePos) != network(h, busPos), "...and parts them again");
         h.succeed();
     }
 

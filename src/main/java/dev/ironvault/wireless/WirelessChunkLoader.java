@@ -110,7 +110,7 @@ public final class WirelessChunkLoader {
             for (Direction dir : Direction.values()) {
                 BlockPos next = pos.relative(dir);
                 if (seen.contains(next) || !level.isLoaded(next)) continue;
-                if (level.getBlockState(next).getBlock() instanceof NetworkBlock) {
+                if (NetworkBlock.joined(level, pos, dir)) {
                     seen.add(next);
                     queue.add(next);
                 } else if (level.getBlockEntity(next) != null) {

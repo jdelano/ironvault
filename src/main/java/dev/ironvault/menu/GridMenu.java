@@ -314,7 +314,10 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         StorageNetwork network = host.getNetwork();
         Map<ItemResource, Long> snapshot = network == null ? Map.of() : network.snapshot();
         Map<FluidResource, Long> fluids = network == null ? Map.of() : network.fluidSnapshot();
-        boolean connected = network != null;
+        // A terminal alone on its network (on the side of an empty space, or with nothing next to it) isn't connected to
+        // anything; a Vault Chest on its own is its own storage, so it counts as connected
+        boolean connected = network != null && (network.size() > 1
+                || network.blockEntities().stream().anyMatch(be -> be instanceof dev.ironvault.block.entity.VaultChestBlockEntity));
         boolean powered = network != null && network.isPowered();
         boolean storage = powered && (!network.storages().isEmpty() || !network.fluidStorages().isEmpty());
         java.util.Set<ItemResource> craftables = new java.util.HashSet<>();

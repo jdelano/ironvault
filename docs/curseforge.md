@@ -34,7 +34,7 @@ When you want more, add a Power Cell, a Terminal, and a Chest Link on each chest
 
 ## Cable parts
 
-Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers, Block Placers, Slim Pattern Providers and terminals mount as thin plates on a cable. Sneak-use one on a chest or machine and it takes no extra block space.
+Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers, Block Placers, Slim Pattern Providers and terminals mount as thin plates on a cable, or sneak-used straight onto a Disk Drive or Vault Chest.
 
 - **Filters** take items, tags and mods, to allow or to block.
 - **Exporters** can keep a set amount in a machine, and order what's missing from your Autocrafters.
