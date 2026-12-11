@@ -1,8 +1,8 @@
 # Handoff notes (for continuing in a new Claude Code session)
 
-`main` is release 0.6.0 (tag `v0.6.0`; jars for every release are on the `downloads` branch). `v0.6-wip` holds 0.6.1:
-terminal updates that send only what changed (`menu/GridSync`) and a fast Exporter with thousands of item kinds.
-On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
+`main` is release 0.6.1 (tag `v0.6.1`; jars for every release are on the `downloads` branch). 0.6.1 adds numbered
+terminal updates that send only what changed (`menu/GridSync`), one save file per disk (`storage/DiskFiles`) and a
+fast Exporter with thousands of item kinds. `v0.6-wip` is the work branch. On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
 0.6.0 changelog includes 0.5.1's ferrite change. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
 
