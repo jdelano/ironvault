@@ -295,7 +295,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 
 ## How disk contents are stored
 
-A disk item carries only an ID and a small usage summary. Its contents live in the world's save data (`data/ironvault/disks.dat`, and `fluid_disks.dat` for Fluid Disks), so item stacks stay tiny however full a disk is. Each disk tier also limits how many item types it holds (as AE2 does), which keeps the save file bounded. NeoForge writes the file atomically, so a crash mid-save can't corrupt it. A disk copied in creative shares its contents with the original and is only counted once. Disks only work in the world they were filled in.
+A disk item carries only an ID and a small usage summary. Its contents live in the world's save data, one file per disk (`data/ironvault/disks/<id>.dat`, and `fluid_disks/` for Fluid Disks), so item stacks stay tiny however full a disk is, and an autosave writes only the disks that changed. Worlds from before 0.6.1 kept every disk in one file (`data/ironvault/disks.dat`); the disks move into their own files the first time the world loads. Each disk tier also limits how many item types it holds (as AE2 does), which keeps each file bounded. NeoForge writes the files atomically, so a crash mid-save can't corrupt them. A disk copied in creative shares its contents with the original and is only counted once. Disks only work in the world they were filled in.
 
 ## Applied Energistics 2 cells
 

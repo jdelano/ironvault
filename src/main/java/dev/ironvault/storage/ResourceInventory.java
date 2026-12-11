@@ -57,6 +57,14 @@ public class ResourceInventory<R extends Resource> {
         return contents.size();
     }
 
+    /** Empties the inventory. */
+    public void clear() {
+        if (contents.isEmpty()) return;
+        contents.clear();
+        total = 0;
+        onChange.run();
+    }
+
     public long insert(R resource, long amount, long capacity, int maxTypes, boolean simulate) {
         if (resource.isEmpty() || amount <= 0) return 0;
         boolean known = contents.containsKey(resource);

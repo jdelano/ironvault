@@ -9,7 +9,8 @@ import dev.ironvault.bus.PartType;
 import dev.ironvault.bus.TransferPart;
 import dev.ironvault.network.StorageNetwork;
 import dev.ironvault.packet.GridContentsPayload;
-import dev.ironvault.packet.GridEntry;
+import dev.ironvault.packet.GridUpdate;
+import dev.ironvault.storage.DiskFile;
 import dev.ironvault.menu.GridSync;
 import dev.ironvault.setup.ModBlocks;
 import dev.ironvault.setup.ModItems;
@@ -58,6 +59,7 @@ final class StressTests {
     static void register(DeferredRegister<Consumer<GameTestHelper>> tests) {
         tests.register("stress_heavy_items", () -> StressTests::heavyItems);
         tests.register("stress_heavy_transfer", () -> StressTests::heavyTransfer);
+        tests.register("old_disk_file_moves_to_disk_files", () -> StressTests::oldDiskFileMoves);
     }
 
     /** A shulker box full of named, described paper with custom data: a few kilobytes of components, unique per {@code i}. */
@@ -131,43 +133,68 @@ final class StressTests {
         h.assertValueEqual(snapshot.size(), TYPES, "every type is listed once");
 
         // What an open terminal used to be sent on every change: everything at once
-        List<GridEntry> entries = new ArrayList<>(snapshot.size());
-        snapshot.forEach((r, a) -> entries.add(new GridEntry(r, a)));
+        var registries = h.getLevel().registryAccess();
+        List<GridUpdate> everything = new ArrayList<>(snapshot.size());
+        snapshot.forEach((r, a) -> everything.add(new GridUpdate(everything.size() + 1, java.util.Optional.of(r), a)));
         t0 = System.nanoTime();
-        int payloadBytes = encoded(h, new GridContentsPayload(0, true, true, true, true, entries, List.of(), java.util.Optional.empty()));
+        int payloadBytes = encoded(h, new GridContentsPayload(0, true, true, true, true, everything, List.of(), java.util.Optional.empty()));
         long encodeTime = System.nanoTime() - t0;
 
-        // What it is sent now: the first load in pieces, then only what changes
+        // What it is sent now: the first load in pieces of about 512 KB, then numbers and amounts of what changed
         GridSync sync = new GridSync();
         GridSync.Contents client = new GridSync.Contents();
         int pieces = 0;
         int largestPiece = 0;
+        long firstLoadTime = 0;
         do {
-            GridContentsPayload update = sync.next(0, true, true, true, net.snapshot(), Map.of(), java.util.Set.of());
+            t0 = System.nanoTime();
+            GridContentsPayload update = sync.next(0, true, true, true, net.snapshot(), Map.of(), java.util.Set.of(), registries);
+            firstLoadTime += System.nanoTime() - t0;
             h.assertTrue(update != null, "a piece of the first load");
-            largestPiece = Math.max(largestPiece, encoded(h, update));
+            int bytes = encoded(h, update);
+            h.assertTrue(bytes <= GridSync.MAX_BYTES + 32 * 1024, "a piece stays near the cap: " + bytes);
+            largestPiece = Math.max(largestPiece, bytes);
             client.apply(update);
             pieces++;
         } while (sync.hasMore());
         h.assertTrue(client.items().equals(net.snapshot()), "the client's copy matches the network after the first load");
-        h.assertTrue(sync.next(0, true, true, true, net.snapshot(), Map.of(), java.util.Set.of()) == null, "nothing changed, nothing sent");
+        h.assertTrue(sync.next(0, true, true, true, net.snapshot(), Map.of(), java.util.Set.of(), registries) == null, "nothing changed, nothing sent");
         net.insert(ItemResource.of(stacks.get(5)), 3, false);
         long seventh = net.extract(ItemResource.of(stacks.get(7)), Long.MAX_VALUE, false);
-        GridContentsPayload small = sync.next(0, true, true, true, net.snapshot(), Map.of(), java.util.Set.of());
+        GridContentsPayload small = sync.next(0, true, true, true, net.snapshot(), Map.of(), java.util.Set.of(), registries);
         h.assertTrue(small != null && small.entries().size() == 2 && !small.full(), "a change sends just the two items that changed");
+        h.assertTrue(small.entries().stream().allMatch(u -> u.resource().isEmpty()), "...by number, without their data");
         int smallBytes = encoded(h, small);
+        h.assertTrue(smallBytes < 64, "a change to two heavy items takes a few bytes: " + smallBytes);
         client.apply(small);
         h.assertTrue(client.items().equals(net.snapshot()), "the client's copy still matches");
         h.assertTrue(!client.items().containsKey(ItemResource.of(stacks.get(7))), "an item taken out is gone from the client's copy");
-        // Back as they were, for the checks below
+        // Back as they were, for the checks below; item 7 comes back with a new number and its data
         net.insert(ItemResource.of(stacks.get(7)), seventh, false);
         net.extract(ItemResource.of(stacks.get(5)), 3, false);
+        GridContentsPayload back = sync.next(0, true, true, true, net.snapshot(), Map.of(), java.util.Set.of(), registries);
+        h.assertTrue(back != null && back.entries().stream().anyMatch(u -> u.resource().isPresent()), "an item seen again comes with its data");
+        client.apply(back);
+        h.assertTrue(client.items().equals(net.snapshot()), "and the client's copy matches again");
 
-        // The disks' save
-        var ops = h.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        // The disk's own save file: only disks that changed are saved
+        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
+        java.util.UUID id = h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().getItem(0)
+                .get(dev.ironvault.setup.ModComponents.DISK_ID.get());
         DiskSavedData data = DiskSavedData.get(h.getLevel().getServer());
+        var file = data.file(id);
+        h.assertTrue(file != null, "the Cosmic disk has its own file");
+        java.util.UUID otherId = java.util.UUID.randomUUID();
+        data.getOrCreate(otherId).insert(ItemResource.of(Items.COBBLESTONE), 5, 100, 10, false);
+        file.setDirty(false);
+        data.file(otherId).setDirty(false);
+        net.insert(ItemResource.of(stacks.get(0)), 1, false);
+        net.extract(ItemResource.of(stacks.get(0)), 1, false);
+        h.assertTrue(file.isDirty() && !data.file(otherId).isDirty(), "a change marks only the disk it happened on for saving");
+        data.remove(otherId);
+        var fileCodec = DiskFile.codec(dev.ironvault.storage.DiskInventory.CODEC);
         t0 = System.nanoTime();
-        Tag saved = DiskSavedData.CODEC.encodeStart(ops, data).getOrThrow();
+        Tag saved = fileCodec.encodeStart(ops, file).getOrThrow();
         long saveTime = System.nanoTime() - t0;
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
@@ -176,14 +203,11 @@ final class StressTests {
             throw new IllegalStateException(e);
         }
         t0 = System.nanoTime();
-        DiskSavedData loaded = DiskSavedData.CODEC.parse(ops, saved).getOrThrow();
+        var reloaded = fileCodec.parse(ops, saved).getOrThrow().inventory();
         long loadTime = System.nanoTime() - t0;
 
-        // Every item comes back exactly, from the live disk and from the reloaded save
-        java.util.UUID id = h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().getItem(0)
-                .get(dev.ironvault.setup.ModComponents.DISK_ID.get());
-        var reloaded = loaded.find(id);
-        h.assertTrue(reloaded != null && reloaded.types() == TYPES, "the reloaded disk has every type");
+        // Every item comes back exactly, from the reloaded file and from the live disk
+        h.assertTrue(reloaded.types() == TYPES, "the reloaded disk has every type");
         for (int i = 0; i < TYPES; i++) {
             ItemResource r = ItemResource.of(stacks.get(i));
             long expected = 2 + (pipeInserts / TYPES) + (i < pipeInserts % TYPES ? 1 : 0);
@@ -202,10 +226,82 @@ final class StressTests {
         LOGGER.info("[stress] {} types of ~{} KB each: insert new {} ms ({} us each), insert onto existing {} ms, {} pipe-style inserts {} ms ({} us each)",
                 TYPES, payloadBytes / TYPES / 1024.0, ms(insertNew), ms(insertNew) * 1000 / TYPES, ms(insertMore), pipeInserts,
                 ms(insertRepeat), ms(insertRepeat) * 1000 / pipeInserts);
-        LOGGER.info("[stress] snapshot {} ms; everything at once would be {} KB ({} ms to encode); now the first load is {} pieces of at most {} KB, and a change of two items {} bytes",
-                ms(snapshotTime), payloadBytes / 1024, ms(encodeTime), pieces, largestPiece / 1024, smallBytes);
-        LOGGER.info("[stress] save {} KB compressed, encoded in {} ms, loaded in {} ms; extract all {} ms",
+        LOGGER.info("[stress] snapshot {} ms; everything at once would be {} KB ({} ms to encode); now the first load is {} pieces of at most {} KB ({} ms to work out), and a change of two items {} bytes",
+                ms(snapshotTime), payloadBytes / 1024, ms(encodeTime), pieces, largestPiece / 1024, ms(firstLoadTime), smallBytes);
+        LOGGER.info("[stress] the Cosmic disk's own file: {} KB compressed, encoded in {} ms, loaded in {} ms; extract all {} ms",
                 out.size() / 1024, ms(saveTime), ms(loadTime), ms(extractTime));
+        h.succeed();
+    }
+
+    /**
+     * A world from before 0.6.1 keeps every disk in one file. Opened by 0.6.1, each disk moves into a file of its own with
+     * nothing changed, the old file is saved empty, and from then on changing one disk rewrites only that disk's file.
+     * Uses a saved-data folder of its own, with real files.
+     */
+    static void oldDiskFileMoves(GameTestHelper h) {
+        var server = h.getLevel().getServer();
+        var registries = server.registryAccess();
+        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
+        java.nio.file.Path dir;
+        try {
+            dir = java.nio.file.Files.createTempDirectory("ironvault-disks");
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+        java.util.UUID a = java.util.UUID.randomUUID();
+        java.util.UUID b = java.util.UUID.randomUUID();
+        var invA = new dev.ironvault.storage.DiskInventory();
+        invA.insert(ItemResource.of(heavy(1)), 7, 10_000, 64, false);
+        invA.insert(ItemResource.of(Items.COBBLESTONE), 640, 10_000, 64, false);
+        var invB = new dev.ironvault.storage.DiskInventory();
+        invB.insert(ItemResource.of(Items.DIAMOND), 12, 10_000, 64, false);
+        Map<java.util.UUID, Map<ItemResource, Long>> expected = Map.of(a, Map.copyOf(invA.contents()), b, Map.copyOf(invB.contents()));
+
+        // An old world: both disks in data/ironvault/disks.dat
+        Tag oldTag = com.mojang.serialization.Codec.unboundedMap(net.minecraft.core.UUIDUtil.STRING_CODEC, dev.ironvault.storage.DiskInventory.CODEC)
+                .encodeStart(ops, Map.of(a, invA, b, invB)).getOrThrow();
+        DiskSavedData oldData = DiskSavedData.CODEC.parse(ops, oldTag).getOrThrow();
+        var first = new net.minecraft.world.level.storage.SavedDataStorage(dir, server.getFixerUpper(), registries);
+        first.set(DiskSavedData.TYPE, oldData);
+        first.saveAndJoin();
+        h.assertTrue(java.nio.file.Files.exists(dir.resolve("ironvault/disks.dat")), "the old single file was written");
+
+        // 0.6.1 opens it: each disk moves to its own file
+        var second = new net.minecraft.world.level.storage.SavedDataStorage(dir, server.getFixerUpper(), registries);
+        DiskSavedData opened = DiskSavedData.open(second);
+        for (var e : expected.entrySet()) {
+            h.assertTrue(opened.find(e.getKey()) != null && opened.find(e.getKey()).contents().equals(e.getValue()), "a disk's contents moved unchanged");
+        }
+        second.saveAndJoin();
+        java.nio.file.Path fileA = dir.resolve("ironvault/disks/" + a + ".dat");
+        java.nio.file.Path fileB = dir.resolve("ironvault/disks/" + b + ".dat");
+        h.assertTrue(java.nio.file.Files.exists(fileA) && java.nio.file.Files.exists(fileB), "each disk has its own file");
+
+        // Opened again: read from the disk files, the old file has nothing left to move
+        var third = new net.minecraft.world.level.storage.SavedDataStorage(dir, server.getFixerUpper(), registries);
+        DiskSavedData again = DiskSavedData.open(third);
+        h.assertTrue(DiskSavedData.CODEC.encodeStart(ops, third.computeIfAbsent(DiskSavedData.TYPE)).getOrThrow() instanceof CompoundTag c && c.isEmpty(),
+                "the old file is empty now");
+        for (var e : expected.entrySet()) {
+            h.assertTrue(again.find(e.getKey()).contents().equals(e.getValue()), "a disk reads back from its own file");
+        }
+
+        // Changing disk A rewrites A's file and leaves B's alone
+        try {
+            byte[] beforeA = java.nio.file.Files.readAllBytes(fileA);
+            byte[] beforeB = java.nio.file.Files.readAllBytes(fileB);
+            java.nio.file.Files.setLastModifiedTime(fileB, java.nio.file.attribute.FileTime.fromMillis(0));
+            again.find(a).insert(ItemResource.of(Items.DIRT), 3, 10_000, 64, false);
+            third.saveAndJoin();
+            h.assertTrue(!java.util.Arrays.equals(beforeA, java.nio.file.Files.readAllBytes(fileA)), "disk A's file was rewritten");
+            h.assertTrue(java.util.Arrays.equals(beforeB, java.nio.file.Files.readAllBytes(fileB))
+                    && java.nio.file.Files.getLastModifiedTime(fileB).toMillis() == 0, "disk B's file wasn't touched");
+            try (var walk = java.nio.file.Files.walk(dir)) {
+                walk.sorted(java.util.Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+            }
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
         h.succeed();
     }
 

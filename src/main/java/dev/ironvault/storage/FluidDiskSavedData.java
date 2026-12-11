@@ -2,56 +2,32 @@ package dev.ironvault.storage;
 
 import com.mojang.serialization.Codec;
 import dev.ironvault.Ironvault;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
-/**
- * World-level store for fluid disk contents, separate from item disks. Disks only carry an id, which keeps
- * item stacks small no matter how much a disk holds.
- */
-public class FluidDiskSavedData extends SavedData {
-    public static final Codec<FluidDiskSavedData> CODEC = Codec.unboundedMap(UUIDUtil.STRING_CODEC, FluidDiskInventory.CODEC)
-            .xmap(FluidDiskSavedData::new, d -> d.disks);
+/** Fluid disk contents, one file per disk (see {@link DiskFiles}), apart from item disks. */
+public class FluidDiskSavedData extends DiskFiles<FluidDiskInventory> {
+    public static final Codec<FluidDiskSavedData> CODEC = legacyCodec(FluidDiskInventory.CODEC).xmap(FluidDiskSavedData::new, FluidDiskSavedData::legacy);
 
-    public static final SavedDataType<FluidDiskSavedData> TYPE = new SavedDataType<>(
-            Ironvault.id("fluid_disks"), FluidDiskSavedData::new, CODEC);
-
-    private final Map<UUID, FluidDiskInventory> disks = new HashMap<>();
+    /** The old single file, read so its disks can move to their own files. */
+    public static final SavedDataType<FluidDiskSavedData> TYPE = new SavedDataType<>(Ironvault.id("fluid_disks"), FluidDiskSavedData::new, CODEC);
 
     public FluidDiskSavedData() {
+        this(Map.of());
     }
 
-    private FluidDiskSavedData(Map<UUID, FluidDiskInventory> loaded) {
-        loaded.forEach((id, inv) -> {
-            inv.setOnChange(this::setDirty);
-            disks.put(id, inv);
-        });
+    private FluidDiskSavedData(Map<UUID, FluidDiskInventory> legacy) {
+        super("fluid_disks", FluidDiskInventory::new, FluidDiskInventory.CODEC, legacy);
     }
 
     public static FluidDiskSavedData get(MinecraftServer server) {
-        return server.getDataStorage().computeIfAbsent(TYPE);
+        return open(server.getDataStorage());
     }
 
-    public @org.jspecify.annotations.Nullable FluidDiskInventory find(UUID id) {
-        return disks.get(id);
-    }
-
-    /** Forgets an empty disk (used when a disk is taken apart). */
-    public void remove(UUID id) {
-        if (disks.remove(id) != null) setDirty();
-    }
-
-    public FluidDiskInventory getOrCreate(UUID id) {
-        return disks.computeIfAbsent(id, k -> {
-            FluidDiskInventory inv = new FluidDiskInventory();
-            inv.setOnChange(this::setDirty);
-            setDirty();
-            return inv;
-        });
+    /** The disks kept in a saved-data store (the server's; a test may use its own). */
+    public static FluidDiskSavedData open(net.minecraft.world.level.storage.SavedDataStorage storage) {
+        return attach(storage.computeIfAbsent(TYPE), storage);
     }
 }

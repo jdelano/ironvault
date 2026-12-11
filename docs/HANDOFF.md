@@ -33,8 +33,11 @@ On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate
 - Connections: `NetworkBlock.joinsOn` says which sides a block joins through; every flood-fill uses
   `NetworkBlock.joined`. A cable bus with no core joins only through the sides its parts are on. Old saves (no
   `connections` tag) give such a bus a core on its first tick if it touched the network elsewhere.
-- Terminal sync: `GridSync` remembers what a client has and sends only changes (amount 0 = gone), at most 256 items
-  per update; `GridSync.Contents` applies them on the client. Raise the payload registrar version in `ModPayloads`
+- Terminal sync: `GridSync` remembers what a client has and sends only changes, numbering each item the first time
+  (`GridUpdate`: number, data once, amount; 0 = gone), at most about 512 KB per update; `GridSync.Contents` applies
+  them on the client.
+- Disk save data: one `DiskFile` per disk (`data/ironvault/disks/<id>.dat`), managed by `DiskFiles` (the old
+  single-file saved data, emptied once its disks move out on first load). Raise the payload registrar version in `ModPayloads`
   whenever a payload's format changes.
 - Circuits: Vault Circuit (everyday), Advanced Vault Circuit (gold/diamond/netherite chips and advanced devices),
   Stellar Vault Circuit (Stellar, Galactic and Cosmic chips). Disk tiers go up to Cosmic (`DiskTier`; the drive front
@@ -48,7 +51,7 @@ On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (92 tests; 95 with `-PwithAe2`). `StressTests` log timings and sizes with "[stress]".
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (93 tests; 96 with `-PwithAe2`). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,
   piston-meta.mojang.com, piston-data.mojang.com, launchermeta.mojang.com, libraries.minecraft.net,

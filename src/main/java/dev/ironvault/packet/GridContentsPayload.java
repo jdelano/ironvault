@@ -14,10 +14,11 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 /**
  * Server to client: what changed in the network an open terminal is attached to. The first update of a terminal
  * ({@code full}) starts from nothing; later ones carry only items and fluids whose amount changed, an amount of 0 meaning
- * it is gone. A large change arrives over several updates. {@code craftables} comes only when the list changed.
+ * it is gone. Items travel as numbered {@link GridUpdate}s: their data only the first time. A large change arrives over
+ * several updates of at most about 512 KB. {@code craftables} comes only when the list changed.
  */
 public record GridContentsPayload(int containerId, boolean full, boolean connected, boolean powered, boolean storage,
-                                  List<GridEntry> entries, List<FluidEntry> fluids, Optional<List<ItemResource>> craftables)
+                                  List<GridUpdate> entries, List<FluidEntry> fluids, Optional<List<ItemResource>> craftables)
         implements CustomPacketPayload {
     public static final Type<GridContentsPayload> TYPE = new Type<>(Ironvault.id("grid_contents"));
     public static final StreamCodec<RegistryFriendlyByteBuf, GridContentsPayload> STREAM_CODEC = StreamCodec.composite(
@@ -26,7 +27,7 @@ public record GridContentsPayload(int containerId, boolean full, boolean connect
             ByteBufCodecs.BOOL, GridContentsPayload::connected,
             ByteBufCodecs.BOOL, GridContentsPayload::powered,
             ByteBufCodecs.BOOL, GridContentsPayload::storage,
-            GridEntry.STREAM_CODEC.apply(ByteBufCodecs.list()), GridContentsPayload::entries,
+            GridUpdate.STREAM_CODEC.apply(ByteBufCodecs.list()), GridContentsPayload::entries,
             FluidEntry.STREAM_CODEC.apply(ByteBufCodecs.list()), GridContentsPayload::fluids,
             ByteBufCodecs.optional(ItemResource.STREAM_CODEC.apply(ByteBufCodecs.list())), GridContentsPayload::craftables,
             GridContentsPayload::new);

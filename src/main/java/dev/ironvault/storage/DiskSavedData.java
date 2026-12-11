@@ -2,56 +2,32 @@ package dev.ironvault.storage;
 
 import com.mojang.serialization.Codec;
 import dev.ironvault.Ironvault;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
-/**
- * World-level store for disk contents. Disks themselves only carry an id, which keeps
- * item stacks small no matter how much a disk holds.
- */
-public class DiskSavedData extends SavedData {
-    public static final Codec<DiskSavedData> CODEC = Codec.unboundedMap(UUIDUtil.STRING_CODEC, DiskInventory.CODEC)
-            .xmap(DiskSavedData::new, d -> d.disks);
+/** Item disk contents, one file per disk (see {@link DiskFiles}). */
+public class DiskSavedData extends DiskFiles<DiskInventory> {
+    public static final Codec<DiskSavedData> CODEC = legacyCodec(DiskInventory.CODEC).xmap(DiskSavedData::new, DiskSavedData::legacy);
 
-    public static final SavedDataType<DiskSavedData> TYPE = new SavedDataType<>(
-            Ironvault.id("disks"), DiskSavedData::new, CODEC);
-
-    private final Map<UUID, DiskInventory> disks = new HashMap<>();
+    /** The old single file, read so its disks can move to their own files. */
+    public static final SavedDataType<DiskSavedData> TYPE = new SavedDataType<>(Ironvault.id("disks"), DiskSavedData::new, CODEC);
 
     public DiskSavedData() {
+        this(Map.of());
     }
 
-    private DiskSavedData(Map<UUID, DiskInventory> loaded) {
-        loaded.forEach((id, inv) -> {
-            inv.setOnChange(this::setDirty);
-            disks.put(id, inv);
-        });
+    private DiskSavedData(Map<UUID, DiskInventory> legacy) {
+        super("disks", DiskInventory::new, DiskInventory.CODEC, legacy);
     }
 
     public static DiskSavedData get(MinecraftServer server) {
-        return server.getDataStorage().computeIfAbsent(TYPE);
+        return open(server.getDataStorage());
     }
 
-    public @org.jspecify.annotations.Nullable DiskInventory find(UUID id) {
-        return disks.get(id);
-    }
-
-    /** Forgets an empty disk (used when a disk is taken apart). */
-    public void remove(UUID id) {
-        if (disks.remove(id) != null) setDirty();
-    }
-
-    public DiskInventory getOrCreate(UUID id) {
-        return disks.computeIfAbsent(id, k -> {
-            DiskInventory inv = new DiskInventory();
-            inv.setOnChange(this::setDirty);
-            setDirty();
-            return inv;
-        });
+    /** The disks kept in a saved-data store (the server's; a test may use its own). */
+    public static DiskSavedData open(net.minecraft.world.level.storage.SavedDataStorage storage) {
+        return attach(storage.computeIfAbsent(TYPE), storage);
     }
 }

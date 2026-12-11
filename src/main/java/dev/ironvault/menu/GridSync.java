@@ -2,7 +2,8 @@ package dev.ironvault.menu;
 
 import dev.ironvault.packet.FluidEntry;
 import dev.ironvault.packet.GridContentsPayload;
-import dev.ironvault.packet.GridEntry;
+import dev.ironvault.packet.GridUpdate;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -11,28 +12,38 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Keeps an open terminal's client up to date without resending everything. The server side remembers what the client
- * has been sent and sends only what changed: at most {@link #MAX_ENTRIES} items per update, so a network full of items
- * with a lot of data on them (books, filled shulker boxes) arrives over a few ticks instead of in one huge burst, and
- * items trickling in cost a few bytes each. The client side ({@link Contents}) applies the updates.
+ * Keeps an open terminal's client up to date without resending everything, as AE2 does. The server side remembers what
+ * the client has. Each item gets a number the first time it is sent, with its full data; after that a change sends just
+ * the number and the new amount, so items with a lot of data on them (books, filled shulker boxes) cost a few bytes per
+ * change. An update holds at most about {@link #MAX_BYTES}: a network full of such items loads over a few ticks instead
+ * of in one huge burst. The client side ({@link Contents}) applies the updates.
  */
 public final class GridSync {
-    /** Items (and fluids) in one update at most; the rest follow on the next tick. */
-    public static final int MAX_ENTRIES = 256;
+    /** About how much one update may hold; the rest follows on the next tick. One item bigger than this still goes. */
+    public static final int MAX_BYTES = 512 * 1024;
+    /** Entries in one update at most. */
+    public static final int MAX_ENTRIES = 32_767;
+    /** What an entry costs besides an item's data: its number, its amount and a flag. */
+    private static final int ENTRY_BYTES = 16;
 
     private final Map<ItemResource, Long> items = new HashMap<>();
+    private final Map<ItemResource, Integer> serials = new HashMap<>();
     private final Map<FluidResource, Long> fluids = new HashMap<>();
     private Set<ItemResource> craftables = Set.of();
+    private int nextSerial = 1;
     private boolean sentAny;
     private boolean connected;
     private boolean powered;
     private boolean storage;
     private boolean more;
+    private @Nullable RegistryFriendlyByteBuf scratch;
 
     /** Whether the last update left changes still to send (send another next tick). */
     public boolean hasMore() {
@@ -42,12 +53,10 @@ public final class GridSync {
     /** The next update for the client, or null when it is already up to date. */
     public @Nullable GridContentsPayload next(int containerId, boolean connected, boolean powered, boolean storage,
                                               Map<ItemResource, Long> snapshot, Map<FluidResource, Long> fluidSnapshot,
-                                              Set<ItemResource> craftables) {
+                                              Set<ItemResource> craftables, RegistryAccess registries) {
         more = false;
-        List<GridEntry> changes = diff(snapshot, items, GridEntry::new);
-        List<FluidEntry> fluidChanges = diff(fluidSnapshot, fluids, FluidEntry::new);
-        for (GridEntry e : changes) record(items, e.resource(), e.amount());
-        for (FluidEntry e : fluidChanges) record(fluids, e.resource(), e.amount());
+        List<GridUpdate> changes = itemChanges(snapshot, registries);
+        List<FluidEntry> fluidChanges = fluidChanges(fluidSnapshot);
         boolean craftablesChanged = !craftables.equals(this.craftables);
         boolean flagsChanged = connected != this.connected || powered != this.powered || storage != this.storage;
         boolean full = !sentAny;
@@ -61,46 +70,102 @@ public final class GridSync {
                 full || craftablesChanged ? Optional.of(new ArrayList<>(craftables)) : Optional.empty());
     }
 
-    /** Up to {@link #MAX_ENTRIES} differences between what the client has and the network: new amounts, or 0 for gone. */
-    private <R, E> List<E> diff(Map<R, Long> now, Map<R, Long> sent, java.util.function.BiFunction<R, Long, E> entry) {
-        List<E> out = new ArrayList<>();
-        for (Map.Entry<R, Long> e : now.entrySet()) {
-            if (e.getValue() == null || e.getValue() <= 0 || e.getValue().equals(sent.get(e.getKey()))) continue;
-            if (out.size() >= MAX_ENTRIES) {
+    /** Items whose amount differs from what the client has, numbered; the client is then taken to have them. */
+    private List<GridUpdate> itemChanges(Map<ItemResource, Long> now, RegistryAccess registries) {
+        List<GridUpdate> out = new ArrayList<>();
+        int bytes = 0;
+        for (Map.Entry<ItemResource, Long> e : now.entrySet()) {
+            ItemResource res = e.getKey();
+            Long amount = e.getValue();
+            if (amount == null || amount <= 0 || amount.equals(items.get(res))) continue;
+            Integer serial = serials.get(res);
+            int cost = ENTRY_BYTES + (serial == null ? size(res, registries) : 0);
+            if (!out.isEmpty() && (bytes + cost > MAX_BYTES || out.size() >= MAX_ENTRIES)) {
                 more = true;
                 return out;
             }
-            out.add(entry.apply(e.getKey(), e.getValue()));
+            if (serial == null) {
+                serial = nextSerial++;
+                serials.put(res, serial);
+                out.add(new GridUpdate(serial, Optional.of(res), amount));
+            } else {
+                out.add(new GridUpdate(serial, Optional.empty(), amount));
+            }
+            items.put(res, amount);
+            bytes += cost;
         }
-        for (R gone : sent.keySet()) {
-            if (now.containsKey(gone)) continue;
-            if (out.size() >= MAX_ENTRIES) {
+        List<ItemResource> gone = new ArrayList<>();
+        for (ItemResource res : items.keySet()) if (!now.containsKey(res)) gone.add(res);
+        for (ItemResource res : gone) {
+            if (!out.isEmpty() && (bytes + ENTRY_BYTES > MAX_BYTES || out.size() >= MAX_ENTRIES)) {
                 more = true;
                 return out;
             }
-            out.add(entry.apply(gone, 0L));
+            items.remove(res);
+            Integer serial = serials.remove(res);
+            if (serial != null) out.add(new GridUpdate(serial, Optional.empty(), 0));
+            bytes += ENTRY_BYTES;
         }
         return out;
     }
 
-    private static <R> void record(Map<R, Long> sent, R resource, long amount) {
-        if (amount <= 0) sent.remove(resource);
-        else sent.put(resource, amount);
+    /** How many bytes an item's data takes on the wire. */
+    private int size(ItemResource res, RegistryAccess registries) {
+        if (scratch == null) scratch = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
+        scratch.clear();
+        ItemResource.STREAM_CODEC.encode(scratch, res);
+        return scratch.writerIndex();
+    }
+
+    /** Fluids whose amount changed (0 for gone). There are few kinds of fluid, so they go whole. */
+    private List<FluidEntry> fluidChanges(Map<FluidResource, Long> now) {
+        List<FluidEntry> out = new ArrayList<>();
+        for (Map.Entry<FluidResource, Long> e : now.entrySet()) {
+            if (e.getValue() == null || e.getValue() <= 0 || e.getValue().equals(fluids.get(e.getKey()))) continue;
+            if (out.size() >= MAX_ENTRIES) {
+                more = true;
+                return out;
+            }
+            out.add(new FluidEntry(e.getKey(), e.getValue()));
+            fluids.put(e.getKey(), e.getValue());
+        }
+        List<FluidResource> gone = new ArrayList<>();
+        for (FluidResource res : fluids.keySet()) if (!now.containsKey(res)) gone.add(res);
+        for (FluidResource res : gone) {
+            fluids.remove(res);
+            out.add(new FluidEntry(res, 0));
+        }
+        return out;
     }
 
     /** The client's copy of a network's contents, built from the updates. */
     public static final class Contents {
         private final Map<ItemResource, Long> items = new LinkedHashMap<>();
+        private final Map<Integer, ItemResource> bySerial = new HashMap<>();
         private final Map<FluidResource, Long> fluids = new LinkedHashMap<>();
         private Set<ItemResource> craftables = Set.of();
 
         public void apply(GridContentsPayload update) {
             if (update.full()) {
                 items.clear();
+                bySerial.clear();
                 fluids.clear();
             }
-            for (GridEntry e : update.entries()) record(items, e.resource(), e.amount());
-            for (FluidEntry e : update.fluids()) record(fluids, e.resource(), e.amount());
+            for (GridUpdate u : update.entries()) {
+                u.resource().ifPresent(res -> bySerial.put(u.serial(), res));
+                ItemResource res = bySerial.get(u.serial());
+                if (res == null) continue;
+                if (u.amount() <= 0) {
+                    items.remove(res);
+                    bySerial.remove(u.serial());
+                } else {
+                    items.put(res, u.amount());
+                }
+            }
+            for (FluidEntry e : update.fluids()) {
+                if (e.amount() <= 0) fluids.remove(e.resource());
+                else fluids.put(e.resource(), e.amount());
+            }
             update.craftables().ifPresent(list -> craftables = new HashSet<>(list));
         }
 

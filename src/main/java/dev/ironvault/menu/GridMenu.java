@@ -327,7 +327,8 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         if (network != null) {
             for (var key : network.patterns().keySet()) if (key instanceof ItemResource item) craftables.add(item);
         }
-        GridContentsPayload update = sync.next(containerId, connected, powered, storage, snapshot, fluids, craftables);
+        GridContentsPayload update = sync.next(containerId, connected, powered, storage, snapshot, fluids, craftables,
+                player.level().registryAccess());
         if (update != null) PacketDistributor.sendToPlayer(player, update);
         // A big change goes out a piece at a time, one piece a tick
         if (sync.hasMore()) forceSync = true;
