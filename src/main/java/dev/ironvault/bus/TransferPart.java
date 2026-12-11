@@ -283,7 +283,7 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
     }
 
     /** One round of moving items and fluids. */
-    void transfer(StorageNetwork network) {
+    public void transfer(StorageNetwork network) {
         ResourceHandler<ItemResource> target = target();
         if (target != null) {
             if (importer) importFrom(network, target);
@@ -432,18 +432,24 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
         if (whitelist && filter.isEmpty() && tags.isEmpty()) return;
         int budget = itemsPerTransfer();
         Map<ItemResource, Long> stock = network.snapshot();
-        // Listed items in filter order first, so the first slots get served first
-        List<ItemResource> order = new java.util.ArrayList<>();
+        // Listed items in filter order first, so the first slots get served first. A set, so a network with thousands of
+        // kinds (each perhaps carrying a lot of data) isn't compared kind against kind.
+        java.util.Set<ItemResource> order = new java.util.LinkedHashSet<>();
         if (whitelist) {
             for (int i = 0; i < FILTER_SLOTS; i++) {
                 ItemStack f = filter.getItem(i);
                 if (f.isEmpty()) continue;
-                for (ItemResource res : stock.keySet()) if (res.is(f.getItem()) && !order.contains(res)) order.add(res);
+                for (ItemResource res : stock.keySet()) if (res.is(f.getItem())) order.add(res);
             }
         }
         for (ItemResource res : stock.keySet()) if (!order.contains(res) && matchesFilter(res)) order.add(res);
+        // A target with no empty slot can only take more of what it already holds, so only those are worth trying (with
+        // thousands of kinds in the network, trying each against a full chest would take most of a tick)
+        java.util.Set<ItemResource> present = new java.util.HashSet<>();
+        boolean open = hasEmptySlot(target, present);
         for (ItemResource res : order) {
             if (budget <= 0) break;
+            if (!open && !present.contains(res)) continue;
             int room = room(target, res, budget);
             if (room <= 0) continue;
             int accepted;
@@ -460,7 +466,19 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
             }
             if (inserted < taken) network.insert(res, taken - inserted, false);
             budget -= inserted;
+            if (open && budget > 0) open = hasEmptySlot(target, present);
         }
+    }
+
+    /** Whether the target has an empty slot; if not, {@code present} is left holding what its slots hold. */
+    private static boolean hasEmptySlot(ResourceHandler<ItemResource> target, java.util.Set<ItemResource> present) {
+        present.clear();
+        for (int i = 0; i < target.size(); i++) {
+            ItemResource there = target.getResource(i);
+            if (there.isEmpty() || target.getAmountAsLong(i) <= 0) return true;
+            present.add(there);
+        }
+        return false;
     }
 
     @Override

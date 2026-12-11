@@ -1,6 +1,7 @@
 # Handoff notes (for continuing in a new Claude Code session)
 
-`main` is release 0.6.0 (jars for every release are on the `downloads` branch); `v0.6-wip` is the same commit.
+`main` is release 0.6.0 (tag `v0.6.0`; jars for every release are on the `downloads` branch). `v0.6-wip` holds 0.6.1:
+terminal updates that send only what changed (`menu/GridSync`) and a fast Exporter with thousands of item kinds.
 On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
 0.6.0 changelog includes 0.5.1's ferrite change. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
@@ -32,6 +33,9 @@ On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate
 - Connections: `NetworkBlock.joinsOn` says which sides a block joins through; every flood-fill uses
   `NetworkBlock.joined`. A cable bus with no core joins only through the sides its parts are on. Old saves (no
   `connections` tag) give such a bus a core on its first tick if it touched the network elsewhere.
+- Terminal sync: `GridSync` remembers what a client has and sends only changes (amount 0 = gone), at most 256 items
+  per update; `GridSync.Contents` applies them on the client. Raise the payload registrar version in `ModPayloads`
+  whenever a payload's format changes.
 - Circuits: Vault Circuit (everyday), Advanced Vault Circuit (gold/diamond/netherite chips and advanced devices),
   Stellar Vault Circuit (Stellar, Galactic and Cosmic chips). Disk tiers go up to Cosmic (`DiskTier`; the drive front
   picks models by tier name, see `DRIVE_KINDS` in `tools/gen_assets.py`).
@@ -44,7 +48,7 @@ On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (90 tests; 93 with `-PwithAe2`).
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (92 tests; 95 with `-PwithAe2`). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,
   piston-meta.mojang.com, piston-data.mojang.com, launchermeta.mojang.com, libraries.minecraft.net,

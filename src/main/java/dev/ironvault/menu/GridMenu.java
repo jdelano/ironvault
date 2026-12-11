@@ -52,12 +52,9 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
     private @Nullable TerminalKind universalTab;
 
     // Server side
-    private @Nullable Map<ItemResource, Long> lastSent;
-    private @Nullable Map<FluidResource, Long> lastFluids;
-    private boolean lastConnected;
-    private boolean lastPowered;
-    private boolean lastStorage;
-    private java.util.Set<ItemResource> lastCraftables = java.util.Set.of();
+    /** What the client has been sent (server) and the client's copy of the contents (client). */
+    private final GridSync sync = new GridSync();
+    private final GridSync.Contents clientContents = new GridSync.Contents();
     private int syncTimer;
     private boolean forceSync = true;
 
@@ -292,11 +289,17 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         return clientCraftables;
     }
 
-    public void setClientEntries(boolean connected, boolean powered, boolean storage, List<GridEntry> entries, List<FluidEntry> fluids, List<ItemResource> craftables) {
-        this.clientCraftables = new java.util.HashSet<>(craftables);
-        this.clientConnected = connected;
-        this.clientPowered = powered;
-        this.clientStorage = storage;
+    /** Applies an update from the server: the first starts from nothing, later ones change only what changed. */
+    public void applyClientUpdate(GridContentsPayload update) {
+        clientContents.apply(update);
+        this.clientCraftables = clientContents.craftables();
+        this.clientConnected = update.connected();
+        this.clientPowered = update.powered();
+        this.clientStorage = update.storage();
+        List<GridEntry> entries = new ArrayList<>(clientContents.items().size());
+        clientContents.items().forEach((res, amount) -> entries.add(new GridEntry(res, amount)));
+        List<FluidEntry> fluids = new ArrayList<>(clientContents.fluids().size());
+        clientContents.fluids().forEach((res, amount) -> fluids.add(new FluidEntry(res, amount)));
         this.clientEntries = entries;
         this.clientFluids = fluids;
         this.clientVersion++;
@@ -324,20 +327,10 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         if (network != null) {
             for (var key : network.patterns().keySet()) if (key instanceof ItemResource item) craftables.add(item);
         }
-        if (connected == lastConnected && powered == lastPowered && storage == lastStorage && Objects.equals(snapshot, lastSent)
-                && Objects.equals(fluids, lastFluids) && craftables.equals(lastCraftables)) return;
-        lastCraftables = new java.util.HashSet<>(craftables);
-        lastSent = snapshot;
-        lastFluids = fluids;
-        lastConnected = connected;
-        lastPowered = powered;
-        lastStorage = storage;
-        List<GridEntry> entries = new ArrayList<>(snapshot.size());
-        snapshot.forEach((res, amount) -> entries.add(new GridEntry(res, amount)));
-        List<FluidEntry> fluidEntries = new ArrayList<>(fluids.size());
-        fluids.forEach((res, amount) -> fluidEntries.add(new FluidEntry(res, amount)));
-        PacketDistributor.sendToPlayer(player, new GridContentsPayload(containerId, connected, powered, storage, entries, fluidEntries,
-                new ArrayList<>(craftables)));
+        GridContentsPayload update = sync.next(containerId, connected, powered, storage, snapshot, fluids, craftables);
+        if (update != null) PacketDistributor.sendToPlayer(player, update);
+        // A big change goes out a piece at a time, one piece a tick
+        if (sync.hasMore()) forceSync = true;
     }
 
     /** Fills the fluid container on the cursor from the network, or empties it into the network. */

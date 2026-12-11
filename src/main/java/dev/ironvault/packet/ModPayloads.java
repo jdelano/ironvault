@@ -8,7 +8,8 @@ public final class ModPayloads {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("1");
+        // Raised whenever a payload's format changes, so a client and server on different versions are told so instead of misreading each other
+        PayloadRegistrar registrar = event.registrar("2");
         registrar.playToClient(GridContentsPayload.TYPE, GridContentsPayload.STREAM_CODEC, GridContentsPayload::handle);
         registrar.playToServer(GridActionPayload.TYPE, GridActionPayload.STREAM_CODEC, GridActionPayload::handle);
         registrar.playToServer(FluidActionPayload.TYPE, FluidActionPayload.STREAM_CODEC, FluidActionPayload::handle);

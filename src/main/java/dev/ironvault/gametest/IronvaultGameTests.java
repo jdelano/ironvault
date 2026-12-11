@@ -153,6 +153,7 @@ public final class IronvaultGameTests {
                 case "interface_pipes_in_and_out", "advanced_interface_filters", "pattern_substitutes", "autocrafters_share_a_job",
                      "slim_interfaces", "block_breaker_and_placer", "queued_job_moves_to_spare_autocrafter" -> 200;
                 case "advanced_interface_crafts" -> 400;
+                case "stress_heavy_transfer" -> 2400;
                 default -> 20;
             };
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(env, Identifier.withDefaultNamespace("empty"),
