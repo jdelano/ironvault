@@ -214,6 +214,8 @@
   "commands.ironvault.trust.list": "You trust %s player(s): %s",
   "gui.ironvault.provider.blocking": "Blocking mode",
   "gui.ironvault.provider.blocking.tooltip": "Waits until a machine has used up the last batch before sending it another: nothing is sent while it still holds an ingredient of one of these patterns. Use it for machines that would mix two recipes' inputs.",
+  "gui.ironvault.provider.pulse": "Redstone pulse",
+  "gui.ironvault.provider.pulse.tooltip": "After each batch it sends, gives the machine it went to one short redstone pulse, for machines that start working on a signal.",
   "gui.ironvault.requester.batch": "Batch",
   "gui.ironvault.requester.max": "Stop at",
   "gui.ironvault.requester.keep": "Keep each",

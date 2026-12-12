@@ -52,6 +52,7 @@ final class Tests06 {
         tests.register("galactic_and_cosmic_disks", () -> Tests06::galacticAndCosmicDisks);
         tests.register("lone_part_joins_only_where_mounted", () -> Tests06::lonePartJoinsOnlyWhereMounted);
         StressTests.register(tests);
+        LayoutTests.register(tests);
         tests.register("disk_workbench_moves_contents", () -> Tests06::diskWorkbenchMovesContents);
         tests.register("disk_drive_settings", () -> Tests06::diskDriveSettings);
         // Applied Energistics 2 cells in drives: only with AE2 installed (./gradlew runGameTestServer -PwithAe2)

@@ -77,7 +77,7 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
     /** A Level Emitter powers the block it faces strongly, like a lever its block. */
     @Override
     protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
-        return getSignal(state, level, pos, direction);
+        return level.getBlockEntity(pos) instanceof CableBusBlockEntity bus ? bus.directSignal(direction.getOpposite()) : 0;
     }
 
     /** Redstone dust connects only to a Level Emitter's side. */

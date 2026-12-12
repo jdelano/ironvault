@@ -85,6 +85,11 @@ public abstract class Part {
         return 0;
     }
 
+    /** Power that also reaches through the block it faces, as a lever's does (strong power). */
+    public int directSignal() {
+        return signal();
+    }
+
     /** Whether the part draws its "on" model (such as a lit Level Emitter). */
     public boolean lit() {
         return false;

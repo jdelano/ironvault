@@ -154,6 +154,8 @@ public final class IronvaultGameTests {
                      "slim_interfaces", "block_breaker_and_placer", "queued_job_moves_to_spare_autocrafter" -> 200;
                 case "advanced_interface_crafts" -> 400;
                 case "stress_heavy_transfer" -> 2400;
+                case "pattern_provider_redstone_pulse" -> 100;
+                case "grid_machine_job_end_to_end" -> 400;
                 default -> 20;
             };
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(env, Identifier.withDefaultNamespace("empty"),

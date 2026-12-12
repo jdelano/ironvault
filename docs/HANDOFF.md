@@ -2,7 +2,9 @@
 
 `main` is release 0.6.1 (tag `v0.6.1`; jars for every release are on the `downloads` branch). 0.6.1 adds numbered
 terminal updates that send only what changed (`menu/GridSync`), one save file per disk (`storage/DiskFiles`) and a
-fast Exporter with thousands of item kinds. `v0.6-wip` is the work branch. On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
+fast Exporter with thousands of item kinds. `v0.6-wip` holds 0.6.2: Pattern Providers keep a pattern's layout for
+blocks in `ironvault:keeps_pattern_layout` and can pulse redstone after each batch (the contract with The Eternal Blade's
+Eternal Forge, github.com/jdelano/eternal-blade). On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
 0.6.0 changelog includes 0.5.1's ferrite change. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
 
@@ -36,6 +38,11 @@ fast Exporter with thousands of item kinds. `v0.6-wip` is the work branch. On Cu
 - Terminal sync: `GridSync` remembers what a client has and sends only changes, numbering each item the first time
   (`GridUpdate`: number, data once, amount; 0 = gone), at most about 512 KB per update; `GridSync.Contents` applies
   them on the client.
+- Machines with a crafting grid: `PatternProviderLogic.insertInPlace` puts pattern input i in slot i of the touching
+  face for blocks in `KEEPS_PATTERN_LAYOUT` (all or nothing, no fallback). The redstone pulse (`tickRedstone`,
+  `signal`) is on 2 ticks and off 2 between pulses, one per delivery, per side; the block and the slim part give weak
+  power only (`Part.directSignal`). Game tests treat barrels as tagged (`testLayoutBlock`, set only inside tests).
+  `RecipeTransfer.patternProcessing` keeps a nine-input-slot recipe's layout.
 - Disk save data: one `DiskFile` per disk (`data/ironvault/disks/<id>.dat`), managed by `DiskFiles` (the old
   single-file saved data, emptied once its disks move out on first load). Raise the payload registrar version in `ModPayloads`
   whenever a payload's format changes.
@@ -51,7 +58,7 @@ fast Exporter with thousands of item kinds. `v0.6-wip` is the work branch. On Cu
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (93 tests; 96 with `-PwithAe2`). `StressTests` log timings and sizes with "[stress]".
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (96 tests; 99 with `-PwithAe2`). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,
   piston-meta.mojang.com, piston-data.mojang.com, launchermeta.mojang.com, libraries.minecraft.net,

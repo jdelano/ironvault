@@ -3,6 +3,8 @@ package dev.ironvault.crafting;
 import com.mojang.serialization.MapCodec;
 import dev.ironvault.block.NetworkEntityBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -36,6 +38,25 @@ public class PatternProviderBlock extends NetworkEntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof PatternProviderBlockEntity be) player.openMenu(be, buf -> {});
         return InteractionResult.SUCCESS;
+    }
+
+    // Redstone: with its pulse option on, a provider pulses the machine it has just fed (weak power, that side only).
+
+    @Override
+    protected boolean isSignalSource(BlockState state) {
+        return true;
+    }
+
+    /** {@code direction} points from the block asking toward this one, so the side facing it is the opposite one. */
+    @Override
+    protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return level.getBlockEntity(pos) instanceof PatternProviderBlockEntity be ? be.logic().signal(direction.getOpposite()) : 0;
+    }
+
+    /** Redstone dust doesn't connect to it: the pulse is for the machine it feeds. */
+    @Override
+    public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
+        return false;
     }
 
     @Override

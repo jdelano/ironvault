@@ -121,6 +121,12 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
         return part == null ? 0 : part.signal();
     }
 
+    /** Strong redstone power given off toward {@code side} by the part there. */
+    public int directSignal(Direction side) {
+        Part part = parts.get(side);
+        return part == null ? 0 : part.directSignal();
+    }
+
     /** A part's redstone output changed: redraw it and tell the blocks it powers. */
     public void signalChanged(Direction side) {
         setChanged();

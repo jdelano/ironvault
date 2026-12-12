@@ -1698,6 +1698,8 @@ def ferrite_data():
     tag("item", "nuggets", [m("ferrite_nugget")])
     tag("item", "nuggets/ferrite", [m("ferrite_nugget")])
     tag("block", "needs_stone_tool", [m(b) for b in FERRITE_BLOCKS], namespace="minecraft")
+    # Blocks a Pattern Provider fills by position (pattern input i into slot i). Empty here: other mods add their machines.
+    tag("block", "keeps_pattern_layout", [], namespace="ironvault")
 
     # Recipes: smelt any mod's ferrite ore or raw ferrite; pack and unpack ingots, nuggets and raw ferrite.
     for kind, time in (("smelting", 200), ("blasting", 100)):
@@ -2276,6 +2278,8 @@ def build_lang():
         "commands.ironvault.trust.list": "You trust %s player(s): %s",
         "gui.ironvault.provider.blocking": "Blocking mode",
         "gui.ironvault.provider.blocking.tooltip": "Waits until a machine has used up the last batch before sending it another: nothing is sent while it still holds an ingredient of one of these patterns. Use it for machines that would mix two recipes' inputs.",
+        "gui.ironvault.provider.pulse": "Redstone pulse",
+        "gui.ironvault.provider.pulse.tooltip": "After each batch it sends, gives the machine it went to one short redstone pulse, for machines that start working on a signal.",
         "gui.ironvault.requester.batch": "Batch",
         "gui.ironvault.requester.max": "Stop at",
         "gui.ironvault.requester.keep": "Keep each",

@@ -13,12 +13,13 @@ import net.minecraft.world.item.ItemStack;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
-/** Nine processing pattern slots, the blocking-mode tick box and the player's inventory. */
+/** Nine processing pattern slots, the blocking-mode and redstone-pulse tick boxes and the player's inventory. */
 public class PatternProviderMenu extends AbstractContainerMenu {
     public static final int PATTERN_X = 62;
     public static final int PATTERN_Y = 18;
-    public static final int INVENTORY_Y = 104;
+    public static final int INVENTORY_Y = 116;
     public static final int BUTTON_BLOCKING = 0;
+    public static final int BUTTON_PULSE = 1;
 
     /** Server side: whether the provider (block or part) is still there and in reach. */
     private final @Nullable Predicate<Player> valid;
@@ -30,10 +31,10 @@ public class PatternProviderMenu extends AbstractContainerMenu {
         super(ModMenus.PATTERN_PROVIDER.get(), id);
         this.valid = valid;
         this.logic = logic;
-        this.data = logic == null ? new SimpleContainerData(1) : new ContainerData() {
+        this.data = logic == null ? new SimpleContainerData(2) : new ContainerData() {
             @Override
             public int get(int index) {
-                return logic.blocking() ? 1 : 0;
+                return (index == 0 ? logic.blocking() : logic.redstonePulse()) ? 1 : 0;
             }
 
             @Override
@@ -42,7 +43,7 @@ public class PatternProviderMenu extends AbstractContainerMenu {
 
             @Override
             public int getCount() {
-                return 1;
+                return 2;
             }
         };
         for (int i = 0; i < PatternProviderLogic.PATTERN_SLOTS; i++) {
@@ -70,10 +71,19 @@ public class PatternProviderMenu extends AbstractContainerMenu {
         return data.get(0) != 0;
     }
 
+    public boolean redstonePulse() {
+        return data.get(1) != 0;
+    }
+
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (id != BUTTON_BLOCKING) return false;
-        if (logic != null) logic.setBlocking(!logic.blocking());
+        if (id == BUTTON_BLOCKING) {
+            if (logic != null) logic.setBlocking(!logic.blocking());
+        } else if (id == BUTTON_PULSE) {
+            if (logic != null) logic.setRedstonePulse(!logic.redstonePulse());
+        } else {
+            return false;
+        }
         return true;
     }
 

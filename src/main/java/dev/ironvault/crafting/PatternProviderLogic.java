@@ -1,5 +1,6 @@
 package dev.ironvault.crafting;
 
+import dev.ironvault.Ironvault;
 import dev.ironvault.network.NetworkBlock;
 import dev.ironvault.network.StorageNetwork;
 import java.util.ArrayList;
@@ -8,16 +9,20 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlastFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.SmokerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
@@ -48,10 +53,21 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Fluids work the same way: fluid inputs go into the machine's tanks, fluid results come back when the
  * machine pushes them into the provider or when the provider drains them from the machine it fed.
+ *
+ * <p>A block in the {@link #KEEPS_PATTERN_LAYOUT} tag gets each input in the slot of the same number instead
+ * (input 3 in slot 3), through the face the provider touches, so a machine with a crafting grid gets the
+ * pattern's layout. With {@link #redstonePulse()} on, each delivery is followed by a short redstone pulse into
+ * the block it went to, for machines that start on a signal.
  */
 public class PatternProviderLogic {
     public static final int PATTERN_SLOTS = 9;
     private static final int PULL_INTERVAL = 10;
+    /** Blocks that take a pattern's inputs by position: input {@code i} into slot {@code i}. Other mods add theirs. */
+    public static final TagKey<Block> KEEPS_PATTERN_LAYOUT = TagKey.create(Registries.BLOCK, Ironvault.id("keeps_pattern_layout"));
+    /** Game tests only: a block treated as if it were in {@link #KEEPS_PATTERN_LAYOUT} (tags can't change while the game runs). */
+    public static @Nullable Block testLayoutBlock;
+    /** How long a pulse stays on, and then off before the next one, in ticks. */
+    private static final int PULSE_TICKS = 2;
 
     /** Where the provider is and which sides it feeds. */
     public interface Host {
@@ -63,11 +79,20 @@ public class PatternProviderLogic {
         Direction[] machineSides();
 
         void markChanged();
+
+        /** The provider's redstone output toward {@code side} changed: tell the block there. */
+        void signalChanged(Direction side);
     }
 
     private final Host host;
     /** Blocking mode: don't feed a machine that still holds inputs of this provider's patterns. */
     private boolean blocking;
+    /** After each delivery, pulse redstone into the block it went to. */
+    private boolean pulse;
+    /** Per side: pulses still to give, one for each delivery. */
+    private final int[] pulsesWaiting = new int[6];
+    /** Per side: ticks the signal stays on (above 0), or stays off before the next pulse can start (below 0). */
+    private final int[] pulseTimer = new int[6];
 
     private final SimpleContainer patterns = new SimpleContainer(PATTERN_SLOTS) {
         @Override
@@ -291,6 +316,55 @@ public class PatternProviderLogic {
         host.markChanged();
     }
 
+    /** Whether each delivery is followed by a redstone pulse into the block it went to. */
+    public boolean redstonePulse() {
+        return pulse;
+    }
+
+    public void setRedstonePulse(boolean pulse) {
+        if (this.pulse == pulse) return;
+        this.pulse = pulse;
+        if (!pulse) java.util.Arrays.fill(pulsesWaiting, 0);
+        host.markChanged();
+    }
+
+    /** Redstone power toward one side: 15 while a pulse is on there. */
+    public int signal(Direction side) {
+        return pulseTimer[side.ordinal()] > 0 ? 15 : 0;
+    }
+
+    /** Whether a block takes a pattern's inputs by position (input {@code i} into slot {@code i}). */
+    public static boolean keepsLayout(BlockState state) {
+        return state.is(KEEPS_PATTERN_LAYOUT) || testLayoutBlock != null && state.is(testLayoutBlock);
+    }
+
+    /** Starts the next pulse toward a side, if one is waiting and the last one has ended. */
+    private void startPulse(Direction side) {
+        int d = side.ordinal();
+        if (pulseTimer[d] != 0 || pulsesWaiting[d] <= 0) return;
+        pulsesWaiting[d]--;
+        pulseTimer[d] = PULSE_TICKS;
+        host.markChanged();
+        host.signalChanged(side);
+    }
+
+    /** Runs the pulses: on for {@link #PULSE_TICKS}, then off for as long before the next. Every tick, powered or not. */
+    public void tickRedstone() {
+        for (Direction side : Direction.values()) {
+            int d = side.ordinal();
+            if (pulseTimer[d] > 0) {
+                if (--pulseTimer[d] == 0) {
+                    pulseTimer[d] = -PULSE_TICKS;
+                    host.markChanged();
+                    host.signalChanged(side);
+                }
+            } else if (pulseTimer[d] < 0) {
+                pulseTimer[d]++;
+            }
+            startPulse(side);
+        }
+    }
+
     /**
      * Blocking mode: whether the machine on one side is still busy with an earlier batch, i.e. holds any input of any
      * of this provider's patterns. For a furnace only what's cooking counts (leftover fuel doesn't hold it up).
@@ -333,18 +407,14 @@ public class PatternProviderLogic {
             Direction dir = sides[index];
             if (!isMachine(dir) || blocking && busy(dir)) continue;
             try (Transaction tx = Transaction.openRoot()) {
-                boolean all = true;
-                for (Map.Entry<Resource, Long> in : pattern.ingredients().entrySet()) {
-                    int amount = (int) Math.min(Integer.MAX_VALUE, in.getValue());
-                    int done = in.getKey() instanceof FluidResource fluid ? insertFluid(dir, fluid, amount, tx)
-                            : insert(dir, (ItemResource) in.getKey(), amount, tx);
-                    if (done < amount) {
-                        all = false;
-                        break;
-                    }
-                }
+                boolean all = keepsLayout(dir) ? insertInPlace(dir, pattern, tx) : insertAll(dir, pattern, tx);
                 if (!all) continue;
                 tx.commit();
+            }
+            if (pulse) {
+                pulsesWaiting[dir.ordinal()]++;
+                host.markChanged();
+                startPulse(dir);
             }
             nextSide = (index + 1) % sides.length;
             if ((fedSides & (1 << dir.ordinal())) == 0) {
@@ -355,6 +425,43 @@ public class PatternProviderLogic {
             return level == null ? null : GlobalPos.of(level.dimension(), host.pos().relative(dir));
         }
         return null;
+    }
+
+    /** Whether the block on one side takes a pattern's inputs by position. */
+    private boolean keepsLayout(Direction dir) {
+        Level level = host.level();
+        return level != null && keepsLayout(level.getBlockState(host.pos().relative(dir)));
+    }
+
+    /** Puts all of a batch's items and fluids into the machine on one side, each where it fits; false if any didn't fit. */
+    private boolean insertAll(Direction dir, PatternData pattern, TransactionContext tx) {
+        for (Map.Entry<Resource, Long> in : pattern.ingredients().entrySet()) {
+            int amount = (int) Math.min(Integer.MAX_VALUE, in.getValue());
+            int done = in.getKey() instanceof FluidResource fluid ? insertFluid(dir, fluid, amount, tx)
+                    : insert(dir, (ItemResource) in.getKey(), amount, tx);
+            if (done < amount) return false;
+        }
+        return true;
+    }
+
+    /**
+     * For a block that keeps the pattern's layout: input {@code i}, its whole count, into slot {@code i} of the face
+     * the provider touches, and fluids as usual. False if any slot takes less: nothing is ever put anywhere else,
+     * since an item in the wrong slot of a crafting grid makes nothing.
+     */
+    private boolean insertInPlace(Direction dir, PatternData pattern, TransactionContext tx) {
+        ResourceHandler<ItemResource> handler = machine(dir, dir.getOpposite());
+        for (int i = 0; i < PatternData.INPUTS; i++) {
+            ItemStack in = pattern.inputs().get(i);
+            if (in.isEmpty()) continue;
+            if (handler == null || i >= handler.size() || handler.insert(i, ItemResource.of(in), in.getCount(), tx) != in.getCount()) {
+                return false;
+            }
+        }
+        for (FluidStack f : pattern.fluidInputs()) {
+            if (!f.isEmpty() && insertFluid(dir, FluidResource.of(f), f.getAmount(), tx) < f.getAmount()) return false;
+        }
+        return true;
     }
 
     /** Passes on what was pushed in and, every few ticks, collects awaited outputs from fed machines. */
@@ -486,6 +593,9 @@ public class PatternProviderLogic {
         fluidReturns.serialize(output.child("fluid_returns"));
         output.putInt("machine_sides", fedSides);
         output.putBoolean("blocking", blocking);
+        output.putBoolean("redstone_pulse", pulse);
+        output.putIntArray("pulses_waiting", pulsesWaiting.clone());
+        output.putIntArray("pulse_timer", pulseTimer.clone());
     }
 
     public void load(ValueInput input) {
@@ -495,6 +605,15 @@ public class PatternProviderLogic {
         fluidReturns.deserialize(input.childOrEmpty("fluid_returns"));
         fedSides = input.getIntOr("machine_sides", 0);
         blocking = input.getBooleanOr("blocking", false);
+        pulse = input.getBooleanOr("redstone_pulse", false);
+        // A pulse that was on when the world saved stays on until it ends, so the block it powers sees it end.
+        loadInts(input, "pulses_waiting", pulsesWaiting);
+        loadInts(input, "pulse_timer", pulseTimer);
+    }
+
+    private static void loadInts(ValueInput input, String key, int[] into) {
+        java.util.Arrays.fill(into, 0);
+        input.getIntArray(key).ifPresent(a -> System.arraycopy(a, 0, into, 0, Math.min(a.length, into.length)));
     }
 
     /** Patterns and buffered items, emptied out of the provider (for when it is broken). */

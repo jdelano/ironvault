@@ -47,6 +47,11 @@ public class PatternProviderPart extends Part implements MenuProvider {
             public void markChanged() {
                 setChanged();
             }
+
+            @Override
+            public void signalChanged(Direction towards) {
+                host.signalChanged(towards);
+            }
         });
     }
 
@@ -59,8 +64,20 @@ public class PatternProviderPart extends Part implements MenuProvider {
         return logic;
     }
 
+    /** The pulse after a delivery, into the machine it faces (weak power, so it doesn't reach through that machine). */
+    @Override
+    public int signal() {
+        return logic.signal(side);
+    }
+
+    @Override
+    public int directSignal() {
+        return 0;
+    }
+
     @Override
     public void serverTick() {
+        logic.tickRedstone();
         StorageNetwork network = network();
         if (network != null && network.isPowered()) logic.serverTick(network);
     }

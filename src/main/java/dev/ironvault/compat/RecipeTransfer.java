@@ -124,15 +124,18 @@ public final class RecipeTransfer {
 
     /**
      * Any other recipe into the Pattern Encoding Terminal, as a processing pattern: item and fluid inputs
-     * and outputs with their amounts.
+     * and outputs with their amounts. A recipe shown with exactly nine input slots is a 3x3 grid (a machine's
+     * crafting grid, blank slots included): its slots keep their places, input slot {@code k} becoming pattern
+     * input {@code k}, so a Pattern Provider can lay it out the same way in a machine that keeps the layout.
+     * Otherwise equal inputs are added together.
      *
      * @return why it can't be encoded, or null when it can (and was sent, if {@code send})
      */
     public static @Nullable Component patternProcessing(PatternTerminalMenu menu, List<SlotOptions> in, List<SlotOptions> out, boolean send) {
         Set<ItemResource> stored = stored(menu);
-        List<ItemStack> inputs = merge(in, stored);
+        List<ItemStack> inputs = in.size() == PatternData.INPUTS ? inPlace(in, stored) : merge(in, stored);
         List<ItemStack> outputs = merge(out, stored);
-        if (inputs.isEmpty() || outputs.isEmpty()) return Component.translatable("jei.ironvault.pattern.no_items");
+        if (inputs.stream().allMatch(ItemStack::isEmpty) || outputs.isEmpty()) return Component.translatable("jei.ironvault.pattern.no_items");
         if (inputs.size() > PatternData.INPUTS) {
             return Component.translatable("jei.ironvault.pattern.too_many_inputs", PatternData.INPUTS);
         }
@@ -161,6 +164,13 @@ public final class RecipeTransfer {
         Set<ItemResource> set = new HashSet<>();
         for (GridEntry e : menu.getClientEntries()) set.add(e.resource());
         return set;
+    }
+
+    /** The items and fluids of some slots, one per slot in the same order, blank slots kept as empty stacks. */
+    private static List<ItemStack> inPlace(List<SlotOptions> slots, Set<ItemResource> stored) {
+        List<ItemStack> list = new ArrayList<>(slots.size());
+        for (SlotOptions slot : slots) list.add(choose(slot, stored));
+        return list;
     }
 
     /**

@@ -46,6 +46,11 @@ public class PatternProviderBlockEntity extends BlockEntity implements MenuProvi
         public void markChanged() {
             setChanged();
         }
+
+        @Override
+        public void signalChanged(Direction side) {
+            if (level != null && !level.isClientSide()) level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+        }
     });
 
     public PatternProviderBlockEntity(BlockPos pos, BlockState state) {
@@ -63,6 +68,7 @@ public class PatternProviderBlockEntity extends BlockEntity implements MenuProvi
 
     public void serverTick() {
         if (!(level instanceof ServerLevel serverLevel)) return;
+        logic.tickRedstone();
         StorageNetwork network = NetworkManager.get(serverLevel, worldPosition);
         if (network != null && network.isPowered()) logic.serverTick(network);
     }
