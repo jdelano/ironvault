@@ -1,10 +1,10 @@
 # Handoff notes (for continuing in a new Claude Code session)
 
-`main` is release 0.6.1 (tag `v0.6.1`; jars for every release are on the `downloads` branch). 0.6.1 adds numbered
-terminal updates that send only what changed (`menu/GridSync`), one save file per disk (`storage/DiskFiles`) and a
-fast Exporter with thousands of item kinds. `v0.6-wip` holds 0.6.2: Pattern Providers keep a pattern's layout for
-blocks in `ironvault:keeps_pattern_layout` and can pulse redstone after each batch (the contract with The Eternal Blade's
-Eternal Forge, github.com/jdelano/eternal-blade). On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
+`main` is release 0.6.2 (tag `v0.6.2`; jars for every release are on the `downloads` branch). 0.6.2 has Pattern
+Providers keep a pattern's layout for blocks in `ironvault:keeps_pattern_layout` and pulse redstone after each batch
+(the contract with The Eternal Blade's Eternal Forge, github.com/jdelano/eternal-blade). 0.6.1 added numbered terminal
+updates that send only what changed (`menu/GridSync`), one save file per disk (`storage/DiskFiles`) and a fast Exporter
+with thousands of item kinds. `v0.6-wip` is the work branch. On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
 0.6.0 changelog includes 0.5.1's ferrite change. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
 
