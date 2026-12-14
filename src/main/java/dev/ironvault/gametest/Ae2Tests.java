@@ -39,6 +39,37 @@ final class Ae2Tests {
         tests.register("ae2_cells_in_drive", () -> Ae2Tests::cellsInDrive);
         tests.register("ae2_infinite_cell", () -> Ae2Tests::infiniteCell);
         tests.register("ae2_cells_in_disk_workbench", () -> Ae2Tests::cellsInWorkbench);
+        tests.register("cable_reaches_other_mods_power", () -> Ae2Tests::cableReachesOtherModsPower);
+    }
+
+    /**
+     * A cable draws an arm toward another mod's block that offers FE on that side (AE2's Energy Acceptor stands in for a
+     * Mekanism cable here), so that block's own arm meets it; not toward a block that offers no power. A cable placed
+     * before its neighbour (or saved before 0.6.3) finds the arm on its first tick.
+     */
+    static void cableReachesOtherModsPower(GameTestHelper h) {
+        var acceptor = BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("ae2", "energy_acceptor"));
+        h.assertTrue(acceptor != net.minecraft.world.level.block.Blocks.AIR, "AE2's Energy Acceptor is there");
+        BlockPos first = new BlockPos(1, 1, 1);
+        BlockPos second = new BlockPos(1, 1, 3);
+        // A cable that's there first gets the arm when the acceptor is placed beside it
+        h.setBlock(first, ModBlocks.CABLE.get());
+        h.setBlock(first.east(), acceptor);
+        h.setBlock(first.west(), net.minecraft.world.level.block.Blocks.CHEST);
+        // An acceptor that's there first: the cable (placed without its neighbours being checked) finds it on its first tick
+        h.setBlock(second.east(), acceptor);
+        h.setBlock(second, ModBlocks.CABLE.get());
+        var level = h.getLevel();
+        h.startSequence()
+                .thenWaitUntil(() -> {
+                    h.assertTrue(dev.ironvault.bus.CableBusBlock.isConnected(level.getBlockState(h.absolutePos(first)), net.minecraft.core.Direction.EAST),
+                            "the cable reaches toward the acceptor placed beside it");
+                    h.assertTrue(dev.ironvault.bus.CableBusBlock.isConnected(level.getBlockState(h.absolutePos(second)), net.minecraft.core.Direction.EAST),
+                            "a cable placed next to an acceptor reaches toward it after its first tick");
+                })
+                .thenExecute(() -> h.assertTrue(!dev.ironvault.bus.CableBusBlock.isConnected(level.getBlockState(h.absolutePos(first)),
+                        net.minecraft.core.Direction.WEST), "no arm toward a chest, which offers no power"))
+                .thenSucceed();
     }
 
     private static ItemStack ae2(String id) {

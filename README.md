@@ -63,7 +63,7 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 - **Solar Panel:** 8 FE/tick in daylight with open sky (half in rain).
 - **Coal Generator:** 20 FE/tick from any furnace fuel. Hoppers can feed it.
 - **Potato Battery:** a potato with a copper and an iron nugget stuck in it. 2 FE/tick, day and night, forever, from three cheap items. Like the Solar Panel it sits low: put it on a Power Cell, beside one, or on a cable. A few of them keep a small network running without any upkeep of their own.
-- **Generators on a cable:** a generator (Iron Vault's or any mod's) beside a cable pushes its power into the cable, which charges the network's Power Cells. The cable reaches out to Iron Vault generators (to a Solar Panel when the panel sits on top of it; a panel beside a cable still feeds it). A side with a part on it doesn't take power.
+- **Generators on a cable:** a generator (Iron Vault's or any mod's) beside a cable pushes its power into the cable, which charges the network's Power Cells. The cable reaches out to Iron Vault generators (to a Solar Panel when the panel sits on top of it; a panel beside a cable still feeds it) and to other mods' blocks that offer FE on that side, so another mod's power cable (Mekanism's Universal Cable, for one) meets it arm to arm. A side with a part on it doesn't take power.
 - **Free networks:** a network whose devices cost nothing (for example a lone Vault Chest) runs without a Power Cell.
 - **Creative Power Cell:** creative mode only (no recipe), for testing. Any network it touches runs for free, however much it uses, and it never runs down. Generators can't charge it, and the right-click status says "unlimited". Power Cells on the same network keep their charge.
 - **Out of power:** the network goes offline. Terminals show "No power" and Importers/Exporters stop, but nothing is lost. It restarts once the cells hold a second's worth of upkeep.
@@ -343,8 +343,8 @@ Requires **JDK 25**.
 
 The mod jar is written to `build/libs/`. Useful tasks:
 
-- `./gradlew runClient`: launch a development client (JEI included; add `-PwithJade` for Jade, `-PwithRei` to swap JEI for REI, `-PwithMysticalAgriculture` for Mystical Agriculture, or `-PwithAe2` for Applied Energistics 2)
-- `./gradlew runGameTestServer`: run the automated in-world tests (`src/main/java/dev/ironvault/gametest`); add `-PwithAe2` to also run the AE2 cell tests
+- `./gradlew runClient`: launch a development client (JEI included; add `-PwithJade` for Jade, `-PwithRei` to swap JEI for REI, `-PwithMysticalAgriculture` for Mystical Agriculture, `-PwithAe2` for Applied Energistics 2, or `-PwithMekanism` for Mekanism)
+- `./gradlew runGameTestServer`: run the automated in-world tests (`src/main/java/dev/ironvault/gametest`); add `-PwithAe2` to also run the AE2 tests
 - `python3 tools/gen_assets.py`: regenerate textures, models, recipes, loot tables, advancements and the English lang file (needs Pillow)
 
 ## How it works (for contributors)

@@ -4,7 +4,8 @@
 Providers keep a pattern's layout for blocks in `ironvault:keeps_pattern_layout` and pulse redstone after each batch
 (the contract with The Eternal Blade's Eternal Forge, github.com/jdelano/eternal-blade). 0.6.1 added numbered terminal
 updates that send only what changed (`menu/GridSync`), one save file per disk (`storage/DiskFiles`) and a fast Exporter
-with thousands of item kinds. `v0.6-wip` is the work branch. On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
+with thousands of item kinds. `v0.6-wip` holds 0.6.3: cables draw arms toward other mods' FE blocks (`CableBusBlock.offersPower`; arms are
+worked out again once after loading, `refreshArms`). On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
 0.6.0 changelog includes 0.5.1's ferrite change. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
 
@@ -58,7 +59,7 @@ with thousands of item kinds. `v0.6-wip` is the work branch. On CurseForge, 0.5.
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (96 tests; 99 with `-PwithAe2`). `StressTests` log timings and sizes with "[stress]".
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (96 tests; 100 with `-PwithAe2`; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,
   piston-meta.mojang.com, piston-data.mojang.com, launchermeta.mojang.com, libraries.minecraft.net,

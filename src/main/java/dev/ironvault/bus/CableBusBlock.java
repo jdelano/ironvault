@@ -106,10 +106,11 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
     }
 
     /**
-     * Whether the cable draws an arm toward a neighbour in direction {@code dir}: network devices, and generators
-     * it can reach. Not toward a part mounted without a cable: the part still joins the network, but an arm
-     * would end in mid-air (the part sits against the far face), and a cable drawn in its space would be one
-     * that isn't there.
+     * Whether the cable draws an arm toward a neighbour in direction {@code dir}: network devices, generators it can
+     * reach, and other mods' blocks that offer FE on that side (their cables, batteries and generators, which connect
+     * to the cable and power it). Not toward a part mounted without a cable: the part still joins the network, but an
+     * arm would end in mid-air (the part sits against the far face), and a cable drawn in its space would be one that
+     * isn't there.
      */
     private static boolean connectsTo(BlockGetter level, BlockPos neighbourPos, BlockState neighbour, Direction dir) {
         if (neighbour.getBlock() instanceof CableBusBlock) {
@@ -117,7 +118,34 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
                     || bus.getPart(dir.getOpposite()) != null;
         }
         if (neighbour.getBlock() instanceof NetworkBlock) return true;
-        return neighbour.getBlock() instanceof dev.ironvault.power.Generator generator && generator.cableReaches(dir.getOpposite());
+        if (neighbour.getBlock() instanceof dev.ironvault.power.Generator generator) return generator.cableReaches(dir.getOpposite());
+        return offersPower(level, neighbourPos, neighbour, dir.getOpposite());
+    }
+
+    /**
+     * Whether another mod's block offers FE on the side facing the cable. Such a block (a Mekanism cable, say) runs its
+     * own arm to the edge of its space, so without an arm from this side the two wouldn't meet.
+     */
+    private static boolean offersPower(BlockGetter level, BlockPos pos, BlockState state, Direction side) {
+        return !state.isAir() && level instanceof Level l
+                && l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK, pos, side) != null;
+    }
+
+    /**
+     * Works out again which neighbours a cable draws arms toward, once after it loads: what other blocks offer can
+     * change without a block update reaching the cable (and cables saved before 0.6.3 drew no arms toward other mods'
+     * power blocks). Neighbours in unloaded chunks keep their arm as it was.
+     */
+    public static void refreshArms(Level level, BlockPos pos) {
+        if (level.isClientSide()) return;
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof CableBusBlock)) return;
+        BlockState updated = state;
+        for (Direction dir : Direction.values()) {
+            BlockPos next = pos.relative(dir);
+            if (level.isLoaded(next)) updated = updated.setValue(PROPS.get(dir), connectsTo(level, next, level.getBlockState(next), dir));
+        }
+        if (updated != state) level.setBlock(pos, updated, Block.UPDATE_ALL);
     }
 
     public BlockState withConnections(BlockState state, BlockGetter level, BlockPos pos) {

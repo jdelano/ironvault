@@ -46,7 +46,7 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
     public static final ModelProperty<RenderState> RENDER_STATE = new ModelProperty<>();
 
     private boolean core = true;
-    /** Neighbouring cables' arms toward this bus were checked since it loaded. */
+    /** Neighbouring cables' arms toward this bus, and its own arms, were checked since it loaded. */
     private boolean neighboursChecked;
     /**
      * Loaded from a save made before parts without a cable joined only through the block they're mounted on. Back then
@@ -180,6 +180,7 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
             // Worlds from before 0.5.0-beta.8 may have cables reaching for a part that has no cable of its own
             neighboursChecked = true;
             if (!core && level != null) CableBusBlock.refreshNeighbours(level, worldPosition);
+            if (level != null) CableBusBlock.refreshArms(level, worldPosition);
         }
         if (oldConnections) {
             oldConnections = false;
