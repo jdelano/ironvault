@@ -95,7 +95,7 @@ public class WirelessTerminalItem extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (level.isClientSide() || !(player instanceof ServerPlayer serverPlayer)) return InteractionResult.SUCCESS;
-        return open(serverPlayer, slotOf(player, hand)) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+        return open(serverPlayer, TerminalSlot.inventory(slotOf(player, hand))) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
     }
 
     /** The inventory slot of what the player holds in that hand. */
@@ -104,11 +104,11 @@ public class WirelessTerminalItem extends Item {
     }
 
     /**
-     * Opens the terminal in inventory slot {@code slot} (held or not, as the Open Wireless Terminal key does), or
+     * Opens the terminal in {@code slot} (held or not, or in a Curios slot, as the Open Wireless Terminal key does), or
      * tells the player why it can't. Returns whether it opened.
      */
-    public boolean open(ServerPlayer player, int slot) {
-        ItemStack stack = player.getInventory().getItem(slot);
+    public boolean open(ServerPlayer player, TerminalSlot slot) {
+        ItemStack stack = slot.stack(player);
         GlobalPos link = stack.get(ModComponents.WIRELESS_LINK.get());
         if (link == null) {
             player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.unlinked").withStyle(ChatFormatting.YELLOW));
@@ -145,32 +145,39 @@ public class WirelessTerminalItem extends Item {
 
     /**
      * The terminal the Open Wireless Terminal key opens: the first linked one in the main hand, the off hand, the
-     * hotbar, then the rest of the inventory. Returns its slot, or -1 if there is none.
+     * hotbar, the rest of the inventory, then a Curios slot; failing that, the first unlinked one (so the key can say
+     * it isn't linked). Null if there is none.
      */
-    public static int findTerminal(Player player) {
+    public static @Nullable TerminalSlot findTerminal(Player player) {
         Inventory inv = player.getInventory();
         int[] order = new int[2 + Inventory.INVENTORY_SIZE];
         order[0] = inv.getSelectedSlot();
         order[1] = Inventory.SLOT_OFFHAND;
         for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) order[2 + i] = i;
-        int unlinked = -1;
+        TerminalSlot unlinked = null;
         for (int slot : order) {
             ItemStack stack = inv.getItem(slot);
             if (!(stack.getItem() instanceof WirelessTerminalItem)) continue;
-            if (stack.has(ModComponents.WIRELESS_LINK.get())) return slot;
-            if (unlinked < 0) unlinked = slot;
+            if (stack.has(ModComponents.WIRELESS_LINK.get())) return TerminalSlot.inventory(slot);
+            if (unlinked == null) unlinked = TerminalSlot.inventory(slot);
+        }
+        if (dev.ironvault.compat.curios.CuriosTerminals.loaded()) {
+            TerminalSlot curio = dev.ironvault.compat.curios.CuriosTerminals.find(player,
+                    s -> s.getItem() instanceof WirelessTerminalItem && s.has(ModComponents.WIRELESS_LINK.get()));
+            if (curio != null) return curio;
+            if (unlinked == null) unlinked = dev.ironvault.compat.curios.CuriosTerminals.find(player, s -> s.getItem() instanceof WirelessTerminalItem);
         }
         return unlinked;
     }
 
     /** The Universal Terminal a linked wireless terminal with a Universal Card opens as, or null. */
     public static @Nullable TerminalHost universalHost(ServerPlayer player, InteractionHand hand) {
-        return universalHost(player, slotOf(player, hand));
+        return universalHost(player, TerminalSlot.inventory(slotOf(player, hand)));
     }
 
-    /** The same for a terminal anywhere in the inventory. */
-    public static @Nullable TerminalHost universalHost(ServerPlayer player, int slot) {
-        ItemStack stack = player.getInventory().getItem(slot);
+    /** The same for a terminal anywhere in the inventory, or in a Curios slot. */
+    public static @Nullable TerminalHost universalHost(ServerPlayer player, TerminalSlot slot) {
+        ItemStack stack = slot.stack(player);
         GlobalPos link = stack.get(ModComponents.WIRELESS_LINK.get());
         if (!(stack.getItem() instanceof WirelessTerminalItem item) || link == null
                 || UpgradeItem.count(ItemUpgradeContainer.read(stack), UpgradeItem.Type.UNIVERSAL) == 0) return null;
@@ -208,11 +215,11 @@ public class WirelessTerminalItem extends Item {
     private static class Host implements GridHost {
         final ServerPlayer player;
         final GlobalPos link;
-        /** The inventory slot holding the terminal. */
-        final int slot;
+        /** Where the terminal is: an inventory slot or a Curios slot. */
+        final TerminalSlot slot;
         final WirelessTerminalItem item;
 
-        Host(ServerPlayer player, GlobalPos link, int slot, WirelessTerminalItem item) {
+        Host(ServerPlayer player, GlobalPos link, TerminalSlot slot, WirelessTerminalItem item) {
             this.player = player;
             this.link = link;
             this.slot = slot;
@@ -220,7 +227,7 @@ public class WirelessTerminalItem extends Item {
         }
 
         ItemStack stack() {
-            return player.getInventory().getItem(slot);
+            return slot.stack(player);
         }
 
         boolean hasAntenna(StorageNetwork network) {
@@ -243,12 +250,12 @@ public class WirelessTerminalItem extends Item {
 
         @Override
         public int terminalSlot() {
-            return slot;
+            return slot.inventorySlot();
         }
 
         @Override
         public boolean isStillValid(Player p) {
-            ItemStack held = p.getInventory().getItem(slot);
+            ItemStack held = slot.stack(p);
             return held.getItem() == item && inRange(ItemUpgradeContainer.read(held));
         }
     }
@@ -260,7 +267,7 @@ public class WirelessTerminalItem extends Item {
     private static final class UniversalHost extends Host implements TerminalHost {
         private final PatternEncoder encoder = new PatternEncoder(this::saveEncoder);
 
-        UniversalHost(ServerPlayer player, GlobalPos link, int slot, WirelessTerminalItem item) {
+        UniversalHost(ServerPlayer player, GlobalPos link, TerminalSlot slot, WirelessTerminalItem item) {
             super(player, link, slot, item);
             CustomData data = stack().get(ModComponents.ENCODER.get());
             if (data != null) {

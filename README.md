@@ -21,6 +21,7 @@ Iron Vault is a full storage, management and retrieval system in the spirit of A
 - **JEI or REI (optional).** Use the "+" button to fill the Crafting Terminal from storage or to encode any recipe (crafting, smelting, or another mod's machine) in the Pattern Encoding Terminal, look up recipes for items in a Terminal, drag items and fluids into filters and pattern slots, and sync the search boxes.
 - **Jade (optional).** Look at a device to see whether its network has power or is locked, a Disk Drive's disks and settings, an Autocrafter's job, or what a part is doing.
 - **Applied Energistics 2 cells (optional).** With AE2 installed, a Disk Drive takes AE2 storage cells, and other mods' cells built on them (infinite cells for cobblestone or water, for one), next to its own disks. What's on a cell joins the network and stays on the cell when you take it out, so moving a base over is a matter of moving its cells.
+- **Curios (optional).** With Curios installed, players get a **Terminal** slot that takes a Wireless Terminal or Wireless Crafting Terminal. A terminal there works as it does in the inventory: the Open Wireless Terminal key opens it and its expansion cards keep working.
 - **Ready for translation.** Every word on screen comes from the language file; see [Translating](docs/TRANSLATING.md).
 
 ![Iron Vault devices in a world](docs/images/overview.png)
@@ -125,7 +126,7 @@ A filter slot matches any version of its item: a damaged or enchanted sword matc
 | **Slim Interface** / **Slim Advanced Interface** | The Interfaces as cable parts: a thin plate on a cable that pipes reach only through its face, so a cable and an Interface share one block. Same window, entries, filter and Stack Upgrades as the block. Craft the block on its own for the slim one, and the slim one on its own to get the block back. |
 | **Network Lock** | Locks the network it's on to whoever placed it and the players they trust: only they can use it. A **User** can use its terminals and wireless terminals (put items in, take them out, craft); an **Admin** can also open its other devices, change them, build onto the network and break it. Add players in its window (they start as Users; click a role to switch it), or with `/ironvault trust <player> [user\|admin]`, `/ironvault untrust <player>` and `/ironvault trusted`; the list is yours and covers all your locks. Every network block remembers who placed it, so nobody can cable into a locked network and a lock can't take over someone else's devices. Operators get past locks, and `accessControl` in the config turns them off. |
 | **Wireless Antenna** | Wireless terminals work within 64 blocks of an Antenna on their network. Range Upgrades add 64 each (up to 4); a Dimensional Upgrade removes the limit. |
-| **Wireless Terminal** / **Wireless Crafting Terminal** | Sneak-use on any network block to link it, then use it near an Antenna. Its side panel has 6 card slots: Range and Dimensional Upgrades add personal range, and the [expansion cards](#wireless-terminal-expansion-cards) add features. The terminal stays put in your inventory while its screen is open. Set a key for **Open Wireless Terminal** in Controls to open one from anywhere in your inventory without holding it. |
+| **Wireless Terminal** / **Wireless Crafting Terminal** | Sneak-use on any network block to link it, then use it near an Antenna. Its side panel has 6 card slots: Range and Dimensional Upgrades add personal range, and the [expansion cards](#wireless-terminal-expansion-cards) add features. The terminal stays put in your inventory while its screen is open. Set a key for **Open Wireless Terminal** in Controls to open one from anywhere in your inventory without holding it (or from the Curios Terminal slot, with Curios installed; Curios uses G for its own inventory). |
 | **Wireless Hub** | Goes on your main network. Wireless Clients linked to it join their networks to it as if a cable ran between them: one network, sharing storage, power, patterns and Antennas. It serves 8 clients (Link Upgrades add 8 each) within 64 blocks (Range Upgrades add 64 each), in its own dimension only. Its screen lists its clients with where they are and whether they're connected; ✕ unlinks one. |
 | **Wireless Client** | Goes on a remote network. Sneak-use it on a Wireless Hub to link it (the item remembers the hub), then place it. Right-click it to see its link; sneak-use it with an empty hand to unlink it. Broken, it keeps its link, so you can move it. Clients past the hub's places wait until one frees up. A basic client never links across dimensions, whatever the hub. Both ends' areas must be loaded. |
 | **Advanced Wireless Hub** / **Advanced Wireless Client** | Linked to each other, they reach any distance, in any dimension. An Advanced Hub also serves basic clients within its range in its own dimension, and an Advanced Client works with a basic hub the same way. **Chunk loading:** while linked (a hub with at least one client, a client with a hub), each keeps its own chunk loaded, then the chunks of the network cabled to it and the machines and storage that network touches, nearest first, up to 9 chunks each (`advancedWirelessChunks` in the config). The chunks run as if you were there, so a far outpost and its farms keep working while you're away, even after a restart. The hub's screen and the client's status show how many chunks each keeps loaded. Unlinking or breaking one lets its chunks go. |
@@ -211,7 +212,7 @@ Up to 4 per device (6 in a wireless terminal; one Redstone or Autocrafting Card 
 
 ### Wireless terminal expansion cards
 
-These work while the terminal is anywhere in your inventory (hotbar, backpack slots or offhand), and anything that touches storage needs you in range of the network, as when you open the terminal.
+These work while the terminal is anywhere in your inventory (hotbar, backpack slots or offhand) or in the Curios Terminal slot, and anything that touches storage needs you in range of the network, as when you open the terminal.
 
 | Card | What it does | Recipe |
 |---|---|---|
@@ -343,8 +344,8 @@ Requires **JDK 25**.
 
 The mod jar is written to `build/libs/`. Useful tasks:
 
-- `./gradlew runClient`: launch a development client (JEI included; add `-PwithJade` for Jade, `-PwithRei` to swap JEI for REI, `-PwithMysticalAgriculture` for Mystical Agriculture, `-PwithAe2` for Applied Energistics 2, or `-PwithMekanism` for Mekanism)
-- `./gradlew runGameTestServer`: run the automated in-world tests (`src/main/java/dev/ironvault/gametest`); add `-PwithAe2` to also run the AE2 tests
+- `./gradlew runClient`: launch a development client (JEI included; add `-PwithJade` for Jade, `-PwithRei` to swap JEI for REI, `-PwithMysticalAgriculture` for Mystical Agriculture, `-PwithAe2` for Applied Energistics 2, `-PwithCurios` for Curios, or `-PwithMekanism` for Mekanism)
+- `./gradlew runGameTestServer`: run the automated in-world tests (`src/main/java/dev/ironvault/gametest`); add `-PwithAe2` to also run the AE2 tests, or `-PwithCurios` for the Curios test (with Curios, the tests that use mock server players fail: Curios can't sync their slots)
 - `python3 tools/gen_assets.py`: regenerate textures, models, recipes, loot tables, advancements and the English lang file (needs Pillow)
 
 ## How it works (for contributors)

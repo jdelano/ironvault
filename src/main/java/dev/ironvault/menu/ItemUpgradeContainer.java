@@ -10,10 +10,10 @@ import net.minecraft.world.item.component.ItemContainerContents;
 /** The upgrade slots of a wireless terminal, saved on the item itself. */
 public class ItemUpgradeContainer extends SimpleContainer {
     private final Player player;
-    /** The inventory slot holding the terminal. */
-    private final int slot;
+    /** Where the terminal is: an inventory slot or a Curios slot. */
+    private final dev.ironvault.item.TerminalSlot slot;
 
-    public ItemUpgradeContainer(Player player, int slot) {
+    public ItemUpgradeContainer(Player player, dev.ironvault.item.TerminalSlot slot) {
         super(dev.ironvault.item.WirelessTerminalItem.SLOTS);
         this.player = player;
         this.slot = slot;
@@ -23,7 +23,7 @@ public class ItemUpgradeContainer extends SimpleContainer {
 
     /** The terminal these slots belong to. */
     public ItemStack stack() {
-        return player.getInventory().getItem(slot);
+        return slot.stack(player);
     }
 
     public static SimpleContainer read(ItemStack stack) {

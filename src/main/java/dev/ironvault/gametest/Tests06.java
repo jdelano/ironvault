@@ -57,6 +57,8 @@ final class Tests06 {
         tests.register("disk_drive_settings", () -> Tests06::diskDriveSettings);
         // Applied Energistics 2 cells in drives: only with AE2 installed (./gradlew runGameTestServer -PwithAe2)
         if (dev.ironvault.compat.ForeignCells.ae2()) Ae2Tests.register(tests);
+        // Wireless terminals in a Curios slot: only with Curios installed (./gradlew runGameTestServer -PwithCurios)
+        if (dev.ironvault.compat.curios.CuriosTerminals.loaded()) CuriosTests.register(tests);
         tests.register("block_breaker_and_placer", () -> Tests06::blockBreakerAndPlacer);
         tests.register("slim_interfaces", () -> Tests06::slimInterfaces);
         tests.register("advanced_interface_crafts", () -> Tests06::advancedInterfaceCrafts);
@@ -389,8 +391,9 @@ final class Tests06 {
         inv.setItem(from, ItemStack.EMPTY);
         inv.setItem(20, terminal);
         inv.setItem(2, new ItemStack(ModItems.WIRELESS_TERMINAL.get()));
-        h.assertValueEqual(dev.ironvault.item.WirelessTerminalItem.findTerminal(player), 20, "the linked one in the backpack, not the unlinked one");
-        var host = dev.ironvault.item.WirelessTerminalItem.universalHost(player, 20);
+        var found = dev.ironvault.item.WirelessTerminalItem.findTerminal(player);
+        h.assertTrue(found != null && found.inventorySlot() == 20, "the linked one in the backpack, not the unlinked one");
+        var host = dev.ironvault.item.WirelessTerminalItem.universalHost(player, found);
         h.assertTrue(host != null, "it opens where it is");
         var menu = (dev.ironvault.menu.CraftingTerminalMenu) host.createShownMenu(1, inv, java.util.List.of());
         menu.clicked(menu.playerSlotStart() + 11, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);

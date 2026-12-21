@@ -119,6 +119,14 @@ file="META-INF/accesstransformer.cfg"
     ordering="NONE"
     side="BOTH"
 
+# Optional: a Curios slot for Wireless Terminals, which work from there as from the inventory.
+[[dependencies.${mod_id}]]
+    modId="curios"
+    type="optional"
+    versionRange="[15.0,)"
+    ordering="NONE"
+    side="BOTH"
+
 # Optional: Applied Energistics 2 storage cells (and other mods' cells built on its API) work in Disk Drives.
 [[dependencies.${mod_id}]]
     modId="ae2"

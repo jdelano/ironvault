@@ -164,6 +164,11 @@ dependencies {
     // Applied Energistics 2: compile against it so its storage cells work in Disk Drives; add -PwithAe2 to run it
     // (and GuideME, which it needs) in the dev client and game tests too.
     compileOnly "curse.maven:applied-energistics-2-223794:${ae2_file}"
+    // Curios: compile against it so wireless terminals work from a Curios slot; add -PwithCurios to run it.
+    compileOnly "curse.maven:curios-309927:${curios_file}"
+    if (project.hasProperty("withCurios")) {
+        localRuntime "curse.maven:curios-309927:${curios_file}"
+    }
     // Mekanism: not a dependency; add -PwithMekanism to run it alongside Iron Vault (its cables meeting Iron Vault's)
     if (project.hasProperty("withMekanism")) {
         localRuntime "curse.maven:mekanism-1850483:${mekanism_file}"

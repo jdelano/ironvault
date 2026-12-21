@@ -23,11 +23,11 @@ public record OpenTerminalPayload() implements CustomPacketPayload {
 
     public static void handle(OpenTerminalPayload payload, IPayloadContext context) {
         if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) return;
-        int slot = WirelessTerminalItem.findTerminal(player);
-        if (slot < 0) {
+        dev.ironvault.item.TerminalSlot slot = WirelessTerminalItem.findTerminal(player);
+        if (slot == null) {
             player.sendOverlayMessage(Component.translatable("message.ironvault.wireless.none").withStyle(ChatFormatting.YELLOW));
             return;
         }
-        if (player.getInventory().getItem(slot).getItem() instanceof WirelessTerminalItem item) item.open(player, slot);
+        if (slot.stack(player).getItem() instanceof WirelessTerminalItem item) item.open(player, slot);
     }
 }

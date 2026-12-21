@@ -2463,6 +2463,7 @@ def build_lang():
         "item.ironvault.galactic_storage_disk": "Galactic Storage Disk",
         "item.ironvault.cosmic_storage_disk": "Cosmic Storage Disk",
         "item.ironvault.wireless_terminal": "Wireless Terminal",
+        "curios.identifier.terminal": "Terminal",
         "item.ironvault.wireless_crafting_terminal": "Wireless Crafting Terminal",
         "item.ironvault.disk_housing": "Disk Housing",
         "item.ironvault.fluid_disk_housing": "Fluid Disk Housing",
@@ -3008,8 +3009,46 @@ def build_lang():
     return lang
 
 
+def curios():
+    """Curios (optional): a "terminal" slot for players that takes both Wireless Terminals, with its own icon.
+    Nothing here does anything without Curios installed."""
+    write_json(os.path.join(DATA, "curios", "slots", "terminal.json"),
+               {"size": 1, "order": 150, "icon": m("slot/terminal"), "add_cosmetic": False, "render_toggle": False})
+    write_json(os.path.join(DATA, "curios", "entities", "terminal.json"), {"entities": ["player"], "slots": ["terminal"]})
+    write_json(os.path.join(ROOT, "data", "curios", "tags", "item", "terminal.json"),
+               {"replace": False, "values": [m("wireless_terminal"), m("wireless_crafting_terminal")]})
+    # The empty slot's icon, drawn like Curios' own: a one-pixel grey outline of a handheld terminal
+    rows = [
+        "................",
+        ".....######.....",
+        "....#......#....",
+        "....#.####.#....",
+        "....#.#..#.#....",
+        "....#.#..#.#....",
+        "....#.#..#.#....",
+        "....#.####.#....",
+        "....#......#....",
+        "....#.#..#.#....",
+        "....#......#....",
+        "....#.#..#.#....",
+        "....#......#....",
+        "....#......#....",
+        ".....######.....",
+        "................",
+    ]
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c == "#":
+                img.putpixel((x, y), (85, 85, 85, 255))
+    path = os.path.join(ASSETS, "textures", "slot", "terminal.png")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path)
+
+
 def main():
     textures()
+    curios()
     tex_ferrite()
     models()
     ferrite_models()

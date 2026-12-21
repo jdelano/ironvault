@@ -1,0 +1,7 @@
+{
+  "size": 1,
+  "order": 150,
+  "icon": "ironvault:slot/terminal",
+  "add_cosmetic": false,
+  "render_toggle": false
+}

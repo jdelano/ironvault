@@ -399,6 +399,7 @@
   "item.ironvault.galactic_storage_disk": "Galactic Storage Disk",
   "item.ironvault.cosmic_storage_disk": "Cosmic Storage Disk",
   "item.ironvault.wireless_terminal": "Wireless Terminal",
+  "curios.identifier.terminal": "Terminal",
   "item.ironvault.wireless_crafting_terminal": "Wireless Crafting Terminal",
   "item.ironvault.disk_housing": "Disk Housing",
   "item.ironvault.fluid_disk_housing": "Fluid Disk Housing",

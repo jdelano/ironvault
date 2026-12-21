@@ -54,14 +54,19 @@ public final class WirelessCards {
                 && UpgradeItem.count(ItemUpgradeContainer.read(terminal), type) > 0;
     }
 
-    /** The first wireless terminal with a card in the player's inventory (hotbar, main inventory, offhand). */
+    /** The first wireless terminal with a card in the player's inventory (hotbar, main inventory, offhand), or in a Curios slot. */
     public static ItemStack find(Player player, UpgradeItem.Type type) {
         Inventory inventory = player.getInventory();
         for (ItemStack stack : inventory.getNonEquipmentItems()) {
             if (hasCard(stack, type)) return stack;
         }
         ItemStack offhand = player.getOffhandItem();
-        return hasCard(offhand, type) ? offhand : ItemStack.EMPTY;
+        if (hasCard(offhand, type)) return offhand;
+        if (dev.ironvault.compat.curios.CuriosTerminals.loaded()) {
+            TerminalSlot curio = dev.ironvault.compat.curios.CuriosTerminals.find(player, s -> hasCard(s, type));
+            if (curio != null) return curio.stack(player);
+        }
+        return ItemStack.EMPTY;
     }
 
     /** The powered network a terminal is linked to, if the player is in range of one of its antennas. */

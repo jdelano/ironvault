@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ironvault:wireless_terminal",
+    "ironvault:wireless_crafting_terminal"
+  ]
+}
