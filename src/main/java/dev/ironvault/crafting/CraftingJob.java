@@ -498,14 +498,16 @@ public class CraftingJob {
 
     /**
      * One craft of a pattern that allows substitutes: each slot gets the encoded item if the job holds one,
-     * otherwise another item the recipe takes there. Returns null when the encoded grid should be tried
-     * instead (no substitutes, or the mix doesn't make the result).
+     * otherwise another item the recipe takes there. A slot whose ingredient wears with each craft takes a worn
+     * copy the job holds first, the most worn first (see {@link Reusables}). Returns null when the encoded grid
+     * should be tried instead (no substitutes, or the mix doesn't make the result).
      */
     private @Nullable Attempt attemptWithSubstitutes(ServerLevel level, StorageNetwork network, int index, CraftingMemory memory, boolean topUp) {
         StepState step = steps.get(index);
         PatternData pattern = step.pattern();
         List<List<ItemResource>> alternatives = Substitutes.slots(pattern, level);
-        if (alternatives.isEmpty()) return null;
+        Map<Resource, Reusables.Wear> wearing = Reusables.wearing(pattern, level);
+        if (alternatives.isEmpty() && wearing.isEmpty()) return null;
         Optional<RecipeHolder<CraftingRecipe>> recipe = pattern.findRecipe(level);
         if (recipe.isEmpty()) return null;
         Map<Resource, Long> use = new LinkedHashMap<>();
@@ -517,9 +519,12 @@ public class CraftingJob {
                 grid.add(ItemStack.EMPTY);
                 continue;
             }
-            List<ItemResource> options = new ArrayList<>(1 + alternatives.get(i).size());
-            options.add(ItemResource.of(encoded));
-            options.addAll(alternatives.get(i));
+            ItemResource wanted = ItemResource.of(encoded);
+            List<ItemResource> options = new ArrayList<>();
+            Reusables.Wear wear = wearing.get(wanted);
+            if (wear != null) options.addAll(wornCopies(wanted, wear, memory));
+            if (!options.contains(wanted)) options.add(wanted);
+            if (!alternatives.isEmpty()) options.addAll(alternatives.get(i));
             ItemResource pick = null;
             for (ItemResource option : options) {
                 if (held(option, memory) > use.getOrDefault(option, 0L)) {
@@ -538,7 +543,7 @@ public class CraftingJob {
                 }
             }
             if (pick == null) return Attempt.NO_INPUT;
-            swapped |= pick != options.getFirst();
+            swapped |= !pick.equals(wanted);
             use.merge(pick, 1L, Long::sum);
             grid.add(pick.toStack(1));
         }
@@ -555,6 +560,21 @@ public class CraftingJob {
         }
         steps.set(index, new StepState(pattern, step.crafts(), step.done() + 1));
         return Attempt.DONE;
+    }
+
+    /** Copies of a wearing ingredient the job holds, worn or not, the most worn first. */
+    private List<ItemResource> wornCopies(ItemResource res, Reusables.Wear wear, CraftingMemory memory) {
+        java.util.Set<ItemResource> found = new java.util.LinkedHashSet<>();
+        for (Resource r : buffer.keySet()) {
+            if (r instanceof ItemResource item && Reusables.sameButWear(item, res)) found.add(item);
+        }
+        for (Resource r : memory.contents().keySet()) {
+            if (r instanceof ItemResource item && Reusables.sameButWear(item, res)) found.add(item);
+        }
+        List<ItemResource> copies = new ArrayList<>(found);
+        copies.removeIf(c -> wear.usesLeft(c) <= 0);
+        copies.sort(java.util.Comparator.comparingLong(wear::usesLeft));
+        return copies;
     }
 
     /** How much of {@code res} the job holds, in its buffer and in crafting memory. */

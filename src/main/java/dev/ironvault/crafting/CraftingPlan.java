@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.resource.Resource;
 
 /**
@@ -34,6 +35,10 @@ import net.neoforged.neoforge.transfer.resource.Resource;
  * {@link Reusables}) is needed once, not once per craft: the job puts it back after every craft and uses it
  * again. Steps run one craft at a time, so all the steps using it share it: the plan needs as many as the
  * one step that uses the most per craft, on top of any that other steps use up.
+ *
+ * <p>An ingredient that wears with each craft (a regular Infusion Crystal) is counted in crafts, not items, when
+ * the pattern allows substitutes: stored copies, the most worn first, cover the crafts they have left, and only
+ * what they can't cover needs new ones (each good for a new copy's crafts).
  */
 public final class CraftingPlan {
     public record Step(PatternData pattern, int crafts) {
@@ -71,7 +76,7 @@ public final class CraftingPlan {
     private final Map<Resource, Long> stock;
     private final Map<Resource, List<PatternData>> patterns;
     private final Function<PatternData, Map<Resource, List<Resource>>> substitutes;
-    private final Function<PatternData, Set<Resource>> reusables;
+    private final Function<PatternData, Reusables.Returned> reusables;
     /** Items whose demand has been worked out already. */
     private final Set<Resource> settled = new HashSet<>();
     /** The pattern used for each item that has one. */
@@ -82,7 +87,7 @@ public final class CraftingPlan {
     private final Map<Resource, Boolean> onPath = new HashMap<>();
 
     private CraftingPlan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns,
-                         Function<PatternData, Map<Resource, List<Resource>>> substitutes, Function<PatternData, Set<Resource>> reusables) {
+                         Function<PatternData, Map<Resource, List<Resource>>> substitutes, Function<PatternData, Reusables.Returned> reusables) {
         this.target = target;
         this.amount = amount;
         this.stock = stock;
@@ -125,16 +130,16 @@ public final class CraftingPlan {
      */
     public static CraftingPlan plan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns,
                                     Function<PatternData, Map<Resource, List<Resource>>> substitutes) {
-        return plan(target, amount, stock, patterns, substitutes, p -> Set.of());
+        return plan(target, amount, stock, patterns, substitutes, p -> Reusables.Returned.NONE);
     }
 
     /**
-     * Plans with substitutes and reusable ingredients: {@code reusables} gives a crafting pattern's ingredients that
-     * come back unchanged after each craft (see {@link Reusables#planner}).
+     * Plans with substitutes and the ingredients recipes give back: {@code reusables} says, for a crafting pattern,
+     * which ingredients come back unchanged after each craft and which come back worn (see {@link Reusables#planner}).
      */
     public static CraftingPlan plan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns,
                                     Function<PatternData, Map<Resource, List<Resource>>> substitutes,
-                                    Function<PatternData, Set<Resource>> reusables) {
+                                    Function<PatternData, Reusables.Returned> reusables) {
         CraftingPlan plan = new CraftingPlan(target, amount, stock, patterns, substitutes, reusables);
         plan.visit(target, 0);
         plan.distribute(Map.of());
@@ -292,13 +297,15 @@ public final class CraftingPlan {
             crafts.put(res, n);
             crafted.put(res, saturatedMultiply(n, perCraft));
             Map<Resource, List<Resource>> alternatives = pattern.substitutes() ? substitutes.apply(pattern) : Map.of();
-            Set<Resource> back = pattern.processing() ? Set.of() : reusables.apply(pattern);
+            Reusables.Returned back = pattern.processing() ? Reusables.Returned.NONE : reusables.apply(pattern);
             for (Map.Entry<Resource, Long> in : pattern.ingredients().entrySet()) {
-                if (back.contains(in.getKey())) {
+                if (back.unchanged().contains(in.getKey())) {
                     reused.merge(in.getKey(), in.getValue(), Math::max);
                     continue;
                 }
                 long want = saturatedMultiply(n, in.getValue());
+                Reusables.Wear wear = pattern.substitutes() ? back.wearing().get(in.getKey()) : null;
+                if (wear != null && in.getKey() instanceof ItemResource item) want = wornFirst(item, wear, want, demand);
                 List<Resource> others = alternatives.get(in.getKey());
                 if (others != null && !others.isEmpty()) want = substitute(in.getKey(), want, others, demand);
                 if (want > 0) demand.merge(in.getKey(), want, CraftingPlan::saturatedAdd);
@@ -319,6 +326,29 @@ public final class CraftingPlan {
             crafted.clear();
             crafted.putAll(sorted);
         }
+    }
+
+    /**
+     * For an ingredient that wears: covers {@code crafts} crafts with stored copies of it, worn or not, the most worn
+     * first, reserving them. Returns how many new copies the rest needs.
+     */
+    private long wornFirst(ItemResource res, Reusables.Wear wear, long crafts, Map<Resource, Long> demand) {
+        List<ItemResource> copies = new ArrayList<>();
+        for (Resource r : stock.keySet()) {
+            if (r instanceof ItemResource item && Reusables.sameButWear(item, res) && wear.usesLeft(item) > 0) copies.add(item);
+        }
+        copies.sort(java.util.Comparator.comparingLong(wear::usesLeft));
+        long left = crafts;
+        for (ItemResource copy : copies) {
+            long uses = wear.usesLeft(copy);
+            long take = Math.min(free(copy, demand), left / uses + (left % uses == 0 ? 0 : 1));
+            if (take <= 0) continue;
+            reserve.merge(copy, take, CraftingPlan::saturatedAdd);
+            left -= saturatedMultiply(take, uses);
+            if (left <= 0) return 0;
+        }
+        long perNew = Math.max(1, wear.usesLeft(res));
+        return left / perNew + (left % perNew == 0 ? 0 : 1);
     }
 
     /**

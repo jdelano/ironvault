@@ -7,7 +7,9 @@ pulse redstone after each batch (the contract with The Eternal Blade's Eternal F
 0.6.1 added numbered terminal updates that send only what changed (`menu/GridSync`), one save file per disk
 (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. `v0.6-wip` holds 0.6.4: wireless terminals work from a Curios "terminal" slot (`item/TerminalSlot`: an inventory or
 Curios slot; `compat/curios/CuriosTerminals` is the only code that touches Curios), and crafting ingredients a recipe gives back
-unchanged (`crafting/Reusables`, from `getRemainingItems`) are planned once per job instead of once per craft. On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
+unchanged (`crafting/Reusables`, from `getRemainingItems`) are planned once per job instead of once per craft; with
+Substitutes on, ingredients that wear (come back with one more damage) are planned by crafts left
+(`CraftingPlan.wornFirst`) and the job uses held worn copies (`CraftingJob.wornCopies`). On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
 0.6.0 changelog includes 0.5.1's ferrite change. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
 
@@ -61,7 +63,7 @@ unchanged (`crafting/Reusables`, from `getRemainingItems`) are planned once per 
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (97 tests; 101 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master Infusion Crystal job test, and MA, like
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (98 tests; 102 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests, and MA, like
 Curios, makes the 12 mock-server-player tests fail; `-PwithCurios` adds the Curios test, and with Curios the 12 tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,
