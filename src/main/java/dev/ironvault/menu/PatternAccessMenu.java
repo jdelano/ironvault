@@ -11,9 +11,11 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Pattern Access Terminal: the pattern slots of every Autocrafter and Pattern Provider on the network, in
- * rows, above the player's inventory. Every holder's slots are real slots; the screen scrolls by showing a few
- * rows at a time (the others are inactive), so the server never needs to know the scroll position.
+ * The Pattern Access Terminal: the pattern slots of every Autocrafter and Pattern Provider on the network, above the
+ * player's inventory. Each machine has its name over its slots; a machine with several rows of nine (an Advanced
+ * Autocrafter) shows them as one grid, row under row, as the inventory does. Every holder's slots are real slots; the
+ * screen scrolls a row at a time by showing as many rows as fit (the others are inactive), so the server never needs
+ * to know the scroll position.
  */
 public class PatternAccessMenu extends AbstractContainerMenu implements TerminalMenu {
     public static final int WIDTH = 214;
@@ -33,8 +35,8 @@ public class PatternAccessMenu extends AbstractContainerMenu implements Terminal
     private final List<PatternHolder> holders;
     private final int playerStart;
     private @Nullable TerminalKind universalTab;
-    /** Client layout: rows shown at once and how far the rows and inventory sit right of the default spot. */
-    private int visibleRows = VISIBLE_ROWS;
+    /** Client layout: the list's height and how far the rows and inventory sit right of the default spot. */
+    private int listHeight = VISIBLE_ROWS * ROW_H;
     private int dx;
 
     public PatternAccessMenu(int id, Inventory inventory, @Nullable GridHost host, List<PatternHolder> holders) {
@@ -70,11 +72,11 @@ public class PatternAccessMenu extends AbstractContainerMenu implements Terminal
     }
 
     /**
-     * Fits the menu to a bigger window (a Universal Terminal's): how many rows show at once, how far right the
-     * rows and the inventory move, and the inventory's top. Only the client needs slot positions.
+     * Fits the menu to a bigger window (a Universal Terminal's): the list's height, how far right the rows and the
+     * inventory move, and the inventory's top. Only the client needs slot positions.
      */
-    public void applyLayout(int visibleRows, int dx, int inventoryY) {
-        this.visibleRows = visibleRows;
+    public void applyLayout(int listHeight, int dx, int inventoryY) {
+        this.listHeight = listHeight;
         this.dx = dx;
         for (int i = 0; i < 36; i++) {
             Slot s = slots.get(playerStart + i);
@@ -83,16 +85,50 @@ public class PatternAccessMenu extends AbstractContainerMenu implements Terminal
         }
     }
 
+    /** Whether row {@code index} has the machine's name over it with the list starting at {@code first}: a machine's first row, or whichever row is at the top. */
+    public boolean hasName(int index, int first) {
+        return index == first || !holders.get(index).continued();
+    }
+
+    /** A row's height: its name if it has one, its slots, and a 1 px gap after a machine's last row. */
+    private int rowHeight(int index, int first) {
+        boolean ends = index + 1 >= holders.size() || !holders.get(index + 1).continued();
+        return (hasName(index, first) ? ROW_SLOT_Y : 0) + 18 + (ends ? 1 : 0);
+    }
+
+    /** Each row's top (below {@link #LIST_Y}) with the list starting at {@code first}, or -1 for a row that isn't shown. */
+    public int[] rowTops(int first) {
+        int[] tops = new int[holders.size()];
+        java.util.Arrays.fill(tops, -1);
+        int y = 0;
+        for (int i = Math.max(0, first); i < holders.size(); i++) {
+            int height = rowHeight(i, first);
+            if (y + height > listHeight + 1) break; // the last gap may hang below
+            tops[i] = y;
+            y += height;
+        }
+        return tops;
+    }
+
+    /** The furthest the list scrolls: the first row from which every row to the end fits. */
+    public int lastFirst() {
+        for (int first = 0; first < holders.size(); first++) {
+            if (rowTops(first)[holders.size() - 1] >= 0) return first;
+        }
+        return Math.max(0, holders.size() - 1);
+    }
+
     /** Shows the rows from {@code first} on (client: places their slots; the rest become inactive). */
     public void showRows(int first) {
+        int[] tops = rowTops(first);
         for (int h = 0; h < holders.size(); h++) {
-            int row = h - first;
-            boolean visible = row >= 0 && row < visibleRows;
+            boolean visible = tops[h] >= 0;
+            int slotY = visible ? LIST_Y + tops[h] + (hasName(h, first) ? ROW_SLOT_Y : 0) : -1000;
             for (int i = 0; i < PatternHolder.SLOTS; i++) {
                 PatternSlot slot = (PatternSlot) holderSlot(h, i);
                 slot.visible = visible;
                 slot.x = SLOTS_X + dx + i * 18;
-                slot.y = visible ? LIST_Y + row * ROW_H + ROW_SLOT_Y : -1000;
+                slot.y = slotY;
             }
         }
     }

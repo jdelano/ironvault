@@ -572,7 +572,6 @@
   "gui.ironvault.autocrafter.speed_slot": "Speed Upgrades",
   "gui.ironvault.autocrafter.speed_slot.hint": "Each adds another 8 crafts per operation (up to 4)",
   "gui.ironvault.autocrafter.speed_slot.now": "Speed: x%s (+%s FE/t while crafting)",
-  "gui.ironvault.pattern_access.row": "%s, row %s",
   "message.ironvault.autocrafter.disk_not_empty": "Only empty disks go in an Autocrafter's memory",
   "message.ironvault.autocrafter.upgrades_advanced": "Only an Advanced Autocrafter takes upgrades: use an Autocrafter Upgrade Kit on it",
   "message.ironvault.upgrade_kit.already": "This is already an Advanced Autocrafter",

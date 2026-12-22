@@ -13,14 +13,13 @@ import net.minecraft.world.entity.player.Inventory;
 import static dev.ironvault.menu.PatternAccessMenu.*;
 
 /**
- * The Pattern Access Terminal: every pattern holder on the network as a row (icon, name, nine pattern slots),
- * a few rows at a time, above the player's inventory.
+ * The Pattern Access Terminal: every pattern holder on the network (icon, name, its pattern slots: one grid of rows
+ * for an Advanced Autocrafter), as many as fit, above the player's inventory.
  */
 public class PatternAccessScreen extends IronvaultScreen<PatternAccessMenu> {
     private static final int SCROLL_W = 12;
 
-    /** Layout: rows shown, the list's height, how far right the list and inventory sit, and the inventory's top. */
-    private int rows = VISIBLE_ROWS;
+    /** Layout: the list's height, how far right the list and inventory sit, and the inventory's top. */
     private int listH = VISIBLE_ROWS * ROW_H;
     private int dx;
     private int inventoryY = INVENTORY_Y;
@@ -40,9 +39,8 @@ public class PatternAccessScreen extends IronvaultScreen<PatternAccessMenu> {
             imageHeight = layout.height();
             dx = layout.sectionX() - SLOTS_X;
             inventoryY = layout.invY();
-            rows = Math.max(1, (inventoryY - 19 - LIST_Y) / ROW_H);
             listH = inventoryY - 19 - LIST_Y;
-            menu.applyLayout(rows, dx, inventoryY);
+            menu.applyLayout(listH, dx, inventoryY);
             shown = -1;
         }
         inventoryLabelX = SLOTS_X + dx;
@@ -51,7 +49,8 @@ public class PatternAccessScreen extends IronvaultScreen<PatternAccessMenu> {
         addTerminalTabs();
         scroller.resize(listH);
         scroller.place(leftPos + SCROLL_X + dx, topPos + LIST_Y);
-        scroller.setRows(menu.holders().size(), rows);
+        // The scroll bar reaches the first row from which the rest all fit
+        scroller.setRows(menu.holders().size(), menu.holders().size() - menu.lastFirst());
         syncRows();
     }
 
@@ -85,11 +84,13 @@ public class PatternAccessScreen extends IronvaultScreen<PatternAccessMenu> {
         super.extractLabels(g, mouseX, mouseY);
         List<PatternHolder> holders = menu.holders();
         int text = GuiUtil.system7() ? 0xFF000000 : 0xFFE0E0E0;
-        for (int r = 0; r < rows; r++) {
-            int index = scroller.offset() + r;
-            if (index >= holders.size()) break;
+        int first = scroller.offset();
+        int[] tops = menu.rowTops(first);
+        for (int index = first; index < holders.size() && tops[index] >= 0; index++) {
+            // A machine's name and icon go on its first row (or the top row, when its first is scrolled away)
+            if (!menu.hasName(index, first)) continue;
             PatternHolder holder = holders.get(index);
-            int ry = LIST_Y + r * ROW_H;
+            int ry = LIST_Y + tops[index];
             g.item(holder.icon(), LIST_X + dx, ry + ROW_SLOT_Y);
             GuiUtil.fittedText(g, font, holder.name(), SLOTS_X + dx, ry + 1, PatternHolder.SLOTS * 18, text);
         }
@@ -120,14 +121,17 @@ public class PatternAccessScreen extends IronvaultScreen<PatternAccessMenu> {
     private int holderAt(double mx, double my) {
         double x = mx - leftPos - dx;
         double y = my - topPos - LIST_Y;
-        if (y < 0 || y >= rows * ROW_H) return -1;
-        int r = (int) (y / ROW_H);
-        double inRow = y - r * ROW_H;
-        boolean onIcon = x >= LIST_X && x < LIST_X + 16 && inRow >= ROW_SLOT_Y && inRow < ROW_SLOT_Y + 16;
-        boolean onName = x >= SLOTS_X && x < SLOTS_X + PatternHolder.SLOTS * 18 && inRow < ROW_SLOT_Y - 1;
-        if (!onIcon && !onName) return -1;
-        int index = scroller.offset() + r;
-        return index < menu.holders().size() ? index : -1;
+        if (y < 0 || y >= listH) return -1;
+        int first = scroller.offset();
+        int[] tops = menu.rowTops(first);
+        for (int index = first; index < menu.holders().size() && tops[index] >= 0; index++) {
+            if (!menu.hasName(index, first)) continue;
+            double inRow = y - tops[index];
+            boolean onIcon = x >= LIST_X && x < LIST_X + 16 && inRow >= ROW_SLOT_Y && inRow < ROW_SLOT_Y + 16;
+            boolean onName = x >= SLOTS_X && x < SLOTS_X + PatternHolder.SLOTS * 18 && inRow >= 0 && inRow < ROW_SLOT_Y - 1;
+            if (onIcon || onName) return index;
+        }
+        return -1;
     }
 
     @Override

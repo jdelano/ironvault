@@ -30,13 +30,23 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Something on the network that holds patterns, as a Pattern Access screen shows it: a name (the machine a
- * provider feeds, where there is one), an icon, where it is, which kind of pattern it takes, and its nine
- * pattern slots. On the server the slots are the holder's own (guarded against the holder going away);
- * on the client they are a copy kept in step by the menu.
+ * Nine pattern slots on the network, as a Pattern Access screen shows them: a name (the machine a provider feeds,
+ * where there is one), an icon, where it is, which kind of pattern it takes, and the slots. A machine with more
+ * slots (an Advanced Autocrafter) is one holder per row of nine, {@code row} counting from 0, shown together as one
+ * grid under one name. On the server the slots are the holder's own (guarded against the holder going away); on the
+ * client they are a copy kept in step by the menu.
  */
-public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolean processing, Container patterns) {
+public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolean processing, Container patterns, int row) {
     public static final int SLOTS = 9;
+
+    public PatternHolder(Component name, ItemStack icon, BlockPos pos, boolean processing, Container patterns) {
+        this(name, icon, pos, processing, patterns, 0);
+    }
+
+    /** Whether this is a further row of the machine in the holder before it. */
+    public boolean continued() {
+        return row > 0;
+    }
 
     /** Whether a pattern fits this holder: crafting patterns in Autocrafters, processing patterns in providers. */
     public boolean accepts(ItemStack stack) {
@@ -53,13 +63,13 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
             if (!(be.getLevel() instanceof ServerLevel level)) continue;
             BlockPos pos = be.getBlockPos();
             if (be instanceof AutocrafterBlockEntity crafter) {
-                // An Advanced Autocrafter shows one holder per row in use (rows past the first named "row 2" and so on)
+                // An Advanced Autocrafter is one holder per row in use, shown together under its name
                 Component name = be.getBlockState().getBlock().getName();
                 ItemStack icon = new ItemStack(crafter.isAdvanced() ? ModItems.ADVANCED_AUTOCRAFTER.get() : ModItems.AUTOCRAFTER.get());
                 int rows = crafter.unlockedPatterns() / SLOTS;
                 for (int row = 0; row < rows; row++) {
-                    crafters.add(new PatternHolder(row == 0 ? name : Component.translatable("gui.ironvault.pattern_access.row", name, row + 1),
-                            icon, pos, false, guard(crafter.getPatterns(), row * SLOTS, () -> !crafter.isRemoved() && level.getBlockEntity(pos) == crafter)));
+                    crafters.add(new PatternHolder(name, icon, pos, false,
+                            guard(crafter.getPatterns(), row * SLOTS, () -> !crafter.isRemoved() && level.getBlockEntity(pos) == crafter), row));
                 }
             } else if (be instanceof PatternProviderBlockEntity provider) {
                 Component machine = null;
@@ -79,7 +89,7 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
                 }
             }
         }
-        Comparator<PatternHolder> byPos = Comparator.comparing(PatternHolder::pos);
+        Comparator<PatternHolder> byPos = Comparator.comparing(PatternHolder::pos).thenComparingInt(PatternHolder::row);
         crafters.sort(byPos);
         providers.sort(Comparator.comparing((PatternHolder h) -> h.name().getString()).thenComparing(byPos));
         List<PatternHolder> all = new ArrayList<>(crafters);
@@ -120,6 +130,7 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, h.icon());
             buf.writeBlockPos(h.pos());
             buf.writeBoolean(h.processing());
+            buf.writeVarInt(h.row());
         }
     }
 
@@ -132,7 +143,8 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
             ItemStack icon = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
             BlockPos pos = buf.readBlockPos();
             boolean processing = buf.readBoolean();
-            list.add(new PatternHolder(name, icon, pos, processing, new SimpleContainer(SLOTS)));
+            int row = buf.readVarInt();
+            list.add(new PatternHolder(name, icon, pos, processing, new SimpleContainer(SLOTS), row));
         }
         return list;
     }

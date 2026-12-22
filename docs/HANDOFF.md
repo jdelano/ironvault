@@ -20,7 +20,10 @@ Forge, github.com/jdelano/eternal-blade). 0.6.1 added numbered terminal updates 
 disk (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. `v0.6-wip` holds 0.6.6: JEI's "+" at the Crafting Terminal stays usable when the network can
 craft a missing ingredient (`RecipeTransfer.planGrid`/`GridFill`/`sendGrid`; the JEI handler's `CraftMissing` error is
 COSMETIC), filling the rest of the grid, and Ctrl-click opens Request Crafting for each missing item
-(`CraftAmountScreen.requestAll`, run from `IronvaultClient.soon` once JEI's screen has closed). REI's "+" is unchanged. On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
+(`CraftAmountScreen.requestAll`, run from `IronvaultClient.soon` once JEI's screen has closed). REI's "+" is unchanged. Pattern
+Access shows an Advanced Autocrafter's rows as one grid (`PatternHolder.row`; `PatternAccessMenu.rowTops`/`hasName`
+lay rows out by pixel height). With Substitutes on, the planner crafts an accepted alternative for an ingredient no
+pattern makes (`CraftingPlan.craftSubstitute`, the `craftable` set from `visit`). On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
 0.6.0 changelog includes 0.5.1's ferrite change. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
 
@@ -74,7 +77,7 @@ COSMETIC), filling the rest of the grid, and Ctrl-click opens Request Crafting f
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (101 tests; 105 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests, and MA, like
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (102 tests; 106 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests, and MA, like
 Curios, makes the 12 mock-server-player tests fail; `-PwithCurios` adds the Curios test, and with Curios the 12 tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,

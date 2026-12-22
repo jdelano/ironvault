@@ -28,8 +28,9 @@ import net.neoforged.neoforge.transfer.resource.Resource;
  * runs again with those byproducts, until what the steps make covers what the plan counts on.
  *
  * <p>A crafting pattern that allows substitutes takes what its ingredients are short of from other stored
- * items its recipe accepts (birch planks for oak) before anything is crafted for it; the job picks which
- * item goes in each slot when it crafts.
+ * items its recipe accepts (birch planks for oak) before anything is crafted for it. What storage still lacks of an
+ * ingredient no pattern makes is crafted as another item the recipe accepts that a pattern does make (birch planks
+ * from birch logs, with no oak and no oak planks pattern). The job picks which item goes in each slot when it crafts.
  *
  * <p>An ingredient the recipe gives back unchanged after each craft (a Master Infusion Crystal, see
  * {@link Reusables}) is needed once, not once per craft: the job puts it back after every craft and uses it
@@ -84,6 +85,8 @@ public final class CraftingPlan {
     /** Every item looked at, each after all of its chosen pattern's ingredients. */
     private final List<Resource> order = new ArrayList<>();
     private final Map<Resource, Boolean> resolvable = new HashMap<>();
+    /** Items a chosen pattern can make (all its ingredients can be had), not only ones storage has. */
+    private final Set<Resource> craftable = new HashSet<>();
     private final Map<Resource, Boolean> onPath = new HashMap<>();
 
     private CraftingPlan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns,
@@ -222,9 +225,20 @@ public final class CraftingPlan {
             for (PatternData p : options) {
                 Map<Resource, Long> inputs = p.ingredients();
                 if (inputs.isEmpty() || loopsBack(inputs)) continue;
+                Map<Resource, List<Resource>> alternatives = p.substitutes() ? substitutes.apply(p) : Map.of();
                 boolean all = true;
                 for (Resource in : inputs.keySet()) {
-                    if (!visit(in, depth + 1)) all = false;
+                    boolean had = visit(in, depth + 1);
+                    // An ingredient no pattern makes can be crafted as another item the recipe accepts (looked at
+                    // here, so it's ordered before this item and its crafts come first)
+                    List<Resource> others = alternatives.get(in);
+                    if (others != null && !craftable.contains(in)) {
+                        for (Resource other : others) {
+                            if (other.equals(target) || onPath.containsKey(other)) continue;
+                            if (visit(other, depth + 1)) had = true;
+                        }
+                    }
+                    if (!had) all = false;
                 }
                 if (pick == null) pick = p;
                 if (all) {
@@ -236,6 +250,7 @@ public final class CraftingPlan {
         }
         onPath.remove(res);
         if (pick != null) chosen.put(res, pick);
+        if (ok) craftable.add(res);
         boolean result = ok || stock.getOrDefault(res, 0L) > 0;
         resolvable.put(res, result);
         order.add(res);
@@ -307,7 +322,10 @@ public final class CraftingPlan {
                 Reusables.Wear wear = pattern.substitutes() ? back.wearing().get(in.getKey()) : null;
                 if (wear != null && in.getKey() instanceof ItemResource item) want = wornFirst(item, wear, want, demand);
                 List<Resource> others = alternatives.get(in.getKey());
-                if (others != null && !others.isEmpty()) want = substitute(in.getKey(), want, others, demand);
+                if (others != null && !others.isEmpty()) {
+                    want = substitute(in.getKey(), want, others, demand);
+                    if (want > 0 && !craftable.contains(in.getKey())) want = craftSubstitute(in.getKey(), want, others, demand);
+                }
                 if (want > 0) demand.merge(in.getKey(), want, CraftingPlan::saturatedAdd);
             }
         }
@@ -370,6 +388,21 @@ public final class CraftingPlan {
         return want;
     }
 
+    /**
+     * For an ingredient no pattern makes: what storage still lacks of it is asked of the first of {@code others} a
+     * pattern makes, which is crafted in its place. Returns how much is still wanted of {@code res} itself.
+     */
+    private long craftSubstitute(Resource res, long want, List<Resource> others, Map<Resource, Long> demand) {
+        long lacking = want - Math.max(0, free(res, demand));
+        if (lacking <= 0) return want;
+        for (Resource other : others) {
+            if (other.equals(target) || !craftable.contains(other) || settled.contains(other)) continue;
+            demand.merge(other, lacking, CraftingPlan::saturatedAdd);
+            return want - lacking;
+        }
+        return want;
+    }
+
     /** How much of {@code res} storage has that nothing in the plan claims yet. */
     private long free(Resource res, Map<Resource, Long> demand) {
         long claimed = saturatedAdd(reserve.getOrDefault(res, 0L), settled.contains(res) ? 0 : demand.getOrDefault(res, 0L));
@@ -405,15 +438,24 @@ public final class CraftingPlan {
             }
             memoryTypes = Math.max(memoryTypes, itemTypes);
             memoryFluidTypes = Math.max(memoryFluidTypes, fluidTypes);
+            Map<Resource, List<Resource>> alternatives = step.pattern().substitutes() ? substitutes.apply(step.pattern()) : Map.of();
             for (Map.Entry<Resource, Long> in : step.pattern().ingredients().entrySet()) {
                 long want = saturatedMultiply(step.crafts(), in.getValue());
-                long have = held.getOrDefault(in.getKey(), 0L);
-                long used = Math.min(want, have);
-                if (used == 0) continue;
-                if (Resources.isFluid(in.getKey())) fluid -= used;
-                else items -= used;
-                if (used == have) held.remove(in.getKey());
-                else held.put(in.getKey(), have - used);
+                // The item itself first, then what the recipe takes instead (a substitute crafted for it)
+                List<Resource> takes = new ArrayList<>();
+                takes.add(in.getKey());
+                takes.addAll(alternatives.getOrDefault(in.getKey(), List.of()));
+                for (Resource r : takes) {
+                    if (want <= 0) break;
+                    long have = held.getOrDefault(r, 0L);
+                    long used = Math.min(want, have);
+                    if (used == 0) continue;
+                    want -= used;
+                    if (Resources.isFluid(r)) fluid -= used;
+                    else items -= used;
+                    if (used == have) held.remove(r);
+                    else held.put(r, have - used);
+                }
             }
             if (intermediate) {
                 held.merge(out, made, CraftingPlan::saturatedAdd);

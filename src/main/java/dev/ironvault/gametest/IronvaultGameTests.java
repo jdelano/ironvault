@@ -2539,9 +2539,12 @@ public final class IronvaultGameTests {
         h.assertTrue(patterns.canPlaceItem(26, planks) && !patterns.canPlaceItem(27, planks), "rows four and five stay locked");
         patterns.setItem(20, planks);
         h.assertTrue(network(h, new BlockPos(0, 1, 0)).patterns().containsKey(ItemResource.of(Items.OAK_PLANKS)), "a third-row pattern is craftable");
-        long rows = dev.ironvault.menu.PatternHolder.collect(network(h, new BlockPos(0, 1, 0))).stream()
-                .filter(holder -> holder.pos().equals(h.absolutePos(new BlockPos(1, 1, 0)))).count();
-        h.assertValueEqual(rows, 3L, "Pattern Access shows a row per unlocked row");
+        var advRows = dev.ironvault.menu.PatternHolder.collect(network(h, new BlockPos(0, 1, 0))).stream()
+                .filter(holder -> holder.pos().equals(h.absolutePos(new BlockPos(1, 1, 0)))).toList();
+        h.assertValueEqual(advRows.size(), 3, "Pattern Access shows a row per unlocked row");
+        h.assertTrue(!advRows.get(0).continued() && advRows.get(1).continued() && advRows.get(2).row() == 2
+                && advRows.get(2).name().getString().equals(advRows.get(0).name().getString()),
+                "...as one machine: rows two and three go on under the first, with its name");
 
         h.assertValueEqual(adv.craftsPerOperation(), 8, "8 crafts per operation without Speed Upgrades");
         adv.getUpgrades().setItem(1, new ItemStack(ModItems.SPEED_UPGRADE.get(), 3));
