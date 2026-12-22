@@ -169,6 +169,12 @@ dependencies {
     if (project.hasProperty("withCurios")) {
         localRuntime "curse.maven:curios-309927:${curios_file}"
     }
+    // Iron Jetpacks: not a dependency; add -PwithIronJetpacks to run it (and Cucumber) in the dev client, for recipes
+    // that take charged items (JEI's "+" at the Crafting Terminal).
+    if (project.hasProperty("withIronJetpacks")) {
+        localRuntime "curse.maven:iron-jetpacks-284497:${iron_jetpacks_file}"
+        localRuntime "curse.maven:cucumber-272335:${cucumber_file}"
+    }
     // Mekanism: not a dependency; add -PwithMekanism to run it alongside Iron Vault (its cables meeting Iron Vault's)
     if (project.hasProperty("withMekanism")) {
         localRuntime "curse.maven:mekanism-1850483:${mekanism_file}"

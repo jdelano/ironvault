@@ -9,7 +9,8 @@ pulse redstone after each batch (the contract with The Eternal Blade's Eternal F
 Curios slot; `compat/curios/CuriosTerminals` is the only code that touches Curios), and crafting ingredients a recipe gives back
 unchanged (`crafting/Reusables`, from `getRemainingItems`) are planned once per job instead of once per craft; with
 Substitutes on, ingredients that wear (come back with one more damage) are planned by crafts left
-(`CraftingPlan.wornFirst`) and the job uses held worn copies (`CraftingJob.wornCopies`). On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
+(`CraftingPlan.wornFirst`) and the job uses held worn copies (`CraftingJob.wornCopies`). JEI's "+" at the Crafting Terminal falls back to
+used items JEI counts as the same for recipes (`RecipeTransfer.SameKind`, JEI's `getUidForStack(…, UidContext.Recipe)`). On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
 0.6.0 changelog includes 0.5.1's ferrite change. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
 

@@ -11,6 +11,7 @@ import dev.ironvault.packet.PatternTransferPayload;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -56,18 +57,39 @@ public final class RecipeTransfer {
     }
 
     /**
-     * The Crafting Terminal's 3x3 grid, filled from the network and the player's inventory.
+     * How a recipe viewer tells whether an item it shows for a slot (a new jetpack, a new helmet) and an item the player
+     * has (a charged jetpack, a worn or enchanted helmet) are the same kind of item for a recipe.
+     */
+    @FunctionalInterface
+    public interface SameKind {
+        boolean test(ItemStack shown, ItemStack held);
+    }
+
+    /** As {@link #craftingTerminal(CraftingTerminalMenu, Player, List, boolean, SameKind)}, matching items exactly. */
+    public static List<Integer> craftingTerminal(CraftingTerminalMenu menu, Player player, List<SlotOptions> grid, boolean send) {
+        return craftingTerminal(menu, player, grid, send, null);
+    }
+
+    /**
+     * The Crafting Terminal's 3x3 grid, filled from the network and the player's inventory. Each slot takes an item that
+     * matches one the viewer shows exactly; failing that, with {@code sameKind}, any item the viewer counts as the same
+     * kind (a used one: charged, worn, enchanted or renamed), which then goes first in that slot's list so the server
+     * takes that very item. A new item is used before a used one when both are there.
      *
      * @param grid nine slots in grid order (blank ones empty)
      * @param send whether to fill the grid now, or only check
+     * @param sameKind the viewer's rule for "the same item for a recipe", or null to match exactly only
      * @return the indexes of slots nothing available can fill; when there are any, nothing is sent
      */
-    public static List<Integer> craftingTerminal(CraftingTerminalMenu menu, Player player, List<SlotOptions> grid, boolean send) {
+    public static List<Integer> craftingTerminal(CraftingTerminalMenu menu, Player player, List<SlotOptions> grid, boolean send,
+                                                 @Nullable SameKind sameKind) {
         // Everything the player could use: network contents, their inventory, and what is already in the grid.
-        Map<ItemResource, Long> available = new HashMap<>();
+        Map<ItemResource, Long> available = new LinkedHashMap<>();
         for (GridEntry e : menu.getClientEntries()) available.merge(e.resource(), e.amount(), Long::sum);
         for (int i = 0; i < 36; i++) addStack(available, player.getInventory().getItem(i));
         for (int i = 1; i <= 9; i++) addStack(available, menu.getSlot(i).getItem());
+        // What's available by item, for the second pass (built only if a slot needs it)
+        Map<net.minecraft.world.item.Item, List<ItemResource>> byItem = null;
 
         List<List<ItemStack>> options = new ArrayList<>();
         List<Integer> missing = new ArrayList<>();
@@ -87,14 +109,22 @@ public final class RecipeTransfer {
                     break;
                 }
             }
+            if (chosen == null && sameKind != null) {
+                // A used item of the same kind: its own stack, components and all, so the server takes exactly it
+                if (byItem == null) byItem = byItem(available);
+                chosen = sameKindAvailable(stacks, available, byItem, sameKind);
+            }
             if (chosen == null) {
                 missing.add(index);
                 options.add(stacks);
             } else {
                 // Put the item we know is available first, so the server takes that one.
-                List<ItemStack> ordered = new ArrayList<>(stacks.size());
+                List<ItemStack> ordered = new ArrayList<>(Math.min(stacks.size() + 1, MAX_OPTIONS));
                 ordered.add(chosen);
-                for (ItemStack s : stacks) if (s != chosen) ordered.add(s);
+                for (ItemStack s : stacks) {
+                    if (ordered.size() >= MAX_OPTIONS) break;
+                    if (s != chosen) ordered.add(s);
+                }
                 options.add(ordered);
             }
         }
@@ -102,6 +132,33 @@ public final class RecipeTransfer {
             ClientPacketDistributor.sendToServer(new CraftingTransferPayload(menu.containerId, options));
         }
         return missing;
+    }
+
+    private static Map<net.minecraft.world.item.Item, List<ItemResource>> byItem(Map<ItemResource, Long> available) {
+        Map<net.minecraft.world.item.Item, List<ItemResource>> map = new HashMap<>();
+        for (ItemResource res : available.keySet()) map.computeIfAbsent(res.getItem(), k -> new ArrayList<>()).add(res);
+        return map;
+    }
+
+    /**
+     * An available item the viewer counts as the same kind as one of {@code shown}, taken out of {@code available};
+     * null if there is none. Only items of the same item type are looked at.
+     */
+    private static @Nullable ItemStack sameKindAvailable(List<ItemStack> shown, Map<ItemResource, Long> available,
+                                                         Map<net.minecraft.world.item.Item, List<ItemResource>> byItem, SameKind sameKind) {
+        for (ItemStack s : shown) {
+            List<ItemResource> candidates = byItem.get(s.getItem());
+            if (candidates == null) continue;
+            for (ItemResource res : candidates) {
+                long have = available.getOrDefault(res, 0L);
+                if (have <= 0) continue;
+                ItemStack held = res.toStack(1);
+                if (!sameKind.test(s, held)) continue;
+                available.put(res, have - 1);
+                return held;
+            }
+        }
+        return null;
     }
 
     /**

@@ -42,7 +42,8 @@ public class IronvaultJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
-        registration.addRecipeTransferHandler(new CraftingTerminalTransferHandler(registration.getTransferHelper()), RecipeTypes.CRAFTING);
+        registration.addRecipeTransferHandler(new CraftingTerminalTransferHandler(registration.getTransferHelper(),
+                registration.getJeiHelpers().getStackHelper()), RecipeTypes.CRAFTING);
         registration.addRecipeTransferHandler(new PatternTransferHandlers.Crafting(registration.getTransferHelper()), RecipeTypes.CRAFTING);
         registration.addUniversalRecipeTransferHandler(new PatternTransferHandlers.Processing(registration.getTransferHelper()));
     }
