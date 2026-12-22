@@ -29,6 +29,11 @@ import net.neoforged.neoforge.transfer.resource.Resource;
  * <p>A crafting pattern that allows substitutes takes what its ingredients are short of from other stored
  * items its recipe accepts (birch planks for oak) before anything is crafted for it; the job picks which
  * item goes in each slot when it crafts.
+ *
+ * <p>An ingredient the recipe gives back unchanged after each craft (a Master Infusion Crystal, see
+ * {@link Reusables}) is needed once, not once per craft: the job puts it back after every craft and uses it
+ * again. Steps run one craft at a time, so all the steps using it share it: the plan needs as many as the
+ * one step that uses the most per craft, on top of any that other steps use up.
  */
 public final class CraftingPlan {
     public record Step(PatternData pattern, int crafts) {
@@ -66,6 +71,7 @@ public final class CraftingPlan {
     private final Map<Resource, Long> stock;
     private final Map<Resource, List<PatternData>> patterns;
     private final Function<PatternData, Map<Resource, List<Resource>>> substitutes;
+    private final Function<PatternData, Set<Resource>> reusables;
     /** Items whose demand has been worked out already. */
     private final Set<Resource> settled = new HashSet<>();
     /** The pattern used for each item that has one. */
@@ -76,12 +82,13 @@ public final class CraftingPlan {
     private final Map<Resource, Boolean> onPath = new HashMap<>();
 
     private CraftingPlan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns,
-                         Function<PatternData, Map<Resource, List<Resource>>> substitutes) {
+                         Function<PatternData, Map<Resource, List<Resource>>> substitutes, Function<PatternData, Set<Resource>> reusables) {
         this.target = target;
         this.amount = amount;
         this.stock = stock;
         this.patterns = patterns;
         this.substitutes = substitutes;
+        this.reusables = reusables;
     }
 
     public boolean isPossible() {
@@ -118,7 +125,17 @@ public final class CraftingPlan {
      */
     public static CraftingPlan plan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns,
                                     Function<PatternData, Map<Resource, List<Resource>>> substitutes) {
-        CraftingPlan plan = new CraftingPlan(target, amount, stock, patterns, substitutes);
+        return plan(target, amount, stock, patterns, substitutes, p -> Set.of());
+    }
+
+    /**
+     * Plans with substitutes and reusable ingredients: {@code reusables} gives a crafting pattern's ingredients that
+     * come back unchanged after each craft (see {@link Reusables#planner}).
+     */
+    public static CraftingPlan plan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns,
+                                    Function<PatternData, Map<Resource, List<Resource>>> substitutes,
+                                    Function<PatternData, Set<Resource>> reusables) {
+        CraftingPlan plan = new CraftingPlan(target, amount, stock, patterns, substitutes, reusables);
         plan.visit(target, 0);
         plan.distribute(Map.of());
         plan.useByproducts();
@@ -242,12 +259,14 @@ public final class CraftingPlan {
         settled.clear();
         tooLarge = false;
         Map<Resource, Long> demand = new HashMap<>();
+        // Reusable ingredients: the most any one step puts in per craft (it comes back, so steps share it)
+        Map<Resource, Long> reused = new HashMap<>();
         Map<Resource, Long> crafts = new HashMap<>();
         demand.put(target, (long) amount);
         for (int i = order.size() - 1; i >= 0; i--) {
             Resource res = order.get(i);
             settled.add(res);
-            long need = demand.getOrDefault(res, 0L);
+            long need = saturatedAdd(demand.getOrDefault(res, 0L), reused.getOrDefault(res, 0L));
             if (need <= 0) continue;
             if (!res.equals(target)) {
                 long fromBonus = Math.min(need, bonus.getOrDefault(res, 0L));
@@ -273,7 +292,12 @@ public final class CraftingPlan {
             crafts.put(res, n);
             crafted.put(res, saturatedMultiply(n, perCraft));
             Map<Resource, List<Resource>> alternatives = pattern.substitutes() ? substitutes.apply(pattern) : Map.of();
+            Set<Resource> back = pattern.processing() ? Set.of() : reusables.apply(pattern);
             for (Map.Entry<Resource, Long> in : pattern.ingredients().entrySet()) {
+                if (back.contains(in.getKey())) {
+                    reused.merge(in.getKey(), in.getValue(), Math::max);
+                    continue;
+                }
                 long want = saturatedMultiply(n, in.getValue());
                 List<Resource> others = alternatives.get(in.getKey());
                 if (others != null && !others.isEmpty()) want = substitute(in.getKey(), want, others, demand);

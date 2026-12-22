@@ -156,6 +156,7 @@ public final class IronvaultGameTests {
                 case "stress_heavy_transfer" -> 2400;
                 case "pattern_provider_redstone_pulse" -> 100;
                 case "grid_machine_job_end_to_end" -> 400;
+                case "master_infusion_crystal_reused" -> 200;
                 default -> 20;
             };
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(env, Identifier.withDefaultNamespace("empty"),

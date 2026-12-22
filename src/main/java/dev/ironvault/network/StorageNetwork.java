@@ -225,10 +225,14 @@ public class StorageNetwork {
      * Every pattern on the network, by the item it makes: crafting patterns in Autocrafters, then processing
      * patterns in Pattern Providers. Empty while unpowered.
      */
-    /** Plans crafting on this network: what {@link #resourceSnapshot()} holds, with its patterns and their substitutes. */
+    /**
+     * Plans crafting on this network: what {@link #resourceSnapshot()} holds, with its patterns, their substitutes and
+     * the ingredients their recipes give back (needed once, not per craft).
+     */
     public dev.ironvault.crafting.CraftingPlan plan(Resource target, int amount, Map<Resource, Long> stock,
                                                     Map<Resource, List<dev.ironvault.crafting.PatternData>> patterns) {
-        return dev.ironvault.crafting.CraftingPlan.plan(target, amount, stock, patterns, dev.ironvault.crafting.Substitutes.planner(level));
+        return dev.ironvault.crafting.CraftingPlan.plan(target, amount, stock, patterns, dev.ironvault.crafting.Substitutes.planner(level),
+                dev.ironvault.crafting.Reusables.planner(level));
     }
 
     public Map<Resource, List<dev.ironvault.crafting.PatternData>> patterns() {
