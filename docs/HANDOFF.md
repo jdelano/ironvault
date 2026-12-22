@@ -15,7 +15,9 @@ disk (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. `v0
 Terminals (`WirelessTerminalItem` has a `TerminalKind`; `KindHost` opens the non-grid kinds, `host()` is what tests use),
 a card screen for every wireless terminal (`WirelessCardsMenu`, sneak-use in the air), the grid screens' side panel on
 the right (`GridMenu.sidePanelX`), and encoded patterns drawn as their output while Shift is down
-(`client/EncodedPatternItemModel`). On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
+(`client/EncodedPatternItemModel`). The Request Crafting screen's Preview button opens `client/CraftPreviewScreen`, the
+job itemized (rows from `CraftPlanPayload`'s used/crafted/missing lists; it reads the parent screen's plan, so updates
+and Start go through `CraftAmountScreen`). On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
 0.6.0 changelog includes 0.5.1's ferrite change. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
 

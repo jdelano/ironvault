@@ -147,7 +147,7 @@ A filter slot matches any version of its item: a damaged or enchanted sword matc
 3. Put **crafting** patterns in an **Autocrafter**. Put **processing** patterns in a **Pattern Provider** placed against the machine, or in a **Slim Pattern Provider** on a cable facing it. A provider works a furnace from any side and brings the results back itself. To keep the furnace burning, put fuel in the pattern (for example 8 Cobblestone + 1 Coal → 8 Stone) or fuel it yourself.
    In crafting mode, **Substitutes** marks a pattern as able to use other items its recipe accepts: a job short of oak planks then takes birch planks from storage before crafting more oak, and worn copies of an ingredient that wears (an Infusion Crystal) stand in for new ones. Off, it uses only the exact items you encoded.
    To reuse a pattern, **sneak-use it in the air** (or encode an empty grid over it in the terminal) and it's a Blank Pattern again.
-4. In any Terminal the item now shows as craftable. Click it when none are stored (or Ctrl-click any time), choose an amount, check the preview (what it will craft, what it uses, anything missing), and press **Start**.
+4. In any Terminal the item now shows as craftable. Click it when none are stored (or Ctrl-click any time), choose an amount, check the summary (what it will craft, what it uses, anything missing), and press **Start**. **Preview** opens the whole job itemized like an invoice: a row for every item and fluid with its icon and how much comes from storage, is crafted on the way or is missing (missing rows in red), with totals underneath. You can start the job from there too.
 
 ### Machines with a crafting grid
 

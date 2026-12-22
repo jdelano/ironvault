@@ -37,15 +37,20 @@ public class CraftAmountScreen extends Screen {
     private final ItemStack icon;
     private EditBox amountBox;
     private Button startButton;
+    private Button previewButton;
     private @Nullable CraftPlanPayload plan;
     private int requestedAmount = -1;
+    /** What's typed in the amount box, kept when the screen is rebuilt (back from the preview, or the window resized). */
+    private String amountText = "1";
     /** Ticks until a typed amount is previewed (-1: nothing to preview), so typing "250" asks once, not three times. */
     private int previewIn = -1;
     private static final int TYPING_PAUSE = 6;
 
     static {
         CraftPlanPayload.clientHandler = payload -> {
-            if (net.minecraft.client.Minecraft.getInstance().screen instanceof CraftAmountScreen screen) screen.onPlan(payload);
+            var screen = net.minecraft.client.Minecraft.getInstance().screen;
+            if (screen instanceof CraftPreviewScreen preview) screen = preview.parent();
+            if (screen instanceof CraftAmountScreen amount) amount.onPlan(payload);
         };
     }
 
@@ -74,10 +79,12 @@ public class CraftAmountScreen extends Screen {
         amountBox.setTextColor(GuiUtil.fieldText());
         amountBox.setTextShadow(!GuiUtil.system7());
         amountBox.setFilter(s -> s.isEmpty() || (s.matches("\\d{1,6}")));
-        amountBox.setValue("1");
+        amountBox.setValue(amountText);
         amountBox.setResponder(s -> {
+            amountText = s;
             plan = null;
             startButton.active = false;
+            previewButton.active = false;
             previewIn = TYPING_PAUSE;
         });
         addRenderableWidget(amountBox);
@@ -88,8 +95,11 @@ public class CraftAmountScreen extends Screen {
             addRenderableWidget(ThemedButton.builder(Component.literal((d > 0 ? "+" : "") + d), b -> adjust(d))
                     .bounds(x + 10 + i * 34, y + TOP + 48, 32, 16).build());
         }
-        addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.craft.preview"), b -> send(false))
-                .bounds(x + 10, y + H - 26, 64, 18).build());
+        // The summary above updates by itself; Preview opens the full itemized list
+        previewButton = addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.craft.preview"),
+                b -> minecraft.setScreen(new CraftPreviewScreen(this))).bounds(x + 10, y + H - 26, 64, 18)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("gui.ironvault.craft.preview.tooltip"))).build());
+        previewButton.active = plan != null;
         startButton = addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.craft.start"), b -> send(true))
                 .bounds(x + 78, y + H - 26, 64, 18).build());
         startButton.active = false;
@@ -98,7 +108,29 @@ public class CraftAmountScreen extends Screen {
         send(false);
     }
 
-    private int amount() {
+    /** The latest preview from the server (null while one is being worked out). */
+    @Nullable CraftPlanPayload plan() {
+        return plan;
+    }
+
+    boolean canStart() {
+        return startButton != null && startButton.active;
+    }
+
+    /** Starts the job (from this screen or the itemized preview). */
+    void start() {
+        if (canStart()) send(true);
+    }
+
+    ItemResource resource() {
+        return resource;
+    }
+
+    ItemStack icon() {
+        return icon;
+    }
+
+    int amount() {
         try {
             return Math.max(1, Math.min(100_000, Integer.parseInt(amountBox.getValue())));
         } catch (NumberFormatException e) {
@@ -133,6 +165,7 @@ public class CraftAmountScreen extends Screen {
         }
         plan = payload;
         startButton.active = payload.state() == CraftPlanPayload.OK && payload.amount() == amount();
+        if (previewButton != null) previewButton.active = true;
     }
 
     @Override
