@@ -54,6 +54,7 @@ final class Tests06 {
         StressTests.register(tests);
         LayoutTests.register(tests);
         ReuseTests.register(tests);
+        WirelessKindsTests.register(tests);
         tests.register("disk_workbench_moves_contents", () -> Tests06::diskWorkbenchMovesContents);
         tests.register("disk_drive_settings", () -> Tests06::diskDriveSettings);
         // Applied Energistics 2 cells in drives: only with AE2 installed (./gradlew runGameTestServer -PwithAe2)

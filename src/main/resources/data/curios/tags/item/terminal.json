@@ -2,6 +2,10 @@
   "replace": false,
   "values": [
     "ironvault:wireless_terminal",
-    "ironvault:wireless_crafting_terminal"
+    "ironvault:wireless_crafting_terminal",
+    "ironvault:wireless_pattern_terminal",
+    "ironvault:wireless_pattern_access_terminal",
+    "ironvault:wireless_crafting_status_terminal",
+    "ironvault:wireless_universal_terminal"
   ]
 }

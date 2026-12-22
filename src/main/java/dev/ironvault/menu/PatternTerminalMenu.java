@@ -59,13 +59,22 @@ public class PatternTerminalMenu extends GridMenu {
     public static PatternTerminalMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
         boolean wireless = buf.readBoolean();
         TerminalKind tab = TerminalKind.readTab(buf);
-        PatternTerminalMenu menu = new PatternTerminalMenu(id, inventory, null, new PatternEncoder(() -> { }));
+        // A Wireless Pattern Encoding Terminal has the card slots; a Universal Terminal's Pattern tab only leaves room for them
+        net.minecraft.world.Container upgrades = wireless && tab == null
+                ? new net.minecraft.world.SimpleContainer(dev.ironvault.item.WirelessTerminalItem.SLOTS) : null;
+        PatternTerminalMenu menu = new PatternTerminalMenu(id, inventory, null, new PatternEncoder(() -> { }), upgrades);
         menu.setUniversalTab(tab);
         menu.setWireless(wireless);
         return menu;
     }
 
     public PatternTerminalMenu(int id, Inventory inventory, @Nullable GridHost host, PatternEncoder encoder) {
+        this(id, inventory, host, encoder, null);
+    }
+
+    /** With {@code upgrades}, the card slots of a Wireless Pattern Encoding Terminal. */
+    public PatternTerminalMenu(int id, Inventory inventory, @Nullable GridHost host, PatternEncoder encoder,
+                               net.minecraft.world.@Nullable Container upgrades) {
         super(ModMenus.PATTERN_TERMINAL.get(), id, inventory, host);
         this.encoder = encoder;
         for (int i = 0; i < PatternData.INPUTS; i++) addSlot(new GhostSlot(encoder.inputs, i, false));
@@ -73,6 +82,7 @@ public class PatternTerminalMenu extends GridMenu {
         addSlot(new PatternSlot(PatternEncoder.BLANK, BLANK_Y));
         addSlot(new PatternSlot(PatternEncoder.ENCODED, ENCODED_Y));
         addPlayerSlots();
+        addUpgradeSlots(upgrades);
         // Keeps the client's mode in step with the server's
         addDataSlot(new DataSlot() {
             @Override
@@ -196,7 +206,7 @@ public class PatternTerminalMenu extends GridMenu {
             case BUTTON_CLEAR -> encoder.clear();
             case BUTTON_SUBSTITUTES -> encoder.setSubstitutes(!encoder.substitutes());
             default -> {
-                return false;
+                return super.clickMenuButton(player, id);
             }
         }
         return true;

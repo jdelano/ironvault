@@ -67,8 +67,11 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
     private java.util.Set<ItemResource> clientCraftables = java.util.Set.of();
     private int clientVersion;
 
-    /** Item-area x of the upgrade slots, in a side panel left of the screen (wireless terminals only). */
-    public static final int UPGRADE_X = -19;
+    /**
+     * Item-area x of the side panel's slots (a wireless terminal's cards, a Vault Chest's disk) until the window's size is
+     * known: {@link #applyLayout} puts them right of the window ({@link #sideSlotX}).
+     */
+    public static final int UPGRADE_X = 184;
     public static final int UPGRADE_Y = 18;
 
     /** First and count of the slots in the side panel (upgrade cards, or a Vault Chest's disk). */
@@ -242,6 +245,18 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
             s.x = x + (i % 9) * 18;
             s.y = i < 27 ? layout.invY() + (i / 9) * 18 : layout.invY() + 58;
         }
+        // The side panel hangs off the window's right edge, so tabs on the left never have a gap beside them
+        for (int i = 0; hasSidePanel() && i < sideSlotCount; i++) slots.get(sideSlotStart + i).x = sideSlotX(layout.width());
+    }
+
+    /** Left edge of the side panel, for a window this wide: just right of it, as the Importer's and Exporter's are. */
+    public static int sidePanelX(int windowWidth) {
+        return windowWidth + 1;
+    }
+
+    /** Item-area x of the side panel's slots, for a window this wide. */
+    public static int sideSlotX(int windowWidth) {
+        return sidePanelX(windowWidth) + 7;
     }
 
     public int playerSlotStart() {

@@ -35,6 +35,8 @@ public class IronvaultClient {
                 e.registerModel(Ironvault.id("disk_drive"), DiskDriveModel.Unbaked.MAP_CODEC));
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterItemModelsEvent e) ->
                 e.register(Ironvault.id("facade"), FacadeItemModel.Unbaked.MAP_CODEC));
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterItemModelsEvent e) ->
+                e.register(Ironvault.id("encoded_pattern"), EncodedPatternItemModel.Unbaked.MAP_CODEC));
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent e) ->
                 e.register(PatternTooltip.Data.class, PatternTooltip::new));
         NeoForge.EVENT_BUS.addListener(IronvaultClient::onTooltip);
@@ -100,6 +102,7 @@ public class IronvaultClient {
         event.register(ModMenus.LEVEL_EMITTER.get(), LevelEmitterScreen::new);
         event.register(ModMenus.WORLD_PART.get(), WorldPartScreen::new);
         event.register(ModMenus.ANTENNA.get(), AntennaScreen::new);
+        event.register(ModMenus.WIRELESS_CARDS.get(), WirelessCardsScreen::new);
         event.register(ModMenus.WIRELESS_HUB.get(), WirelessHubScreen::new);
         event.register(ModMenus.AUTOCRAFTER.get(), AutocrafterScreen::new);
         event.register(ModMenus.JOB_REQUESTER.get(), JobRequesterScreen::new);

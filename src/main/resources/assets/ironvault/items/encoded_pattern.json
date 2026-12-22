@@ -1,6 +1,9 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "ironvault:item/encoded_pattern"
+    "type": "ironvault:encoded_pattern",
+    "sheet": {
+      "type": "minecraft:model",
+      "model": "ironvault:item/encoded_pattern"
+    }
   }
 }

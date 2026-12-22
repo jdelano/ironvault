@@ -24,8 +24,6 @@ public final class TerminalTabs {
     private static final int GAP = 2;
     /** Where the column starts below the window's top edge (under the title bar). */
     private static final int TOP = 18;
-    /** How far a wireless terminal's card panel pushes the column left. */
-    public static final int PANEL_ROOM = 28;
 
     private TerminalTabs() {
     }
@@ -34,7 +32,7 @@ public final class TerminalTabs {
     public static List<Rect2i> add(Object menu, int left, int top, Consumer<AbstractWidget> adder) {
         if (!(menu instanceof TerminalMenu terminal) || terminal.universalTab() == null) return List.of();
         TerminalKind current = terminal.universalTab();
-        int x = left - SIZE - 1 - (terminal.wireless() ? PANEL_ROOM : 0);
+        int x = left - SIZE - 1;
         int y = top + TOP;
         for (TerminalKind kind : TerminalKind.TABS) {
             adder.accept(new Tab(x, y, kind, kind == current));

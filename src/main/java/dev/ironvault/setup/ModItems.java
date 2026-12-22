@@ -143,9 +143,17 @@ public final class ModItems {
             p -> new FluidDiskItem(p, DiskTier.COSMIC, COSMIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
 
     public static final DeferredItem<WirelessTerminalItem> WIRELESS_TERMINAL = ITEMS.registerItem("wireless_terminal",
-            p -> new WirelessTerminalItem(p, false), p -> p.stacksTo(1));
+            p -> new WirelessTerminalItem(p, dev.ironvault.menu.TerminalKind.BASIC), p -> p.stacksTo(1));
     public static final DeferredItem<WirelessTerminalItem> WIRELESS_CRAFTING_TERMINAL = ITEMS.registerItem("wireless_crafting_terminal",
-            p -> new WirelessTerminalItem(p, true), p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
+            p -> new WirelessTerminalItem(p, dev.ironvault.menu.TerminalKind.CRAFTING), p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
+    public static final DeferredItem<WirelessTerminalItem> WIRELESS_PATTERN_TERMINAL = ITEMS.registerItem("wireless_pattern_terminal",
+            p -> new WirelessTerminalItem(p, dev.ironvault.menu.TerminalKind.PATTERN), p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
+    public static final DeferredItem<WirelessTerminalItem> WIRELESS_PATTERN_ACCESS_TERMINAL = ITEMS.registerItem("wireless_pattern_access_terminal",
+            p -> new WirelessTerminalItem(p, dev.ironvault.menu.TerminalKind.ACCESS), p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
+    public static final DeferredItem<WirelessTerminalItem> WIRELESS_CRAFTING_STATUS_TERMINAL = ITEMS.registerItem("wireless_crafting_status_terminal",
+            p -> new WirelessTerminalItem(p, dev.ironvault.menu.TerminalKind.STATUS), p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
+    public static final DeferredItem<WirelessTerminalItem> WIRELESS_UNIVERSAL_TERMINAL = ITEMS.registerItem("wireless_universal_terminal",
+            p -> new WirelessTerminalItem(p, dev.ironvault.menu.TerminalKind.UNIVERSAL), p -> p.stacksTo(1).rarity(Rarity.RARE));
 
     public static final DeferredItem<UpgradeItem> RANGE_UPGRADE = ITEMS.registerItem("range_upgrade",
             p -> new UpgradeItem(p, UpgradeItem.Type.RANGE), p -> p.stacksTo(16));

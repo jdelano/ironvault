@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "ironvault:wireless_terminal",
+    "ironvault:universal_terminal"
+  ],
+  "result": {
+    "id": "ironvault:wireless_universal_terminal"
+  }
+}

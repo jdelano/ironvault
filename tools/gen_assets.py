@@ -478,6 +478,47 @@ def tex_wireless_crafting():
     save(img, "item", "wireless_crafting_terminal")
 
 
+def tex_wireless_more():
+    """The other wireless terminals: the same handheld, its screen showing what its block terminal's front shows."""
+    # Pattern Encoding: a pattern sheet with a pencil beside it
+    img = new()
+    d = ImageDraw.Draw(img)
+    handheld(img, d)
+    d.rectangle([6, 6, 8, 9], fill=rgb(PAPER))
+    for (x, y) in [(7, 7), (7, 8)]:
+        img.putpixel((x, y), rgb(PAPER_MARK))
+    img.putpixel((9, 6), rgb("#EE9AA6"))
+    img.putpixel((9, 7), rgb("#F5C431"))
+    img.putpixel((9, 8), rgb("#F5C431"))
+    img.putpixel((9, 9), rgb("#3A3B44"))
+    save(img, "item", "wireless_pattern_terminal")
+    # Pattern Access: two holders, each with a row of patterns
+    img = new()
+    d = ImageDraw.Draw(img)
+    handheld(img, d)
+    for y in (6, 8):
+        d.rectangle([6, y, 6, y + 1], fill=rgb(GREY_BLOCK))
+        d.rectangle([8, y, 9, y + 1], fill=rgb(PAPER))
+        img.putpixel((8, y + 1), rgb(PAPER_MARK))
+    save(img, "item", "wireless_pattern_access_terminal")
+    # Crafting Status: jobs with their progress bars
+    img = new()
+    d = ImageDraw.Draw(img)
+    handheld(img, d)
+    for (y, done) in [(6, 3), (8, 1)]:
+        d.line([6, y, 9, y], fill=rgb(PHOSPHOR_DIM))
+        d.line([6, y, 5 + done, y], fill=rgb(PHOSPHOR))
+    img.putpixel((6, 9), rgb(AMBER))
+    save(img, "item", "wireless_crafting_status_terminal")
+    # Universal: the four modes, one in each corner
+    img = new()
+    d = ImageDraw.Draw(img)
+    handheld(img, d)
+    for (x, y, col) in [(6, 6, AMBER), (8, 6, PAPER), (6, 8, GREY_BLOCK), (8, 8, PHOSPHOR)]:
+        d.rectangle([x, y, x + 1, y + 1], fill=rgb(col))
+    save(img, "item", "wireless_universal_terminal")
+
+
 def tex_power_cell():
     # Side: a tall gauge of 4 yellow bars lit from the bottom, and the red power light under them
     for charge in range(5):
@@ -1038,6 +1079,7 @@ def textures():
     tex_card("universal_card", "#7A3FB0", "universal")
     tex_wireless_blocks()
     tex_wireless_crafting()
+    tex_wireless_more()
     tex_generator()
     tex_solar()
     tex_potato_battery()
@@ -1540,10 +1582,14 @@ def models():
     for item in ["disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
                  "stellar_storage_chip", "galactic_storage_chip", "cosmic_storage_chip",
                  "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "link_upgrade", "redstone_card", "wireless_crafting_terminal",
+                 "wireless_pattern_terminal", "wireless_pattern_access_terminal", "wireless_crafting_status_terminal", "wireless_universal_terminal",
                  "magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card",
                  "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "autocrafter_upgrade_kit"]:
         flat_item(item)
     facade_item()
+    # An encoded pattern draws as what it makes while Shift is held (client EncodedPatternItemModel)
+    write_json(os.path.join(ASSETS, "items", "encoded_pattern.json"),
+               {"model": {"type": m("encoded_pattern"), "sheet": {"type": "minecraft:model", "model": m("item/encoded_pattern")}}})
     block_item("fluid_ghost", "minecraft:item/bucket")
     for tier in TIERS:
         flat_item(f"{tier}_fluid_disk")
@@ -1936,6 +1982,10 @@ def recipes():
     RECIPES.extend(["autocrafter", "advanced_autocrafter", "autocrafter_upgrade_kit", "blank_pattern", "pattern_terminal", "pattern_provider", "slim_pattern_provider",
                     "pattern_provider_from_slim", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal", "job_requester"])
     shapeless("wireless_crafting_terminal", [m("wireless_terminal"), "minecraft:crafting_table", C])
+    # The other wireless terminals: a Wireless Terminal and the block terminal it carries
+    for kind in ["pattern_terminal", "pattern_access_terminal", "crafting_status_terminal", "universal_terminal"]:
+        shapeless("wireless_" + kind, [m("wireless_terminal"), m(kind)])
+        RECIPES.append("wireless_" + kind)
     shaped("range_upgrade", [" E ", "GCG", " R "], {"E": "minecraft:ender_pearl", "G": G, "C": C, "R": R}, category="misc")
     shaped("dimensional_upgrade", ["EDE", "AXA", "EDE"],
            {"E": "minecraft:ender_eye", "D": "minecraft:diamond", "A": m("advanced_vault_circuit"), "X": m("range_upgrade")}, category="misc")
@@ -2465,6 +2515,15 @@ def build_lang():
         "item.ironvault.wireless_terminal": "Wireless Terminal",
         "curios.identifier.terminal": "Terminal",
         "item.ironvault.wireless_crafting_terminal": "Wireless Crafting Terminal",
+        "item.ironvault.wireless_pattern_terminal": "Wireless Pattern Encoding Terminal",
+        "item.ironvault.wireless_pattern_access_terminal": "Wireless Pattern Access Terminal",
+        "item.ironvault.wireless_crafting_status_terminal": "Wireless Crafting Status Terminal",
+        "item.ironvault.wireless_universal_terminal": "Wireless Universal Terminal",
+        "gui.ironvault.wireless_cards": "Terminal Cards",
+        "gui.ironvault.wireless_cards.antenna": "The antenna's range",
+        "gui.ironvault.wireless_cards.range": "Antenna range + %s blocks",
+        "gui.ironvault.wireless_cards.unlimited": "Unlimited range",
+        "gui.ironvault.wireless_cards.hint": "Range and expansion cards",
         "item.ironvault.disk_housing": "Disk Housing",
         "item.ironvault.fluid_disk_housing": "Fluid Disk Housing",
         "item.ironvault.copper_fluid_disk": "Copper Fluid Disk",
@@ -2846,6 +2905,26 @@ def build_lang():
                                        "Sneak-use on a network block to link it.",
                                        "Open Wireless Terminal (in Controls) opens",
                                        "it from anywhere in your inventory."],
+        "wireless_pattern_terminal": ["A Pattern Encoding Terminal in your pocket.",
+                                      "Sneak-use on a network block to link it;",
+                                      "its cards are in its side panel. For the",
+                                      "network's admins (with a Network Lock)."],
+        "wireless_pattern_access_terminal": ["A Pattern Access Terminal in your pocket:",
+                                             "every pattern holder on the network.",
+                                             "Sneak-use on a network block to link it,",
+                                             "anywhere else to change its cards.",
+                                             "For the network's admins."],
+        "wireless_crafting_status_terminal": ["A Crafting Status Terminal in your pocket:",
+                                              "the network's jobs, their progress, and",
+                                              "Cancel. Sneak-use on a network block to",
+                                              "link it, anywhere else to change its cards.",
+                                              "For the network's admins."],
+        "wireless_universal_terminal": ["A Universal Terminal in your pocket:",
+                                        "Crafting, Pattern Encoding, Pattern Access",
+                                        "and Crafting Status tabs. Sneak-use on a",
+                                        "network block to link it; its cards are in",
+                                        "the Crafting tab. Players who may only use",
+                                        "the network get the Crafting tab."],
         "disk_housing": ["Combine with a Storage Chip to make a disk.",
                          "Sneak-use an empty disk to get both back."],
         "fluid_disk_housing": ["Combine with a Storage Chip to make a",
@@ -3016,7 +3095,9 @@ def curios():
                {"size": 1, "order": 150, "icon": m("slot/terminal"), "add_cosmetic": False, "render_toggle": False})
     write_json(os.path.join(DATA, "curios", "entities", "terminal.json"), {"entities": ["player"], "slots": ["terminal"]})
     write_json(os.path.join(ROOT, "data", "curios", "tags", "item", "terminal.json"),
-               {"replace": False, "values": [m("wireless_terminal"), m("wireless_crafting_terminal")]})
+               {"replace": False, "values": [m("wireless_terminal"), m("wireless_crafting_terminal"), m("wireless_pattern_terminal"),
+                                             m("wireless_pattern_access_terminal"), m("wireless_crafting_status_terminal"),
+                                             m("wireless_universal_terminal")]})
     # The empty slot's icon, drawn like Curios' own: a one-pixel grey outline of a handheld terminal
     rows = [
         "................",

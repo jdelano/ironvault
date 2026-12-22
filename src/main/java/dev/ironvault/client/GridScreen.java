@@ -131,9 +131,9 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
                 sideRoom(menu.universalTab() != null, menu.hasSidePanel() || menu.wireless()), width, height);
     }
 
-    /** Room the window needs on each side for the tab column and/or the card panel. */
+    /** Room the window needs on each side (it's centred): the tab column hangs off the left, the card panel off the right. */
     private static int sideRoom(boolean tabs, boolean panel) {
-        return (tabs ? 30 : 0) + (panel ? (tabs ? TerminalTabs.PANEL_ROOM : 30) : 0);
+        return tabs || panel ? 30 : 0;
     }
 
     /** The layout for a size choice and a section height, shrunk to fit a game window of {@code screenW} x {@code screenH}. */
@@ -168,7 +168,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         super.init();
         addTerminalTabs();
         if (menu.hasSidePanel()) {
-            magnetButton = addRenderableWidget(IconButton.tool(leftPos + GridMenu.UPGRADE_X - 1,
+            magnetButton = addRenderableWidget(IconButton.tool(leftPos + GridMenu.sideSlotX(imageWidth) - 1,
                     topPos + GridMenu.UPGRADE_Y + menu.sideSlotCount() * 18 + 2, this::magnetIcon,
                     () -> menu.magnetMode() != WirelessCards.MAGNET_OFF, this::magnetTooltip, b -> {
                         if (menu.clickMenuButton(minecraft.player, GridMenu.BUTTON_MAGNET)) {
@@ -459,10 +459,13 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         return new int[]{leftPos + TerminalLayout.GRID_X + cx * 18, topPos + TerminalLayout.GRID_Y + cy * 18};
     }
 
-    /** Upgrade side panel (wireless terminals, Vault Chest), left of the window. */
-    private static final int PANEL_X = GridMenu.UPGRADE_X - 7;
+    /** Upgrade side panel (wireless terminals, Vault Chest), right of the window. */
     private static final int PANEL_W = 28;
     private static final int PANEL_Y = 10;
+
+    private int panelX() {
+        return GridMenu.sidePanelX(imageWidth);
+    }
 
     private int panelHeight() {
         return menu.sideSlotCount() * 18 + 24 + (showsMagnet() ? 20 : 0);
@@ -472,14 +475,14 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     @Override
     public List<Rect2i> getExtraAreas() {
         List<Rect2i> areas = new ArrayList<>();
-        if (menu.hasSidePanel()) areas.add(new Rect2i(leftPos + PANEL_X, topPos + PANEL_Y, PANEL_W + 1, panelHeight() + 1));
+        if (menu.hasSidePanel()) areas.add(new Rect2i(leftPos + panelX(), topPos + PANEL_Y, PANEL_W + 1, panelHeight() + 1));
         areas.addAll(tabAreas());
         return areas;
     }
 
     @Override
     protected boolean hasClickedOutside(double mx, double my, int xo, int yo) {
-        boolean inPanel = menu.hasSidePanel() && mx >= xo + PANEL_X && mx < xo + PANEL_X + PANEL_W
+        boolean inPanel = menu.hasSidePanel() && mx >= xo + panelX() && mx < xo + panelX() + PANEL_W
                 && my >= yo + PANEL_Y && my < yo + PANEL_Y + panelHeight();
         return !inPanel && super.hasClickedOutside(mx, my, xo, yo);
     }
@@ -493,7 +496,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         boolean s7 = GuiUtil.system7();
         int x = leftPos;
         int y = topPos;
-        if (menu.hasSidePanel()) GuiUtil.panel(g, x + PANEL_X, y + PANEL_Y, PANEL_W, panelHeight());
+        if (menu.hasSidePanel()) GuiUtil.panel(g, x + panelX(), y + PANEL_Y, PANEL_W, panelHeight());
         extractWindow(g);
         GuiUtil.textField(g, searchFieldX, y + TerminalLayout.SEARCH_Y, searchFieldW, TerminalLayout.SEARCH_H);
         clearSearch.visible = !search.getValue().isEmpty();
