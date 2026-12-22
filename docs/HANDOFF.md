@@ -7,7 +7,8 @@ unchanged planned once per job (`crafting/Reusables`, from `getRemainingItems`),
 that wear planned by crafts left (`CraftingPlan.wornFirst`, `CraftingJob.wornCopies`); and JEI's "+" at the Crafting
 Terminal falling back to used items JEI counts as the same for recipes (`RecipeTransfer.SameKind`, JEI's
 `getUidForStack(…, UidContext.Recipe)`). 0.6.3 had cables draw arms toward other mods' FE blocks
-(`CableBusBlock.offersPower`, `refreshArms`). 0.6.2 had Pattern Providers keep a pattern's layout for blocks in
+(`CableBusBlock.offersPower`, `refreshArms`); it was never published, so the 0.6.4 notes include its fix and upgrade
+from 0.6.2. 0.6.2 had Pattern Providers keep a pattern's layout for blocks in
 `ironvault:keeps_pattern_layout` and pulse redstone after each batch (the contract with The Eternal Blade's Eternal
 Forge, github.com/jdelano/eternal-blade). 0.6.1 added numbered terminal updates (`menu/GridSync`), one save file per
 disk (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. `v0.6-wip` is the work branch. On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
