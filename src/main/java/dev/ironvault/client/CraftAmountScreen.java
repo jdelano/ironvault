@@ -100,11 +100,12 @@ public class CraftAmountScreen extends Screen {
                 b -> minecraft.setScreen(new CraftPreviewScreen(this))).bounds(x + 10, y + H - 26, 64, 18)
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("gui.ironvault.craft.preview.tooltip"))).build());
         previewButton.active = plan != null;
-        startButton = addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.craft.start"), b -> send(true))
-                .bounds(x + 78, y + H - 26, 64, 18).build());
-        startButton.active = false;
+        // Start last, on the right
         addRenderableWidget(ThemedButton.builder(Component.translatable("gui.back"), b -> onClose())
+                .bounds(x + 78, y + H - 26, 64, 18).build());
+        startButton = addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.craft.start"), b -> send(true))
                 .bounds(x + 146, y + H - 26, 64, 18).build());
+        startButton.active = false;
         send(false);
     }
 

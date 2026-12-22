@@ -114,9 +114,10 @@ public class CraftPreviewScreen extends Screen {
         scroller.resize(listH + HEADER_H);
         scroller.place(listX + listW + 2, listY - HEADER_H);
         int by = top() + h - 26;
-        startButton = addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.craft.start"), b -> parent.start())
-                .bounds(left() + w / 2 - 68, by, 64, 18).build());
+        // Back, then Start on the right, as on the Request Crafting screen
         addRenderableWidget(ThemedButton.builder(Component.translatable("gui.back"), b -> onClose())
+                .bounds(left() + w / 2 - 68, by, 64, 18).build());
+        startButton = addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.craft.start"), b -> parent.start())
                 .bounds(left() + w / 2 + 4, by, 64, 18).build());
         startButton.active = parent.canStart();
     }
