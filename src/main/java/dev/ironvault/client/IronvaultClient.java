@@ -56,8 +56,26 @@ public class IronvaultClient {
         event.register(OPEN_TERMINAL);
     }
 
+    /** Tasks run on coming client ticks until each says it's done (true), or gives up after a second. */
+    private static final java.util.List<Object[]> LATER = new java.util.ArrayList<>();
+
+    /** Runs {@code task} on the next client tick, and again each tick until it returns true (for at most 20 ticks). */
+    public static void soon(java.util.function.BooleanSupplier task) {
+        LATER.add(new Object[]{task, 20});
+    }
+
+    private static void runLater() {
+        for (var it = LATER.iterator(); it.hasNext(); ) {
+            Object[] entry = it.next();
+            int left = (int) entry[1] - 1;
+            entry[1] = left;
+            if (((java.util.function.BooleanSupplier) entry[0]).getAsBoolean() || left <= 0) it.remove();
+        }
+    }
+
     private static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        if (!LATER.isEmpty()) runLater();
         while (OPEN_TERMINAL.consumeClick()) {
             if (mc.player != null && mc.screen == null) {
                 net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(dev.ironvault.packet.OpenTerminalPayload.INSTANCE);

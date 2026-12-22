@@ -55,11 +55,33 @@ public class CraftAmountScreen extends Screen {
     }
 
     public CraftAmountScreen(Screen parent, GridMenu menu, ItemResource resource) {
+        this(parent, menu, resource, 1);
+    }
+
+    /** Opens with {@code amount} filled in. */
+    public CraftAmountScreen(Screen parent, GridMenu menu, ItemResource resource, int amount) {
         super(Component.translatable("gui.ironvault.craft.title"));
         this.parent = parent;
         this.menu = menu;
         this.resource = resource;
         this.icon = resource.toStack(1);
+        this.amountText = Integer.toString(Math.max(1, Math.min(100_000, amount)));
+    }
+
+    /**
+     * Asks for each of {@code items} in turn, over the terminal showing {@code menu}: a Request Crafting screen for the
+     * first, and when it's started (or Back is pressed) the next, then the terminal again. False, opening nothing, while
+     * the terminal isn't the screen shown.
+     */
+    public static boolean requestAll(GridMenu menu, java.util.Map<ItemResource, Integer> items) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (!(mc.screen instanceof GridScreen<?> terminal) || terminal.getMenu() != menu) return false;
+        if (items.isEmpty()) return true;
+        List<java.util.Map.Entry<ItemResource, Integer>> list = new ArrayList<>(items.entrySet());
+        Screen next = terminal;
+        for (int i = list.size() - 1; i >= 0; i--) next = new CraftAmountScreen(next, menu, list.get(i).getKey(), list.get(i).getValue());
+        mc.setScreen(next);
+        return true;
     }
 
     private int left() {

@@ -17,7 +17,10 @@ Terminal falling back to used items JEI counts as the same for recipes (`RecipeT
 from 0.6.2. 0.6.2 had Pattern Providers keep a pattern's layout for blocks in
 `ironvault:keeps_pattern_layout` and pulse redstone after each batch (the contract with The Eternal Blade's Eternal
 Forge, github.com/jdelano/eternal-blade). 0.6.1 added numbered terminal updates (`menu/GridSync`), one save file per
-disk (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. `v0.6-wip` is the work branch. On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
+disk (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. `v0.6-wip` holds 0.6.6: JEI's "+" at the Crafting Terminal stays usable when the network can
+craft a missing ingredient (`RecipeTransfer.planGrid`/`GridFill`/`sendGrid`; the JEI handler's `CraftMissing` error is
+COSMETIC), filling the rest of the grid, and Ctrl-click opens Request Crafting for each missing item
+(`CraftAmountScreen.requestAll`, run from `IronvaultClient.soon` once JEI's screen has closed). REI's "+" is unchanged. On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
 0.6.0 changelog includes 0.5.1's ferrite change. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
 

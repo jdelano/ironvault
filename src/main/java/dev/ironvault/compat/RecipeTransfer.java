@@ -83,6 +83,42 @@ public final class RecipeTransfer {
      */
     public static List<Integer> craftingTerminal(CraftingTerminalMenu menu, Player player, List<SlotOptions> grid, boolean send,
                                                  @Nullable SameKind sameKind) {
+        GridFill fill = planGrid(menu, player, grid, sameKind);
+        if (fill.missing().isEmpty() && send) sendGrid(menu, fill);
+        return fill.missing();
+    }
+
+    /**
+     * The Crafting Terminal's grid worked out for a recipe: what each slot gets (the item known to be available first),
+     * the slots nothing available fills, and, of those, the item the network can craft for each.
+     */
+    public record GridFill(List<List<ItemStack>> options, List<Integer> missing, Map<Integer, ItemResource> craftable) {
+        /** Missing slots the network can't craft for either. */
+        public List<Integer> uncraftable() {
+            return missing.stream().filter(i -> !craftable.containsKey(i)).toList();
+        }
+
+        /** How many of each missing item to craft: one per slot it's missing from, in grid order. */
+        public Map<ItemResource, Integer> toCraft() {
+            Map<ItemResource, Integer> counts = new LinkedHashMap<>();
+            for (int i : missing) {
+                ItemResource res = craftable.get(i);
+                if (res != null) counts.merge(res, 1, Integer::sum);
+            }
+            return counts;
+        }
+    }
+
+    /** Fills the grid with what {@code fill} found; slots it found nothing for are left empty. */
+    public static void sendGrid(CraftingTerminalMenu menu, GridFill fill) {
+        if (fill.options().size() > 9) return;
+        List<List<ItemStack>> options = new ArrayList<>(fill.options());
+        for (int i : fill.missing()) options.set(i, List.of());
+        ClientPacketDistributor.sendToServer(new CraftingTransferPayload(menu.containerId, options));
+    }
+
+    /** As {@link #craftingTerminal}, without sending: see {@link GridFill}. */
+    public static GridFill planGrid(CraftingTerminalMenu menu, Player player, List<SlotOptions> grid, @Nullable SameKind sameKind) {
         // Everything the player could use: network contents, their inventory, and what is already in the grid.
         Map<ItemResource, Long> available = new LinkedHashMap<>();
         for (GridEntry e : menu.getClientEntries()) available.merge(e.resource(), e.amount(), Long::sum);
@@ -128,10 +164,19 @@ public final class RecipeTransfer {
                 options.add(ordered);
             }
         }
-        if (missing.isEmpty() && send && options.size() <= 9) {
-            ClientPacketDistributor.sendToServer(new CraftingTransferPayload(menu.containerId, options));
+        // For a missing slot, the first item it accepts that the network has a pattern for
+        Map<Integer, ItemResource> craftable = new LinkedHashMap<>();
+        Set<ItemResource> craftables = menu.getClientCraftables();
+        for (int index : missing) {
+            for (ItemStack s : grid.get(index).items()) {
+                ItemResource res = ItemResource.of(s);
+                if (craftables.contains(res)) {
+                    craftable.put(index, res);
+                    break;
+                }
+            }
         }
-        return missing;
+        return new GridFill(options, missing, craftable);
     }
 
     private static Map<net.minecraft.world.item.Item, List<ItemResource>> byItem(Map<ItemResource, Long> available) {
