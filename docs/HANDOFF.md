@@ -1,6 +1,12 @@
 # Handoff notes (for continuing in a new Claude Code session)
 
-`main` is release 0.6.4 (tag `v0.6.4`; jars for every release are on the `downloads` branch). 0.6.4 has wireless
+`main` is release 0.6.5 (tag `v0.6.5`; jars for every release are on the `downloads` branch). 0.6.5 has Wireless
+Pattern Encoding, Pattern Access, Crafting Status and Universal Terminals (`WirelessTerminalItem` has a `TerminalKind`;
+`KindHost` opens the non-grid kinds, `host()` is what tests use), a card screen for every wireless terminal
+(`WirelessCardsMenu`, sneak-use in the air), the grid screens' side panel on the right (`GridMenu.sidePanelX`), encoded
+patterns drawn as their output while Shift is down (`client/EncodedPatternItemModel`), and the Request Crafting screen's
+Preview button opening `client/CraftPreviewScreen`, the job itemized (rows from `CraftPlanPayload`'s used/crafted/missing
+lists; it reads the parent screen's plan, so updates and Start go through `CraftAmountScreen`). 0.6.4 had wireless
 terminals work from a Curios "terminal" slot (`item/TerminalSlot`: an inventory or Curios slot;
 `compat/curios/CuriosTerminals` is the only code that touches Curios); crafting ingredients a recipe gives back
 unchanged planned once per job (`crafting/Reusables`, from `getRemainingItems`), and with Substitutes on, ingredients
@@ -11,13 +17,7 @@ Terminal falling back to used items JEI counts as the same for recipes (`RecipeT
 from 0.6.2. 0.6.2 had Pattern Providers keep a pattern's layout for blocks in
 `ironvault:keeps_pattern_layout` and pulse redstone after each batch (the contract with The Eternal Blade's Eternal
 Forge, github.com/jdelano/eternal-blade). 0.6.1 added numbered terminal updates (`menu/GridSync`), one save file per
-disk (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. `v0.6-wip` holds 0.6.5: Wireless Pattern Encoding, Pattern Access, Crafting Status and Universal
-Terminals (`WirelessTerminalItem` has a `TerminalKind`; `KindHost` opens the non-grid kinds, `host()` is what tests use),
-a card screen for every wireless terminal (`WirelessCardsMenu`, sneak-use in the air), the grid screens' side panel on
-the right (`GridMenu.sidePanelX`), and encoded patterns drawn as their output while Shift is down
-(`client/EncodedPatternItemModel`). The Request Crafting screen's Preview button opens `client/CraftPreviewScreen`, the
-job itemized (rows from `CraftPlanPayload`'s used/crafted/missing lists; it reads the parent screen's plan, so updates
-and Start go through `CraftAmountScreen`). On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
+disk (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. `v0.6-wip` is the work branch. On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
 0.6.0 changelog includes 0.5.1's ferrite change. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
 
