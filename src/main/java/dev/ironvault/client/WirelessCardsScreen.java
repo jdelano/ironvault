@@ -1,5 +1,9 @@
 package dev.ironvault.client;
 
+import java.util.List;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.Style;
+
 import dev.ironvault.client.widget.IconButton;
 import dev.ironvault.client.widget.Icons;
 import dev.ironvault.item.UpgradeItem;
@@ -72,8 +76,57 @@ public class WirelessCardsScreen extends IronvaultScreen<WirelessCardsMenu> {
         Component text = bonus < 0 ? Component.translatable("gui.ironvault.wireless_cards.unlimited")
                 : bonus == 0 ? Component.translatable("gui.ironvault.wireless_cards.antenna")
                 : Component.translatable("gui.ironvault.wireless_cards.range", bonus);
-        g.text(font, text, (imageWidth - font.width(text)) / 2, 46, GuiUtil.label(), false);
-        Component hint = Component.translatable("gui.ironvault.wireless_cards.hint");
-        g.text(font, hint, (imageWidth - font.width(hint)) / 2, 58, GuiUtil.hint(), false);
+        // Both lines wrap inside the window's border. Between the cards and the Inventory label there's room for three
+        // lines, so a long translation shortens the hint (ending it with "...", the whole of it on hover) before the range
+        List<String> range = lines(text);
+        List<String> hints = lines(hint());
+        int rangeLines = Math.min(range.size(), TEXT_LINES);
+        int hintLines = Math.max(0, Math.min(hints.size(), TEXT_LINES - rangeLines));
+        hintCut = hintLines < hints.size();
+        if (hintCut && hintLines > 0) hints.set(hintLines - 1, shortened(hints.get(hintLines - 1)));
+        int y = TEXT_TOP + (TEXT_LINES - rangeLines - hintLines) * LINE_H / 2;
+        for (int i = 0; i < rangeLines; i++, y += LINE_H) centred(g, range.get(i), y, GuiUtil.label());
+        for (int i = 0; i < hintLines; i++, y += LINE_H) centred(g, hints.get(i), y, GuiUtil.hint());
     }
+
+    @Override
+    protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        if (hintCut && menu.getCarried().isEmpty() && isHovering(TEXT_MARGIN, TEXT_TOP, imageWidth - 2 * TEXT_MARGIN, TEXT_LINES * LINE_H, mouseX, mouseY)) {
+            g.setTooltipForNextFrame(font, font.split(hint(), 180), mouseX, mouseY);
+            return;
+        }
+        super.extractTooltip(g, mouseX, mouseY);
+    }
+
+    private static Component hint() {
+        return Component.translatable("gui.ironvault.wireless_cards.hint");
+    }
+
+    /** A text's lines, wrapped to fit inside the window's border. */
+    private List<String> lines(Component text) {
+        List<String> lines = new java.util.ArrayList<>();
+        for (FormattedText line : font.getSplitter().splitLines(text, TEXT_W, Style.EMPTY)) lines.add(line.getString());
+        return lines;
+    }
+
+    /** The last line shown of a hint that goes on: cut so that "..." fits after it. */
+    private String shortened(String line) {
+        String s = line.stripTrailing();
+        while (!s.isEmpty() && font.width(s + "...") > TEXT_W) s = s.substring(0, s.length() - 1).stripTrailing();
+        return s + "...";
+    }
+
+    private void centred(GuiGraphicsExtractor g, String line, int y, int color) {
+        g.text(font, line, (imageWidth - font.width(line)) / 2, y, color, false);
+    }
+
+    /** Whether the hint didn't fit, so hovering the text shows it whole. */
+    private boolean hintCut;
+
+    /** The text area under the cards: three lines, clear of the cards above and the Inventory label below. */
+    private static final int TEXT_TOP = WirelessCardsMenu.CARDS_Y + 20;
+    private static final int TEXT_LINES = 3;
+    private static final int LINE_H = 9;
+    private static final int TEXT_MARGIN = 8;
+    private static final int TEXT_W = 176 - 2 * TEXT_MARGIN;
 }
