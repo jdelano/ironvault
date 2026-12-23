@@ -92,8 +92,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         int divider = leftPos + memoryX - 7;
         g.fill(divider, topPos + 18, divider + 1, topPos + imageHeight - 6, dividerColor);
         // The job's corner, framed even while idle, so it reads as the place a running job shows up
-        int boxBottom = menu.isAdvanced() ? l.memoryLabelY() - 3 : JOB_Y + 56;
-        GuiUtil.groupBox(g, leftPos + statusX - 3, topPos + JOB_Y - 4, statusW + 5, boxBottom - (JOB_Y - 4));
+        GuiUtil.groupBox(g, leftPos + statusX - 3, topPos + JOB_Y - 4, statusW + 5, boxBottom() - (JOB_Y - 4));
         if (menu.isAdvanced()) {
             int column = leftPos + COLUMN_X - 6;
             g.fill(column, topPos + 18, column + 1, topPos + imageHeight - 6, dividerColor);
@@ -226,9 +225,39 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         }
     }
 
+    /** Bottom edge of the job's box (below the window's top). */
+    private int boxBottom() {
+        return menu.isAdvanced() ? l.memoryLabelY() - 3 : JOB_Y + 56;
+    }
+
+    /** Text the job's box had to cut short this frame (shown whole when the box is hovered), or null. */
+    private @org.jspecify.annotations.Nullable Component boxCut;
+
+    /**
+     * Grey text wrapped to the job's box from {@code y} down, as many lines as fit above its bottom edge; when it doesn't
+     * all fit, the last line shown ends in "..." and hovering the box shows the whole of it.
+     */
+    private void boxText(GuiGraphicsExtractor g, Component text, int y) {
+        List<String> lines = new ArrayList<>();
+        for (var line : font.getSplitter().splitLines(text, statusW, net.minecraft.network.chat.Style.EMPTY)) lines.add(line.getString());
+        int fit = Math.max(1, (boxBottom() - 1 - y + 1) / 10);
+        if (lines.size() > fit) {
+            String last = lines.get(fit - 1).stripTrailing();
+            while (!last.isEmpty() && font.width(last + "...") > statusW) last = last.substring(0, last.length() - 1).stripTrailing();
+            lines = new ArrayList<>(lines.subList(0, fit));
+            lines.set(fit - 1, last + "...");
+            boxCut = text;
+        }
+        for (String line : lines) {
+            g.text(font, line, statusX, y, 0xFF808080, false);
+            y += 10;
+        }
+    }
+
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractLabels(g, mouseX, mouseY);
+        boxCut = null;
         AutocrafterMemoryPayload.State state = menu.clientState();
         extractLockedRows(g);
         int statusX = this.statusX;
@@ -267,11 +296,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             GuiUtil.fittedText(g, font, Resources.name(step), textX, JOB_Y + 9, statusX + statusW - textX, GuiUtil.hint());
             Component forJob = Component.translatable("gui.ironvault.autocrafter.helping.for",
                     Resources.line(state.target(), state.helpAmount()));
-            int y = JOB_Y + 22;
-            for (var line : font.split(forJob, statusW)) {
-                g.text(font, line, statusX, y, 0xFF808080, false);
-                y += 10;
-            }
+            boxText(g, forJob, JOB_Y + 22);
         } else {
             boolean hasPatterns = false;
             for (int i = 0, n = menu.unlockedPatterns(); i < n; i++) hasPatterns |= menu.slots.get(i).hasItem();
@@ -279,11 +304,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
                     statusX, JOB_Y + 2, GuiUtil.hint(), false);
             Component hint = Component.translatable(menu.helping() ? "gui.ironvault.autocrafter.helping.hint"
                     : hasPatterns ? "gui.ironvault.autocrafter.ready" : "gui.ironvault.autocrafter.hint");
-            int y = JOB_Y + 14;
-            for (var line : font.split(hint, statusW)) {
-                g.text(font, line, statusX, y, 0xFF808080, false);
-                y += 10;
-            }
+            boxText(g, hint, JOB_Y + 14);
         }
         extractDiskLocks(g);
         g.text(font, Component.translatable("gui.ironvault.autocrafter.memory"), memoryX - 1, l.memoryLabelY(), GuiUtil.label(), false);
@@ -298,6 +319,10 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
     protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractTooltip(g, mouseX, mouseY);
         if (!menu.getCarried().isEmpty()) return;
+        if (boxCut != null && isHovering(statusX - 3, JOB_Y - 4, statusW + 5, boxBottom() - (JOB_Y - 4), mouseX, mouseY)) {
+            g.setTooltipForNextFrame(font, font.split(boxCut, 180), mouseX, mouseY);
+            return;
+        }
         AutocrafterMemoryPayload.State state = menu.clientState();
         int entry = entryAt(mouseX, mouseY);
         if (entry >= 0) {
@@ -415,6 +440,16 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
     private int upgradeSlot(Slot slot) {
         int index = slot.index - UPGRADE_START;
         return index >= 0 && index < AutocrafterBlockEntity.UPGRADE_SLOTS ? index : -1;
+    }
+
+    /**
+     * The pattern grid shows each pattern as what it makes (with how many), so you can see at a glance which pattern
+     * makes what; its tooltip is still the pattern's. Elsewhere a pattern looks like a pattern unless Shift is held.
+     */
+    @Override
+    protected void renderSlotContents(GuiGraphicsExtractor g, net.minecraft.world.item.ItemStack stack, Slot slot,
+                                      @org.jspecify.annotations.Nullable String itemCount) {
+        if (patternSlot(slot) < 0 || !GuiUtil.patternAsOutput(g, font, stack, slot.x, slot.y)) super.renderSlotContents(g, stack, slot, itemCount);
     }
 
     /** The pattern slot a menu slot is, or -1. */

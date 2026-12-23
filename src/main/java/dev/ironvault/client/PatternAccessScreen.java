@@ -103,18 +103,7 @@ public class PatternAccessScreen extends IronvaultScreen<PatternAccessMenu> {
     @Override
     protected void renderSlotContents(GuiGraphicsExtractor g, net.minecraft.world.item.ItemStack stack, net.minecraft.world.inventory.Slot slot,
                                       @org.jspecify.annotations.Nullable String itemCount) {
-        dev.ironvault.crafting.PatternData data = slot instanceof PatternSlot ? dev.ironvault.crafting.PatternItem.data(stack) : null;
-        if (data == null) {
-            super.renderSlotContents(g, stack, slot, itemCount);
-            return;
-        }
-        if (data.mainOutput() instanceof net.neoforged.neoforge.transfer.fluid.FluidResource fluid && !fluid.isEmpty()) {
-            FluidRender.icon(g, fluid, slot.x, slot.y);
-            GuiUtil.smallCount(g, font, FluidRender.shortAmount(data.mainAmount()), slot.x, slot.y);
-            return;
-        }
-        g.item(data.output(), slot.x, slot.y);
-        if (data.outputCount() > 1) GuiUtil.smallCount(g, font, String.valueOf(data.outputCount()), slot.x, slot.y);
+        if (!(slot instanceof PatternSlot) || !GuiUtil.patternAsOutput(g, font, stack, slot.x, slot.y)) super.renderSlotContents(g, stack, slot, itemCount);
     }
 
     /** The holder whose icon or name is under the mouse, or -1. */

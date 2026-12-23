@@ -520,6 +520,25 @@ public final class GuiUtil {
         return true;
     }
 
+    /**
+     * Draws an encoded pattern in a slot as what it makes (with how many, if more than one; a fluid as its fluid), for
+     * the screens that hold patterns (an Autocrafter's grid, Pattern Access). Returns false, drawing nothing, for a
+     * stack that isn't an encoded pattern. Its tooltip is still the pattern's.
+     */
+    public static boolean patternAsOutput(GuiGraphicsExtractor g, Font font, net.minecraft.world.item.ItemStack stack, int x, int y) {
+        dev.ironvault.crafting.PatternData data = dev.ironvault.crafting.PatternItem.data(stack);
+        if (data == null) return false;
+        if (data.mainOutput() instanceof net.neoforged.neoforge.transfer.fluid.FluidResource fluid && !fluid.isEmpty()) {
+            FluidRender.icon(g, fluid, x, y);
+            smallCount(g, font, FluidRender.shortAmount(data.mainAmount()), x, y);
+            return true;
+        }
+        if (data.output().isEmpty()) return false;
+        g.item(data.output(), x, y);
+        if (data.outputCount() > 1) smallCount(g, font, String.valueOf(data.outputCount()), x, y);
+        return true;
+    }
+
     /** Centred text; System 7 text has no drop shadow. */
     public static void centeredText(GuiGraphicsExtractor g, Font font, Component text, int cx, int y, int color) {
         g.text(font, text, cx - font.width(text) / 2, y, color, !system7());

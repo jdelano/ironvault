@@ -28,7 +28,8 @@ disk (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. `v0
 (`ClientConfig.TerminalSort`/`TerminalShow`, `setTerminalView`; `GridScreen.loadView`/`saveView`), not only for the
 session. And with Substitutes on, an alternative no pattern makes can be crafted with a recipe from the family of
 a pattern for the encoded item (`crafting/RecipeFamily`: same recipe group, the grid with an ingredient swapped;
-`CraftingPlan.borrowFamily`, only in the substitute step, never as patterns of the network). On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
+`CraftingPlan.borrowFamily`, only in the substitute step, never as patterns of the network). The Autocrafter's grid draws patterns as
+their output (`GuiUtil.patternAsOutput`, shared with Pattern Access), and its job box cuts text to fit (`boxText`). On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
 0.6.0 changelog includes 0.5.1's ferrite change. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
 
