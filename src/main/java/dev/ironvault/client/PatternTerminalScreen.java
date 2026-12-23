@@ -106,10 +106,22 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
         return slot != null && menu.isEditableGhost(slot.index) ? slot : null;
     }
 
+    /** The storage grid's mark for an item the network can craft. */
+    private static final int CRAFTABLE_MARK = 0xFF3FD14A;
+
+    /** Whether the network has a pattern for this item already. */
+    private boolean craftable(ItemStack stack) {
+        return !stack.isEmpty() && !GhostFluid.isFluid(stack)
+                && menu.getClientCraftables().contains(net.neoforged.neoforge.transfer.item.ItemResource.of(stack));
+    }
+
     @Override
     protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         List<Component> lines = new ArrayList<>(super.getTooltipFromContainerItem(stack));
         Slot slot = hoveredSlot;
+        if (slot != null && PatternTerminalMenu.isGhost(slot.index) && craftable(stack)) {
+            lines.add(Component.translatable("gui.ironvault.pattern.craftable").withStyle(ChatFormatting.DARK_GREEN));
+        }
         if (slot != null && PatternTerminalMenu.isGhost(slot.index)) {
             if (menu.isEditableGhost(slot.index)) {
                 if (menu.isProcessing()) {
@@ -138,12 +150,17 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
                 Optional.empty(), mouseX, mouseY);
     }
 
-    /** Fluids in ghost slots draw as the fluid with its amount, not as the marker item. */
+    /**
+     * Fluids in ghost slots draw as the fluid with its amount, not as the marker item. An item the network can already
+     * craft (a pattern for it is in an Autocrafter or Pattern Provider) gets the same small green corner as in the
+     * storage grid, whether it's an ingredient or the result.
+     */
     @Override
     protected void renderSlotContents(GuiGraphicsExtractor g, ItemStack stack, Slot slot, @Nullable String itemCount) {
         FluidStack fluid = GhostFluid.fluid(stack);
         if (fluid.isEmpty()) {
             super.renderSlotContents(g, stack, slot, itemCount);
+            if (PatternTerminalMenu.isGhost(slot.index) && craftable(stack)) g.fill(slot.x, slot.y, slot.x + 2, slot.y + 2, CRAFTABLE_MARK);
             return;
         }
         FluidRender.icon(g, FluidResource.of(fluid), slot.x, slot.y);

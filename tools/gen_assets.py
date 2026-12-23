@@ -2641,6 +2641,7 @@ def build_lang():
         "tooltip.ironvault.pattern.wipe_hint": "Sneak-use in the air to wipe it back to a Blank Pattern",
         "gui.ironvault.pattern.amount_hint": "Scroll or right-click to change the amount (shift: 8)",
         "gui.ironvault.pattern.fluid_amount_hint": "Scroll to change by a bucket (shift: 100 mB); right-click takes a bucket off",
+        "gui.ironvault.pattern.craftable": "The network already has a pattern for this",
         "gui.ironvault.pattern.clear_hint": "Click with an empty hand to clear",
         "gui.ironvault.pattern.result_hint": "The recipe's result",
         "gui.ironvault.pattern.ghost_slot": "Pattern slot",
