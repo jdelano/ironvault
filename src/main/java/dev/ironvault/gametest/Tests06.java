@@ -43,6 +43,7 @@ final class Tests06 {
         tests.register("advanced_interface_filters", () -> Tests06::advancedInterfaceFilters);
         tests.register("pattern_substitutes", () -> Tests06::patternSubstitutes);
         tests.register("crafted_substitutes", () -> Tests06::craftedSubstitutes);
+        tests.register("family_substitutes", () -> Tests06::familySubstitutes);
         tests.register("network_lock", () -> Tests06::networkLock);
         tests.register("wireless_terminal_key", () -> Tests06::wirelessTerminalKey);
         tests.register("planner_uses_byproducts", () -> Tests06::plannerUsesByproducts);
@@ -368,6 +369,65 @@ final class Tests06 {
             h.assertValueEqual(n.count(oakRes), 0L, "oak used up");
             h.assertValueEqual(n.count(birch), 2L, "the 2 spare birch planks stored");
             h.assertValueEqual(n.count(birchLog), 1L, "one birch log left");
+            h.assertValueEqual(crafter.queueSize(), 0, "job finished");
+        });
+    }
+
+    /**
+     * Three layers: a Crafter (encoded exactly) needs a Crafting Table, whose pattern (oak planks, substitutes on) takes
+     * any planks; the only planks pattern is Oak Log -> Oak Planks, and storage has acacia logs. Acacia planks are
+     * crafted with the Acacia Planks recipe (the oak pattern's family) for the table. But acacia logs never make oak
+     * planks, and acacia planks aren't craftable on their own.
+     */
+    private static void familySubstitutes(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        IronvaultGameTests.powered(h, new BlockPos(2, 1, 0));
+        h.getBlockEntity(new BlockPos(0, 1, 0), dev.ironvault.block.entity.DiskDriveBlockEntity.class).getDisks()
+                .setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        ItemStack e = ItemStack.EMPTY;
+        ItemStack iron = new ItemStack(Items.IRON_INGOT);
+        ItemStack redstone = new ItemStack(Items.REDSTONE);
+        ItemStack oak = new ItemStack(Items.OAK_PLANKS);
+        var crafterBlock = new dev.ironvault.crafting.PatternData(java.util.List.of(iron, iron, iron, iron, new ItemStack(Items.CRAFTING_TABLE), iron,
+                redstone, new ItemStack(Items.DROPPER), redstone), new ItemStack(Items.CRAFTER), false);
+        var table = new dev.ironvault.crafting.PatternData(java.util.List.of(oak, oak, e, oak, oak, e, e, e, e), new ItemStack(Items.CRAFTING_TABLE), true);
+        var planks = new dev.ironvault.crafting.PatternData(java.util.List.of(new ItemStack(Items.OAK_LOG), e, e, e, e, e, e, e, e),
+                new ItemStack(Items.OAK_PLANKS, 4), false);
+        h.assertTrue(crafterBlock.findRecipe(h.getLevel()).isPresent() && table.findRecipe(h.getLevel()).isPresent(), "the recipes exist");
+        var family = dev.ironvault.crafting.RecipeFamily.siblings(planks, h.getLevel());
+        h.assertTrue(family.stream().anyMatch(p -> p.output().is(Items.ACACIA_PLANKS) && p.inputs().get(0).is(net.minecraft.tags.ItemTags.ACACIA_LOGS)),
+                "the oak planks recipe's family has acacia planks from acacia logs");
+        h.assertTrue(family.stream().noneMatch(p -> p.output().is(Items.OAK_PLANKS)), "...and nothing else making oak planks");
+        crafter.getPatterns().setItem(0, IronvaultGameTests.encoded(crafterBlock));
+        crafter.getPatterns().setItem(1, IronvaultGameTests.encoded(table));
+        crafter.getPatterns().setItem(2, IronvaultGameTests.encoded(planks));
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        net.insert(ItemResource.of(Items.IRON_INGOT), 5, false);
+        net.insert(ItemResource.of(Items.REDSTONE), 2, false);
+        net.insert(ItemResource.of(Items.DROPPER), 1, false);
+        net.insert(ItemResource.of(Items.ACACIA_LOG), 2, false);
+        ItemResource acaciaPlanks = ItemResource.of(Items.ACACIA_PLANKS);
+
+        h.assertTrue(!net.patterns().containsKey(acaciaPlanks), "acacia planks don't show as craftable");
+        h.assertTrue(!net.plan(acaciaPlanks, 4, net.resourceSnapshot(), net.patterns()).isPossible(), "nor can they be asked for");
+        h.assertTrue(!net.plan(ItemResource.of(Items.OAK_PLANKS), 4, net.resourceSnapshot(), net.patterns()).isPossible(),
+                "acacia logs don't make oak planks");
+        var strict = dev.ironvault.crafting.CraftingPlan.plan(ItemResource.of(Items.CRAFTER), 1, net.resourceSnapshot(), net.patterns());
+        h.assertTrue(!strict.isPossible(), "without substitutes the Crafter needs oak");
+        var plan = net.plan(ItemResource.of(Items.CRAFTER), 1, net.resourceSnapshot(), net.patterns());
+        h.assertTrue(plan.isPossible(), "the table takes any planks, so acacia planks are made for it: " + plan.missing);
+        h.assertValueEqual(plan.crafted.get(acaciaPlanks), 4L, "4 acacia planks");
+        h.assertValueEqual(plan.reserve.get(ItemResource.of(Items.ACACIA_LOG)), 1L, "from one acacia log");
+        var job = dev.ironvault.crafting.CraftingJob.start(plan, net, null);
+        h.assertTrue(job != null, "job started");
+        crafter.addJob(job);
+        h.succeedWhen(() -> {
+            StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+            h.assertValueEqual(n.count(ItemResource.of(Items.CRAFTER)), 1L, "the Crafter made");
+            h.assertValueEqual(n.count(ItemResource.of(Items.ACACIA_LOG)), 1L, "one acacia log left");
+            h.assertValueEqual(n.count(acaciaPlanks), 0L, "every acacia plank went into the table");
             h.assertValueEqual(crafter.queueSize(), 0, "job finished");
         });
     }

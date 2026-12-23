@@ -30,7 +30,10 @@ import net.neoforged.neoforge.transfer.resource.Resource;
  * <p>A crafting pattern that allows substitutes takes what its ingredients are short of from other stored
  * items its recipe accepts (birch planks for oak) before anything is crafted for it. What storage still lacks of an
  * ingredient no pattern makes is crafted as another item the recipe accepts that a pattern does make (birch planks
- * from birch logs, with no oak and no oak planks pattern). The job picks which item goes in each slot when it crafts.
+ * from birch logs, with no oak and no oak planks pattern). Where no pattern makes any other accepted item either, it may be
+ * made with a recipe from the same family as a pattern for the encoded item ({@link RecipeFamily}: Acacia Planks from
+ * Acacia Logs, next to an Oak Planks pattern), but only there: a request for oak planks still needs oak. The job picks
+ * which item goes in each slot when it crafts.
  *
  * <p>An ingredient the recipe gives back unchanged after each craft (a Master Infusion Crystal, see
  * {@link Reusables}) is needed once, not once per craft: the job puts it back after every craft and uses it
@@ -87,6 +90,9 @@ public final class CraftingPlan {
     private final Map<Resource, Boolean> resolvable = new HashMap<>();
     /** Items a chosen pattern can make (all its ingredients can be had), not only ones storage has. */
     private final Set<Resource> craftable = new HashSet<>();
+    private Function<PatternData, List<PatternData>> family = p -> List.of();
+    /** Recipes borrowed from a pattern's family to make a substitute no pattern makes, by the item they make. */
+    private final Map<Resource, List<PatternData>> borrowed = new HashMap<>();
     private final Map<Resource, Boolean> onPath = new HashMap<>();
 
     private CraftingPlan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns,
@@ -143,7 +149,18 @@ public final class CraftingPlan {
     public static CraftingPlan plan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns,
                                     Function<PatternData, Map<Resource, List<Resource>>> substitutes,
                                     Function<PatternData, Reusables.Returned> reusables) {
+        return plan(target, amount, stock, patterns, substitutes, reusables, p -> List.of());
+    }
+
+    /**
+     * Plans with substitutes, reusable ingredients, and {@code family}: the recipes in the same family as a pattern (see
+     * {@link RecipeFamily#planner}), which may make an item a recipe takes instead of its encoded one.
+     */
+    public static CraftingPlan plan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns,
+                                    Function<PatternData, Map<Resource, List<Resource>>> substitutes,
+                                    Function<PatternData, Reusables.Returned> reusables, Function<PatternData, List<PatternData>> family) {
         CraftingPlan plan = new CraftingPlan(target, amount, stock, patterns, substitutes, reusables);
+        plan.family = family;
         plan.visit(target, 0);
         plan.distribute(Map.of());
         plan.useByproducts();
@@ -221,6 +238,12 @@ public final class CraftingPlan {
         PatternData pick = null;
         boolean ok = false;
         List<PatternData> options = patterns.get(res);
+        List<PatternData> extra = borrowed.get(res);
+        if (extra != null) {
+            List<PatternData> all = new ArrayList<>(options == null ? List.of() : options);
+            all.addAll(extra);
+            options = all;
+        }
         if (options != null && depth < MAX_DEPTH) {
             for (PatternData p : options) {
                 Map<Resource, Long> inputs = p.ingredients();
@@ -233,6 +256,7 @@ public final class CraftingPlan {
                     // here, so it's ordered before this item and its crafts come first)
                     List<Resource> others = alternatives.get(in);
                     if (others != null && !craftable.contains(in)) {
+                        borrowFamily(in, others);
                         for (Resource other : others) {
                             if (other.equals(target) || onPath.containsKey(other)) continue;
                             if (visit(other, depth + 1)) had = true;
@@ -255,6 +279,30 @@ public final class CraftingPlan {
         resolvable.put(res, result);
         order.add(res);
         return result;
+    }
+
+    /**
+     * Lets substitutes no pattern makes be crafted with the recipes in the family of a pattern for the encoded item
+     * (Acacia Planks from Acacia Logs, for a recipe that takes any planks, next to an Oak Planks pattern).
+     */
+    private void borrowFamily(Resource encoded, List<Resource> others) {
+        List<PatternData> makers = patterns.get(encoded);
+        if (makers == null) return;
+        Set<Resource> wanted = new HashSet<>(others);
+        for (PatternData maker : makers) {
+            for (PatternData sibling : family.apply(maker)) {
+                Resource out = sibling.mainOutput();
+                if (!wanted.contains(out) || patterns.containsKey(out)) continue;
+                List<PatternData> list = borrowed.computeIfAbsent(out, k -> new ArrayList<>());
+                if (list.contains(sibling)) continue;
+                list.add(sibling);
+                // Looked at before without this recipe (and found wanting): look again
+                if (Boolean.FALSE.equals(resolvable.get(out)) && !onPath.containsKey(out)) {
+                    resolvable.remove(out);
+                    order.remove(out);
+                }
+            }
+        }
     }
 
     private boolean loopsBack(Map<Resource, Long> inputs) {
