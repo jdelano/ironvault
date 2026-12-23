@@ -60,6 +60,26 @@ public final class ClientConfig {
         }
     }
 
+    /** What a terminal sorts its items by. */
+    public enum TerminalSort implements TranslatableEnum {
+        COUNT, NAME, MOD;
+
+        @Override
+        public Component getTranslatedName() {
+            return Component.translatable("gui.ironvault.sort." + name().toLowerCase(Locale.ROOT));
+        }
+    }
+
+    /** Which items a terminal shows: all of them, only those the Autocrafters can make, or only the others. */
+    public enum TerminalShow implements TranslatableEnum {
+        ALL, CRAFTABLE, NOT_CRAFTABLE;
+
+        @Override
+        public Component getTranslatedName() {
+            return Component.translatable("ironvault.configuration.terminalShow." + name().toLowerCase(Locale.ROOT));
+        }
+    }
+
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
     public static final ModConfigSpec.EnumValue<Theme> THEME = BUILDER
@@ -75,6 +95,19 @@ public final class ClientConfig {
             .comment("Terminal width: NARROW (9 columns), MEDIUM (12) or WIDE (15).",
                     "Also changed with the width button in any terminal.")
             .defineEnum("terminalWidth", TerminalWidth.NARROW);
+
+    public static final ModConfigSpec.EnumValue<TerminalSort> TERMINAL_SORT = BUILDER
+            .comment("What terminals sort items by: COUNT, NAME or MOD. Also changed with the sort button in any terminal.")
+            .defineEnum("terminalSort", TerminalSort.COUNT);
+
+    public static final ModConfigSpec.BooleanValue TERMINAL_SORT_DESCENDING = BUILDER
+            .comment("Whether terminals sort largest (or last) first. Also changed with the direction button in any terminal.")
+            .define("terminalSortDescending", true);
+
+    public static final ModConfigSpec.EnumValue<TerminalShow> TERMINAL_SHOW = BUILDER
+            .comment("Which items terminals show: ALL, CRAFTABLE (only what the Autocrafters can make) or NOT_CRAFTABLE.",
+                    "Also changed with the show button in any terminal.")
+            .defineEnum("terminalShow", TerminalShow.ALL);
 
     public static final ModConfigSpec.BooleanValue JEI_SEARCH_SYNC = BUILDER
             .comment("Keep the terminal search box and the recipe viewer's (JEI or REI) search bar in sync (toggle with the button in any terminal).")
@@ -107,6 +140,27 @@ public final class ClientConfig {
         if (!SPEC.isLoaded()) return;
         TERMINAL_WIDTH.set(value);
         TERMINAL_WIDTH.save();
+    }
+
+    public static TerminalSort terminalSort() {
+        return SPEC.isLoaded() ? TERMINAL_SORT.get() : TerminalSort.COUNT;
+    }
+
+    public static boolean terminalSortDescending() {
+        return !SPEC.isLoaded() || TERMINAL_SORT_DESCENDING.getAsBoolean();
+    }
+
+    public static TerminalShow terminalShow() {
+        return SPEC.isLoaded() ? TERMINAL_SHOW.get() : TerminalShow.ALL;
+    }
+
+    /** Saves a terminal's sort order, direction and filter, so every terminal opens with them, after a restart too. */
+    public static void setTerminalView(TerminalSort sort, boolean descending, TerminalShow show) {
+        if (!SPEC.isLoaded()) return;
+        TERMINAL_SORT.set(sort);
+        TERMINAL_SORT_DESCENDING.set(descending);
+        TERMINAL_SHOW.set(show);
+        SPEC.save();
     }
 
     public static boolean jeiSync() {

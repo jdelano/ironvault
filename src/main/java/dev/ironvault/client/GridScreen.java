@@ -92,11 +92,24 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         }
     }
 
-    // Remembered across screens for the session, like most storage mods.
+    // The sort order, its direction and the filter are saved in the client config (every terminal, block or wireless,
+    // opens with them, after a restart too); the search is remembered across screens for the session.
     private static SortMode sortMode = SortMode.COUNT;
     private static boolean descending = true;
     private static CraftFilter craftFilter = CraftFilter.ALL;
     private static String lastSearch = "";
+
+    /** Picks up the saved sort order, direction and filter (they may have been changed on the Mods screen meanwhile). */
+    private static void loadView() {
+        sortMode = SortMode.valueOf(ClientConfig.terminalSort().name());
+        descending = ClientConfig.terminalSortDescending();
+        craftFilter = CraftFilter.valueOf(ClientConfig.terminalShow().name());
+    }
+
+    private static void saveView() {
+        ClientConfig.setTerminalView(ClientConfig.TerminalSort.valueOf(sortMode.name()), descending,
+                ClientConfig.TerminalShow.valueOf(craftFilter.name()));
+    }
     /** Size to go back to when the zoom box is clicked again. */
     private static ClientConfig.@Nullable TerminalWidth unzoomedWidth;
     private static ClientConfig.@Nullable TerminalHeight unzoomedHeight;
@@ -159,6 +172,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
 
     @Override
     protected void init() {
+        loadView();
         layout = computeLayout(ClientConfig.terminalWidth(), ClientConfig.terminalHeight());
         imageWidth = layout.width();
         imageHeight = layout.height();
@@ -187,17 +201,20 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
                 Component.translatable("gui.ironvault.sort." + sortMode.name().toLowerCase(Locale.ROOT)))
                 .append("\n").append(Component.translatable("gui.ironvault.sort.tooltip").withStyle(ChatFormatting.GRAY)), () -> {
             sortMode = sortMode.next();
+            saveView();
             rebuildView();
         });
         tool(tx, ty, () -> descending ? Icons.DESCENDING : Icons.ASCENDING, () -> false,
                 () -> Component.translatable(descending ? "gui.ironvault.sort.descending" : "gui.ironvault.sort.ascending"), () -> {
                     descending = !descending;
+                    saveView();
                     rebuildView();
                 });
         tool(tx, ty, () -> craftFilter.icon, () -> craftFilter != CraftFilter.ALL, () -> Component.translatable("gui.ironvault.show",
                 Component.translatable("gui.ironvault.show." + craftFilter.name().toLowerCase(Locale.ROOT)))
                 .append("\n").append(Component.translatable("gui.ironvault.show.tooltip").withStyle(ChatFormatting.GRAY)), () -> {
             craftFilter = craftFilter.next();
+            saveView();
             scrollRow = 0;
             rebuildView();
         });

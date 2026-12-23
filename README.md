@@ -69,7 +69,7 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 - **Creative Power Cell:** creative mode only (no recipe), for testing. Any network it touches runs for free, however much it uses, and it never runs down. Generators can't charge it, and the right-click status says "unlimited". Power Cells on the same network keep their charge.
 - **Out of power:** the network goes offline. Terminals show "No power" and Importers/Exporters stop, but nothing is lost. It restarts once the cells hold a second's worth of upkeep.
 - **Config:** `config/ironvault-common.toml` has `requirePower` (default `true`), the generators' output (Coal Generator, Solar Panel, Potato Battery), `advancedWirelessChunks` (default `9`; `0` turns off chunk loading) and `accessControl` (default `true`; `false` makes every Network Lock do nothing). Every option is also in the in-game config screen (Mods → Iron Vault → Config).
-- **Client config:** `config/ironvault-client.toml` has `theme` (`SYSTEM7`, the classic Mac OS look, or `VANILLA`), the Terminal size (`terminalWidth`, `terminalHeight`) and `jeiSearchSync` (search sync with JEI or REI).
+- **Client config:** `config/ironvault-client.toml` has `theme` (`SYSTEM7`, the classic Mac OS look, or `VANILLA`), the Terminal size (`terminalWidth`, `terminalHeight`), how terminals sort and filter (`terminalSort`, `terminalSortDescending`, `terminalShow`; the terminal's sort, direction and show buttons change and save them, so every terminal, block or wireless, keeps them after a restart) and `jeiSearchSync` (search sync with JEI or REI).
 
 ## Cable bus, parts and facades
 
