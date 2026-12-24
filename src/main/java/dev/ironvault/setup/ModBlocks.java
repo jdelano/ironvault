@@ -41,7 +41,9 @@ public final class ModBlocks {
 
     /** Cable bus: cable core plus parts and facades. Drops are handled by the block entity (one item per piece). */
     public static final DeferredBlock<CableBusBlock> CABLE = BLOCKS.registerBlock("cable", CableBusBlock::new,
-            p -> p.mapColor(MapColor.COLOR_ORANGE).strength(0.4f).sound(SoundType.COPPER).noOcclusion().noLootTable());
+            // dynamicShape: the shape comes from the block entity (core, parts, facades), so it isn't cached per state;
+            // that's what lets a ladder or torch hold on a facade
+            p -> p.mapColor(MapColor.COLOR_ORANGE).strength(0.4f).sound(SoundType.COPPER).noOcclusion().noLootTable().dynamicShape());
     /** Day-one storage: one disk plus a built-in terminal, made from wood and copper. */
     public static final DeferredBlock<dev.ironvault.block.VaultChestBlock> VAULT_CHEST = BLOCKS.registerBlock("vault_chest",
             dev.ironvault.block.VaultChestBlock::new, p -> p.mapColor(MapColor.WOOD).strength(2.0f).sound(SoundType.WOOD));

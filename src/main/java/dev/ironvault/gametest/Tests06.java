@@ -45,6 +45,7 @@ final class Tests06 {
         tests.register("crafted_substitutes", () -> Tests06::craftedSubstitutes);
         tests.register("family_substitutes", () -> Tests06::familySubstitutes);
         tests.register("facade_over_terminal", () -> Tests06::facadeOverTerminal);
+        tests.register("ladder_on_facade", () -> Tests06::ladderOnFacade);
         tests.register("network_lock", () -> Tests06::networkLock);
         tests.register("wireless_terminal_key", () -> Tests06::wirelessTerminalKey);
         tests.register("planner_uses_byproducts", () -> Tests06::plannerUsesByproducts);
@@ -453,6 +454,28 @@ final class Tests06 {
         bus.setFacade(net.minecraft.core.Direction.SOUTH, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
         var south = dev.ironvault.bus.CableBusBlock.pick(bus, state, new net.minecraft.world.phys.Vec3(abs.getX() + 0.5, abs.getY() + 0.5, abs.getZ() + 1));
         h.assertTrue(south != null && south.kind() == dev.ironvault.bus.CableBusBlock.Component.Kind.FACADE, "a facade with no part behind it is whole");
+        h.succeed();
+    }
+
+    /** A facade is a sturdy face, as the block it looks like: a ladder holds on it, and drops when the facade comes off. */
+    private static void ladderOnFacade(GameTestHelper h) {
+        BlockPos rel = new BlockPos(1, 1, 1);
+        h.setBlock(rel, ModBlocks.CABLE.get());
+        var bus = h.getBlockEntity(rel, dev.ironvault.bus.CableBusBlockEntity.class);
+        BlockPos abs = h.absolutePos(rel);
+        BlockPos ladderRel = rel.north();
+        // A ladder north of the cable, hanging on its north face
+        var ladder = net.minecraft.world.level.block.Blocks.LADDER.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LadderBlock.FACING, net.minecraft.core.Direction.NORTH);
+        h.assertTrue(!h.getLevel().getBlockState(abs).isFaceSturdy(h.getLevel(), abs, net.minecraft.core.Direction.NORTH),
+                "a bare cable has no face to hang on");
+        h.assertTrue(!ladder.canSurvive(h.getLevel(), h.absolutePos(ladderRel)), "so no ladder");
+        bus.setFacade(net.minecraft.core.Direction.NORTH, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        h.assertTrue(h.getLevel().getBlockState(abs).isFaceSturdy(h.getLevel(), abs, net.minecraft.core.Direction.NORTH), "a facade is sturdy");
+        h.assertTrue(ladder.canSurvive(h.getLevel(), h.absolutePos(ladderRel)), "a ladder can hang on it");
+        h.setBlock(ladderRel, ladder);
+        bus.setFacade(net.minecraft.core.Direction.NORTH, null);
+        h.assertBlockNotPresent(net.minecraft.world.level.block.Blocks.LADDER, ladderRel);
         h.succeed();
     }
 

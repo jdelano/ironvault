@@ -151,12 +151,16 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
         changed(false);
     }
 
-    /** Saves, re-syncs to clients, and (if the network shape changed) refreshes the network. */
+    /**
+     * Saves, re-syncs to clients, and (if the network shape changed) refreshes the network. The shape changed too, so
+     * the blocks around are told: a ladder or torch held up by a facade that's gone drops.
+     */
     private void changed(boolean networkChanged) {
         shapeCache = null;
         setChanged();
         if (level != null) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            if (!level.isClientSide()) getBlockState().updateNeighbourShapes(level, worldPosition, net.minecraft.world.level.block.Block.UPDATE_ALL);
             if (networkChanged) NetworkManager.invalidate(level);
             if (level.isClientSide()) requestModelDataUpdate();
         }
