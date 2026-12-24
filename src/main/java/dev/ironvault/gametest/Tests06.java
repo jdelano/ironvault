@@ -44,6 +44,7 @@ final class Tests06 {
         tests.register("pattern_substitutes", () -> Tests06::patternSubstitutes);
         tests.register("crafted_substitutes", () -> Tests06::craftedSubstitutes);
         tests.register("family_substitutes", () -> Tests06::familySubstitutes);
+        tests.register("facade_over_terminal", () -> Tests06::facadeOverTerminal);
         tests.register("network_lock", () -> Tests06::networkLock);
         tests.register("wireless_terminal_key", () -> Tests06::wirelessTerminalKey);
         tests.register("planner_uses_byproducts", () -> Tests06::plannerUsesByproducts);
@@ -430,6 +431,29 @@ final class Tests06 {
             h.assertValueEqual(n.count(acaciaPlanks), 0L, "every acacia plank went into the table");
             h.assertValueEqual(crafter.queueSize(), 0, "job finished");
         });
+    }
+
+    /**
+     * A facade on the same side as a terminal is a frame around it: a click in the middle (over the terminal's plate)
+     * is the terminal's, so it opens; a click on the frame is the facade's.
+     */
+    private static void facadeOverTerminal(GameTestHelper h) {
+        BlockPos rel = new BlockPos(1, 1, 1);
+        IronvaultGameTests.part(h, rel, net.minecraft.core.Direction.NORTH, dev.ironvault.bus.PartType.TERMINAL);
+        var bus = h.getBlockEntity(rel, dev.ironvault.bus.CableBusBlockEntity.class);
+        bus.setFacade(net.minecraft.core.Direction.NORTH, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        BlockPos abs = h.absolutePos(rel);
+        var state = h.getLevel().getBlockState(abs);
+        // On the north face (z = 0): the middle, and a corner of the frame
+        var middle = dev.ironvault.bus.CableBusBlock.pick(bus, state, new net.minecraft.world.phys.Vec3(abs.getX() + 0.5, abs.getY() + 0.5, abs.getZ()));
+        h.assertTrue(middle != null && middle.kind() == dev.ironvault.bus.CableBusBlock.Component.Kind.PART
+                && middle.side() == net.minecraft.core.Direction.NORTH, "the terminal through the facade's hole: " + middle);
+        var corner = dev.ironvault.bus.CableBusBlock.pick(bus, state, new net.minecraft.world.phys.Vec3(abs.getX() + 0.03, abs.getY() + 0.03, abs.getZ()));
+        h.assertTrue(corner != null && corner.kind() == dev.ironvault.bus.CableBusBlock.Component.Kind.FACADE, "the facade's frame: " + corner);
+        bus.setFacade(net.minecraft.core.Direction.SOUTH, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        var south = dev.ironvault.bus.CableBusBlock.pick(bus, state, new net.minecraft.world.phys.Vec3(abs.getX() + 0.5, abs.getY() + 0.5, abs.getZ() + 1));
+        h.assertTrue(south != null && south.kind() == dev.ironvault.bus.CableBusBlock.Component.Kind.FACADE, "a facade with no part behind it is whole");
+        h.succeed();
     }
 
     /**

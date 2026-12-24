@@ -214,17 +214,34 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
 
     // ------------------------------------------------------------------ interaction
 
-    /** Finds the piece of the bus at a point (in world coordinates). Facades win over parts, parts over the core. */
+    /**
+     * Finds the piece of the bus at a point (in world coordinates). Facades win over parts, parts over the core; but a
+     * part on the same side as a facade shows through it (the facade is a frame around the part's plate), so a point
+     * in that hole is the part's: a terminal behind a facade still opens.
+     */
     public static @Nullable Component pick(CableBusBlockEntity bus, BlockState state, Vec3 hit) {
         Vec3 local = hit.subtract(Vec3.atLowerCornerOf(bus.getBlockPos()));
         for (Direction d : Direction.values()) {
-            if (bus.getFacade(d) != null && contains(BusShapes.facade(d), local)) return new Component(Component.Kind.FACADE, d);
+            if (bus.getFacade(d) == null || !contains(BusShapes.facade(d), local)) continue;
+            Part covered = bus.getPart(d);
+            if (covered != null && inHole(covered.type().plate(d), d, local)) return new Component(Component.Kind.PART, d);
+            return new Component(Component.Kind.FACADE, d);
         }
         for (Map.Entry<Direction, Part> e : bus.parts().entrySet()) {
             if (contains(e.getValue().type().shape(e.getKey()), local)) return new Component(Component.Kind.PART, e.getKey());
         }
         if (bus.hasCore()) return new Component(Component.Kind.CORE, null);
         return null;
+    }
+
+    /** Whether a point on a facade on side {@code d} lies over a part's plate: within it across the face, at any depth. */
+    private static boolean inHole(AABB plate, Direction d, Vec3 point) {
+        AABB hole = plate.inflate(0.005);
+        return switch (d.getAxis()) {
+            case X -> point.y >= hole.minY && point.y <= hole.maxY && point.z >= hole.minZ && point.z <= hole.maxZ;
+            case Y -> point.x >= hole.minX && point.x <= hole.maxX && point.z >= hole.minZ && point.z <= hole.maxZ;
+            case Z -> point.x >= hole.minX && point.x <= hole.maxX && point.y >= hole.minY && point.y <= hole.maxY;
+        };
     }
 
     private static boolean contains(VoxelShape shape, Vec3 point) {
