@@ -1,7 +1,9 @@
 # Handoff notes (for continuing in a new Claude Code session)
 
 `main` is release 0.6.8 (tag `v0.6.8`; jars for every release are on the `downloads` branch). In 0.6.8 a click through a facade's opening reaches the part on that side
-(`CableBusBlock.pick`/`inHole`, using the part's plate as the model's hole does). 0.6.7 had terminals' sort order, direction and filter saved in the client config
+(`CableBusBlock.pick`/`inHole`, using the part's plate as the model's hole does), and facades are sturdy faces for
+ladders and torches: the cable block has `dynamicShape()` (its shape comes from the block entity, so faces aren't
+cached as the bare core's) and every shape change updates the neighbours' shapes (`CableBusBlockEntity.changed`). 0.6.7 had terminals' sort order, direction and filter saved in the client config
 (`ClientConfig.TerminalSort`/`TerminalShow`, `setTerminalView`; `GridScreen.loadView`/`saveView`), not only for the
 session. And with Substitutes on, an alternative no pattern makes can be crafted with a recipe from the family of
 a pattern for the encoded item (`crafting/RecipeFamily`: same recipe group, the grid with an ingredient swapped;
@@ -31,9 +33,7 @@ Terminal falling back to used items JEI counts as the same for recipes (`RecipeT
 from 0.6.2. 0.6.2 had Pattern Providers keep a pattern's layout for blocks in
 `ironvault:keeps_pattern_layout` and pulse redstone after each batch (the contract with The Eternal Blade's Eternal
 Forge, github.com/jdelano/eternal-blade). 0.6.1 added numbered terminal updates (`menu/GridSync`), one save file per
-disk (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. `v0.6-wip` holds 0.6.9: the cable block has `dynamicShape()` (its shape comes from the block
-entity, so faces aren't cached as the bare core's: facades are sturdy for ladders and torches), and every shape change
-updates the neighbours' shapes (`CableBusBlockEntity.changed`). On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
+disk (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. `v0.6-wip` is the work branch. On CurseForge, 0.5.1 was never published (its upload was rejected as a duplicate of a deleted file), so the
 0.6.0 changelog includes 0.5.1's ferrite change. Older work branches: `v0.5-wip`, `v0.4-wip`. Release notes for each version are in `docs/releases/`, and
 `docs/curseforge.md` is the CurseForge project description.
 
