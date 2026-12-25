@@ -1,12 +1,13 @@
 # Iron Vault
 
-**Searchable storage from day one that grows into a full network with autocrafting, wireless terminals and a classic Mac look.**
+**Searchable storage from day one that grows into a full network with autocrafting, wireless terminals, power for your machines and a classic Mac look.**
 
 Iron Vault is a storage and autocrafting mod for NeoForge. If you've played Applied Energistics 2, the pieces will feel familiar: disks, terminals, cable parts, patterns and autocrafters. The difference is how easy it is to start, and how far it goes once you have:
 
 - **No channels.** Every cable and device you connect is one network. Connect as many devices as you like.
 - **Useful on day one.** One Vault Chest is searchable storage, with no power and no redstone.
 - **Simple power, or none.** A Solar Panel or a few Potato Batteries run a starter network. A network whose devices cost nothing needs no power at all, and power can be turned off in the config.
+- **One connection per machine.** A Pattern Provider or Interface feeds a machine its items, and with an FE Card it powers the machine too, from FE stored on the network.
 - **It teaches itself.** Hold Shift over any Iron Vault item for a short how-to, and follow the *Iron Vault* advancement tab for a guided path.
 
 ![Iron Vault devices in a world](overview.png)
@@ -22,34 +23,39 @@ When you want more, add a Power Cell, a Terminal, and a Chest Link on each chest
 ## Storage
 
 - **Storage Disks** in eight tiers, from Copper (1,024 items) to Cosmic (almost 17 million), built from ever-pricier chips and circuits. A Disk Drive holds 10 and shows each one's fill on its front.
-- **Fluid Disks** keep fluids beside your items. Fill and empty buckets right in the Terminal.
+- **Fluid Disks** keep fluids beside your items. Fill and empty buckets right in the Terminal. **FE Disks** store power in the same drives (see Power).
 - **Chest Links** add the chests, barrels and other mods' inventories you already have to the network. **Storage Buses** do the same with filters, priorities and access modes, and work on tanks too.
 - **Advanced Disk Drive:** holds 20 disks, and a filter and a priority decide what it stores. **Void excess** destroys a farm's overflow once the drive is full.
 - **Disk Workbench:** give a single disk its own filter, which travels with it into any drive, or move a disk's contents onto another disk. It handles AE2 cells too.
-- **Interfaces** let any mod's pipes put items and fluids into the network and take out what they keep ready. The **Advanced Interface** sets how much to keep, how much to leave in the network, and what pipes may put in, and with an **Autocrafting Card** it crafts what runs out. Slim versions of both mount on a cable.
-- **The Terminal** searches by name, by mod (`@create`) or by tag (`#c:ingots`), and combines them (`#c:ingots iron`). Sort by count, name or mod, show only what you can craft, and resize it up to 15 columns wide. Hold Shift and drag across your inventory to store many stacks at once.
-- **Crafting Terminal:** a 3×3 grid that refills from storage, so one shift-click crafts as many as you can afford.
+- **The Terminal** searches by name, by mod (`@create`) or by tag (`#c:ingots`), and combines them (`#c:ingots iron`). Sort by count, name or mod (every terminal remembers your choice), show only what you can craft, and resize it up to 15 columns wide. Hold Shift and drag across your inventory to store many stacks at once.
+- **Crafting Terminal:** a 3×3 grid that refills from storage, so one shift-click crafts as many as you can afford. With JEI or REI, "+" fills the grid from storage, and Ctrl-click orders whatever's missing from your Autocrafters.
 
 ![The Terminal showing only what the network can craft](terminal_craftable.png)
 
+## Interfaces
+
+- **Interfaces** let any mod's pipes, hoppers and conveyors put items and fluids into the network, and keep items ready for them to take out.
+- **The Advanced Interface** gives each entry a mode: keep it ready for pipes, **push** it into the machine beside it, or **pull** it out of the machine into the network, with amounts to keep and to leave. One Advanced Interface can feed a machine, empty it and serve its pipes all at once. It filters what comes in, and with an **Autocrafting Card** it crafts what runs out.
+- Slim versions of both mount on a cable.
+
 ## Cable parts
 
-Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers, Block Placers, Slim Pattern Providers and terminals mount as thin plates on a cable, or sneak-used straight onto a Disk Drive or Vault Chest.
+Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers, Block Placers, Slim Pattern Providers, Slim Interfaces and terminals mount as thin plates on a cable, or sneak-used straight onto a Disk Drive or Vault Chest.
 
 - **Filters** take items, tags and mods, to allow or to block.
 - **Exporters** can keep a set amount in a machine, and order what's missing from your Autocrafters.
 - **Block Breakers** mine the block in front of them into storage with the tool you give them: only what that tool is made for, with its enchantments, and it wears out as in your hand. Give one an **Autocrafting Card** and a pattern, and it replaces a worn-out tool from storage or the Autocrafters. **Block Placers** put blocks from storage back into the world.
-- **Speed, Stack and Redstone cards** make Importers, Exporters, Breakers and Placers faster, move more, or run on redstone.
-- **Facades** cover cables with any block's look.
+- **Upgrade cards:** Speed, Stack and Redstone cards make Importers, Exporters, Breakers and Placers faster, move more, or run on redstone. Every device keeps its cards the same way, in a panel beside its window, one card per slot.
+- **Facades** cover cables with any block's look. Ladders and torches hold on them, and a terminal behind one still opens through it.
 
 ![Cable parts and facades](cable_bus.png)
 
 ## Autocrafting
 
-- **Encode patterns without the ingredients** in a Pattern Encoding Terminal. With JEI or REI, press "+" on any recipe, from any mod, to fill the grid. Crafting patterns can allow **substitutes**, so any planks do for oak.
-- **Crafting patterns** go in an Autocrafter. **Processing patterns** go in a Pattern Provider next to a furnace or any mod's machine. It finds the right faces by itself, and fluids work too.
-- **Request items from any Terminal.** A preview shows what will be crafted, what it uses and what's missing. Sub-ingredients are crafted first, and results reach storage as each one is made.
-- **Big jobs are fine.** The planner handles recipe trees with over a thousand different items in a few milliseconds, counts on a machine's byproducts for later steps, and spare Autocrafters take over queued jobs or work on a running job's steps side by side.
+- **Encode patterns without the ingredients** in a Pattern Encoding Terminal. With JEI or REI, press "+" on any recipe, from any mod, to fill the grid; ingredients the network can already craft are marked. Crafting patterns can allow **substitutes**: any planks do for oak, a worn or charged item stands in for a new one, and the planner crafts an accepted alternative when nothing makes the encoded item.
+- **Crafting patterns** go in an Autocrafter. **Processing patterns** go in a Pattern Provider next to a furnace or any mod's machine. It finds the right faces by itself and fluids work too; **blocking mode** keeps recipes from mixing in one machine, and machines with a crafting grid get each item in its own slot.
+- **Request items from any Terminal.** An itemized preview lists everything the job uses, crafts and is missing. Sub-ingredients are crafted first, and results reach storage as each one is made.
+- **Big jobs are fine.** The planner handles recipe trees with over a thousand different items in a few milliseconds, counts on a machine's byproducts for later steps, needs an ingredient a recipe gives back (an infusion crystal) only once per job, and spare Autocrafters take over queued jobs or work on a running job's steps side by side.
 - **Crafting Status Terminal:** every job on the network, its progress, and what it's waiting on, down to the furnace it's using and how much fuel it has left. Cancel any job and everything goes back to storage.
 - **Pattern Access Terminal:** every pattern on the network in one window, shown as what it makes.
 - **Job Requester:** keeps items in stock, with a safety stock for ingredients, and tells you exactly what it's short of.
@@ -66,7 +72,7 @@ Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers
 
 ## Wireless
 
-- **Wireless Terminals** work within 64 blocks of a Wireless Antenna. Range Upgrades reach further, and a Dimensional Upgrade removes the limit. Bind a key to open one from anywhere in your inventory.
+- **Wireless Terminals** of every kind: plain, Crafting, Pattern Encoding, Pattern Access, Crafting Status, and a **Universal Terminal** with them all as tabs. They work within 64 blocks of a Wireless Antenna; Range Upgrades reach further, and a Dimensional Upgrade removes the limit. Bind a key to open one from anywhere in your inventory, or wear it in a Curios slot.
 - **Expansion cards** for wireless terminals: a **Magnet** that pulls drops into your inventory or straight into storage, **Restock** to keep your hotbar full, **Pick Block** to pull blocks out of storage with a middle click, and **Universal** for all the crafting terminals in your pocket.
 - **Wireless Hubs and Clients** join outposts to your main network as if a cable ran between them. Advanced ones link across any distance and between dimensions, and keep both ends loaded so far-off farms keep working while you're away. Chunk loading can be limited or turned off in the config.
 
@@ -78,10 +84,12 @@ A **Network Lock** keeps a network to you and the players you trust: nobody else
 
 ## Power
 
-- **Power Cell:** stores 100,000 FE and takes power from any mod's FE generators.
+- **Power Cell:** stores 100,000 FE and takes power from any mod's FE generators, as fast as they give it.
 - **Solar Panel** (8 FE/t in daylight), **Coal Generator** (20 FE/t from any furnace fuel) and **Potato Battery** (2 FE/t forever, from a potato and two nuggets).
+- **FE Disks** store power for your machines in a Disk Drive, from 1M FE (Copper) to 16G (Cosmic). The Power Cells fill first and only what they can't hold charges the disks; if the cells run dry, the network's upkeep comes off the disks before any machine gets power.
+- **FE Card:** in a Pattern Provider or Interface, it powers the machines it's attached to from the FE Disks, as fast as they take it. A priority decides who gets power first when FE runs short.
 - **Running out loses nothing:** the network pauses and restarts on its own once there's power again.
-- **Creative Power Cell** for testing in creative mode.
+- **Creative Power Cell** for testing in creative mode. It keeps the network's FE Disks full too.
 
 ## Ferrite
 
@@ -96,18 +104,19 @@ Every Iron Vault window is styled after the classic Mac OS: close and zoom boxes
 ## Compatibility
 
 - **Minecraft 26.1.2 with NeoForge.** Install it on both the client and the server.
-- **JEI or REI (optional):** fill the Crafting Terminal from storage, encode any recipe as a pattern, look up recipes and uses from the Terminal, drag items and fluids into filters, and sync the Terminal's search with the viewer's.
+- **JEI or REI (optional):** fill the Crafting Terminal from storage (Ctrl-click crafts what's missing), encode any recipe as a pattern, look up recipes and uses from the Terminal, drag items and fluids into filters, and sync the Terminal's search with the viewer's.
 - **Jade (optional):** see a device's power, lock, disks, job or part status by looking at it.
+- **Curios (optional):** a Terminal slot that takes any wireless terminal, which works there as it does in your inventory.
 - **Mystical Agriculture (optional):** adds a Ferrite crop.
 - **Applied Energistics 2 (optional):** Disk Drives take AE2 storage cells and other mods' cells built on them (infinite cells included). Their contents join the network and stay on the cell, so you can bring an AE2 base's storage across cell by cell, and a Disk Workbench moves them onto Iron Vault disks when you're ready.
-- **Other mods:** any mod's chests, tanks and machines work with Chest Links, Storage Buses, Importers, Exporters and Pattern Providers, any mod's pipes work with Interfaces, and any mod's FE generators charge Power Cells.
+- **Other mods:** any mod's chests, tanks and machines work with Chest Links, Storage Buses, Importers, Exporters, Pattern Providers and Interfaces, and any mod's pipes work with Interfaces. Any mod's FE generators charge Power Cells, Iron Vault cables connect to other mods' power cables (Mekanism's Universal Cable, for one), and an FE Card powers any mod's FE machines.
 - **EMI:** no official build for this Minecraft version yet. EMI loads JEI plugins, so Iron Vault's JEI support should work there.
 - **Translations:** all text is in the language file, ready to translate.
 
 ## Configuration
 
 - `config/ironvault-common.toml`: turn power requirements off, set the generators' output, set how many chunks an Advanced Wireless Hub or Client keeps loaded, and turn Network Locks off.
-- `config/ironvault-client.toml`: the window theme, the Terminal's default size, and search sync with JEI or REI.
+- `config/ironvault-client.toml`: the window theme, the Terminal's default size, how terminals sort, and search sync with JEI or REI.
 - Both are also in the in-game config screen.
 
 ## FAQ
