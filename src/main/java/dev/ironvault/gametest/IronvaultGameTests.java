@@ -1236,6 +1236,24 @@ public final class IronvaultGameTests {
                 net.minecraft.world.level.material.Fluids.WATER);
         h.assertTrue(dev.ironvault.storage.SearchQuery.parse("#water").matches("Water", "minecraft",
                 () -> water.typeHolder().tags().map(net.minecraft.tags.TagKey::location)), "#water finds water");
+
+        // ~ searches the tooltip: a Sharpness V sword's enchantment, and quotes keep words together
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 5);
+        String tooltip = dev.ironvault.storage.SearchQuery.tooltipText(sword, Item.TooltipContext.of(h.getLevel()), null, false);
+        java.util.function.Predicate<String> swordMatches = q -> dev.ironvault.storage.SearchQuery.parse(q).matches(
+                sword.getHoverName().getString(), "minecraft", java.util.stream.Stream::empty, () -> tooltip);
+        h.assertTrue(swordMatches.test("~sharpness"), "~sharpness finds the enchanted sword: " + tooltip);
+        h.assertTrue(!swordMatches.test("~smite"), "but ~smite doesn't");
+        h.assertTrue(swordMatches.test("~SHARPNESS sword"), "a tooltip term and a name together, any case");
+        h.assertTrue(swordMatches.test("~"), "a lone ~ matches everything");
+        h.assertTrue(!item.test("~sharpness", Items.DIAMOND_SWORD), "a plain sword has no Sharpness");
+        java.util.function.Predicate<String> lines = q -> dev.ironvault.storage.SearchQuery.parse(q).matches("Diamond Sword", "minecraft",
+                java.util.stream.Stream::empty, () -> "Diamond Sword\nSharpness V\nUnbreaking III");
+        h.assertTrue(lines.test("~\"sharpness v\""), "quotes keep words together");
+        h.assertTrue(!lines.test("~\"sharpness iii\""), "...so the level has to go with its own enchantment");
+        h.assertTrue(lines.test("\"diamond sword\""), "quoted names too");
         h.succeed();
     }
 

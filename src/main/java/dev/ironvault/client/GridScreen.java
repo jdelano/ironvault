@@ -372,6 +372,21 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
 
     // ------------------------------------------------------------------ view
 
+    /** Items' tooltips as text, for {@code ~} searches: worked out once per item while the screen is open. */
+    private final java.util.Map<ItemResource, String> tooltips = new java.util.HashMap<>();
+    private boolean tooltipsAdvanced;
+
+    private String tooltipText(ItemResource resource, ItemStack stack) {
+        // What you'd see on hover, so advanced tooltips (F3+H) can be searched too
+        boolean advanced = minecraft.options.advancedItemTooltips;
+        if (advanced != tooltipsAdvanced) {
+            tooltips.clear();
+            tooltipsAdvanced = advanced;
+        }
+        return tooltips.computeIfAbsent(resource, r -> dev.ironvault.storage.SearchQuery.tooltipText(stack,
+                net.minecraft.world.item.Item.TooltipContext.of(minecraft.level), minecraft.player, advanced));
+    }
+
     private void rebuildView() {
         viewVersion = menu.getClientVersion();
         dev.ironvault.storage.SearchQuery query = dev.ironvault.storage.SearchQuery.parse(lastSearch);
@@ -387,7 +402,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             ItemStack stack = resource.toStack(1);
             String name = stack.getHoverName().getString();
             String mod = BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace();
-            if (!query.matches(name, mod, () -> resource.typeHolder().tags().map(net.minecraft.tags.TagKey::location))) continue;
+            if (!query.matches(name, mod, () -> resource.typeHolder().tags().map(net.minecraft.tags.TagKey::location), () -> tooltipText(resource, stack))) continue;
             list.add(new ViewEntry(e.resource(), null, e.amount(), stack, name, mod, craftables.contains(e.resource())));
         }
         for (FluidEntry f : craftFilter.shows(false) ? menu.getClientFluids() : List.<FluidEntry>of()) {

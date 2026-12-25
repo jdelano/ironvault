@@ -538,7 +538,7 @@
   "gui.ironvault.show.craftable": "craftable only",
   "gui.ironvault.show.not_craftable": "not craftable",
   "gui.ironvault.show.tooltip": "Click to change. Craftable means a pattern on the network makes it.",
-  "gui.ironvault.search.tooltip": "Search by name. @mod for a mod's items (@create), #tag for a tag (#logs, #c:ingots). Combine words: #ingots iron",
+  "gui.ironvault.search.tooltip": "Search by name. @mod for a mod's items (@create), #tag for a tag (#logs, #c:ingots), ~text for what the tooltip says, enchantments included (~sharpness). Combine words: #ingots iron. Quotes keep words together: ~\"sharpness v\"",
   "gui.ironvault.storage": "Storage",
   "gui.ironvault.section.crafting": "Crafting",
   "gui.ironvault.section.crafting_pattern": "Crafting Pattern",

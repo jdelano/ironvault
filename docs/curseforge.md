@@ -27,7 +27,7 @@ When you want more, add a Power Cell, a Terminal, and a Chest Link on each chest
 - **Chest Links** add the chests, barrels and other mods' inventories you already have to the network. **Storage Buses** do the same with filters, priorities and access modes, and work on tanks too.
 - **Advanced Disk Drive:** holds 20 disks, and a filter and a priority decide what it stores. **Void excess** destroys a farm's overflow once the drive is full.
 - **Disk Workbench:** give a single disk its own filter, which travels with it into any drive, or move a disk's contents onto another disk. It handles AE2 cells too.
-- **The Terminal** searches by name, by mod (`@create`) or by tag (`#c:ingots`), and combines them (`#c:ingots iron`). Sort by count, name or mod (every terminal remembers your choice), show only what you can craft, and resize it up to 15 columns wide. Hold Shift and drag across your inventory to store many stacks at once.
+- **The Terminal** searches by name, by mod (`@create`), by tag (`#c:ingots`) or by what the tooltip says, enchantments included (`~sharpness`), and combines them (`#c:ingots iron`, `~mending pickaxe`). Sort by count, name or mod (every terminal remembers your choice), show only what you can craft, and resize it up to 15 columns wide. Hold Shift and drag across your inventory to store many stacks at once.
 - **Crafting Terminal:** a 3×3 grid that refills from storage, so one shift-click crafts as many as you can afford. With JEI or REI, "+" fills the grid from storage, and Ctrl-click orders whatever's missing from your Autocrafters.
 
 ![The Terminal showing only what the network can craft](terminal_craftable.png)
