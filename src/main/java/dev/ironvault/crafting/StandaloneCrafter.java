@@ -378,15 +378,14 @@ public final class StandaloneCrafter {
 
     // ------------------------------------------------------------------ saving and dropping
 
-    /** Moves everything into the network's storage (it has joined one); what doesn't fit stays. */
-    public void emptyInto(dev.ironvault.network.StorageNetwork network) {
+    /** Takes everything out of the Input, Output and Keep slots (switched back to working for jobs). Reservations stay. */
+    public void takeAll(java.util.function.Consumer<ItemStack> into) {
         for (SimpleContainer c : List.of(input, output, keep)) {
             for (int i = 0; i < c.getContainerSize(); i++) {
-                ItemStack s = c.getItem(i);
-                if (s.isEmpty()) continue;
-                ItemStack left = network.insertStack(s.copy());
-                if (left.getCount() != s.getCount()) c.setItem(i, left);
+                ItemStack s = c.removeItemNoUpdate(i);
+                if (!s.isEmpty()) into.accept(s);
             }
+            c.setChanged();
         }
     }
 

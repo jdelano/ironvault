@@ -165,12 +165,14 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private final net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler standaloneEnergy;
     /** The game tick FE last came in, so a trickle of power doesn't read as none. */
     private long fedAt = Long.MIN_VALUE;
+    /** Switched to work on its own (Standalone) rather than for the network's jobs (Network, the default). */
+    private boolean standaloneMode;
 
     private final ContainerData data = new ContainerData() {
         @Override
         public int get(int id) {
             if (id == 7) return isHelping() ? 1 : 0;
-            if (id == 8) return (isStandalone() ? 1 : 0) | (starved() ? 2 : 0);
+            if (id == 8) return (isStandalone() ? 1 : 0) | (starved() ? 2 : 0) | (busy() ? 4 : 0);
             // The FE it holds working on its own, in two halves (synced values are short)
             if (id == 9) return standaloneEnergy.getAmountAsInt() & 0x7FFF;
             if (id == 10) return standaloneEnergy.getAmountAsInt() >> 15 & 0x7FFF;
@@ -218,14 +220,55 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     /**
-     * Whether it works on its own: its network has no storage device (no Disk Drive, Vault Chest, Chest Link or Storage
-     * Bus), so there's nothing for it to craft jobs from; it may still have cables and power devices. Pipes then feed it
-     * ingredients and take its results, and it crafts with FE.
+     * Whether it's switched to work on its own: pipes feed it ingredients and take its results, and it crafts with FE. It
+     * takes no jobs then, and its patterns don't count as the network's, even on a network with storage.
      */
     public boolean isStandalone() {
-        if (level == null || level.isClientSide()) return false;
-        StorageNetwork network = NetworkManager.get(level, worldPosition);
-        return network == null || !network.hasStorageDevice();
+        return standaloneMode;
+    }
+
+    /** Running or queued jobs, or helping another Autocrafter: it can't be switched to work on its own then. */
+    public boolean busy() {
+        return !jobs.isEmpty() || isHelping();
+    }
+
+    /**
+     * Switches between working for the network's jobs and working on its own. To Standalone (not while busy): its
+     * memory disks come out to {@code player} (or drop, with no player or no room), and what its built-in memory holds goes
+     * to storage, or out with them. Back to Network: what its Input, Output and Keep slots hold comes out the same way.
+     * @return whether it switched.
+     */
+    public boolean setStandalone(boolean on, @Nullable Player player) {
+        if (on == standaloneMode || level == null) return on == standaloneMode;
+        if (on && busy()) return false;
+        java.util.function.Consumer<ItemStack> give = stack -> {
+            if (stack.isEmpty()) return;
+            if (player != null) player.getInventory().placeItemBackInInventory(stack);
+            else Containers.dropItemStack(level, worldPosition.getX() + 0.5, worldPosition.getY() + 1, worldPosition.getZ() + 0.5, stack);
+        };
+        if (on) {
+            StorageNetwork network = NetworkManager.get(level, worldPosition);
+            if (network != null && network.isPowered()) CraftingJob.emptyMemory(network, memory());
+            builtin.contents().forEach((res, amount) -> {
+                long left = amount;
+                while (left > 0) {
+                    int n = (int) Math.min(left, res.getMaxStackSize());
+                    give.accept(res.toStack(n));
+                    left -= n;
+                }
+            });
+            builtin = new DiskInventory();
+            builtin.setOnChange(this::setChanged);
+            for (int i = 0; i < disks.getContainerSize(); i++) give.accept(disks.removeItemNoUpdate(i));
+            disks.setChanged();
+        } else {
+            standalone.takeAll(give);
+        }
+        standaloneMode = on;
+        usageDirty = true;
+        setChanged();
+        if (level instanceof ServerLevel serverLevel) refreshDiskUsage(serverLevel);
+        return true;
     }
 
     /**
@@ -235,7 +278,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private void standaloneTick(ServerLevel level, @Nullable StorageNetwork network) {
         int room = standaloneEnergy.getCapacityAsInt() - standaloneEnergy.getAmountAsInt();
         if (network != null && room > 0) {
-            int got = network.drawFromCells(room);
+            int got = network.drawEnergy(room);
             if (got > 0) {
                 standaloneEnergy.set(standaloneEnergy.getAmountAsInt() + got);
                 fedAt = level.getGameTime();
@@ -492,7 +535,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     /** Whether this idle Autocrafter is working on steps of a busy one's job. */
     public boolean isHelping() {
-        return jobs.isEmpty() && level != null && level.getGameTime() - helpedAt <= 2L * INTERVAL;
+        // (helpedAt starts at Long.MIN_VALUE: subtracting it would overflow and read as "just now")
+        return jobs.isEmpty() && level != null && helpedAt != Long.MIN_VALUE && level.getGameTime() - helpedAt <= 2L * INTERVAL;
     }
 
     /** The target of the job it is helping with, or null when it isn't helping. */
@@ -578,13 +622,11 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         if (usageDirty && time % 20 == 0) refreshDiskUsage(serverLevel);
         if (time % INTERVAL != 0) return;
         StorageNetwork network = NetworkManager.get(serverLevel, worldPosition);
-        if (network == null || !network.hasStorageDevice()) {
+        if (standaloneMode) {
             standaloneTick(serverLevel, network);
             return;
         }
-        if (!network.isPowered()) return;
-        // Back on a network: what it held working on its own goes into storage
-        if (time % 20 == 0 && !standalone.isEmpty()) standalone.emptyInto(network);
+        if (network == null || !network.isPowered()) return;
         CraftingJob job = jobs.peek();
         if (job == null && takeQueuedJob(network)) job = jobs.peek();
         if (job == null) {
@@ -658,6 +700,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         output.store("jobs", CraftingJob.CODEC.listOf(), List.copyOf(jobs));
         standalone.save(output);
         output.putInt("standalone_energy", standaloneEnergy.getAmountAsInt());
+        output.putBoolean("standalone_mode", standaloneMode);
     }
 
     @Override
@@ -678,6 +721,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         input.read("jobs", CraftingJob.CODEC.listOf()).ifPresent(jobs::addAll);
         standalone.load(input);
         standaloneEnergy.set(Math.clamp(input.getIntOr("standalone_energy", 0), 0, standaloneEnergy.getCapacityAsInt()));
+        standaloneMode = input.getBooleanOr("standalone_mode", false);
         usageDirty = true;
     }
 
@@ -740,7 +784,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     @Override
     public Result quickInsert(ItemStack stack, Player player) {
         if (stack.getItem() instanceof StorageDiskItem) {
-            return acceptsDisk(stack, level == null ? null : level.getServer()) ? QuickInsertTarget.insertOne(disks, stack) : Result.REFUSED;
+            return !standaloneMode && acceptsDisk(stack, level == null ? null : level.getServer()) ? QuickInsertTarget.insertOne(disks, stack) : Result.REFUSED;
         }
         if (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.SPEED)) {
             return isAdvanced() ? QuickInsertTarget.insertOne(upgrades, stack) : Result.REFUSED;

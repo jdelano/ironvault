@@ -237,44 +237,22 @@ public class StorageNetwork {
         return valid;
     }
 
-    private boolean hasStorageDevice;
-    private long storageCheckedAt = Long.MIN_VALUE;
-
     /**
-     * Whether the network has a storage device: a Disk Drive, a Vault Chest, a Chest Link or a Storage Bus (see
-     * {@link StorageProvider#isStorageDevice}). Autocrafters on a network with none (on their own, beside each other, or
-     * with only power devices and cables) work on their own, from what pipes put in (see
-     * {@link dev.ironvault.crafting.StandaloneCrafter}). Looked at again at most once a second (a Chest Link can go on a
-     * cable without the network being rebuilt).
+     * Takes up to {@code max} FE for a machine on the network (an Autocrafter working on its own): from the FE disks
+     * first, then from the Power Cells, leaving the cells enough to keep the network up (a Creative Power Cell gives
+     * any amount). @return the FE taken.
      */
-    public boolean hasStorageDevice() {
-        long now = level.getGameTime();
-        if (storageCheckedAt == Long.MIN_VALUE || now - storageCheckedAt >= 20 || now < storageCheckedAt) {
-            storageCheckedAt = now;
-            boolean found = false;
-            for (BlockEntity be : blockEntities()) {
-                if (be instanceof StorageProvider provider && provider.isStorageDevice()) {
-                    found = true;
-                    break;
-                }
-            }
-            hasStorageDevice = found;
-        }
-        return hasStorageDevice;
-    }
-
-    /**
-     * Takes up to {@code max} FE out of the network's Power Cells (a Creative Power Cell gives any amount), for an
-     * Autocrafter working on its own to craft with. @return the FE taken.
-     */
-    public int drawFromCells(int max) {
+    public int drawEnergy(int max) {
         if (max <= 0) return 0;
         updatePower();
         if (creativePower) return max;
-        int taken = 0;
+        int taken = (int) Math.min(max, energyDisks.drain(max));
+        long spare = storedEnergy - (long) upkeep * RESTART_BUFFER_TICKS;
         for (PowerCellBlockEntity cell : cells) {
-            if (taken >= max) break;
-            taken += cell.drain(max - taken);
+            if (taken >= max || spare <= 0) break;
+            int got = cell.drain((int) Math.min(max - taken, spare));
+            taken += got;
+            spare -= got;
         }
         return taken;
     }
@@ -308,10 +286,11 @@ public class StorageNetwork {
 
     // ------------------------------------------------------------- autocrafting
 
+    /** The Autocrafters working for the network's jobs (not those switched to work on their own). */
     public List<dev.ironvault.crafting.AutocrafterBlockEntity> autocrafters() {
         List<dev.ironvault.crafting.AutocrafterBlockEntity> list = new ArrayList<>();
         for (BlockEntity be : blockEntities()) {
-            if (be instanceof dev.ironvault.crafting.AutocrafterBlockEntity a) list.add(a);
+            if (be instanceof dev.ironvault.crafting.AutocrafterBlockEntity a && !a.isStandalone()) list.add(a);
         }
         return list;
     }

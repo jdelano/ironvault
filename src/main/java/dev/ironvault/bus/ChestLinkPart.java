@@ -20,11 +20,6 @@ public class ChestLinkPart extends Part {
     }
 
     @Override
-    public boolean isStorageDevice() {
-        return true;
-    }
-
-    @Override
     public void provideStorages(Consumer<ItemStorage> consumer) {
         if (target() != null) consumer.accept(new HandlerStorage(this::target, 0));
     }

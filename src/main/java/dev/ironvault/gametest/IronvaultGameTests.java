@@ -142,7 +142,7 @@ public final class IronvaultGameTests {
                 case "advanced_provider_follows_faces" -> 500;
                 case "stonecutting_and_smithing_patterns", "self_copying_pattern_job", "standalone_autocrafter",
                      "standalone_autocrafter_keeps_crystals" -> 300;
-                case "standalone_reserved_slots_and_keep" -> 400;
+                case "standalone_reserved_slots_and_keep", "standalone_on_a_network" -> 400;
                 case "pattern_provider_blocking_mode", "redstone_card_controls_exporter", "exporter_crafts_missing" -> 400;
                 case "exporter_keeps_tagged_items", "tag_and_mod_filters", "level_emitter_signals" -> 200;
                 case "crafting_status_shows_machine" -> 400;

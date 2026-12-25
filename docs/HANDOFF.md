@@ -20,12 +20,13 @@
   / `PatternTreePayload`, `client/PatternTreeScreen`. Payload registrar version is "6".
 - Standalone Autocrafters: 9 input, 9 output and 3 Keep slots (player-only, used only for ingredients the recipe gives
   back, returned there); per-input-slot reservations (`reserve`, saved as "standalone_reserved", synced in
-  `AutocrafterMemoryPayload.State.reserved`; `RESERVE_BUTTONS` + slot from the screen's padlock mode). An Autocrafter whose network has no storage device (`StorageNetwork.hasStorageDevice()`,
-  `StorageProvider.isStorageDevice()`, `Part.isStorageDevice()` for Chest Links and Storage Buses; rechecked once a
-  second). `StandaloneCrafter` (9 input, 9 output; insert caps per item; reused items go back to the input). It crafts
-  with its own FE (`standaloneEnergy`, Energy capability, 4,000/32,000 FE; Power Cells top it up via
-  `StorageNetwork.drawFromCells`), `STANDALONE_CRAFT_FE` = 40 a craft, so speed follows power; no upkeep then.
-  Data slots 8 (standalone, starved) and 9-10 (FE in two halves).
+  `AutocrafterMemoryPayload.State.reserved`; `RESERVE_BUTTONS` + slot from the screen's padlock mode). Switched by `AutocrafterBlockEntity.setStandalone` (saved "standalone_mode"; not while `busy()`; disks and built-in memory
+  come out going Standalone, `StandaloneCrafter.takeAll` coming back); `StorageNetwork.autocrafters()` leaves standalone
+  ones out, so they get no jobs and their patterns aren't the network's. `StandaloneCrafter` (9 input, 9 output; insert caps per item; reused items go back to the input). It crafts
+  with its own FE (`standaloneEnergy`, Energy capability, 4,000/32,000 FE; FE Disks then Power Cells top it up via
+  `StorageNetwork.drawEnergy`, which leaves the cells a second of upkeep), `STANDALONE_CRAFT_FE` = 40 a craft, so speed follows power; no upkeep then.
+  Data slots 8 (standalone, starved, busy) and 9-10 (FE in two halves).
+  `isHelping` had a Long.MIN_VALUE overflow (every idle Autocrafter counted as helping, paying crafting upkeep); fixed.
 - Terminal search by tooltip text (`SearchQuery`: `~text` terms, quoted phrases, `tooltipText`; `GridScreen` caches
   each item's tooltip text while the screen is open, keyed by the advanced-tooltips setting).
 
@@ -150,7 +151,7 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (123 tests; 127 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (124 tests; 128 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
 Curios, makes the 16 mock-server-player tests fail (MA sends them a payload they can't receive); `-PwithCurios` adds the Curios test, and with Curios the tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,

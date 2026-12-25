@@ -44,6 +44,9 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
     private final int scrollX;
     private Button cancelButton;
     private dev.ironvault.client.widget.@org.jspecify.annotations.Nullable IconButton reserveButton;
+    private dev.ironvault.client.widget.@org.jspecify.annotations.Nullable IconButton modeButton;
+    /** The mode switch sits at the right end of the title bar, across from the close box, in both modes. */
+    private static final int MODE_W = 12;
     /** Working on its own: clicks on input slots reserve them instead of moving items. */
     private boolean reserving;
 
@@ -74,6 +77,19 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
                         .append(Component.translatable("gui.ironvault.autocrafter.reserve.tooltip").withStyle(ChatFormatting.GRAY)),
                 b -> reserving = !reserving));
         reserveButton.visible = menu.standalone();
+        modeButton = addRenderableWidget(new dev.ironvault.client.widget.IconButton(leftPos + imageWidth - GuiUtil.CLOSE_X - MODE_W, topPos + 2,
+                MODE_W, MODE_W, () -> menu.standalone() ? dev.ironvault.client.widget.Icons.MODE_STANDALONE : dev.ironvault.client.widget.Icons.MODE_NETWORK,
+                null, () -> false, () -> {
+                    boolean on = menu.standalone();
+                    Component line = Component.translatable(on ? "gui.ironvault.autocrafter.mode.standalone" : "gui.ironvault.autocrafter.mode.network");
+                    Component hint = Component.translatable(on ? "gui.ironvault.autocrafter.mode.to_network"
+                            : menu.busy() ? "gui.ironvault.autocrafter.mode.busy" : "gui.ironvault.autocrafter.mode.to_standalone");
+                    return line.copy().append("\n").append(hint.copy().withStyle(ChatFormatting.GRAY));
+                }, b -> {
+                    if (menu.clickMenuButton(minecraft.player, AutocrafterMenu.BUTTON_MODE)) {
+                        minecraft.gameMode.handleInventoryButtonClick(menu.containerId, AutocrafterMenu.BUTTON_MODE);
+                    }
+                }));
     }
 
     @Override
@@ -82,6 +98,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         cancelButton.active = menu.hasJob() && !menu.standalone();
         cancelButton.visible = cancelButton.active;
         if (reserveButton != null) reserveButton.visible = menu.standalone();
+        if (modeButton != null) modeButton.active = menu.standalone() || !menu.busy();
         if (!menu.standalone()) reserving = false;
         scroller.setRows(rows(), MEMORY_ROWS);
     }
@@ -131,7 +148,6 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         GuiUtil.slots(g, menu, leftPos, topPos);
         if (menu.standalone()) {
             extractStandalone(g);
-            if (menu.isAdvanced()) extractColumn(g, mouseX, mouseY);
             // A reserved slot that's empty shows its item faded; with Reserve on, the input slots are tinted
             for (int i = 0; i < StandaloneCrafter.INPUT_SLOTS; i++) {
                 Slot slot = menu.slots.get(AutocrafterMenu.INPUT_START + i);
@@ -182,7 +198,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
 
     /** Whether the mouse is over the memory-disk stack in the Advanced Autocrafter's upgrade column. */
     private boolean onDiskStack(double mx, double my) {
-        return menu.isAdvanced() && isHovering(COLUMN_X, COLUMN_Y, 16, 16, mx, my);
+        return menu.isAdvanced() && !menu.standalone() && isHovering(COLUMN_X, COLUMN_Y, 16, 16, mx, my);
     }
 
     private void extractMemory(GuiGraphicsExtractor g, int mouseX, int mouseY) {

@@ -176,6 +176,25 @@ public final class Icons {
             "...###...",
             "..#####..",
             ".#######."};
+    /** Autocrafter working for the network's jobs: three linked boxes. */
+    public static final String[] MODE_NETWORK = {
+            "###...###",
+            "#.#####.#",
+            "###...###",
+            ".#.....#.",
+            "..#...#..",
+            "...###...",
+            "...#.#...",
+            "...###..."};
+    /** Autocrafter working on its own: in one side, out the other. */
+    public static final String[] MODE_STANDALONE = {
+            "..#####..",
+            "..#...#..",
+            "#.#.#.#.#",
+            "###...###",
+            "#.#.#.#.#",
+            "..#...#..",
+            "..#####.."};
     /** Reserve input slots: a padlock. */
     public static final String[] RESERVE = {
             "..###..",

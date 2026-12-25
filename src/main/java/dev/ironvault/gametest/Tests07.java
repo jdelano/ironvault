@@ -56,6 +56,7 @@ final class Tests07 {
         tests.register("standalone_autocrafter", () -> Tests07::standaloneAutocrafter);
         tests.register("pattern_tree_rules", () -> Tests07::patternTreeRules);
         tests.register("standalone_reserved_slots_and_keep", () -> Tests07::standaloneReservedAndKeep);
+        tests.register("standalone_on_a_network", () -> Tests07::standaloneOnANetwork);
         if (net.neoforged.fml.ModList.get() != null && net.neoforged.fml.ModList.get().isLoaded("mysticalagriculture")) {
             tests.register("standalone_autocrafter_keeps_crystals", () -> Tests07::standaloneKeepsCrystals);
         }
@@ -318,12 +319,22 @@ final class Tests07 {
         }
     }
 
+    /** Items lying around a position (what an Autocrafter hands out with no player to give it to). */
+    private static int dropped(GameTestHelper h, BlockPos rel, Item item) {
+        int n = 0;
+        var box = new net.minecraft.world.phys.AABB(h.absolutePos(rel)).inflate(3);
+        for (var e : h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box)) {
+            if (e.getItem().is(item)) n += e.getItem().getCount();
+        }
+        return n;
+    }
+
     /**
-     * An Autocrafter with no storage on its network works on its own: pipes put planks in (one slot's worth: an
+     * An Autocrafter switched to work on its own: its memory disk comes out; pipes put planks in (one slot's worth: an
      * ingredient never takes every slot), it crafts chests into its output, and pipes take them out. Items no pattern uses
      * stay out, and the input can't be emptied by pipes. It needs FE: with none it waits; FE for three crafts makes three
-     * chests; a Creative Power Cell beside it (still no storage) runs it at full speed. Beside another Autocrafter it still
-     * works alone; once its network has storage it stops taking pipe input and puts what it holds into storage.
+     * chests; a Creative Power Cell beside it runs it at full speed. Switched back, what it holds comes out and it takes no
+     * more pipe input.
      */
     private static void standaloneAutocrafter(GameTestHelper h) {
         BlockPos at = new BlockPos(1, 1, 1);
@@ -331,11 +342,13 @@ final class Tests07 {
         AutocrafterBlockEntity crafter = h.getBlockEntity(at, AutocrafterBlockEntity.class);
         Item P = Items.OAK_PLANKS;
         crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(P, P, P, P, Items.AIR, P, P, P, P), new ItemStack(Items.CHEST))));
-        h.assertTrue(crafter.isStandalone(), "alone, it works on its own");
-        h.setBlock(new BlockPos(2, 1, 1), ModBlocks.AUTOCRAFTER.get());
-        h.assertTrue(crafter.isStandalone(), "beside another Autocrafter too");
+        h.assertFalse(crafter.isStandalone(), "a new Autocrafter works for the network's jobs");
         var handler = pipes(h, at);
-        h.assertTrue(handler != null, "pipes can reach it");
+        h.assertValueEqual(pipeIn(handler, P, 10), 0, "and takes no pipe input");
+        crafter.getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        h.assertTrue(crafter.setStandalone(true, null), "switched to work on its own");
+        h.assertTrue(crafter.getDisks().isEmpty(), "its memory disk came out");
+        h.assertValueEqual(dropped(h, at, ModItems.IRON_DISK.get()), 1, "(onto the ground, with no player to give it to)");
         h.assertValueEqual(pipeIn(handler, Items.DIRT, 10), 0, "no pattern uses dirt");
         h.assertValueEqual(pipeIn(handler, P, 128), 64, "planks take one slot");
         h.startSequence()
@@ -348,7 +361,6 @@ final class Tests07 {
                 .thenExecuteAfter(30, () -> {
                     h.assertValueEqual(crafter.standalone().output().countItem(Items.CHEST), 3, "FE for three crafts makes three chests");
                     h.setBlock(new BlockPos(1, 1, 2), ModBlocks.CREATIVE_POWER_CELL.get());
-                    h.assertTrue(crafter.isStandalone(), "a Power Cell isn't storage: still on its own");
                 })
                 .thenWaitUntil(() -> h.assertValueEqual(crafter.standalone().output().countItem(Items.CHEST), 8, "eight chests made"))
                 .thenExecute(() -> {
@@ -360,19 +372,40 @@ final class Tests07 {
                 .thenExecute(() -> {
                     h.assertValueEqual(pipeIn(handler, P, 3), 3, "three planks wait in the input");
                     h.assertValueEqual(pipeOut(handler, P, 3), 0, "pipes can't take from the input");
-                    // A Disk Drive and power beside it: now it's on a network
-                    h.setBlock(new BlockPos(1, 1, 0), ModBlocks.DISK_DRIVE.get());
-                    h.getBlockEntity(new BlockPos(1, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
-                    powered(h, new BlockPos(0, 1, 0));
-                    h.assertFalse(crafter.isStandalone(), "on a network now");
-                    h.assertValueEqual(pipeIn(handler, P, 5), 0, "it takes no pipe input on a network");
-                })
-                .thenWaitUntil(() -> {
-                    StorageNetwork n = network(h, new BlockPos(1, 1, 0));
-                    h.assertValueEqual(n.count(ItemResource.of(Items.CHEST)), 2L, "its chests went into storage");
-                    h.assertValueEqual(n.count(ItemResource.of(P)), 3L, "and the planks waiting in its input");
+                    crafter.standalone().keep().setItem(0, new ItemStack(Items.SHEARS));
+                    h.assertTrue(crafter.setStandalone(false, null), "switched back to work for jobs");
                     h.assertTrue(crafter.standalone().isEmpty(), "nothing left inside");
+                    h.assertValueEqual(dropped(h, at, Items.CHEST), 2, "its chests came out");
+                    h.assertValueEqual(dropped(h, at, P), 3, "and the planks waiting in its input");
+                    h.assertValueEqual(dropped(h, at, Items.SHEARS), 1, "and what it kept");
+                    h.assertValueEqual(pipeIn(handler, P, 5), 0, "it takes no pipe input now");
                 })
+                .thenSucceed();
+    }
+
+    /**
+     * An Autocrafter with a job can't be switched to work on its own. Once switched, on a network with storage, it takes no
+     * jobs and its patterns don't make anything craftable there, but it crafts from pipes with the network's power.
+     */
+    private static void standaloneOnANetwork(GameTestHelper h) {
+        AutocrafterBlockEntity crafter = crafterNetwork(h);
+        Item P = Items.OAK_PLANKS;
+        crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(P, P, P, P, Items.AIR, P, P, P, P), new ItemStack(Items.CHEST))));
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        net.insert(ItemResource.of(P), 16, false);
+        request(h, crafter, Items.CHEST, 2);
+        h.assertFalse(crafter.setStandalone(true, null), "not while it has a job");
+        BlockPos at = new BlockPos(1, 1, 0);
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(crafter.queueSize(), 0, "the job is done"))
+                .thenExecute(() -> {
+                    h.assertTrue(crafter.setStandalone(true, null), "now it switches");
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertTrue(n.autocrafters().isEmpty(), "the network has no Autocrafter for jobs now");
+                    h.assertFalse(n.patterns().containsKey(ItemResource.of(Items.CHEST)), "and chests aren't craftable there");
+                    h.assertValueEqual(pipeIn(pipes(h, at), P, 16), 16, "pipes feed it");
+                })
+                .thenWaitUntil(() -> h.assertValueEqual(crafter.standalone().output().countItem(Items.CHEST), 2, "it crafts with the network's power"))
                 .thenSucceed();
     }
 
@@ -386,6 +419,7 @@ final class Tests07 {
         h.setBlock(at, ModBlocks.AUTOCRAFTER.get());
         h.setBlock(new BlockPos(1, 1, 2), ModBlocks.CREATIVE_POWER_CELL.get());
         AutocrafterBlockEntity crafter = h.getBlockEntity(at, AutocrafterBlockEntity.class);
+        crafter.setStandalone(true, null);
         Item P = Items.OAK_PLANKS, A = Items.AIR;
         crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(P, P, P, P, A, P, P, P, P), new ItemStack(Items.CHEST))));
         crafter.getPatterns().setItem(1, encoded(new PatternData(stacks(Items.COAL, A, A, Items.STICK, A, A, A, A, A), new ItemStack(Items.TORCH, 4))));
@@ -430,6 +464,7 @@ final class Tests07 {
         h.setBlock(at, ModBlocks.AUTOCRAFTER.get());
         h.setBlock(new BlockPos(1, 1, 2), ModBlocks.CREATIVE_POWER_CELL.get());
         AutocrafterBlockEntity crafter = h.getBlockEntity(at, AutocrafterBlockEntity.class);
+        crafter.setStandalone(true, null);
         crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(A, I, A, I, master, I, A, I, A), new ItemStack(prudentium))));
         var handler = pipes(h, at);
         h.assertValueEqual(pipeIn(handler, master, 2), 1, "one Master Infusion Crystal: it doesn't stack, and a craft uses one");

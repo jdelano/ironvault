@@ -75,6 +75,8 @@ public class AutocrafterMenu extends AbstractContainerMenu {
     public static final int BUTTON_DISK_PUT = 1;
     public static final int BUTTON_DISK_TAKE = 2;
     public static final int BUTTON_DISK_TO_INVENTORY = 3;
+    /** Switch between working for the network's jobs and working on its own. */
+    public static final int BUTTON_MODE = 4;
     /** Memory clicks: {@code MEMORY_BUTTONS + entry * 3 + mode}. */
     public static final int MEMORY_BUTTONS = 16;
     public static final int TAKE_STACK = 0;
@@ -158,7 +160,7 @@ public class AutocrafterMenu extends AbstractContainerMenu {
 
                 @Override
                 public boolean mayPlace(ItemStack stack) {
-                    return AutocrafterBlockEntity.acceptsDisk(stack, be == null || be.getLevel() == null ? null : be.getLevel().getServer());
+                    return !standalone() && AutocrafterBlockEntity.acceptsDisk(stack, be == null || be.getLevel() == null ? null : be.getLevel().getServer());
                 }
 
                 @Override
@@ -256,6 +258,11 @@ public class AutocrafterMenu extends AbstractContainerMenu {
     /** Whether the Autocrafter works on its own (no network around it): its input and output grids show. */
     public boolean standalone() {
         return (data.get(8) & 1) != 0;
+    }
+
+    /** Running or queued jobs, or helping: it can't be switched to work on its own. */
+    public boolean busy() {
+        return (data.get(8) & 4) != 0;
     }
 
     /** Working on its own with no FE for a craft and none coming in. */
@@ -425,8 +432,12 @@ public class AutocrafterMenu extends AbstractContainerMenu {
             if (be != null) be.cancelCurrent();
             return true;
         }
+        if (id == BUTTON_MODE) {
+            if (be == null) return !busy() || standalone();
+            return be.setStandalone(!be.isStandalone(), player);
+        }
         if (id == BUTTON_DISK_PUT || id == BUTTON_DISK_TAKE || id == BUTTON_DISK_TO_INVENTORY) {
-            return advanced && be != null && clickDiskStack(id);
+            return advanced && be != null && !be.isStandalone() && clickDiskStack(id);
         }
         if (id >= RESERVE_BUTTONS && id < RESERVE_BUTTONS + StandaloneCrafter.INPUT_SLOTS) {
             if (be == null || !standalone()) return false;
