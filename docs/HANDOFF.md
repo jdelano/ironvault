@@ -92,7 +92,7 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (107 tests; 111 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests, and MA, like
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (108 tests; 112 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests, and MA, like
 Curios, makes the 12 mock-server-player tests fail; `-PwithCurios` adds the Curios test, and with Curios the 12 tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,
