@@ -28,7 +28,10 @@ import org.jspecify.annotations.Nullable;
  * which items (and, for processing, how many) a pattern uses; nothing is taken from the player.
  * <ul>
  *     <li>Crafting mode: a 3x3 grid; the result comes from the recipe.</li>
- *     <li>Processing mode: up to 9 inputs and 3 outputs with amounts, for a machine to process.</li>
+ *     <li>Processing mode: up to 9 inputs and 3 outputs with amounts, for a machine to process. With Faces on, clicking
+ *     an input picks the face of the machine it goes into (an Advanced Pattern Provider follows it).</li>
+ *     <li>Stonecutting mode: one input; clicking the result picks another of the stonecutter's results.</li>
+ *     <li>Smithing mode: template, base and addition; the result comes from the recipe.</li>
  * </ul>
  * The check button writes the grid onto a Blank Pattern (or rewrites the pattern in the output slot).
  */
@@ -48,6 +51,11 @@ public class PatternTerminalMenu extends GridMenu {
     public static final int BUTTON_PROCESSING = 2;
     public static final int BUTTON_CLEAR = 3;
     public static final int BUTTON_SUBSTITUTES = 4;
+    public static final int BUTTON_STONECUTTING = 5;
+    public static final int BUTTON_SMITHING = 6;
+    public static final int BUTTON_FACES = 7;
+    public static final int BUTTON_STONE_NEXT = 8;
+    public static final int BUTTON_STONE_PREV = 9;
 
     public static final int INPUT_START = 0;
     public static final int OUTPUT_START = INPUT_START + PatternData.INPUTS;
@@ -87,13 +95,41 @@ public class PatternTerminalMenu extends GridMenu {
         addDataSlot(new DataSlot() {
             @Override
             public int get() {
-                return (encoder.isProcessing() ? 1 : 0) | (encoder.substitutes() ? 2 : 0);
+                return encoder.mode().ordinal() | (encoder.substitutes() ? 4 : 0) | (encoder.editingFaces() ? 8 : 0);
             }
 
             @Override
             public void set(int value) {
-                encoder.setProcessing((value & 1) != 0);
-                encoder.setSubstitutes((value & 2) != 0);
+                encoder.setMode(PatternEncoder.Mode.values()[Math.min(value & 3, PatternEncoder.Mode.values().length - 1)]);
+                encoder.setSubstitutes((value & 4) != 0);
+                encoder.setEditingFaces((value & 8) != 0);
+            }
+        });
+        // Each input's face (sent as 0 for any, 1 to 6 for the directions)
+        for (int i = 0; i < PatternData.INPUTS; i++) {
+            int input = i;
+            addDataSlot(new DataSlot() {
+                @Override
+                public int get() {
+                    return encoder.face(input) + 1;
+                }
+
+                @Override
+                public void set(int value) {
+                    encoder.setFace(input, value - 1);
+                }
+            });
+        }
+        // The stonecutter result picked, and how many there are
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return Math.min(encoder.stoneChoice(), 0xFF) | Math.min(encoder.stoneOptions(), 0x7F) << 8;
+            }
+
+            @Override
+            public void set(int value) {
+                encoder.setStoneState(value & 0xFF, value >> 8 & 0x7F);
             }
         });
         applyLayout(defaultLayout());
@@ -106,6 +142,15 @@ public class PatternTerminalMenu extends GridMenu {
 
     public boolean isProcessing() {
         return encoder.isProcessing();
+    }
+
+    public PatternEncoder.Mode mode() {
+        return encoder.mode();
+    }
+
+    /** Whether clicking a processing input picks its face. */
+    public boolean editingFaces() {
+        return encoder.isProcessing() && encoder.editingFaces();
     }
 
     public boolean substitutes() {
@@ -122,10 +167,14 @@ public class PatternTerminalMenu extends GridMenu {
         super.applyLayout(layout);
         int sx = layout.sectionX();
         int sy = layout.sectionY();
+        PatternEncoder.Mode mode = mode();
         for (int i = 0; i < PatternData.INPUTS; i++) {
             Slot s = slots.get(INPUT_START + i);
-            s.x = sx + GRID_X + (i % 3) * 18;
-            s.y = sy + (i / 3) * 18;
+            // The stonecutter's one input sits in the middle; the smithing table's three run across the middle row
+            int column = mode == PatternEncoder.Mode.STONECUTTING ? 1 : mode == PatternEncoder.Mode.SMITHING ? i : i % 3;
+            int row = mode == PatternEncoder.Mode.STONECUTTING || mode == PatternEncoder.Mode.SMITHING ? 1 : i / 3;
+            s.x = sx + GRID_X + column * 18;
+            s.y = sy + row * 18;
         }
         // A crafting result sits in the middle row; processing outputs fill the column
         boolean proc = isProcessing();
@@ -149,9 +198,14 @@ public class PatternTerminalMenu extends GridMenu {
         return slot >= INPUT_START && slot < BLANK_SLOT;
     }
 
-    /** Whether a ghost slot can be set by hand: inputs always, outputs only in processing mode. */
+    /** Whether a ghost slot can be set by hand: the inputs the mode uses, outputs only in processing mode. */
     public boolean isEditableGhost(int slot) {
-        return slot >= INPUT_START && slot < OUTPUT_START || slot >= OUTPUT_START && slot < BLANK_SLOT && isProcessing();
+        return slot >= INPUT_START && slot < INPUT_START + mode().inputSlots() || slot >= OUTPUT_START && slot < BLANK_SLOT && isProcessing();
+    }
+
+    /** Whether a ghost input is in use in this mode (the stonecutter uses one, the smithing table three). */
+    public boolean usesInput(int slot) {
+        return slot >= INPUT_START && slot < INPUT_START + mode().inputSlots();
     }
 
     /**
@@ -184,8 +238,21 @@ public class PatternTerminalMenu extends GridMenu {
      * (slots given the same item together, so two of a wrong item are swapped as a pair) until the grid makes something.
      */
     public void setRecipe(boolean processingMode, List<ItemStack> inputs, List<ItemStack> outputs, List<List<ItemStack>> alternatives) {
-        encoder.setProcessing(processingMode);
+        setRecipe(processingMode ? PatternEncoder.Mode.PROCESSING : PatternEncoder.Mode.CRAFTING, inputs, outputs, alternatives);
+    }
+
+    /** As above, in any mode: a stonecutter recipe picks its result, a smithing recipe fills template, base and addition. */
+    public void setRecipe(PatternEncoder.Mode mode, List<ItemStack> inputs, List<ItemStack> outputs, List<List<ItemStack>> alternatives) {
+        boolean processingMode = mode == PatternEncoder.Mode.PROCESSING;
+        encoder.setMode(mode);
         encoder.clear();
+        if (mode == PatternEncoder.Mode.STONECUTTING || mode == PatternEncoder.Mode.SMITHING) {
+            for (int i = 0; i < Math.min(inputs.size(), mode.inputSlots()); i++) encoder.inputs.setItem(i, ghostValue(inputs.get(i), false));
+            if (mode == PatternEncoder.Mode.STONECUTTING && !outputs.isEmpty()) encoder.wantStoneResult(outputs.getFirst());
+            refresh();
+            broadcastChanges();
+            return;
+        }
         for (int i = 0; i < Math.min(inputs.size(), PatternData.INPUTS); i++) {
             encoder.inputs.setItem(i, ghostValue(inputs.get(i), processingMode));
         }
@@ -281,6 +348,97 @@ public class PatternTerminalMenu extends GridMenu {
         }
     }
 
+    // ------------------------------------------------------------------ the pattern tree
+
+    /**
+     * The pattern tree behind the grid's pattern (see {@link dev.ironvault.crafting.PatternTree}), with the player's
+     * changes; with {@code encode}, and Blank Patterns enough (carried, in the terminal, or in storage), the patterns
+     * are written and go into the player's inventory.
+     */
+    public dev.ironvault.packet.PatternTreePayload tree(ServerPlayer player, java.util.Map<net.neoforged.neoforge.transfer.item.ItemResource,
+            dev.ironvault.crafting.PatternTree.Choice> choices, boolean encode) {
+        ServerLevel level = player.level();
+        encoder.refresh(level);
+        PatternData root = encoder.pattern();
+        if (root == null || root.output().isEmpty()) {
+            return new dev.ironvault.packet.PatternTreePayload(containerId, List.of(), 0, 0, false, false);
+        }
+        var network = network();
+        java.util.Set<net.neoforged.neoforge.transfer.resource.Resource> patterned = network == null ? java.util.Set.of() : network.patterns().keySet();
+        java.util.function.ToLongFunction<net.neoforged.neoforge.transfer.item.ItemResource> stored = network == null ? r -> 0 : network::count;
+        var result = dev.ironvault.crafting.PatternTree.build(root, level, patterned, stored, choices, encoder.substitutes());
+        int needed = result.patterns().size();
+        int have = blanks(player);
+        boolean done = false;
+        if (encode && needed > 0 && have >= needed) {
+            takeBlanks(player, needed);
+            for (PatternData data : result.patterns()) {
+                ItemStack pattern = new ItemStack(ModItems.ENCODED_PATTERN.get());
+                pattern.set(dev.ironvault.setup.ModComponents.PATTERN.get(), data);
+                player.getInventory().placeItemBackInInventory(pattern);
+            }
+            level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN, net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.0f);
+            player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.ironvault.tree.encoded", needed));
+            done = true;
+            have -= needed;
+        }
+        List<dev.ironvault.packet.PatternTreePayload.Row> rows = new java.util.ArrayList<>();
+        for (var row : result.rows()) {
+            PatternData p = row.pattern();
+            int kind = p == null ? dev.ironvault.packet.PatternTreePayload.CRAFTING : p.processing() ? dev.ironvault.packet.PatternTreePayload.PROCESSING
+                    : switch (p.kind()) {
+                        case STONECUTTING -> dev.ironvault.packet.PatternTreePayload.STONECUTTING;
+                        case SMITHING -> dev.ironvault.packet.PatternTreePayload.SMITHING;
+                        default -> dev.ironvault.packet.PatternTreePayload.CRAFTING;
+                    };
+            List<ItemStack> inputs = new java.util.ArrayList<>();
+            if (p != null) {
+                for (var e : p.ingredients().entrySet()) {
+                    if (inputs.size() < 9 && e.getKey() instanceof net.neoforged.neoforge.transfer.item.ItemResource item) {
+                        inputs.add(item.toStack((int) Math.min(99, e.getValue())));
+                    }
+                }
+            }
+            rows.add(new dev.ironvault.packet.PatternTreePayload.Row(row.item().toStack(1), row.depth(), row.status().ordinal(), row.recipe(),
+                    row.recipes(), kind, inputs, row.stored()));
+        }
+        return new dev.ironvault.packet.PatternTreePayload(containerId, rows, needed, have, result.truncated(), done);
+    }
+
+    /** Blank Patterns the player can use: in the terminal's blank slot, carried, and in storage. */
+    private int blanks(ServerPlayer player) {
+        long n = encoder.patterns.getItem(PatternEncoder.BLANK).getCount();
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (inventory.getItem(i).is(ModItems.BLANK_PATTERN.get())) n += inventory.getItem(i).getCount();
+        }
+        var network = network();
+        if (network != null) n += network.count(net.neoforged.neoforge.transfer.item.ItemResource.of(ModItems.BLANK_PATTERN.get()));
+        return (int) Math.min(Integer.MAX_VALUE, n);
+    }
+
+    /** Uses up Blank Patterns: the terminal's first, then carried ones, then stored ones. */
+    private void takeBlanks(ServerPlayer player, int count) {
+        int left = count;
+        ItemStack slot = encoder.patterns.getItem(PatternEncoder.BLANK);
+        int fromSlot = Math.min(left, slot.getCount());
+        if (fromSlot > 0) {
+            slot.shrink(fromSlot);
+            encoder.patterns.setChanged();
+            left -= fromSlot;
+        }
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize() && left > 0; i++) {
+            ItemStack s = inventory.getItem(i);
+            if (!s.is(ModItems.BLANK_PATTERN.get())) continue;
+            int n = Math.min(left, s.getCount());
+            s.shrink(n);
+            left -= n;
+        }
+        var network = network();
+        if (left > 0 && network != null) network.extract(net.neoforged.neoforge.transfer.item.ItemResource.of(ModItems.BLANK_PATTERN.get()), left, false);
+    }
+
     @Override
     public boolean clickMenuButton(Player player, int id) {
         switch (id) {
@@ -290,11 +448,24 @@ public class PatternTerminalMenu extends GridMenu {
                             net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.2f);
                 }
             }
-            case BUTTON_CRAFTING, BUTTON_PROCESSING -> {
-                encoder.setProcessing(id == BUTTON_PROCESSING);
+            case BUTTON_CRAFTING, BUTTON_PROCESSING, BUTTON_STONECUTTING, BUTTON_SMITHING -> {
+                encoder.setMode(switch (id) {
+                    case BUTTON_PROCESSING -> PatternEncoder.Mode.PROCESSING;
+                    case BUTTON_STONECUTTING -> PatternEncoder.Mode.STONECUTTING;
+                    case BUTTON_SMITHING -> PatternEncoder.Mode.SMITHING;
+                    default -> PatternEncoder.Mode.CRAFTING;
+                });
                 refresh();
             }
-            case BUTTON_CLEAR -> encoder.clear();
+            case BUTTON_FACES -> encoder.setEditingFaces(!encoder.editingFaces());
+            case BUTTON_STONE_NEXT, BUTTON_STONE_PREV -> {
+                encoder.cycleStone(id == BUTTON_STONE_PREV);
+                refresh();
+            }
+            case BUTTON_CLEAR -> {
+                encoder.clear();
+                refresh();
+            }
             case BUTTON_SUBSTITUTES -> encoder.setSubstitutes(!encoder.substitutes());
             default -> {
                 return super.clickMenuButton(player, id);
@@ -313,6 +484,17 @@ public class PatternTerminalMenu extends GridMenu {
     public void clicked(int slotIndex, int button, ContainerInput input, Player player) {
         if (!isGhost(slotIndex)) {
             super.clicked(slotIndex, button, input, player);
+            return;
+        }
+        // Stonecutting: clicking the result picks the next one (right-click the one before)
+        if (slotIndex == OUTPUT_START && mode() == PatternEncoder.Mode.STONECUTTING && input == ContainerInput.PICKUP) {
+            encoder.cycleStone(button == 1);
+            refresh();
+            return;
+        }
+        // Faces on: clicking an input picks the face it goes into (right-click the one before)
+        if (editingFaces() && slotIndex < OUTPUT_START && input == ContainerInput.PICKUP) {
+            encoder.cycleFace(slotIndex - INPUT_START, button == 1);
             return;
         }
         if (!isEditableGhost(slotIndex)) return;
@@ -425,7 +607,7 @@ public class PatternTerminalMenu extends GridMenu {
 
         @Override
         public boolean isActive() {
-            return !output || getContainerSlot() == 0 || isProcessing();
+            return output ? getContainerSlot() == 0 || isProcessing() : getContainerSlot() < mode().inputSlots();
         }
 
         @Override

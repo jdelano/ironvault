@@ -45,6 +45,10 @@ public class IronvaultJeiPlugin implements IModPlugin {
         registration.addRecipeTransferHandler(new CraftingTerminalTransferHandler(registration.getTransferHelper(),
                 registration.getJeiHelpers().getStackHelper()), RecipeTypes.CRAFTING);
         registration.addRecipeTransferHandler(new PatternTransferHandlers.Crafting(registration.getTransferHelper()), RecipeTypes.CRAFTING);
+        registration.addRecipeTransferHandler(new PatternTransferHandlers.Single<>(registration.getTransferHelper(), RecipeTypes.STONECUTTING,
+                dev.ironvault.crafting.PatternEncoder.Mode.STONECUTTING), RecipeTypes.STONECUTTING);
+        registration.addRecipeTransferHandler(new PatternTransferHandlers.Single<>(registration.getTransferHelper(), RecipeTypes.SMITHING,
+                dev.ironvault.crafting.PatternEncoder.Mode.SMITHING), RecipeTypes.SMITHING);
         registration.addUniversalRecipeTransferHandler(new PatternTransferHandlers.Processing(registration.getTransferHelper()));
     }
 

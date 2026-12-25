@@ -40,7 +40,7 @@ When you want more, add a Power Cell, a Terminal, and a Chest Link on each chest
 
 ## Cable parts
 
-Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers, Block Placers, Slim Pattern Providers, Slim Interfaces and terminals mount as thin plates on a cable, or sneak-used straight onto a Disk Drive or Vault Chest.
+Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers, Block Placers, Slim (and Slim Advanced) Pattern Providers, Slim Interfaces and terminals mount as thin plates on a cable, or sneak-used straight onto a Disk Drive or Vault Chest.
 
 - **Filters** take items, tags and mods, to allow or to block.
 - **Exporters** can keep a set amount in a machine, and order what's missing from your Autocrafters.
@@ -53,7 +53,9 @@ Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers
 ## Autocrafting
 
 - **Encode patterns without the ingredients** in a Pattern Encoding Terminal. With JEI or REI, press "+" on any recipe, from any mod, to fill the grid; ingredients the network can already craft are marked. Crafting patterns can allow **substitutes**: any planks do for oak, a worn or charged item stands in for a new one, and the planner crafts an accepted alternative when nothing makes the encoded item.
-- **Crafting patterns** go in an Autocrafter. **Processing patterns** go in a Pattern Provider next to a furnace or any mod's machine. It finds the right faces by itself and fluids work too; **blocking mode** keeps recipes from mixing in one machine, and machines with a crafting grid get each item in its own slot.
+- **Crafting, stonecutting and smithing patterns** go in an Autocrafter, so netherite gear can be ordered like anything else, and a pattern that copies a smithing template only needs one template to start. **Processing patterns** go in a Pattern Provider next to a furnace or any mod's machine. It finds the right faces by itself and fluids work too; **blocking mode** keeps recipes from mixing in one machine, and machines with a crafting grid get each item in its own slot. The **Advanced Pattern Provider** holds 36 patterns and puts each input in the face of the machine you picked for it.
+- **Encode a whole pattern tree** in one go: the item and every part it needs that has no pattern yet. A list shows first, with raw materials (ingots, ores, logs...) and furnace recipes left out unless you tick them, and a choice of recipe where there's more than one.
+- **Autocrafters on their own:** with no network around it, an Autocrafter works like a crafter on a conveyor. Pipes fill its input, it crafts the first pattern it can into its output, and items a recipe gives back (infusion crystals) stay inside to be used again.
 - **Request items from any Terminal.** An itemized preview lists everything the job uses, crafts and is missing. Sub-ingredients are crafted first, and results reach storage as each one is made.
 - **Big jobs are fine.** The planner handles recipe trees with over a thousand different items in a few milliseconds, counts on a machine's byproducts for later steps, needs an ingredient a recipe gives back (an infusion crystal) only once per job, and spare Autocrafters take over queued jobs or work on a running job's steps side by side.
 - **Crafting Status Terminal:** every job on the network, its progress, and what it's waiting on, down to the furnace it's using and how much fuel it has left. Cancel any job and everything goes back to storage.
@@ -73,7 +75,7 @@ Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers
 ## Wireless
 
 - **Wireless Terminals** of every kind: plain, Crafting, Pattern Encoding, Pattern Access, Crafting Status, and a **Universal Terminal** with them all as tabs. They work within 64 blocks of a Wireless Antenna; Range Upgrades reach further, and a Dimensional Upgrade removes the limit. Bind a key to open one from anywhere in your inventory, or wear it in a Curios slot.
-- **Expansion cards** for wireless terminals: a **Magnet** that pulls drops into your inventory or straight into storage, **Restock** to keep your hotbar full, **Pick Block** to pull blocks out of storage with a middle click, and **Universal** for all the crafting terminals in your pocket.
+- **Expansion cards** for wireless terminals: a **Magnet** that pulls drops into your inventory or straight into storage, **Restock** to keep your hotbar full, **Pick Block** to pull blocks out of storage with a middle click, **Charging** to top up your jetpack, armor and tools from the network's FE Disks, and **Universal** for all the crafting terminals in your pocket.
 - **Wireless Hubs and Clients** join outposts to your main network as if a cable ran between them. Advanced ones link across any distance and between dimensions, and keep both ends loaded so far-off farms keep working while you're away. Chunk loading can be limited or turned off in the config.
 
 ![Wireless Hub with three connected clients](wireless_hub.png)

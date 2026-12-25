@@ -58,7 +58,13 @@ final class ReiTransferHandlers {
                 return RecipeTransfer.patternCrafting(menu, grid, send)
                         ? Result.createSuccessful().blocksFurtherHandling() : Result.createNotApplicable();
             }
-            Component problem = RecipeTransfer.patternProcessing(menu, ReiStacks.options(display.getInputEntries()),
+            var category = display.getCategoryIdentifier();
+            dev.ironvault.crafting.PatternEncoder.Mode mode = category.equals(me.shedaniel.rei.plugin.common.BuiltinPlugin.STONE_CUTTING)
+                    ? dev.ironvault.crafting.PatternEncoder.Mode.STONECUTTING
+                    : category.equals(me.shedaniel.rei.plugin.common.BuiltinPlugin.SMITHING) ? dev.ironvault.crafting.PatternEncoder.Mode.SMITHING : null;
+            Component problem = mode != null
+                    ? RecipeTransfer.patternSingle(menu, mode, ReiStacks.options(display.getInputEntries()), ReiStacks.options(display.getOutputEntries()), send)
+                    : RecipeTransfer.patternProcessing(menu, ReiStacks.options(display.getInputEntries()),
                     ReiStacks.options(display.getOutputEntries()), send);
             return problem == null ? Result.createSuccessful().blocksFurtherHandling() : Result.createFailed(problem);
         }

@@ -25,6 +25,8 @@ public final class ModCapabilities {
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.COAL_GENERATOR.get(), (be, side) -> VanillaContainerWrapper.of(be.getFuel()));
         // Machines and hoppers hand finished items back through the Pattern Provider.
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.PATTERN_PROVIDER.get(), (be, side) -> be.logic().itemHandler());
+        // An Autocrafter working on its own: pipes put ingredients in and take results out
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.AUTOCRAFTER.get(), (be, side) -> be.standalone().pipes());
         // ...and through a Pattern Provider part, on the side it is mounted on. Slim Interfaces work through their
         // face the same way.
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.CABLE_BUS.get(), (be, side) -> side == null ? null : switch (be.getPart(side)) {

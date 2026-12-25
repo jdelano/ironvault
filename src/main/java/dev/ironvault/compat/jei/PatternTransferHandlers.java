@@ -61,6 +61,43 @@ public final class PatternTransferHandlers {
         }
     }
 
+    /** Stonecutter and smithing-table recipes: a pattern an Autocrafter runs, in that mode. */
+    public static class Single<R> implements IRecipeTransferHandler<PatternTerminalMenu, R> {
+        private final IRecipeTransferHandlerHelper helper;
+        private final IRecipeType<R> type;
+        private final dev.ironvault.crafting.PatternEncoder.Mode mode;
+
+        public Single(IRecipeTransferHandlerHelper helper, IRecipeType<R> type, dev.ironvault.crafting.PatternEncoder.Mode mode) {
+            this.helper = helper;
+            this.type = type;
+            this.mode = mode;
+        }
+
+        @Override
+        public Class<? extends PatternTerminalMenu> getContainerClass() {
+            return PatternTerminalMenu.class;
+        }
+
+        @Override
+        public Optional<MenuType<PatternTerminalMenu>> getMenuType() {
+            return Optional.of(ModMenus.PATTERN_TERMINAL.get());
+        }
+
+        @Override
+        public IRecipeType<R> getRecipeType() {
+            return type;
+        }
+
+        @Override
+        public @Nullable IRecipeTransferError transferRecipe(PatternTerminalMenu menu, R recipe, IRecipeSlotsView slots, Player player,
+                                                             boolean maxTransfer, boolean doTransfer) {
+            Component problem = RecipeTransfer.patternSingle(menu, mode,
+                    JeiSlots.options(slots.getSlotViews(RecipeIngredientRole.INPUT)),
+                    JeiSlots.options(slots.getSlotViews(RecipeIngredientRole.OUTPUT)), doTransfer);
+            return problem == null ? null : helper.createUserErrorWithTooltip(problem);
+        }
+    }
+
     /** Any other recipe: item and fluid inputs and outputs, with amounts, as a processing pattern. */
     public static class Processing implements IUniversalRecipeTransferHandler<PatternTerminalMenu> {
         private final IRecipeTransferHandlerHelper helper;

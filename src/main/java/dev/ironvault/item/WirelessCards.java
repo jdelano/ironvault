@@ -39,6 +39,9 @@ public final class WirelessCards {
     public static final double MAGNET_RANGE = 8;
     private static final int MAGNET_INTERVAL = 5;
     private static final int RESTOCK_INTERVAL = 10;
+    private static final int CHARGE_INTERVAL = 10;
+    /** Game tests only: an FE handler for items that have none (no vanilla item stores FE). */
+    public static java.util.function.@Nullable Function<ItemStack, net.neoforged.neoforge.transfer.energy.@Nullable EnergyHandler> testItemEnergy;
 
     private WirelessCards() {
     }
@@ -89,6 +92,10 @@ public final class WirelessCards {
             ItemStack terminal = find(player, UpgradeItem.Type.MAGNET);
             if (!terminal.isEmpty()) magnet(player, terminal);
         }
+        if (time % CHARGE_INTERVAL == 5) {
+            ItemStack terminal = find(player, UpgradeItem.Type.CHARGING);
+            if (!terminal.isEmpty()) charge(player, terminal);
+        }
         if (time % RESTOCK_INTERVAL == 0 && !player.hasInfiniteMaterials() && player.containerMenu == player.inventoryMenu) {
             ItemStack terminal = find(player, UpgradeItem.Type.RESTOCK);
             if (!terminal.isEmpty()) restock(player, terminal);
@@ -115,6 +122,32 @@ public final class WirelessCards {
             } else {
                 item.playerTouch(player);
             }
+        }
+    }
+
+    /**
+     * Charges everything in the player's inventory that stores FE (armor, hotbar, main inventory, offhand) from the
+     * network's FE disks, as fast as each item takes it, while the player is in range.
+     */
+    public static void charge(ServerPlayer player, ItemStack terminal) {
+        StorageNetwork network = null;
+        dev.ironvault.storage.EnergyPool pool = null;
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.isEmpty() || stack == terminal) continue;
+            net.neoforged.neoforge.transfer.energy.EnergyHandler item = net.neoforged.neoforge.transfer.access.ItemAccess.forPlayerSlot(player, i)
+                    .getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.ITEM);
+            if (item == null && testItemEnergy != null) item = testItemEnergy.apply(stack);
+            if (item == null || item.getAmountAsLong() >= item.getCapacityAsLong()) continue;
+            if (pool == null) {
+                network = network(player, terminal);
+                if (network == null) return;
+                pool = network.energyDisks();
+            }
+            long available = pool.getAmountAsLong();
+            if (available <= 0) return;
+            net.neoforged.neoforge.transfer.energy.EnergyHandlerUtil.move(pool, item, (int) Math.min(Integer.MAX_VALUE, available), null);
         }
     }
 

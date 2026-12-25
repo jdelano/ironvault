@@ -61,6 +61,8 @@ import org.jspecify.annotations.Nullable;
  */
 public class PatternProviderLogic {
     public static final int PATTERN_SLOTS = 9;
+    /** Pattern slots of an Advanced Pattern Provider. */
+    public static final int ADVANCED_PATTERN_SLOTS = 36;
     private static final int PULL_INTERVAL = 10;
     /** Blocks that take a pattern's inputs by position: input {@code i} into slot {@code i}. Other mods add theirs. */
     public static final TagKey<Block> KEEPS_PATTERN_LAYOUT = TagKey.create(Registries.BLOCK, Ironvault.id("keeps_pattern_layout"));
@@ -94,23 +96,29 @@ public class PatternProviderLogic {
     /** Per side: ticks the signal stays on (above 0), or stays off before the next pulse can start (below 0). */
     private final int[] pulseTimer = new int[6];
 
-    private final SimpleContainer patterns = new SimpleContainer(PATTERN_SLOTS) {
-        @Override
-        public boolean canPlaceItem(int slot, ItemStack stack) {
-            return accepts(stack);
-        }
+    /** An Advanced Pattern Provider puts each input into the face of the machine its pattern names. */
+    private final boolean followsFaces;
+    private final SimpleContainer patterns;
 
-        @Override
-        public int getMaxStackSize() {
-            return 1;
-        }
+    private SimpleContainer newPatterns(int size) {
+        return new SimpleContainer(size) {
+            @Override
+            public boolean canPlaceItem(int slot, ItemStack stack) {
+                return accepts(stack);
+            }
 
-        @Override
-        public void setChanged() {
-            super.setChanged();
-            host.markChanged();
-        }
-    };
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
+
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                host.markChanged();
+            }
+        };
+    }
 
     /** Items pushed into the provider, on their way into the network. */
     private final ItemStacksResourceHandler returns = new ItemStacksResourceHandler(PATTERN_SLOTS) {
@@ -168,7 +176,14 @@ public class PatternProviderLogic {
     private final dev.ironvault.power.EnergySupply energy;
 
     public PatternProviderLogic(Host host) {
+        this(host, false);
+    }
+
+    /** With {@code advanced}, the 36 pattern slots of an Advanced Pattern Provider, which follows each input's face. */
+    public PatternProviderLogic(Host host, boolean advanced) {
         this.host = host;
+        this.followsFaces = advanced;
+        this.patterns = newPatterns(advanced ? ADVANCED_PATTERN_SLOTS : PATTERN_SLOTS);
         this.energy = new dev.ironvault.power.EnergySupply(host::level, host::pos, host::machineSides, host::markChanged);
     }
 
@@ -196,9 +211,13 @@ public class PatternProviderLogic {
         return fluidInsertOnly;
     }
 
+    public boolean advanced() {
+        return followsFaces;
+    }
+
     public List<PatternData> patternList() {
         List<PatternData> list = new ArrayList<>();
-        for (int i = 0; i < PATTERN_SLOTS; i++) {
+        for (int i = 0; i < patterns.getContainerSize(); i++) {
             PatternData data = PatternItem.data(patterns.getItem(i));
             if (data != null && data.processing()) list.add(data);
         }
@@ -206,7 +225,7 @@ public class PatternProviderLogic {
     }
 
     public boolean hasPattern(PatternData pattern) {
-        for (int i = 0; i < PATTERN_SLOTS; i++) {
+        for (int i = 0; i < patterns.getContainerSize(); i++) {
             if (pattern.equals(PatternItem.data(patterns.getItem(i)))) return true;
         }
         return false;
@@ -415,7 +434,8 @@ public class PatternProviderLogic {
             Direction dir = sides[index];
             if (!isMachine(dir) || blocking && busy(dir)) continue;
             try (Transaction tx = Transaction.openRoot()) {
-                boolean all = keepsLayout(dir) ? insertInPlace(dir, pattern, tx) : insertAll(dir, pattern, tx);
+                boolean all = keepsLayout(dir) ? insertInPlace(dir, pattern, tx)
+                        : followsFaces && pattern.hasFaces() ? insertByFace(dir, pattern, tx) : insertAll(dir, pattern, tx);
                 if (!all) continue;
                 tx.commit();
             }
@@ -447,6 +467,32 @@ public class PatternProviderLogic {
             int amount = (int) Math.min(Integer.MAX_VALUE, in.getValue());
             int done = in.getKey() instanceof FluidResource fluid ? insertFluid(dir, fluid, amount, tx)
                     : insert(dir, (ItemResource) in.getKey(), amount, tx);
+            if (done < amount) return false;
+        }
+        return true;
+    }
+
+    /**
+     * For a pattern that names faces (Advanced Pattern Provider): each input with a face goes into the machine through
+     * that face only, the rest wherever they fit, as usual. False if any input didn't fit.
+     */
+    private boolean insertByFace(Direction dir, PatternData pattern, TransactionContext tx) {
+        for (int i = 0; i < PatternData.INPUTS; i++) {
+            ItemStack item = pattern.inputs().get(i);
+            FluidStack fluid = pattern.fluidInputs().get(i);
+            if (item.isEmpty() && fluid.isEmpty()) continue;
+            Direction face = pattern.face(i);
+            int amount = item.isEmpty() ? fluid.getAmount() : item.getCount();
+            int done;
+            if (face == null) {
+                done = item.isEmpty() ? insertFluid(dir, FluidResource.of(fluid), amount, tx) : insert(dir, ItemResource.of(item), amount, tx);
+            } else if (item.isEmpty()) {
+                ResourceHandler<FluidResource> tank = tank(dir, face);
+                done = tank == null ? 0 : tank.insert(FluidResource.of(fluid), amount, tx);
+            } else {
+                ResourceHandler<ItemResource> handler = machine(dir, face);
+                done = handler == null ? 0 : ResourceHandlerUtil.insertStacking(handler, ItemResource.of(item), amount, tx);
+            }
             if (done < amount) return false;
         }
         return true;

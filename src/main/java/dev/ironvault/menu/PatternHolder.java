@@ -77,15 +77,17 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
                     machine = machineName(level, pos.relative(dir));
                     if (machine != null) break;
                 }
-                providers.add(provider(machine, new ItemStack(ModItems.PATTERN_PROVIDER.get()), pos, provider.logic(),
+                providers.addAll(provider(machine, new ItemStack(provider.isAdvanced() ? ModItems.ADVANCED_PATTERN_PROVIDER.get()
+                        : ModItems.PATTERN_PROVIDER.get()), pos, provider.logic(),
                         () -> !provider.isRemoved() && level.getBlockEntity(pos) == provider, be.getBlockState().getBlock().getName()));
             } else if (be instanceof CableBusBlockEntity bus) {
                 for (Map.Entry<Direction, Part> e : bus.parts().entrySet()) {
                     if (!(e.getValue() instanceof PatternProviderPart part)) continue;
                     Direction side = e.getKey();
-                    providers.add(provider(machineName(level, pos.relative(side)), new ItemStack(ModItems.SLIM_PATTERN_PROVIDER.get()), pos,
-                            part.logic(), () -> !bus.isRemoved() && bus.getPart(side) == part,
-                            Component.translatable("item.ironvault.slim_pattern_provider")));
+                    boolean advanced = part.logic().advanced();
+                    providers.addAll(provider(machineName(level, pos.relative(side)), new ItemStack(advanced ? ModItems.SLIM_ADVANCED_PATTERN_PROVIDER.get()
+                                    : ModItems.SLIM_PATTERN_PROVIDER.get()), pos, part.logic(), () -> !bus.isRemoved() && bus.getPart(side) == part,
+                            Component.translatable(advanced ? "item.ironvault.slim_advanced_pattern_provider" : "item.ironvault.slim_pattern_provider")));
                 }
             }
         }
@@ -97,9 +99,14 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
         return all;
     }
 
-    private static PatternHolder provider(@Nullable Component machine, ItemStack icon, BlockPos pos, PatternProviderLogic logic,
-                                          BooleanSupplier valid, Component fallback) {
-        return new PatternHolder(machine == null ? fallback : machine, icon, pos, true, guard(logic.patterns(), 0, valid));
+    /** A provider's rows of nine patterns (four for an Advanced Pattern Provider), shown together under one name. */
+    private static List<PatternHolder> provider(@Nullable Component machine, ItemStack icon, BlockPos pos, PatternProviderLogic logic,
+                                                BooleanSupplier valid, Component fallback) {
+        List<PatternHolder> rows = new ArrayList<>();
+        for (int row = 0; row < logic.patterns().getContainerSize() / SLOTS; row++) {
+            rows.add(new PatternHolder(machine == null ? fallback : machine, icon, pos, true, guard(logic.patterns(), row * SLOTS, valid), row));
+        }
+        return rows;
     }
 
     /**

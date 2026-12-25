@@ -64,6 +64,7 @@ public final class ModItems {
     public static final DeferredItem<TerminalItem> UNIVERSAL_TERMINAL = ITEMS.registerItem("universal_terminal",
             p -> new TerminalItem(ModBlocks.UNIVERSAL_TERMINAL.get(), p, PartType.UNIVERSAL_TERMINAL), p -> p.useBlockDescriptionPrefix());
     public static final DeferredItem<BlockItem> PATTERN_PROVIDER = ITEMS.registerSimpleBlockItem("pattern_provider", ModBlocks.PATTERN_PROVIDER);
+    public static final DeferredItem<BlockItem> ADVANCED_PATTERN_PROVIDER = ITEMS.registerSimpleBlockItem("advanced_pattern_provider", ModBlocks.ADVANCED_PATTERN_PROVIDER);
     public static final DeferredItem<BlockItem> JOB_REQUESTER = ITEMS.registerSimpleBlockItem("job_requester", ModBlocks.JOB_REQUESTER);
     public static final DeferredItem<BlockItem> INTERFACE = ITEMS.registerSimpleBlockItem("interface", ModBlocks.INTERFACE);
     public static final DeferredItem<BlockItem> ADVANCED_INTERFACE = ITEMS.registerSimpleBlockItem("advanced_interface", ModBlocks.ADVANCED_INTERFACE);
@@ -77,6 +78,8 @@ public final class ModItems {
     public static final DeferredItem<PartItem> IMPORTER = ITEMS.registerItem("importer", p -> new PartItem(p, PartType.IMPORTER));
     public static final DeferredItem<PartItem> EXPORTER = ITEMS.registerItem("exporter", p -> new PartItem(p, PartType.EXPORTER));
     public static final DeferredItem<PartItem> SLIM_PATTERN_PROVIDER = ITEMS.registerItem("slim_pattern_provider", p -> new PartItem(p, PartType.PATTERN_PROVIDER));
+    public static final DeferredItem<PartItem> SLIM_ADVANCED_PATTERN_PROVIDER = ITEMS.registerItem("slim_advanced_pattern_provider",
+            p -> new PartItem(p, PartType.ADVANCED_PATTERN_PROVIDER));
     public static final DeferredItem<PartItem> SLIM_INTERFACE = ITEMS.registerItem("slim_interface", p -> new PartItem(p, PartType.INTERFACE));
     public static final DeferredItem<PartItem> SLIM_ADVANCED_INTERFACE = ITEMS.registerItem("slim_advanced_interface", p -> new PartItem(p, PartType.ADVANCED_INTERFACE));
     public static final DeferredItem<PartItem> LEVEL_EMITTER = ITEMS.registerItem("level_emitter", p -> new PartItem(p, PartType.LEVEL_EMITTER));
@@ -197,6 +200,8 @@ public final class ModItems {
             p -> new UpgradeItem(p, UpgradeItem.Type.RESTOCK), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> PICK_BLOCK_CARD = ITEMS.registerItem("pick_block_card",
             p -> new UpgradeItem(p, UpgradeItem.Type.PICK_BLOCK), p -> p.stacksTo(16));
+    public static final DeferredItem<UpgradeItem> CHARGING_CARD = ITEMS.registerItem("charging_card",
+            p -> new UpgradeItem(p, UpgradeItem.Type.CHARGING), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> UNIVERSAL_CARD = ITEMS.registerItem("universal_card",
             p -> new UpgradeItem(p, UpgradeItem.Type.UNIVERSAL), p -> p.stacksTo(16).rarity(Rarity.UNCOMMON));
 

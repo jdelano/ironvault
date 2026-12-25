@@ -57,7 +57,7 @@ public final class ModMenus {
             () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.crafting.AutocrafterMenu.client(id, inv, buf.readBoolean())));
 
     public static final Supplier<MenuType<dev.ironvault.crafting.PatternProviderMenu>> PATTERN_PROVIDER = MENUS.register("pattern_provider",
-            () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.crafting.PatternProviderMenu.client(id, inv)));
+            () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.crafting.PatternProviderMenu.client(id, inv, buf.readVarInt())));
 
     public static final Supplier<MenuType<dev.ironvault.crafting.JobRequesterMenu>> JOB_REQUESTER = MENUS.register("job_requester",
             () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.crafting.JobRequesterMenu.client(id, inv)));

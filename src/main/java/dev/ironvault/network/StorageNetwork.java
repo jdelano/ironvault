@@ -237,6 +237,29 @@ public class StorageNetwork {
         return valid;
     }
 
+    private @org.jspecify.annotations.Nullable Boolean onlyAutocrafters;
+
+    /**
+     * Whether the network is nothing but Autocrafters (one on its own, or a few side by side): no cable, storage or
+     * power. Such Autocrafters work on their own, from what pipes put in (see {@link dev.ironvault.crafting.StandaloneCrafter}).
+     */
+    public boolean onlyAutocrafters() {
+        if (onlyAutocrafters == null) {
+            boolean only = true;
+            outer:
+            for (Map.Entry<ServerLevel, Set<BlockPos>> e : members.entrySet()) {
+                for (BlockPos pos : e.getValue()) {
+                    if (!(e.getKey().getBlockState(pos).getBlock() instanceof dev.ironvault.crafting.AutocrafterBlock)) {
+                        only = false;
+                        break outer;
+                    }
+                }
+            }
+            onlyAutocrafters = only;
+        }
+        return onlyAutocrafters;
+    }
+
     void invalidate() {
         valid = false;
     }

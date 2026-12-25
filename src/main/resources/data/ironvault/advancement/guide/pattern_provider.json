@@ -20,11 +20,22 @@
           }
         ]
       }
+    },
+    "has_1": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:advanced_pattern_provider"
+          }
+        ]
+      }
     }
   },
   "requirements": [
     [
-      "has_0"
+      "has_0",
+      "has_1"
     ]
   ],
   "parent": "ironvault:guide/autocrafting"

@@ -23,9 +23,16 @@ import org.jspecify.annotations.Nullable;
  */
 public class PatternProviderPart extends Part implements MenuProvider, dev.ironvault.power.EnergySupplier, dev.ironvault.block.QuickInsertTarget {
     private final PatternProviderLogic logic;
+    private final boolean advanced;
 
     public PatternProviderPart(CableBusBlockEntity host, Direction side) {
+        this(host, side, false);
+    }
+
+    /** With {@code advanced}, a Slim Advanced Pattern Provider: 36 pattern slots, and it follows each input's face. */
+    public PatternProviderPart(CableBusBlockEntity host, Direction side, boolean advanced) {
         super(host, side);
+        this.advanced = advanced;
         Direction[] sides = {side};
         this.logic = new PatternProviderLogic(new PatternProviderLogic.Host() {
             @Override
@@ -52,12 +59,12 @@ public class PatternProviderPart extends Part implements MenuProvider, dev.ironv
             public void signalChanged(Direction towards) {
                 host.signalChanged(towards);
             }
-        });
+        }, advanced);
     }
 
     @Override
     public PartType type() {
-        return PartType.PATTERN_PROVIDER;
+        return advanced ? PartType.ADVANCED_PATTERN_PROVIDER : PartType.PATTERN_PROVIDER;
     }
 
     public PatternProviderLogic logic() {
@@ -102,7 +109,7 @@ public class PatternProviderPart extends Part implements MenuProvider, dev.ironv
 
     @Override
     public boolean onUse(Player player) {
-        if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> {});
+        if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> buf.writeVarInt(logic.patterns().getContainerSize()));
         return true;
     }
 
@@ -125,7 +132,7 @@ public class PatternProviderPart extends Part implements MenuProvider, dev.ironv
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("item.ironvault.slim_pattern_provider");
+        return Component.translatable(advanced ? "item.ironvault.slim_advanced_pattern_provider" : "item.ironvault.slim_pattern_provider");
     }
 
     @Override

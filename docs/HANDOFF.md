@@ -1,8 +1,27 @@
 # Handoff notes (for continuing in a new Claude Code session)
 
-`v0.6-wip` holds 0.7.1: terminal search by tooltip text (`SearchQuery`: `~text` terms, quoted phrases,
-`tooltipText`; `GridScreen` caches each item's tooltip text while the screen is open, keyed by the advanced-tooltips
-setting). `main` is release 0.7.0 (tag `v0.7.0`; jars for every release are on the `downloads` branch): FE Disks and the FE
+`v0.6-wip` holds 0.8.0 (0.7.1, never released, is folded into it):
+- Charging Card (`UpgradeItem.Type.CHARGING`, `WirelessCards.charge`: every 10 ticks, FE from `network.energyDisks()`
+  into each inventory item's `Capabilities.Energy.ITEM`; `testItemEnergy` stands in for an FE item in game tests).
+- Advanced Pattern Provider block and slim part (`PatternProviderLogic(host, advanced)`: 36 slots, `insertByFace`
+  follows `PatternData.faces()`; the menu reads its slot count from the open buffer; window 3 rows of 12).
+- `PatternData.kind()` (CRAFTING, STONECUTTING, SMITHING) and `faces()` (a `Direction` ordinal per input or `AUTO`),
+  both optional in the codec. `PatternRecipes.craft` runs any kind; `findRecipe` stays crafting-only. `PatternData.seed()`:
+  a pattern that makes more of an item it takes (template copy) is planned with a seed from storage
+  (`CraftingPlan.visit`/`distribute`; the current step tops up from storage, so a target's copies still work).
+- `PatternEncoder.Mode` (CRAFTING, PROCESSING, STONECUTTING, SMITHING; saved as "mode", old "processing" still read),
+  per-input faces and editing, stonecutter result choice (`stoneChoice`, `wantStoneResult`). The menu's data slots: mode
+  bits, nine faces, stone choice/count. JEI/REI "+" for stonecutter and smithing (`RecipeTransfer.patternSingle`,
+  `PatternTransferPayload.mode`).
+- Pattern trees: `crafting/PatternTree` (recipe index per RecipeManager, rows with `Status`, `Choice` overrides, raw tag
+  `ironvault:tree_raw_materials`, `convertsBack` skips round trips), `PatternTerminalMenu.tree`, `PatternTreeRequestPayload`
+  / `PatternTreePayload`, `client/PatternTreeScreen`. Payload registrar version is "6".
+- Standalone Autocrafters: `StandaloneCrafter` (9 input, 9 output; insert caps per item; reused items go back to the
+  input), `StorageNetwork.onlyAutocrafters()`, the Autocrafter's item capability, data slot 8, and the window's grids.
+- Terminal search by tooltip text (`SearchQuery`: `~text` terms, quoted phrases, `tooltipText`; `GridScreen` caches
+  each item's tooltip text while the screen is open, keyed by the advanced-tooltips setting).
+
+`main` is release 0.7.0 (tag `v0.7.0`; jars for every release are on the `downloads` branch): FE Disks and the FE
 Card, Power Cells with no input limit, one upgrade panel for every device, and Advanced Interface entries that push and
 pull (see the `v0.6-wip` notes below, which describe 0.7.0). In 0.6.8 a click through a facade's opening reaches the part on that side
 (`CableBusBlock.pick`/`inHole`, using the part's plate as the model's hole does), and facades are sturdy faces for
@@ -123,8 +142,8 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (114 tests; 118 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests, and MA, like
-Curios, makes the 12 mock-server-player tests fail; `-PwithCurios` adds the Curios test, and with Curios the 12 tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (122 tests; 126 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
+Curios, makes the 16 mock-server-player tests fail (MA sends them a payload they can't receive); `-PwithCurios` adds the Curios test, and with Curios the tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,
   piston-meta.mojang.com, piston-data.mojang.com, launchermeta.mojang.com, libraries.minecraft.net,

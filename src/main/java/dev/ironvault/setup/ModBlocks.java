@@ -78,6 +78,9 @@ public final class ModBlocks {
     /** Holds processing patterns and feeds their inputs to the machine next to it. */
     public static final DeferredBlock<dev.ironvault.crafting.PatternProviderBlock> PATTERN_PROVIDER = BLOCKS.registerBlock("pattern_provider",
             dev.ironvault.crafting.PatternProviderBlock::new, ModBlocks::machine);
+    /** 36 processing patterns; puts each input into the face of the machine its pattern names. */
+    public static final DeferredBlock<dev.ironvault.crafting.PatternProviderBlock> ADVANCED_PATTERN_PROVIDER = BLOCKS.registerBlock("advanced_pattern_provider",
+            dev.ironvault.crafting.PatternProviderBlock::new, ModBlocks::machine);
     /** Asks the Autocrafters for jobs to keep items in stock. */
     public static final DeferredBlock<dev.ironvault.crafting.JobRequesterBlock> JOB_REQUESTER = BLOCKS.registerBlock("job_requester",
             dev.ironvault.crafting.JobRequesterBlock::new, ModBlocks::machine);

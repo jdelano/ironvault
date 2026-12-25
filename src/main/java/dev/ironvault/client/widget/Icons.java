@@ -157,6 +157,45 @@ public final class Icons {
             "###.###",
             "##...##",
             ".#...#."};
+    /** Stonecutting pattern mode: a saw blade. */
+    public static final String[] MODE_STONECUTTING = {
+            "...#.#...",
+            "..#####..",
+            ".##...##.",
+            "##.....##",
+            ".#..#..#.",
+            "##.....##",
+            ".##...##.",
+            "..#####..",
+            "...#.#..."};
+    /** Smithing pattern mode: an anvil. */
+    public static final String[] MODE_SMITHING = {
+            "#########",
+            ".#######.",
+            "...###...",
+            "...###...",
+            "..#####..",
+            ".#######."};
+    /** Pattern tree: one box branching into three. */
+    public static final String[] TREE = {
+            "...###...",
+            "...#.#...",
+            "...###...",
+            "....#....",
+            ".#######.",
+            ".#.....#.",
+            "###...###",
+            "#.#...#.#",
+            "###...###"};
+    /** Faces: a block with an arrow into one of its sides. */
+    public static final String[] FACES = {
+            "...######",
+            "..#....##",
+            ".######.#",
+            ".#....#.#",
+            "##.##.#.#",
+            ".#....##.",
+            ".######.."};
 
     /** Add (a player to a list). */
     public static final String[] PLUS = {

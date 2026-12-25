@@ -36,7 +36,9 @@ public class PatternProviderBlock extends NetworkEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof PatternProviderBlockEntity be) player.openMenu(be, buf -> {});
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof PatternProviderBlockEntity be) {
+            player.openMenu(be, buf -> buf.writeVarInt(be.logic().patterns().getContainerSize()));
+        }
         return InteractionResult.SUCCESS;
     }
 

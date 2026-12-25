@@ -63,8 +63,12 @@ public class PatternItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag flag) {
         PatternData data = data(stack);
         if (data == null) return;
-        builder.accept(Component.translatable(data.processing() ? "tooltip.ironvault.pattern.processing" : "tooltip.ironvault.pattern.crafting")
-                .withStyle(ChatFormatting.AQUA));
+        builder.accept(Component.translatable(data.processing() ? "tooltip.ironvault.pattern.processing" : switch (data.kind()) {
+            case STONECUTTING -> "tooltip.ironvault.pattern.stonecutting";
+            case SMITHING -> "tooltip.ironvault.pattern.smithing";
+            default -> "tooltip.ironvault.pattern.crafting";
+        }).withStyle(ChatFormatting.AQUA));
+        if (data.hasFaces()) builder.accept(Component.translatable("tooltip.ironvault.pattern.faces").withStyle(ChatFormatting.LIGHT_PURPLE));
         if (data.substitutes()) builder.accept(Component.translatable("tooltip.ironvault.pattern.substitutes").withStyle(ChatFormatting.DARK_AQUA));
         boolean first = true;
         for (Map.Entry<Resource, Long> e : data.results().entrySet()) {

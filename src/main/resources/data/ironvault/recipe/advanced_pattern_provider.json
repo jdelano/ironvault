@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "D": "minecraft:diamond",
+    "G": "minecraft:gold_ingot",
+    "A": "ironvault:advanced_vault_circuit",
+    "X": "ironvault:pattern_provider"
+  },
+  "pattern": [
+    "GDG",
+    "AXA",
+    "GDG"
+  ],
+  "result": {
+    "id": "ironvault:advanced_pattern_provider"
+  }
+}

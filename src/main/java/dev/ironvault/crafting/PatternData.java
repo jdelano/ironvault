@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -20,6 +21,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.resource.Resource;
+import org.jspecify.annotations.Nullable;
 
 /**
  * An encoded pattern.
@@ -37,9 +39,36 @@ import net.neoforged.neoforge.transfer.resource.Resource;
  * fluid, {@link #output()} is empty and the main output is the first fluid output.
  * A crafting pattern with {@link #substitutes()} may use other items its recipe accepts in a slot (birch
  * planks for oak, ...) when the encoded one runs short; see {@link Substitutes}.
+ * <p>A pattern an Autocrafter runs has a {@link #kind()}: a crafting-table recipe (the 3x3 grid), a stonecutter recipe
+ * (its one input in slot 0, the chosen result as the output) or a smithing-table recipe (template, base and addition
+ * in slots 0 to 2). A processing pattern may say which face of the machine each input goes into ({@link #faces()}:
+ * a {@link Direction} ordinal per input, or {@link #AUTO}); an Advanced Pattern Provider follows it.
  */
 public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemStack> byproducts, boolean processing,
-                          List<FluidStack> fluidInputs, List<FluidStack> fluidOutputs, boolean substitutes) {
+                          List<FluidStack> fluidInputs, List<FluidStack> fluidOutputs, boolean substitutes, Kind kind, List<Integer> faces) {
+    /** What an Autocrafter does with a pattern that isn't a processing one. */
+    public enum Kind implements net.minecraft.util.StringRepresentable {
+        CRAFTING, STONECUTTING, SMITHING;
+
+        public static final Codec<Kind> CODEC = net.minecraft.util.StringRepresentable.fromEnum(Kind::values);
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        /** Grid slots the recipe reads: all nine, one, or three. */
+        public int inputSlots() {
+            return switch (this) {
+                case CRAFTING -> INPUTS;
+                case STONECUTTING -> 1;
+                case SMITHING -> 3;
+            };
+        }
+    }
+
+    /** An input with no face chosen: the provider picks one, as it always did. */
+    public static final int AUTO = -1;
     public static final int INPUTS = 9;
     /** Outputs of a processing pattern, the main one included. */
     public static final int OUTPUTS = 3;
@@ -51,7 +80,9 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
             Codec.BOOL.optionalFieldOf("processing", false).forGetter(PatternData::processing),
             FluidStack.OPTIONAL_CODEC.listOf().optionalFieldOf("fluid_inputs", List.of()).forGetter(PatternData::fluidInputs),
             FluidStack.CODEC.listOf().optionalFieldOf("fluid_outputs", List.of()).forGetter(PatternData::fluidOutputs),
-            Codec.BOOL.optionalFieldOf("substitutes", false).forGetter(PatternData::substitutes)
+            Codec.BOOL.optionalFieldOf("substitutes", false).forGetter(PatternData::substitutes),
+            Kind.CODEC.optionalFieldOf("kind", Kind.CRAFTING).forGetter(PatternData::kind),
+            Codec.INT.listOf().optionalFieldOf("faces", List.of()).forGetter(p -> p.hasFaces() ? p.faces() : List.of())
     ).apply(i, PatternData::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, PatternData> STREAM_CODEC = StreamCodec.composite(
             ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(INPUTS)), PatternData::inputs,
@@ -61,6 +92,8 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
             FluidStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(INPUTS)), PatternData::fluidInputs,
             FluidStack.STREAM_CODEC.apply(ByteBufCodecs.list(OUTPUTS)), PatternData::fluidOutputs,
             ByteBufCodecs.BOOL, PatternData::substitutes,
+            ByteBufCodecs.idMapper(i -> Kind.values()[Math.clamp(i, 0, Kind.values().length - 1)], Kind::ordinal), PatternData::kind,
+            ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(INPUTS)), PatternData::faces,
             PatternData::new);
 
     public PatternData {
@@ -88,12 +121,57 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
         }
         byproducts = List.copyOf(extra);
         fluidOutputs = List.copyOf(fluidsOut);
-        substitutes = substitutes && !processing;
+        if (kind == null || processing) kind = Kind.CRAFTING;
+        substitutes = substitutes && !processing && kind == Kind.CRAFTING;
+        List<Integer> sides = new ArrayList<>(INPUTS);
+        for (int i = 0; i < INPUTS; i++) {
+            int face = processing && faces != null && i < faces.size() ? faces.get(i) : AUTO;
+            sides.add(face >= 0 && face < 6 ? face : AUTO);
+        }
+        faces = List.copyOf(sides);
+    }
+
+    public PatternData(List<ItemStack> inputs, ItemStack output, List<ItemStack> byproducts, boolean processing,
+                       List<FluidStack> fluidInputs, List<FluidStack> fluidOutputs, boolean substitutes) {
+        this(inputs, output, byproducts, processing, fluidInputs, fluidOutputs, substitutes, Kind.CRAFTING, List.of());
     }
 
     public PatternData(List<ItemStack> inputs, ItemStack output, List<ItemStack> byproducts, boolean processing,
                        List<FluidStack> fluidInputs, List<FluidStack> fluidOutputs) {
         this(inputs, output, byproducts, processing, fluidInputs, fluidOutputs, false);
+    }
+
+    /** A stonecutter or smithing-table pattern (or a crafting one): inputs in their slots, and what it makes. */
+    public static PatternData of(Kind kind, List<ItemStack> inputs, ItemStack output) {
+        return new PatternData(inputs, output, List.of(), false, List.of(), List.of(), false, kind, List.of());
+    }
+
+    /** The same processing pattern with a face chosen for each input ({@link #AUTO} for none). */
+    public PatternData withFaces(List<Integer> faces) {
+        return new PatternData(inputs, output, byproducts, processing, fluidInputs, fluidOutputs, substitutes, kind, faces);
+    }
+
+    /**
+     * How much of what it makes the pattern also takes in, when it makes more than it takes (a smithing template
+     * copied: one template in, two out): a seed the job needs once and gets back. 0 for every other pattern.
+     */
+    public long seed() {
+        Resource main = mainOutput();
+        if (main.isEmpty()) return 0;
+        long in = ingredients().getOrDefault(main, 0L);
+        return in > 0 && mainAmount() > in ? in : 0;
+    }
+
+    /** Whether any input has a face chosen. */
+    public boolean hasFaces() {
+        for (int f : faces) if (f != AUTO) return true;
+        return false;
+    }
+
+    /** The face of the machine an input goes into, or null to let the provider pick. */
+    public @Nullable Direction face(int input) {
+        int f = input < faces.size() ? faces.get(input) : AUTO;
+        return f == AUTO ? null : Direction.from3DDataValue(f);
     }
 
     /** A crafting pattern. */
@@ -108,7 +186,7 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
 
     /** The same pattern with substitutes allowed or not. */
     public PatternData withSubstitutes(boolean on) {
-        return on == substitutes ? this : new PatternData(inputs, output, byproducts, processing, fluidInputs, fluidOutputs, on);
+        return on == substitutes ? this : new PatternData(inputs, output, byproducts, processing, fluidInputs, fluidOutputs, on, kind, faces);
     }
 
     /** A pattern without fluids. */
@@ -223,8 +301,9 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
         return CraftingInput.of(3, 3, inputs);
     }
 
+    /** The crafting-table recipe of a crafting pattern; empty for processing, stonecutter and smithing patterns. */
     public Optional<RecipeHolder<CraftingRecipe>> findRecipe(ServerLevel level) {
-        if (processing) return Optional.empty();
+        if (processing || kind != Kind.CRAFTING) return Optional.empty();
         return level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, craftingInput(), level);
     }
 
@@ -237,7 +316,8 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
     @Override
     public boolean equals(Object o) {
         if (!(o instanceof PatternData other)) return false;
-        if (processing != other.processing || substitutes != other.substitutes || !ItemStack.matches(output, other.output)) return false;
+        if (processing != other.processing || substitutes != other.substitutes || kind != other.kind || !faces.equals(other.faces)
+                || !ItemStack.matches(output, other.output)) return false;
         if (!ItemStack.listMatches(byproducts, other.byproducts)) return false;
         for (int i = 0; i < INPUTS; i++) if (!ItemStack.matches(inputs.get(i), other.inputs.get(i))) return false;
         return fluidsMatch(fluidInputs, other.fluidInputs) && fluidsMatch(fluidOutputs, other.fluidOutputs);
@@ -245,7 +325,8 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
 
     @Override
     public int hashCode() {
-        int h = (ItemStack.hashItemAndComponents(output) * 31 + output.getCount()) * 31 + (processing ? 1 : 0) + (substitutes ? 2 : 0);
+        int h = (ItemStack.hashItemAndComponents(output) * 31 + output.getCount()) * 31 + (processing ? 1 : 0) + (substitutes ? 2 : 0)
+                + kind.ordinal() * 4 + faces.hashCode() * 31;
         for (ItemStack s : inputs) h = h * 31 + (s.isEmpty() ? 0 : ItemStack.hashItemAndComponents(s) * 31 + s.getCount());
         for (ItemStack s : byproducts) h = h * 31 + ItemStack.hashItemAndComponents(s);
         for (FluidStack f : fluidInputs) h = h * 31 + (f.isEmpty() ? 0 : FluidStack.hashFluidAndComponents(f) * 31 + f.getAmount());

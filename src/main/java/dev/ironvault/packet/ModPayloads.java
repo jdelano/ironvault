@@ -9,7 +9,7 @@ public final class ModPayloads {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         // Raised whenever a payload's format changes, so a client and server on different versions are told so instead of misreading each other
-        PayloadRegistrar registrar = event.registrar("5");
+        PayloadRegistrar registrar = event.registrar("6");
         registrar.playToClient(GridContentsPayload.TYPE, GridContentsPayload.STREAM_CODEC, GridContentsPayload::handle);
         registrar.playToServer(GridActionPayload.TYPE, GridActionPayload.STREAM_CODEC, GridActionPayload::handle);
         registrar.playToServer(FluidActionPayload.TYPE, FluidActionPayload.STREAM_CODEC, FluidActionPayload::handle);
@@ -31,5 +31,7 @@ public final class ModPayloads {
         registrar.playToServer(OpenTerminalPayload.TYPE, OpenTerminalPayload.STREAM_CODEC, OpenTerminalPayload::handle);
         registrar.playToClient(LockStatePayload.TYPE, LockStatePayload.STREAM_CODEC, LockStatePayload::handle);
         registrar.playToServer(PickFromNetworkPayload.TYPE, PickFromNetworkPayload.STREAM_CODEC, PickFromNetworkPayload::handle);
+        registrar.playToServer(PatternTreeRequestPayload.TYPE, PatternTreeRequestPayload.STREAM_CODEC, PatternTreeRequestPayload::handle);
+        registrar.playToClient(PatternTreePayload.TYPE, PatternTreePayload.STREAM_CODEC, PatternTreePayload::handle);
     }
 }

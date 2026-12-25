@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "L": "minecraft:lightning_rod",
+    "R": "minecraft:redstone",
+    "C": "ironvault:vault_circuit"
+  },
+  "pattern": [
+    "GLG",
+    "RCR",
+    "GLG"
+  ],
+  "result": {
+    "id": "ironvault:charging_card"
+  }
+}

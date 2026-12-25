@@ -279,6 +279,20 @@ def tex_pattern_provider():
     pattern_window(d)
     edge_ports(d, ("top", "bottom", "left", "right"))
     save(img, "block", "pattern_provider")
+    # Advanced: the stellar case, a dark window with a glowing pattern, and a port lit on every side
+    img = new()
+    d = case(img, top=True)
+    advanced_pattern_window(img, d)
+    edge_ports(d, ("top", "bottom", "left", "right"))
+    save(img, "block", "advanced_pattern_provider")
+
+
+def advanced_pattern_window(img, d):
+    """Four patterns behind dark glass, one lit (it holds 36 and picks a face for each input)."""
+    inset(d, 4, 4, 11, 11, fill="#1E1A2E")
+    for x0, y0 in ((5, 5), (9, 5), (5, 9), (9, 9)):
+        d.rectangle([x0, y0, x0 + 1, y0 + 1], fill=rgb(PAPER))
+    d.rectangle([9, 9, 10, 10], fill=rgb(STELLAR_GLOW))
 
 
 def interface_face(img, d, window, arrow_in, arrow_out, ports=("top", "bottom", "left", "right")):
@@ -347,6 +361,11 @@ def tex_slim_pattern_provider_front():
     pattern_window(d)
     edge_ports(d, ("top", "bottom"))
     save(img, "block", "slim_pattern_provider_front")
+    img = new()
+    d = case(img, top=True)
+    advanced_pattern_window(img, d)
+    edge_ports(d, ("top", "bottom"))
+    save(img, "block", "slim_advanced_pattern_provider_front")
 
 
 def tex_disk_drive_front():
@@ -973,6 +992,16 @@ def tex_card(name, accent, symbol):
         # A lightning bolt: powers machines
         for (x, y) in ((11, 5), (12, 5), (10, 6), (11, 6), (9, 7), (10, 7), (11, 7), (12, 7), (11, 8), (10, 9), (11, 9), (10, 10)):
             img.putpixel((x, y), rgb("#FFD84A"))
+    elif symbol == "charging":
+        # A small battery with a plus: charges what you carry
+        d.rectangle([8, 6, 12, 10], outline=rgb("#F4F1E6"))
+        img.putpixel((13, 7), rgb("#F4F1E6"))
+        img.putpixel((13, 8), rgb("#F4F1E6"))
+        img.putpixel((10, 7), rgb("#FFD84A"))
+        img.putpixel((9, 8), rgb("#FFD84A"))
+        img.putpixel((10, 8), rgb("#FFD84A"))
+        img.putpixel((11, 8), rgb("#FFD84A"))
+        img.putpixel((10, 9), rgb("#FFD84A"))
     elif symbol == "universal":
         # Four tab squares in a 2x2 grid, like the Universal Terminal's tabs
         for (x, y, c) in ((8, 5, "#4FD1E8"), (11, 5, "#E8C04A"), (8, 8, "#E87FB0"), (11, 8, "#F4F1E6")):
@@ -1115,6 +1144,7 @@ def textures():
     tex_card("restock_card", "#E8C04A", "restock")
     tex_card("pick_block_card", "#4FD1E8", "pick")
     tex_card("universal_card", "#7A3FB0", "universal")
+    tex_card("charging_card", "#3FD18A", "charging")
     tex_wireless_blocks()
     tex_wireless_crafting()
     tex_wireless_more()
@@ -1283,6 +1313,7 @@ PART_BOXES = {
     "chest_link": [([3, 3, 0], [13, 13, 2]), ([5, 5, 2], [11, 11, 5])],
     "storage_bus": [([1, 1, 0], [15, 15, 2]), ([5, 5, 2], [11, 11, 5])],
     "slim_pattern_provider": [([2, 2, 0], [14, 14, 3]), ([5, 5, 3], [11, 11, 5])],
+    "slim_advanced_pattern_provider": [([2, 2, 0], [14, 14, 3]), ([5, 5, 3], [11, 11, 5])],
     "slim_interface": [([2, 2, 0], [14, 14, 3]), ([5, 5, 3], [11, 11, 5])],
     "slim_advanced_interface": [([2, 2, 0], [14, 14, 3]), ([5, 5, 3], [11, 11, 5])],
     "importer": [([3, 3, 0], [13, 13, 2]), ([5, 5, 2], [11, 11, 4]), ([6, 6, 4], [10, 10, 5])],
@@ -1293,7 +1324,7 @@ PART_BOXES = {
 
 
 # Parts whose plate also shows the icon on its outer face (seen when nothing is in front, and as an item).
-OUTER_FRONT_PARTS = {"slim_pattern_provider", "slim_interface", "slim_advanced_interface", "block_breaker", "block_placer"}
+OUTER_FRONT_PARTS = {"slim_pattern_provider", "slim_advanced_pattern_provider", "slim_interface", "slim_advanced_interface", "block_breaker", "block_placer"}
 
 
 def part_model(part, boxes):
@@ -1606,10 +1637,11 @@ def models():
             "parent": "minecraft:block/cube_all", "textures": {"all": m("block/" + name)}})
         write_json(os.path.join(ASSETS, "blockstates", name + ".json"), {"variants": {"": {"model": m("block/" + name)}}})
         block_item(name)
-    write_json(os.path.join(ASSETS, "models", "block", "pattern_provider.json"), {
-        "parent": "minecraft:block/cube_all", "textures": {"all": m("block/pattern_provider")}})
-    write_json(os.path.join(ASSETS, "blockstates", "pattern_provider.json"), {"variants": {"": {"model": m("block/pattern_provider")}}})
-    block_item("pattern_provider")
+    for name in ["pattern_provider", "advanced_pattern_provider"]:
+        write_json(os.path.join(ASSETS, "models", "block", name + ".json"), {
+            "parent": "minecraft:block/cube_all", "textures": {"all": m("block/" + name)}})
+        write_json(os.path.join(ASSETS, "blockstates", name + ".json"), {"variants": {"": {"model": m("block/" + name)}}})
+        block_item(name)
     disk_drive()
     cable()
     for item in ["vault_circuit", "copper_storage_disk", "copper_storage_chip", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
@@ -1621,7 +1653,7 @@ def models():
                  "stellar_storage_chip", "galactic_storage_chip", "cosmic_storage_chip",
                  "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "link_upgrade", "redstone_card", "wireless_crafting_terminal",
                  "wireless_pattern_terminal", "wireless_pattern_access_terminal", "wireless_crafting_status_terminal", "wireless_universal_terminal",
-                 "magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card",
+                 "magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card", "charging_card",
                  "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "autocrafter_upgrade_kit",
                  "energy_disk_housing", "energy_card"]:
         flat_item(item)
@@ -1786,6 +1818,14 @@ def ferrite_data():
     tag("block", "needs_stone_tool", [m(b) for b in FERRITE_BLOCKS], namespace="minecraft")
     # Blocks a Pattern Provider fills by position (pattern input i into slot i). Empty here: other mods add their machines.
     tag("block", "keeps_pattern_layout", [], namespace="ironvault")
+    # What the Pattern Encoding Terminal's tree counts as raw materials: no pattern is made for them unless ticked.
+    # Packs can add to it (or take from it with their own datapack).
+    write_json(os.path.join(DATA, "tags", "item", "tree_raw_materials.json"), {"replace": False, "values": [
+        {"id": t, "required": False} for t in ("#c:ingots", "#c:gems", "#c:dusts", "#c:nuggets", "#c:ores", "#c:raw_materials",
+                                               "#minecraft:logs", "#c:crops", "#c:seeds", "#c:rods/blaze", "#c:rods/breeze", "#c:slime_balls",
+                                               "#c:ender_pearls", "#c:feathers", "#c:leathers", "#c:strings", "#c:eggs",
+                                               "#c:cobblestones", "#c:stones", "#c:sands", "#c:gravels", "#c:netherracks",
+                                               "#c:obsidians", "#c:end_stones", "#minecraft:wool")]})
 
     # Recipes: smelt any mod's ferrite ore or raw ferrite; pack and unpack ingots, nuggets and raw ferrite.
     for kind, time in (("smelting", 200), ("blasting", 100)):
@@ -1849,7 +1889,7 @@ def ferrite_data():
 # --------------------------------------------------------------------------- data
 
 # Blocks that drop themselves (the cable bus drops its pieces from code instead).
-BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "advanced_autocrafter", "job_requester", "terminal", "crafting_terminal", "pattern_terminal", "pattern_provider",
+BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "advanced_autocrafter", "job_requester", "terminal", "crafting_terminal", "pattern_terminal", "pattern_provider", "advanced_pattern_provider",
           "interface", "advanced_interface", "network_lock", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal",
           "disk_drive", "advanced_disk_drive", "disk_workbench", "power_cell", "creative_power_cell", "coal_generator", "solar_panel", "potato_battery",
           "wireless_hub", "advanced_wireless_hub", "wireless_client", "advanced_wireless_client"]
@@ -2015,6 +2055,11 @@ def recipes():
     # The slim (cable part) provider and the block convert into each other.
     shapeless("slim_pattern_provider", [m("pattern_provider")])
     shapeless("pattern_provider_from_slim", [m("slim_pattern_provider")], result_id="pattern_provider")
+    # Advanced Pattern Provider: a provider with gold, diamonds and Advanced Vault Circuits; and its slim form
+    shaped("advanced_pattern_provider", ["GDG", "AXA", "GDG"], {"D": "minecraft:diamond", "G": "minecraft:gold_ingot",
+                                                               "A": m("advanced_vault_circuit"), "X": m("pattern_provider")})
+    shapeless("slim_advanced_pattern_provider", [m("advanced_pattern_provider")])
+    shapeless("advanced_pattern_provider_from_slim", [m("slim_advanced_pattern_provider")], result_id="advanced_pattern_provider")
     shapeless("crafting_status_terminal", [m("terminal"), m("vault_circuit"), "minecraft:clock"])
     shaped("job_requester", ["FKF", "CTC", "FWF"], {"F": "#c:ingots/ferrite", "K": "minecraft:comparator", "C": C,
                                                     "T": m("terminal"), "W": "minecraft:clock"})
@@ -2025,7 +2070,7 @@ def recipes():
     shapeless("universal_terminal", [m("crafting_terminal"), m("pattern_terminal"), m("pattern_access_terminal"),
                                      m("crafting_status_terminal")])
     RECIPES.extend(["autocrafter", "advanced_autocrafter", "autocrafter_upgrade_kit", "blank_pattern", "pattern_terminal", "pattern_provider", "slim_pattern_provider",
-                    "pattern_provider_from_slim", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal", "job_requester"])
+                    "pattern_provider_from_slim", "advanced_pattern_provider", "slim_advanced_pattern_provider", "advanced_pattern_provider_from_slim", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal", "job_requester"])
     shapeless("wireless_crafting_terminal", [m("wireless_terminal"), "minecraft:crafting_table", C])
     # The other wireless terminals: a Wireless Terminal and the block terminal it carries
     for kind in ["pattern_terminal", "pattern_access_terminal", "crafting_status_terminal", "universal_terminal"]:
@@ -2049,7 +2094,9 @@ def recipes():
     # FE Card: cheap, mostly redstone and copper, so every machine can have one
     shaped("energy_card", ["RCR", "KVK", "RCR"], {"R": R, "C": "minecraft:copper_ingot", "K": "minecraft:redstone_torch", "V": C},
            category="misc")
-    RECIPES.extend(["magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card", "energy_card"])
+    # Charging Card: gold and a lightning rod around a circuit
+    shaped("charging_card", ["GLG", "RCR", "GLG"], {"G": "minecraft:gold_ingot", "L": "minecraft:lightning_rod", "R": R, "C": C}, category="misc")
+    RECIPES.extend(["magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card", "energy_card", "charging_card"])
     RECIPES.extend(["storage_bus", "level_emitter", "interface", "advanced_interface", "slim_interface", "interface_from_slim",
                     "slim_advanced_interface", "advanced_interface_from_slim", "network_lock", "block_breaker", "block_placer"])
     RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "advanced_disk_drive", "chest_link", "importer",
@@ -2117,7 +2164,7 @@ GUIDE = [
      "Put a crafting pattern in an Autocrafter, then request its result from any Terminal."),
     ("advanced_autocrafter", "autocrafting", "advanced_autocrafter", [m("advanced_autocrafter")], "Many Hands",
      "Craft an Advanced Autocrafter. It works on several steps of a job at once."),
-    ("pattern_provider", "autocrafting", "pattern_provider", [m("pattern_provider")], "Machine Learning",
+    ("pattern_provider", "autocrafting", "pattern_provider", [m("pattern_provider"), m("advanced_pattern_provider")], "Machine Learning",
      "Put a processing pattern in a Pattern Provider next to a furnace or machine. Jobs feed it for you."),
     ("crafting_status", "autocrafting", "crafting_status_terminal", [m("crafting_status_terminal"), m("universal_terminal")],
      "Progress Report", "Craft a Crafting Status Terminal to watch every crafting job, and cancel the ones you don't need."),
@@ -2167,6 +2214,7 @@ def build_lang():
         "block.ironvault.crafting_terminal": "Crafting Terminal",
         "block.ironvault.pattern_terminal": "Pattern Encoding Terminal",
         "block.ironvault.pattern_provider": "Pattern Provider",
+        "block.ironvault.advanced_pattern_provider": "Advanced Pattern Provider",
         "block.ironvault.crafting_status_terminal": "Crafting Status Terminal",
         "block.ironvault.pattern_access_terminal": "Pattern Access Terminal",
         "block.ironvault.universal_terminal": "Universal Terminal",
@@ -2218,6 +2266,7 @@ def build_lang():
         "item.ironvault.chest_link": "Chest Link",
         "item.ironvault.storage_bus": "Storage Bus",
         "item.ironvault.slim_pattern_provider": "Slim Pattern Provider",
+        "item.ironvault.slim_advanced_pattern_provider": "Slim Advanced Pattern Provider",
         "item.ironvault.slim_interface": "Slim Interface",
         "item.ironvault.slim_advanced_interface": "Slim Advanced Interface",
         "item.ironvault.level_emitter": "Level Emitter",
@@ -2636,6 +2685,7 @@ def build_lang():
         "item.ironvault.restock_card": "Restock Card",
         "item.ironvault.pick_block_card": "Pick Block Card",
         "item.ironvault.universal_card": "Universal Card",
+        "item.ironvault.charging_card": "Charging Card",
         "gui.ironvault.magnet.off": "Magnet: off",
         "gui.ironvault.magnet.off.tooltip": "Click to pull items into your inventory.",
         "gui.ironvault.magnet.inventory": "Magnet: into the inventory",
@@ -2712,6 +2762,78 @@ def build_lang():
         "gui.ironvault.pattern.mode.crafting.tooltip": "A 3x3 recipe, made by an Autocrafter",
         "gui.ironvault.pattern.mode.processing": "Processing pattern",
         "gui.ironvault.pattern.mode.processing.tooltip": "Inputs and outputs with amounts, made by a machine next to a Pattern Provider",
+        "gui.ironvault.section.stonecutting_pattern": "Stonecutting Pattern",
+        "gui.ironvault.section.smithing_pattern": "Smithing Pattern",
+        "gui.ironvault.pattern.mode.stonecutting": "Stonecutting pattern",
+        "gui.ironvault.pattern.mode.stonecutting.tooltip": "One item cut into another, made by an Autocrafter",
+        "gui.ironvault.pattern.mode.smithing": "Smithing pattern",
+        "gui.ironvault.pattern.mode.smithing.tooltip": "Template, base and addition, made by an Autocrafter",
+        "gui.ironvault.pattern.mode.next": "Click for %s",
+        "gui.ironvault.tree.title": "Pattern Tree",
+        "gui.ironvault.tree.button": "Encode a pattern tree",
+        "gui.ironvault.tree.button.tooltip": "This pattern, plus patterns for the parts it needs that have none yet, and for their parts. A list shows first, to check. Raw materials, furnace recipes and things the network can already craft are left out unless you tick them.",
+        "gui.ironvault.tree.heading": "%s: %s new patterns",
+        "gui.ironvault.tree.heading.one": "%s: 1 new pattern",
+        "gui.ironvault.tree.calculating": "Working it out...",
+        "gui.ironvault.tree.empty": "Put a recipe in the grid first.",
+        "gui.ironvault.tree.encode": "Encode %s",
+        "gui.ironvault.tree.nothing": "Nothing ticked to encode",
+        "gui.ironvault.tree.blanks": "Uses %s of your %s Blank Patterns (counting storage)",
+        "gui.ironvault.tree.into_inventory": "The new patterns go into your inventory.",
+        "gui.ironvault.tree.blanks_short": "Needs %s Blank Patterns; you have %s",
+        "gui.ironvault.tree.truncated": "More parts than fit: encode these, then make a tree from a part.",
+        "gui.ironvault.tree.status.encode": "New pattern",
+        "gui.ironvault.tree.status.encode.tooltip": "A pattern will be encoded for it.",
+        "gui.ironvault.tree.status.has_pattern": "Has a pattern",
+        "gui.ironvault.tree.status.has_pattern.tooltip": "The network already has a pattern for it.",
+        "gui.ironvault.tree.status.raw": "Raw material",
+        "gui.ironvault.tree.status.raw.tooltip": "Ingots, gems, dusts, ores, logs, crops and the like get no pattern unless you tick them (even if a mod adds a recipe, like an iron ingot from essence). Packs can change the list: the item tag ironvault:tree_raw_materials.",
+        "gui.ironvault.tree.status.furnace": "Furnace recipe",
+        "gui.ironvault.tree.status.furnace.tooltip": "Only a furnace makes it. Tick it for a processing pattern; it needs a furnace by a Pattern Provider.",
+        "gui.ironvault.tree.status.excluded": "Left out",
+        "gui.ironvault.tree.status.excluded.tooltip": "You left it out: no pattern for it or its parts.",
+        "gui.ironvault.tree.status.no_recipe": "No recipe",
+        "gui.ironvault.tree.status.no_recipe.tooltip": "No crafting table, stonecutter, smithing table or furnace recipe makes it.",
+        "gui.ironvault.tree.status.loop": "Loops back",
+        "gui.ironvault.tree.status.loop.tooltip": "Every recipe for it needs something higher up the tree.",
+        "gui.ironvault.tree.kind.0": "Crafting table",
+        "gui.ironvault.tree.kind.1": "Furnace (processing pattern)",
+        "gui.ironvault.tree.kind.2": "Stonecutter",
+        "gui.ironvault.tree.kind.3": "Smithing table",
+        "gui.ironvault.tree.recipe": "%s, recipe %s of %s",
+        "gui.ironvault.tree.takes": "Takes:",
+        "gui.ironvault.tree.stored": "In storage: %s",
+        "gui.ironvault.tree.toggle_hint": "Click the box to put it in or leave it out.",
+        "gui.ironvault.tree.recipe_hint": "Click the arrows for another recipe.",
+        "message.ironvault.tree.encoded": "Encoded %s new patterns into your inventory",
+        "gui.ironvault.pattern.faces.on": "Faces: click an input to pick its face",
+        "gui.ironvault.pattern.faces.off": "Faces",
+        "gui.ironvault.pattern.faces.tooltip": "Pick the face of the machine each input goes into. An Advanced Pattern Provider follows it; others put inputs wherever they fit.",
+        "gui.ironvault.pattern.face": "Goes into: %s",
+        "gui.ironvault.pattern.face.any": "any face",
+        "gui.ironvault.pattern.face.down": "the bottom",
+        "gui.ironvault.pattern.face.up": "the top",
+        "gui.ironvault.pattern.face.north": "the north face",
+        "gui.ironvault.pattern.face.south": "the south face",
+        "gui.ironvault.pattern.face.west": "the west face",
+        "gui.ironvault.pattern.face.east": "the east face",
+        "gui.ironvault.pattern.face.letter.down": "D",
+        "gui.ironvault.pattern.face.letter.up": "U",
+        "gui.ironvault.pattern.face.letter.north": "N",
+        "gui.ironvault.pattern.face.letter.south": "S",
+        "gui.ironvault.pattern.face.letter.west": "W",
+        "gui.ironvault.pattern.face.letter.east": "E",
+        "gui.ironvault.pattern.face_hint": "Click: next face. Right-click: the one before.",
+        "gui.ironvault.pattern.stone_choice": "Result %s of %s",
+        "gui.ironvault.pattern.stone_hint": "Click or scroll for another result",
+        "gui.ironvault.pattern.ghost_slot_stonecutting": "Item to cut",
+        "gui.ironvault.pattern.ghost_slot_stonecutting.tooltip": "Click with an item, or use the + button on a stonecutter recipe in JEI or REI. Then pick the result.",
+        "gui.ironvault.pattern.smithing_slot.0": "Template",
+        "gui.ironvault.pattern.smithing_slot.0.tooltip": "The smithing template. Click with an item, or use the + button on a smithing recipe in JEI or REI.",
+        "gui.ironvault.pattern.smithing_slot.1": "Base",
+        "gui.ironvault.pattern.smithing_slot.1.tooltip": "The item being upgraded or trimmed.",
+        "gui.ironvault.pattern.smithing_slot.2": "Addition",
+        "gui.ironvault.pattern.smithing_slot.2.tooltip": "The material added: an ingot, a gem, ...",
         "gui.ironvault.pattern.substitutes.on": "Substitutes: allowed",
         "gui.ironvault.pattern.substitutes.off": "Substitutes: exact items only",
         "gui.ironvault.pattern.substitutes.tooltip": "When allowed, a job short of an ingredient may use another item the recipe accepts in that slot (any planks for oak planks, ...)",
@@ -2740,9 +2862,20 @@ def build_lang():
         "tooltip.ironvault.pattern.crafting": "Crafting pattern",
         "tooltip.ironvault.pattern.substitutes": "Substitutes allowed",
         "tooltip.ironvault.pattern.processing": "Processing pattern",
+        "tooltip.ironvault.pattern.stonecutting": "Stonecutting pattern",
+        "tooltip.ironvault.pattern.smithing": "Smithing pattern",
+        "tooltip.ironvault.pattern.faces": "Inputs go into chosen faces (Advanced Pattern Provider)",
         "tooltip.ironvault.pattern.byproduct": "Also %s x %s",
         "gui.ironvault.autocrafter.no_machine": "No free machine",
         "gui.ironvault.autocrafter.waiting_results": "Waiting for machines",
+        "gui.ironvault.autocrafter.input": "Input",
+        "gui.ironvault.autocrafter.input.tooltip": "Ingredients for its patterns, put in by pipes or by hand. An item takes one slot (items that don't stack, as many as a pattern uses at once), so no ingredient crowds out the rest.",
+        "gui.ironvault.autocrafter.output": "Output",
+        "gui.ironvault.autocrafter.output.tooltip": "What it makes. Pipes take it from here.",
+        "gui.ironvault.autocrafter.standalone": "Working on its own",
+        "gui.ironvault.autocrafter.standalone.tooltip": "No network around it, so it crafts by itself: it makes the first of its patterns it has everything for, from the input, into the output. Something a recipe gives back as itself (an infusion crystal, worn or not) stays in the input for the next craft. Put it on a network to have it work for jobs instead.",
+        "gui.ironvault.autocrafter.last_made": "Last made: %s",
+        "gui.ironvault.autocrafter.standalone.short": "Pipes fill the input; it crafts the first pattern it can.",
         "gui.ironvault.autocrafter.memory": "Memory",
         "gui.ironvault.autocrafter.memory.usage": "%s / %s items",
         "gui.ironvault.autocrafter.memory.empty": "Empty",
@@ -3061,7 +3194,8 @@ def build_lang():
                                  "and has 8,192 items and 256 buckets of",
                                  "memory built in. Queues up to 32 jobs.",
                                  "Stack Upgrades add rows of 9 pattern slots",
-                                 "and Speed Upgrades make it faster (4 each)."],
+                                 "and Speed Upgrades make it faster (4 each).",
+                                 "Off a network, it works on its own too."],
         "autocrafter_upgrade_kit": ["Sneak-use it on an Autocrafter to make it",
                                     "an Advanced Autocrafter. Its patterns, disks",
                                     "and jobs stay where they are. Or craft it",
@@ -3074,7 +3208,10 @@ def build_lang():
                         "show up in every Terminal: click to request.",
                         "Sub-ingredients are crafted automatically,",
                         "and it runs the jobs for Pattern Providers too.",
-                        "Empty disks inside add crafting memory."],
+                        "Empty disks inside add crafting memory.",
+                        "With no network around it, it works on its",
+                        "own: pipes feed its input, it crafts the first",
+                        "pattern it can, and pipes take the output."],
         "blank_pattern": ["Encode a recipe onto it in a",
                           "Pattern Encoding Terminal."],
         "pattern_terminal": ["A Terminal with a pattern grid. Set slots by",
@@ -3102,6 +3239,15 @@ def build_lang():
                                "and Crafting Status in one Terminal. Switch",
                                "with the tabs on the left of its window.",
                                "Use it on a cable to mount it as a thin panel."],
+        "advanced_pattern_provider": ["A Pattern Provider with 36 pattern slots.",
+                                      "A processing pattern can name the face of",
+                                      "the machine each input goes into (set with",
+                                      "Faces in the Pattern Encoding Terminal);",
+                                      "this provider follows it. Craft it alone",
+                                      "for a Slim Advanced Pattern Provider."],
+        "slim_advanced_pattern_provider": ["An Advanced Pattern Provider that mounts",
+                                           "on a cable facing one machine. Craft it",
+                                           "on its own to get the full block back."],
         "slim_pattern_provider": ["A Pattern Provider that mounts on a cable",
                                   "facing one machine, so a cable and a",
                                   "provider share one block. Craft it on its",
@@ -3167,6 +3313,11 @@ def build_lang():
                             "takes a stack of the block from the network",
                             "when you have none. Works while the terminal",
                             "is anywhere in your inventory."],
+        "charging_card": ["Wireless terminal: charges everything in",
+                          "your inventory that stores FE (armor, tools,",
+                          "a jetpack) from the network's FE Disks, while",
+                          "you're in range. Works while the terminal is",
+                          "anywhere in your inventory."],
         "universal_card": ["Wireless terminal: opens as a Universal",
                            "Terminal, with Crafting, Pattern Encoding,",
                            "Pattern Access and Crafting Status tabs.",

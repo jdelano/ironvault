@@ -1,0 +1,494 @@
+package dev.ironvault.gametest;
+
+import static dev.ironvault.gametest.IronvaultGameTests.network;
+import static dev.ironvault.gametest.IronvaultGameTests.powered;
+
+import dev.ironvault.block.entity.DiskDriveBlockEntity;
+import dev.ironvault.crafting.AutocrafterBlockEntity;
+import dev.ironvault.crafting.CraftingJob;
+import dev.ironvault.crafting.CraftingPlan;
+import dev.ironvault.crafting.PatternData;
+import dev.ironvault.crafting.PatternEncoder;
+import dev.ironvault.crafting.PatternProviderBlockEntity;
+import dev.ironvault.crafting.PatternProviderLogic;
+import dev.ironvault.item.WirelessCards;
+import dev.ironvault.network.StorageNetwork;
+import dev.ironvault.setup.ModBlocks;
+import dev.ironvault.setup.ModComponents;
+import dev.ironvault.setup.ModItems;
+import dev.ironvault.storage.EnergyDiskSavedData;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.resource.Resource;
+
+/**
+ * Game tests for stonecutting and smithing patterns, patterns that make more of an item they take in (a smithing
+ * template copied), the Advanced Pattern Provider's faces, and the Charging Card.
+ */
+final class Tests07 {
+    private Tests07() {
+    }
+
+    static void register(DeferredRegister<Consumer<GameTestHelper>> tests) {
+        tests.register("stonecutting_and_smithing_patterns", () -> Tests07::stonecuttingAndSmithing);
+        tests.register("encoder_stonecutting_smithing_faces", () -> Tests07::encoderModes);
+        tests.register("self_copying_pattern_planned_with_a_seed", () -> Tests07::selfCopyingPlan);
+        tests.register("self_copying_pattern_job", () -> Tests07::selfCopyingJob);
+        tests.register("advanced_provider_follows_faces", () -> Tests07::advancedProviderFaces);
+        tests.register("charging_card_charges_inventory", () -> Tests07::chargingCard);
+        tests.register("standalone_autocrafter", () -> Tests07::standaloneAutocrafter);
+        tests.register("pattern_tree_rules", () -> Tests07::patternTreeRules);
+        if (net.neoforged.fml.ModList.get() != null && net.neoforged.fml.ModList.get().isLoaded("mysticalagriculture")) {
+            tests.register("standalone_autocrafter_keeps_crystals", () -> Tests07::standaloneKeepsCrystals);
+        }
+    }
+
+    private static final Item T = Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE;
+
+    private static ItemStack encoded(PatternData data) {
+        ItemStack p = new ItemStack(ModItems.ENCODED_PATTERN.get());
+        p.set(ModComponents.PATTERN.get(), data);
+        return p;
+    }
+
+    private static List<ItemStack> stacks(Item... items) {
+        List<ItemStack> list = new ArrayList<>();
+        for (Item item : items) list.add(item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item));
+        return list;
+    }
+
+    /** The vanilla recipe that copies a netherite upgrade template: seven diamonds, the template and netherrack make two. */
+    private static PatternData templateCopy() {
+        Item D = Items.DIAMOND;
+        return new PatternData(stacks(D, T, D, D, Items.NETHERRACK, D, D, D, D), new ItemStack(T, 2));
+    }
+
+    private static PatternData netheriteSword() {
+        return PatternData.of(PatternData.Kind.SMITHING, stacks(T, Items.DIAMOND_SWORD, Items.NETHERITE_INGOT), new ItemStack(Items.NETHERITE_SWORD));
+    }
+
+    /** A Disk Drive, an Autocrafter and power: the network the crafting tests run on. */
+    private static AutocrafterBlockEntity crafterNetwork(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        powered(h, new BlockPos(2, 1, 0));
+        h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        return h.getBlockEntity(new BlockPos(1, 1, 0), AutocrafterBlockEntity.class);
+    }
+
+    private static void request(GameTestHelper h, AutocrafterBlockEntity crafter, Item item, int amount) {
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        CraftingPlan plan = CraftingPlan.plan(ItemResource.of(item), amount, net.resourceSnapshot(), net.patterns());
+        h.assertTrue(plan.isPossible(), "plan for " + amount + " " + item + ": missing " + plan.missing);
+        crafter.addJob(CraftingJob.start(plan, net, null));
+    }
+
+    /** An Autocrafter runs a stonecutter pattern (stone into two slabs) and a smithing pattern (a netherite sword). */
+    private static void stonecuttingAndSmithing(GameTestHelper h) {
+        AutocrafterBlockEntity crafter = crafterNetwork(h);
+        crafter.getPatterns().setItem(0, encoded(PatternData.of(PatternData.Kind.STONECUTTING, stacks(Items.STONE), new ItemStack(Items.STONE_SLAB, 2))));
+        crafter.getPatterns().setItem(1, encoded(netheriteSword()));
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        net.insert(ItemResource.of(Items.STONE), 3, false);
+        net.insert(ItemResource.of(T), 1, false);
+        net.insert(ItemResource.of(Items.DIAMOND_SWORD), 1, false);
+        net.insert(ItemResource.of(Items.NETHERITE_INGOT), 1, false);
+        request(h, crafter, Items.STONE_SLAB, 5);
+        request(h, crafter, Items.NETHERITE_SWORD, 1);
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(crafter.queueSize(), 0, "both jobs done"))
+                .thenExecute(() -> {
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(n.count(ItemResource.of(Items.STONE_SLAB)), 6L, "three cuts, two slabs each");
+                    h.assertValueEqual(n.count(ItemResource.of(Items.STONE)), 0L, "three stone used");
+                    h.assertValueEqual(n.count(ItemResource.of(Items.NETHERITE_SWORD)), 1L, "the sword upgraded");
+                    h.assertValueEqual(n.count(ItemResource.of(T)) + n.count(ItemResource.of(Items.DIAMOND_SWORD))
+                            + n.count(ItemResource.of(Items.NETHERITE_INGOT)), 0L, "template, sword and ingot used");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The encoder's new modes: stonecutting lists what the stonecutter makes and picks one, smithing works out its
+     * result, and a processing input's face is saved with the pattern.
+     */
+    private static void encoderModes(GameTestHelper h) {
+        var level = h.getLevel();
+        PatternEncoder encoder = new PatternEncoder(() -> { });
+        encoder.setMode(PatternEncoder.Mode.STONECUTTING);
+        encoder.inputs.setItem(0, new ItemStack(Items.STONE));
+        encoder.refresh(level);
+        h.assertTrue(encoder.stoneOptions() > 3, "stone cuts into several things: " + encoder.stoneOptions());
+        ItemStack first = encoder.outputs.getItem(0).copy();
+        h.assertFalse(first.isEmpty(), "a result is picked");
+        encoder.cycleStone(false);
+        encoder.refresh(level);
+        h.assertFalse(ItemStack.isSameItem(first, encoder.outputs.getItem(0)), "the next result");
+        encoder.wantStoneResult(new ItemStack(Items.STONE_BRICK_STAIRS));
+        encoder.refresh(level);
+        h.assertTrue(encoder.outputs.getItem(0).is(Items.STONE_BRICK_STAIRS), "a recipe viewer's result is picked");
+        PatternData cut = encoder.pattern();
+        h.assertTrue(cut != null && cut.kind() == PatternData.Kind.STONECUTTING && cut.inputs().get(0).is(Items.STONE),
+                "a stonecutting pattern: " + cut);
+
+        // Loading it back picks the same result
+        PatternEncoder again = new PatternEncoder(() -> { });
+        again.load(cut);
+        again.refresh(level);
+        h.assertTrue(again.mode() == PatternEncoder.Mode.STONECUTTING && again.outputs.getItem(0).is(Items.STONE_BRICK_STAIRS),
+                "loaded back with its result");
+
+        encoder.setMode(PatternEncoder.Mode.SMITHING);
+        encoder.clear();
+        encoder.inputs.setItem(0, new ItemStack(T));
+        encoder.inputs.setItem(1, new ItemStack(Items.DIAMOND_PICKAXE));
+        encoder.inputs.setItem(2, new ItemStack(Items.NETHERITE_INGOT));
+        encoder.refresh(level);
+        h.assertTrue(encoder.outputs.getItem(0).is(Items.NETHERITE_PICKAXE), "smithing works out the netherite pickaxe");
+        PatternData smith = encoder.pattern();
+        h.assertTrue(smith != null && smith.kind() == PatternData.Kind.SMITHING, "a smithing pattern");
+
+        encoder.setMode(PatternEncoder.Mode.PROCESSING);
+        encoder.clear();
+        encoder.inputs.setItem(0, new ItemStack(Items.RAW_IRON));
+        encoder.inputs.setItem(1, new ItemStack(Items.COAL));
+        encoder.outputs.setItem(0, new ItemStack(Items.IRON_INGOT));
+        encoder.cycleFace(1, false);  // any -> down
+        encoder.cycleFace(1, false);  // -> up
+        encoder.cycleFace(1, false);  // -> north
+        PatternData proc = encoder.pattern();
+        h.assertTrue(proc != null && proc.hasFaces() && proc.face(1) == Direction.NORTH && proc.face(0) == null,
+                "coal goes into the north face, the ore anywhere: " + proc);
+        var saved = PatternData.CODEC.encodeStart(NbtOps.INSTANCE, proc).getOrThrow();
+        PatternData read = PatternData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        h.assertTrue(read.equals(proc), "faces survive saving");
+        var savedCut = PatternData.CODEC.encodeStart(NbtOps.INSTANCE, cut).getOrThrow();
+        h.assertTrue(PatternData.CODEC.parse(NbtOps.INSTANCE, savedCut).getOrThrow().equals(cut), "the kind survives saving");
+        h.succeed();
+    }
+
+    /**
+     * A pattern that copies its own output (one template in, two out) needs one template to start from, from storage,
+     * however many copies it makes; with none in storage it can't run. Used further down a chain it makes only what the
+     * chain still needs.
+     */
+    private static void selfCopyingPlan(GameTestHelper h) {
+        PatternData copy = templateCopy();
+        h.assertTrue(copy.findRecipe(h.getLevel()).isPresent(), "the copy pattern matches the vanilla recipe");
+        h.assertValueEqual(copy.seed(), 1L, "it needs one template to make two");
+        Map<Resource, List<PatternData>> patterns = new HashMap<>();
+        patterns.computeIfAbsent(copy.mainOutput(), k -> new ArrayList<>()).add(copy);
+        PatternData sword = netheriteSword();
+        patterns.computeIfAbsent(sword.mainOutput(), k -> new ArrayList<>()).add(sword);
+        Resource template = ItemResource.of(T);
+        Map<Resource, Long> stock = new HashMap<>(Map.of(ItemResource.of(Items.DIAMOND), 100L, ItemResource.of(Items.NETHERRACK), 10L,
+                template, 1L, ItemResource.of(Items.DIAMOND_SWORD), 5L, ItemResource.of(Items.NETHERITE_INGOT), 5L));
+
+        CraftingPlan three = CraftingPlan.plan(template, 3, stock, patterns);
+        h.assertTrue(three.isPossible(), "three copies from one template: missing " + three.missing);
+        h.assertValueEqual(three.steps.size(), 1, "one step");
+        h.assertValueEqual(three.steps.getFirst().crafts(), 3, "three crafts, each one template more");
+        h.assertValueEqual(three.reserve.get(template), 1L, "one template to start from");
+        h.assertValueEqual(three.reserve.get(ItemResource.of(Items.DIAMOND)), 21L, "seven diamonds a copy");
+
+        CraftingPlan swords = CraftingPlan.plan(ItemResource.of(Items.NETHERITE_SWORD), 3, stock, patterns);
+        h.assertTrue(swords.isPossible(), "three swords: missing " + swords.missing);
+        int copies = 0;
+        for (CraftingPlan.Step s : swords.steps) if (s.pattern().equals(copy)) copies = s.crafts();
+        h.assertValueEqual(copies, 2, "the stored template and two copies make the three templates");
+
+        stock.put(template, 0L);
+        CraftingPlan none = CraftingPlan.plan(template, 3, stock, patterns);
+        h.assertFalse(none.isPossible(), "no template to copy");
+        h.assertValueEqual(none.missing.get(template), 1L, "one template missing");
+        h.succeed();
+    }
+
+    /** The copy pattern runs for real: one template and the diamonds and netherrack for three copies end as four templates. */
+    private static void selfCopyingJob(GameTestHelper h) {
+        AutocrafterBlockEntity crafter = crafterNetwork(h);
+        crafter.getPatterns().setItem(0, encoded(templateCopy()));
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        net.insert(ItemResource.of(T), 1, false);
+        net.insert(ItemResource.of(Items.DIAMOND), 21, false);
+        net.insert(ItemResource.of(Items.NETHERRACK), 3, false);
+        request(h, crafter, T, 3);
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(crafter.queueSize(), 0, "the job is done"))
+                .thenExecute(() -> {
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(n.count(ItemResource.of(T)), 4L, "the template and three more");
+                    h.assertValueEqual(n.count(ItemResource.of(Items.DIAMOND)), 0L, "all diamonds used");
+                    h.assertValueEqual(n.count(ItemResource.of(Items.NETHERRACK)), 0L, "all netherrack used");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * An Advanced Pattern Provider holds 36 patterns and puts each input into the face its pattern names: a log that a
+     * regular provider would put in the furnace's top (logs cook) goes into the side, as fuel, so the cobblestone
+     * cooks with it.
+     */
+    private static void advancedProviderFaces(GameTestHelper h) {
+        crafterNetwork(h);
+        h.setBlock(new BlockPos(1, 1, 1), ModBlocks.ADVANCED_PATTERN_PROVIDER.get());
+        BlockPos furnacePos = new BlockPos(1, 2, 1);
+        h.setBlock(furnacePos, Blocks.FURNACE);
+        PatternProviderBlockEntity provider = h.getBlockEntity(new BlockPos(1, 1, 1), PatternProviderBlockEntity.class);
+        h.assertTrue(provider.isAdvanced(), "advanced");
+        h.assertValueEqual(provider.logic().patterns().getContainerSize(), PatternProviderLogic.ADVANCED_PATTERN_SLOTS, "36 slots");
+        List<Integer> faces = new ArrayList<>(List.of(PatternData.AUTO, Direction.NORTH.get3DDataValue()));
+        PatternData smelt = PatternData.processing(stacks(Items.COBBLESTONE, Items.OAK_LOG), stacks(Items.STONE)).withFaces(faces);
+        h.assertTrue(smelt.face(1) == Direction.NORTH, "the log goes in the north face");
+        provider.logic().patterns().setItem(35, encoded(smelt));
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        net.insert(ItemResource.of(Items.COBBLESTONE), 1, false);
+        net.insert(ItemResource.of(Items.OAK_LOG), 1, false);
+        AutocrafterBlockEntity crafter = h.getBlockEntity(new BlockPos(1, 1, 0), AutocrafterBlockEntity.class);
+        request(h, crafter, Items.STONE, 1);
+        h.startSequence()
+                .thenWaitUntil(() -> {
+                    AbstractFurnaceBlockEntity furnace = h.getBlockEntity(furnacePos, AbstractFurnaceBlockEntity.class);
+                    h.assertTrue(furnace.getItem(0).is(Items.COBBLESTONE) || network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.STONE)) > 0,
+                            "the cobblestone went in the top");
+                    h.assertTrue(furnace.getBlockState().getValue(AbstractFurnaceBlock.LIT),
+                            "the log went in the side and burns");
+                })
+                .thenWaitUntil(() -> h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.STONE)), 1L,
+                        "stone back in storage"))
+                .thenExecute(() -> {
+                    AbstractFurnaceBlockEntity furnace = h.getBlockEntity(furnacePos, AbstractFurnaceBlockEntity.class);
+                    h.assertTrue(furnace.getItem(2).isEmpty() && furnace.getItem(0).isEmpty(), "nothing left in the furnace");
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.CHARCOAL)), 0L, "the log burned, not cooked");
+                })
+                .thenSucceed();
+    }
+
+    private static net.neoforged.neoforge.transfer.ResourceHandler<ItemResource> pipes(GameTestHelper h, BlockPos rel) {
+        return h.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, h.absolutePos(rel), Direction.UP);
+    }
+
+    private static int pipeIn(net.neoforged.neoforge.transfer.ResourceHandler<ItemResource> handler, Item item, int amount) {
+        try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+            int n = handler.insert(ItemResource.of(item), amount, tx);
+            tx.commit();
+            return n;
+        }
+    }
+
+    private static int pipeOut(net.neoforged.neoforge.transfer.ResourceHandler<ItemResource> handler, Item item, int amount) {
+        try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+            int n = handler.extract(ItemResource.of(item), amount, tx);
+            tx.commit();
+            return n;
+        }
+    }
+
+    /**
+     * An Autocrafter with no network works on its own: pipes put planks in (one slot's worth: an ingredient never takes
+     * every slot), it crafts chests into its output, and pipes take them out. Items no pattern uses stay out, and the
+     * input can't be emptied by pipes. Beside another Autocrafter it still works alone; joined to a real network it
+     * stops taking pipe input and puts what it holds into storage.
+     */
+    private static void standaloneAutocrafter(GameTestHelper h) {
+        BlockPos at = new BlockPos(1, 1, 1);
+        h.setBlock(at, ModBlocks.AUTOCRAFTER.get());
+        AutocrafterBlockEntity crafter = h.getBlockEntity(at, AutocrafterBlockEntity.class);
+        Item P = Items.OAK_PLANKS;
+        crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(P, P, P, P, Items.AIR, P, P, P, P), new ItemStack(Items.CHEST))));
+        h.assertTrue(crafter.isStandalone(), "alone, it works on its own");
+        h.setBlock(new BlockPos(2, 1, 1), ModBlocks.AUTOCRAFTER.get());
+        h.assertTrue(crafter.isStandalone(), "beside another Autocrafter too");
+        var handler = pipes(h, at);
+        h.assertTrue(handler != null, "pipes can reach it");
+        h.assertValueEqual(pipeIn(handler, Items.DIRT, 10), 0, "no pattern uses dirt");
+        h.assertValueEqual(pipeIn(handler, P, 128), 64, "planks take one slot");
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(crafter.standalone().output().countItem(Items.CHEST), 8, "eight chests made"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(crafter.standalone().count(P), 0, "all planks used");
+                    h.assertValueEqual(pipeOut(handler, Items.CHEST, 64), 8, "pipes take the chests");
+                    h.assertValueEqual(pipeIn(handler, P, 16), 16, "more planks");
+                })
+                .thenWaitUntil(() -> h.assertValueEqual(crafter.standalone().output().countItem(Items.CHEST), 2, "two more chests"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(pipeIn(handler, P, 3), 3, "three planks wait in the input");
+                    h.assertValueEqual(pipeOut(handler, P, 3), 0, "pipes can't take from the input");
+                    // A Disk Drive and power beside it: now it's on a network
+                    h.setBlock(new BlockPos(1, 1, 0), ModBlocks.DISK_DRIVE.get());
+                    h.getBlockEntity(new BlockPos(1, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+                    powered(h, new BlockPos(0, 1, 0));
+                    h.assertFalse(crafter.isStandalone(), "on a network now");
+                    h.assertValueEqual(pipeIn(handler, P, 5), 0, "it takes no pipe input on a network");
+                })
+                .thenWaitUntil(() -> {
+                    StorageNetwork n = network(h, new BlockPos(1, 1, 0));
+                    h.assertValueEqual(n.count(ItemResource.of(Items.CHEST)), 2L, "its chests went into storage");
+                    h.assertValueEqual(n.count(ItemResource.of(P)), 3L, "and the planks waiting in its input");
+                    h.assertTrue(crafter.standalone().isEmpty(), "nothing left inside");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Working on its own with Mystical Agriculture's recipes: the Master Infusion Crystal comes back unchanged and stays in
+     * the input for every craft; a regular Infusion Crystal comes back worn and is used until it breaks.
+     */
+    private static void standaloneKeepsCrystals(GameTestHelper h) {
+        java.util.function.Function<String, Item> ma = id -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath("mysticalagriculture", id));
+        Item inferium = ma.apply("inferium_essence"), prudentium = ma.apply("prudentium_essence");
+        Item master = ma.apply("master_infusion_crystal"), crystal = ma.apply("infusion_crystal");
+        Item A = Items.AIR, I = inferium;
+        BlockPos at = new BlockPos(1, 1, 1);
+        h.setBlock(at, ModBlocks.AUTOCRAFTER.get());
+        AutocrafterBlockEntity crafter = h.getBlockEntity(at, AutocrafterBlockEntity.class);
+        crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(A, I, A, I, master, I, A, I, A), new ItemStack(prudentium))));
+        var handler = pipes(h, at);
+        h.assertValueEqual(pipeIn(handler, master, 2), 1, "one Master Infusion Crystal: it doesn't stack, and a craft uses one");
+        h.assertValueEqual(pipeIn(handler, inferium, 32), 32, "essence in");
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(crafter.standalone().output().countItem(prudentium), 8, "eight crafts"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(crafter.standalone().count(master), 1, "the crystal stays in the input");
+                    h.assertValueEqual(crafter.standalone().output().countItem(master), 0, "and never reaches the output");
+                    // Now a regular crystal, which wears
+                    crafter.standalone().input().clearContent();
+                    crafter.standalone().output().clearContent();
+                    crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(A, I, A, I, crystal, I, A, I, A), new ItemStack(prudentium), true)));
+                    h.assertValueEqual(pipeIn(handler, crystal, 1), 1, "an Infusion Crystal");
+                    h.assertValueEqual(pipeIn(handler, inferium, 16), 16, "essence for four crafts");
+                })
+                .thenWaitUntil(() -> h.assertValueEqual(crafter.standalone().output().countItem(prudentium), 4, "four crafts with one crystal"))
+                .thenExecute(() -> {
+                    ItemStack worn = ItemStack.EMPTY;
+                    for (int i = 0; i < crafter.standalone().input().getContainerSize(); i++) {
+                        if (crafter.standalone().input().getItem(i).is(crystal)) worn = crafter.standalone().input().getItem(i);
+                    }
+                    h.assertFalse(worn.isEmpty(), "the worn crystal stays in the input");
+                    h.assertValueEqual(worn.getDamageValue(), 4, "worn by four crafts");
+                })
+                .thenSucceed();
+    }
+
+    private static dev.ironvault.crafting.PatternTree.Row row(dev.ironvault.crafting.PatternTree.Result result, Item item) {
+        for (var r : result.rows()) if (r.item().getItem() == item) return r;
+        return null;
+    }
+
+    /**
+     * The pattern tree, with vanilla's recipes: a piston needs planks (a new pattern, from logs, which are raw), iron and
+     * redstone (raw); planks the network can craft already stop there; ticking a raw material gives it a pattern (iron
+     * from nuggets, never from unpacking a block); glass only comes from a furnace, so it waits for a tick; and a
+     * netherite sword's tree copies its template and makes its diamond sword, sticks included.
+     */
+    private static void patternTreeRules(GameTestHelper h) {
+        var level = h.getLevel();
+        Item P = Items.OAK_PLANKS, C = Items.COBBLESTONE;
+        PatternData piston = new PatternData(stacks(P, P, P, C, Items.IRON_INGOT, C, C, Items.REDSTONE, C), new ItemStack(Items.PISTON));
+        h.assertTrue(piston.findRecipe(level).isPresent(), "the piston pattern is vanilla's");
+        var S = dev.ironvault.crafting.PatternTree.Status.class;
+        java.util.function.ToLongFunction<ItemResource> none = r -> 0;
+        var tree = dev.ironvault.crafting.PatternTree.build(piston, level, java.util.Set.of(), none, Map.of(), true);
+        h.assertTrue(tree.rows().getFirst().item().getItem() == Items.PISTON && tree.rows().getFirst().depth() == 0, "the piston is the top row");
+        h.assertTrue(row(tree, P).status() == dev.ironvault.crafting.PatternTree.Status.ENCODE, "planks get a pattern");
+        h.assertTrue(row(tree, Items.OAK_LOG).status() == dev.ironvault.crafting.PatternTree.Status.RAW, "logs are raw");
+        h.assertTrue(row(tree, Items.IRON_INGOT).status() == dev.ironvault.crafting.PatternTree.Status.RAW, "iron is raw");
+        h.assertTrue(row(tree, Items.REDSTONE).status() == dev.ironvault.crafting.PatternTree.Status.RAW, "redstone is raw");
+        h.assertValueEqual(tree.patterns().size(), 2, "the piston and the planks: " + tree.rows().stream()
+                .map(r -> r.item().getItem() + "=" + r.status() + (r.pattern() == null ? "" : " " + r.pattern().ingredients().keySet())).toList());
+        h.assertTrue(row(tree, P).depth() == 1 && row(tree, Items.OAK_LOG).depth() == 2, "logs sit under the planks");
+
+        var crafted = dev.ironvault.crafting.PatternTree.build(piston, level, java.util.Set.of(ItemResource.of(P)), none, Map.of(), true);
+        h.assertTrue(row(crafted, P).status() == dev.ironvault.crafting.PatternTree.Status.HAS_PATTERN, "planks with a pattern stop there");
+        h.assertTrue(row(crafted, Items.OAK_LOG) == null, "and nothing under them");
+        h.assertValueEqual(crafted.patterns().size(), 1, "only the piston");
+
+        var iron = dev.ironvault.crafting.PatternTree.build(piston, level, java.util.Set.of(), none,
+                Map.of(ItemResource.of(Items.IRON_INGOT), new dev.ironvault.crafting.PatternTree.Choice(1, -1)), true);
+        var ironRow = row(iron, Items.IRON_INGOT);
+        h.assertTrue(ironRow.status() == dev.ironvault.crafting.PatternTree.Status.ENCODE, "ticked iron gets a pattern");
+        h.assertTrue(ironRow.pattern() != null && ironRow.pattern().inputs().stream().anyMatch(st -> st.is(Items.IRON_NUGGET)),
+                "from nuggets: " + ironRow.pattern());
+        h.assertTrue(ironRow.pattern().inputs().stream().noneMatch(st -> st.is(Items.IRON_BLOCK)), "never from unpacking a block");
+        var unticked = dev.ironvault.crafting.PatternTree.build(piston, level, java.util.Set.of(), none,
+                Map.of(ItemResource.of(P), new dev.ironvault.crafting.PatternTree.Choice(2, -1)), true);
+        h.assertTrue(row(unticked, P).status() == dev.ironvault.crafting.PatternTree.Status.EXCLUDED && row(unticked, Items.OAK_LOG) == null,
+                "unticked planks: no pattern, nothing under them");
+
+        Item G = Items.GLASS;
+        PatternData panes = new PatternData(stacks(G, G, G, G, G, G, Items.AIR, Items.AIR, Items.AIR), new ItemStack(Items.GLASS_PANE, 16));
+        h.assertTrue(panes.findRecipe(level).isPresent(), "the glass pane pattern is vanilla's");
+        var glass = dev.ironvault.crafting.PatternTree.build(panes, level, java.util.Set.of(), none, Map.of(), true);
+        h.assertTrue(row(glass, G).status() == dev.ironvault.crafting.PatternTree.Status.FURNACE, "glass only comes from a furnace");
+        var glassTicked = dev.ironvault.crafting.PatternTree.build(panes, level, java.util.Set.of(), none,
+                Map.of(ItemResource.of(G), new dev.ironvault.crafting.PatternTree.Choice(1, -1)), true);
+        h.assertTrue(row(glassTicked, G).pattern() != null && row(glassTicked, G).pattern().processing(), "ticked, it's a processing pattern");
+
+        var sword = dev.ironvault.crafting.PatternTree.build(netheriteSword(), level, java.util.Set.of(), none, Map.of(), true);
+        var template = row(sword, T);
+        h.assertTrue(template.status() == dev.ironvault.crafting.PatternTree.Status.ENCODE && template.pattern().seed() == 1,
+                "the template is copied from one in storage: " + template.pattern());
+        h.assertTrue(row(sword, Items.DIAMOND_SWORD).status() == dev.ironvault.crafting.PatternTree.Status.ENCODE, "the diamond sword gets a pattern");
+        h.assertTrue(row(sword, Items.STICK).status() == dev.ironvault.crafting.PatternTree.Status.ENCODE, "and its sticks");
+        h.assertTrue(row(sword, Items.DIAMOND).status() == dev.ironvault.crafting.PatternTree.Status.RAW, "diamonds are raw");
+        h.assertTrue(row(sword, Items.NETHERITE_INGOT).status() == dev.ironvault.crafting.PatternTree.Status.RAW, "netherite is raw");
+        h.succeed();
+    }
+
+    /**
+     * The Charging Card tops up what the player carries from the network's FE disks, as fast as each item takes it, and
+     * only while the terminal reaches the network.
+     */
+    private static void chargingCard(GameTestHelper h) {
+        var player = IronvaultGameTests.wirelessPlayer(h, ModItems.CHARGING_CARD.get());
+        ItemStack disk = new ItemStack(ModItems.COPPER_ENERGY_DISK.get());
+        UUID id = UUID.randomUUID();
+        disk.set(ModComponents.DISK_ID.get(), id);
+        EnergyDiskSavedData.get(h.getLevel().getServer()).set(id, 1_000_000);
+        h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(1, disk);
+        SimpleEnergyHandler battery = new SimpleEnergyHandler(50_000, 20_000, 0);
+        ItemStack compass = new ItemStack(Items.COMPASS);
+        player.getInventory().setItem(0, compass);
+        WirelessCards.testItemEnergy = s -> s == player.getInventory().getItem(0) ? battery : null;
+        ItemStack terminal = player.getInventory().getItem(4);
+        h.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    try {
+                        WirelessCards.charge(player, terminal);
+                        h.assertValueEqual(battery.getAmountAsInt(), 20_000, "charged as fast as it takes FE");
+                        h.assertValueEqual(EnergyDiskSavedData.get(h.getLevel().getServer()).get(id), 980_000L, "from the FE disk");
+                        WirelessCards.charge(player, terminal);
+                        WirelessCards.charge(player, terminal);
+                        WirelessCards.charge(player, terminal);
+                        h.assertValueEqual(battery.getAmountAsInt(), 50_000, "until full");
+                        h.assertValueEqual(EnergyDiskSavedData.get(h.getLevel().getServer()).get(id), 950_000L, "and no more");
+                        // Out of range: nothing more
+                        battery.set(0);
+                        player.setPos(player.getX() + 500, player.getY(), player.getZ());
+                        WirelessCards.charge(player, terminal);
+                        h.assertValueEqual(battery.getAmountAsInt(), 0, "out of range, no charge");
+                    } finally {
+                        WirelessCards.testItemEnergy = null;
+                    }
+                })
+                .thenSucceed();
+    }
+}

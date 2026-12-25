@@ -34,7 +34,8 @@ public final class ModBlockEntities {
             () -> new BlockEntityType<>(dev.ironvault.crafting.AutocrafterBlockEntity::new, ModBlocks.AUTOCRAFTER.get(),
                     ModBlocks.ADVANCED_AUTOCRAFTER.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.crafting.PatternProviderBlockEntity>> PATTERN_PROVIDER = BLOCK_ENTITIES.register("pattern_provider",
-            () -> new BlockEntityType<>(dev.ironvault.crafting.PatternProviderBlockEntity::new, ModBlocks.PATTERN_PROVIDER.get()));
+            () -> new BlockEntityType<>(dev.ironvault.crafting.PatternProviderBlockEntity::new, ModBlocks.PATTERN_PROVIDER.get(),
+                    ModBlocks.ADVANCED_PATTERN_PROVIDER.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.crafting.JobRequesterBlockEntity>> JOB_REQUESTER = BLOCK_ENTITIES.register("job_requester",
             () -> new BlockEntityType<>(dev.ironvault.crafting.JobRequesterBlockEntity::new, ModBlocks.JOB_REQUESTER.get()));
     public static final Supplier<BlockEntityType<dev.ironvault.workbench.DiskWorkbenchBlockEntity>> DISK_WORKBENCH = BLOCK_ENTITIES.register("disk_workbench",

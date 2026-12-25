@@ -19,7 +19,7 @@ public class UpgradeItem extends Item {
     public enum Type {
         RANGE, DIMENSIONAL, SPEED, STACK, LINK, REDSTONE,
         /** Wireless terminal expansion cards. */
-        MAGNET, RESTOCK, PICK_BLOCK, UNIVERSAL,
+        MAGNET, RESTOCK, PICK_BLOCK, UNIVERSAL, CHARGING,
         /** Lets a Block Breaker craft its own tools, and an Advanced Interface craft what it stocks. */
         AUTOCRAFTING,
         /** Lets a Pattern Provider or Interface power the machines it's attached to from the network's FE disks. */
@@ -32,7 +32,7 @@ public class UpgradeItem extends Item {
 
         /** Wireless terminals take the range cards and the expansion cards. */
         public boolean forTerminal() {
-            return forWireless() || this == MAGNET || this == RESTOCK || this == PICK_BLOCK || this == UNIVERSAL;
+            return forWireless() || this == MAGNET || this == RESTOCK || this == PICK_BLOCK || this == UNIVERSAL || this == CHARGING;
         }
 
         /** Importers and Exporters take Speed, Stack and Redstone cards. */

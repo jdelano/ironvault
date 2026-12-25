@@ -126,6 +126,7 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("wireless_universal_card", () -> IronvaultGameTests::wirelessUniversalCard);
         Tests06.register(TEST_FUNCTIONS);
         PowerTests.register(TEST_FUNCTIONS);
+        Tests07.register(TEST_FUNCTIONS);
     }
 
     private IronvaultGameTests() {
@@ -138,6 +139,9 @@ public final class IronvaultGameTests {
             int maxTicks = switch (id.getPath()) {
                 case "import_export", "coal_generator_charges_cell" -> 400;
                 case "pattern_providers_run_furnaces" -> 700;
+                case "advanced_provider_follows_faces" -> 500;
+                case "stonecutting_and_smithing_patterns", "self_copying_pattern_job", "standalone_autocrafter",
+                     "standalone_autocrafter_keeps_crystals" -> 300;
                 case "pattern_provider_blocking_mode", "redstone_card_controls_exporter", "exporter_crafts_missing" -> 400;
                 case "exporter_keeps_tagged_items", "tag_and_mod_filters", "level_emitter_signals" -> 200;
                 case "crafting_status_shows_machine" -> 400;

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.resource.Resource;
 
@@ -268,10 +269,17 @@ public final class CraftingPlan {
         if (options != null && depth < MAX_DEPTH) {
             for (PatternData p : options) {
                 Map<Resource, Long> inputs = p.ingredients();
-                if (inputs.isEmpty() || loopsBack(inputs)) continue;
+                // A pattern that copies its own output (a smithing template) takes it in as a seed, not as a loop
+                long seed = p.seed();
+                if (inputs.isEmpty() || loopsBack(inputs, seed > 0 ? res : null)) continue;
                 Map<Resource, List<Resource>> alternatives = p.substitutes() ? substitutes.apply(p) : Map.of();
                 boolean all = true;
                 for (Resource in : inputs.keySet()) {
+                    if (seed > 0 && in.equals(res)) {
+                        // The seed can only come from storage: making it would need itself
+                        if (stock.getOrDefault(res, 0L) < seed) all = false;
+                        continue;
+                    }
                     boolean had = visit(in, depth + 1);
                     // A stored copy with other data (a charged jetpack) can stand in for it
                     if (!had && p.substitutes() && !copies(p, in).isEmpty()) had = true;
@@ -328,9 +336,9 @@ public final class CraftingPlan {
         }
     }
 
-    private boolean loopsBack(Map<Resource, Long> inputs) {
+    private boolean loopsBack(Map<Resource, Long> inputs, @Nullable Resource except) {
         for (Resource in : inputs.keySet()) {
-            if (onPath.containsKey(in)) return true;
+            if (onPath.containsKey(in) && !in.equals(except)) return true;
         }
         return false;
     }
@@ -359,6 +367,7 @@ public final class CraftingPlan {
             settled.add(res);
             long need = saturatedAdd(demand.getOrDefault(res, 0L), reused.getOrDefault(res, 0L));
             if (need <= 0) continue;
+            long availableBefore = Math.max(0, stock.getOrDefault(res, 0L) - reserve.getOrDefault(res, 0L));
             if (!res.equals(target)) {
                 long fromBonus = Math.min(need, bonus.getOrDefault(res, 0L));
                 if (fromBonus > 0) {
@@ -377,7 +386,14 @@ public final class CraftingPlan {
                 missing.put(res, need);
                 continue;
             }
-            long perCraft = Math.max(1, pattern.mainAmount());
+            // A pattern that copies its own output only gains what it makes beyond its seed, and needs the seed once,
+            // from storage (for the target, set aside now; otherwise it's among what was just taken from storage)
+            long seed = pattern.seed();
+            long perCraft = Math.max(1, pattern.mainAmount() - seed);
+            if (seed > 0) {
+                if (availableBefore < seed) missing.merge(res, seed - availableBefore, CraftingPlan::saturatedAdd);
+                else if (res.equals(target)) reserve.merge(res, seed, CraftingPlan::saturatedAdd);
+            }
             long n = need / perCraft + (need % perCraft == 0 ? 0 : 1);
             if (n > Integer.MAX_VALUE) tooLarge = true;
             crafts.put(res, n);
@@ -385,6 +401,7 @@ public final class CraftingPlan {
             Map<Resource, List<Resource>> alternatives = pattern.substitutes() ? substitutes.apply(pattern) : Map.of();
             Reusables.Returned back = pattern.processing() ? Reusables.Returned.NONE : reusables.apply(pattern);
             for (Map.Entry<Resource, Long> in : pattern.ingredients().entrySet()) {
+                if (seed > 0 && in.getKey().equals(res)) continue;
                 if (back.unchanged().contains(in.getKey())) {
                     reused.merge(in.getKey(), in.getValue(), Math::max);
                     continue;

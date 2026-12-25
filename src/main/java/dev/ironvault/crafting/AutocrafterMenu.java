@@ -32,6 +32,10 @@ import org.jspecify.annotations.Nullable;
  * plus one per Stack Upgrade, in use), the job above the memory in the middle, and a column of upgrade
  * slots on the right edge: the memory disks (shown as one stack; their real slots are hidden), Stack
  * Upgrades and Speed Upgrades.
+ *
+ * <p>An Autocrafter working on its own (no network around it) shows its input and output grids instead of the job and
+ * the memory: on the regular one, the input in the job's place and the output in the memory's; on the advanced one,
+ * the input above the output, in the middle.
  */
 public class AutocrafterMenu extends AbstractContainerMenu {
     public static final int WIDTH = 274;
@@ -79,7 +83,15 @@ public class AutocrafterMenu extends AbstractContainerMenu {
 
     public static final int DISK_START = AutocrafterBlockEntity.MAX_PATTERN_SLOTS;
     public static final int UPGRADE_START = DISK_START + AutocrafterBlockEntity.DISK_SLOTS;
-    private static final int PLAYER_START = UPGRADE_START + AutocrafterBlockEntity.UPGRADE_SLOTS;
+    public static final int INPUT_START = UPGRADE_START + AutocrafterBlockEntity.UPGRADE_SLOTS;
+    public static final int OUTPUT_START = INPUT_START + StandaloneCrafter.INPUT_SLOTS;
+    private static final int PLAYER_START = OUTPUT_START + StandaloneCrafter.OUTPUT_SLOTS;
+    /** Where the standalone input and output grids sit, in each tier's window. */
+    public static final int REGULAR_INPUT_X = 72;
+    public static final int REGULAR_OUTPUT_X = 180;
+    /** The grids sit a label's height down, with "Input" and "Output" over them. */
+    public static final int GRID_Y = 28;
+    public static final int ADVANCED_OUTPUT_Y = 104;
     private static final int SYNC_INTERVAL = 10;
 
     private final boolean advanced;
@@ -99,8 +111,8 @@ public class AutocrafterMenu extends AbstractContainerMenu {
     private AutocrafterMemoryPayload.State clientState = AutocrafterMemoryPayload.State.EMPTY;
     private int clientVersion;
 
-    public AutocrafterMenu(int id, Inventory inventory, Container patterns, Container disks, Container upgrades, ContainerData data,
-                           @Nullable AutocrafterBlockEntity be, boolean advanced) {
+    public AutocrafterMenu(int id, Inventory inventory, Container patterns, Container disks, Container upgrades, Container input,
+                           Container output, ContainerData data, @Nullable AutocrafterBlockEntity be, boolean advanced) {
         super(ModMenus.AUTOCRAFTER.get(), id);
         this.advanced = advanced;
         this.layout = advanced ? ADVANCED : REGULAR;
@@ -134,8 +146,9 @@ public class AutocrafterMenu extends AbstractContainerMenu {
             addSlot(new Slot(disks, i, layout.memoryX() + i * 18, layout.diskY()) {
                 @Override
                 public boolean isActive() {
-                    // The advanced window shows the disks as one stack in its upgrade column instead
-                    return !advanced;
+                    // The advanced window shows the disks as one stack in its upgrade column instead; working on its
+                    // own, the memory isn't used, so empty slots hide
+                    return !advanced && (!standalone() || hasItem());
                 }
 
                 @Override
@@ -168,15 +181,56 @@ public class AutocrafterMenu extends AbstractContainerMenu {
                 }
             });
         }
+        for (int i = 0; i < StandaloneCrafter.INPUT_SLOTS; i++) {
+            int x = (advanced ? layout.memoryX() : REGULAR_INPUT_X) + (i % 3) * 18;
+            addSlot(new Slot(input, i, x, GRID_Y + (i / 3) * 18) {
+                @Override
+                public boolean isActive() {
+                    return standalone();
+                }
+
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return standalone() && container.canPlaceItem(getContainerSlot(), stack);
+                }
+            });
+        }
+        for (int i = 0; i < StandaloneCrafter.OUTPUT_SLOTS; i++) {
+            int x = (advanced ? layout.memoryX() : REGULAR_OUTPUT_X) + (i % 3) * 18;
+            int y = (advanced ? ADVANCED_OUTPUT_Y : GRID_Y) + (i / 3) * 18;
+            addSlot(new Slot(output, i, x, y) {
+                @Override
+                public boolean isActive() {
+                    return standalone();
+                }
+
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return false;
+                }
+            });
+        }
         addStandardInventorySlots(inventory, 8, layout.inventoryY());
         addDataSlots(data);
+    }
+
+    /** Client side: what the Autocrafter made last while working on its own. */
+    public ItemStack lastMade() {
+        Resource target = clientState.target();
+        return standalone() && target instanceof ItemResource item && !item.isEmpty() ? item.toStack(1) : ItemStack.EMPTY;
+    }
+
+    /** Whether the Autocrafter works on its own (no network around it): its input and output grids show. */
+    public boolean standalone() {
+        return data.get(8) != 0;
     }
 
     /** Client side: the opener writes whether it is the Advanced Autocrafter. */
     public static AutocrafterMenu client(int id, Inventory inventory, boolean advanced) {
         return new AutocrafterMenu(id, inventory, new SimpleContainer(AutocrafterBlockEntity.MAX_PATTERN_SLOTS),
                 new SimpleContainer(AutocrafterBlockEntity.DISK_SLOTS), new SimpleContainer(AutocrafterBlockEntity.UPGRADE_SLOTS),
-                new SimpleContainerData(8), null, advanced);
+                new SimpleContainer(StandaloneCrafter.INPUT_SLOTS), new SimpleContainer(StandaloneCrafter.OUTPUT_SLOTS),
+                new SimpleContainerData(9), null, advanced);
     }
 
     public boolean isAdvanced() {
@@ -278,7 +332,9 @@ public class AutocrafterMenu extends AbstractContainerMenu {
         CraftingJob job = be.jobs().isEmpty() ? null : be.jobs().iterator().next();
         Resource helpTarget = job == null ? be.helpTarget() : null;
         Resource helpStep = helpTarget == null ? null : be.helpStep();
-        Resource target = job != null ? job.target : helpTarget != null ? helpTarget : ItemResource.EMPTY;
+        // Working on its own, the target is what it made last
+        Resource target = job != null ? job.target : helpTarget != null ? helpTarget
+                : be.standalone().lastMade().isEmpty() ? ItemResource.EMPTY : ItemResource.of(be.standalone().lastMade());
         return new AutocrafterMemoryPayload.State(target, memory.used(), memory.capacity(),
                 memory.types(), memory.maxTypes(), job == null ? 0 : job.memoryItems(), be.lockedDisks(),
                 memory.fluidUsed(), memory.fluidCapacity(), memory.fluidTypes(), memory.fluidMaxTypes(),
@@ -387,6 +443,8 @@ public class AutocrafterMenu extends AbstractContainerMenu {
             moveItemStackTo(stack, PLAYER_START, PLAYER_START + 36, true);
         } else if (AutocrafterBlockEntity.accepts(stack)) {
             moveItemStackTo(stack, 0, DISK_START, false);
+        } else if (standalone() && java.util.stream.IntStream.range(INPUT_START, OUTPUT_START).anyMatch(i -> slots.get(i).mayPlace(stack))) {
+            moveItemStackTo(stack, INPUT_START, OUTPUT_START, false);
         } else if (slots.get(DISK_START).mayPlace(stack)) {
             moveItemStackTo(stack, DISK_START, UPGRADE_START, false);
         } else if (advanced && stack.getItem() instanceof dev.ironvault.item.UpgradeItem card && AutocrafterBlockEntity.acceptsUpgrade(card.type())) {

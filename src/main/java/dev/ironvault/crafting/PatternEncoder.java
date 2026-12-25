@@ -21,8 +21,42 @@ import org.jspecify.annotations.Nullable;
  * What a Pattern Encoding Terminal holds: the ghost input grid and outputs (which only record what to
  * encode, never real items), the Blank Pattern slot, the encoded pattern slot and the mode. Kept by the
  * terminal block or part, so it is still there next time.
+ * <p>Modes: crafting (3x3 grid, result from the recipe), processing (inputs and outputs with amounts, and optionally a
+ * face of the machine per input), stonecutting (one input; the result is picked among what the stonecutter makes from
+ * it) and smithing (template, base and addition; the result from the recipe).
  */
 public class PatternEncoder {
+    public enum Mode {
+        CRAFTING, PROCESSING, STONECUTTING, SMITHING;
+
+        /** The pattern kind an Autocrafter runs, for the modes that aren't processing. */
+        public PatternData.Kind kind() {
+            return switch (this) {
+                case STONECUTTING -> PatternData.Kind.STONECUTTING;
+                case SMITHING -> PatternData.Kind.SMITHING;
+                default -> PatternData.Kind.CRAFTING;
+            };
+        }
+
+        /** Input slots in use: all nine, one for the stonecutter, three for the smithing table. */
+        public int inputSlots() {
+            return this == PROCESSING ? PatternData.INPUTS : kind().inputSlots();
+        }
+
+        public Mode next() {
+            return values()[(ordinal() + 1) % values().length];
+        }
+
+        public static Mode of(PatternData data) {
+            if (data.processing()) return PROCESSING;
+            return switch (data.kind()) {
+                case STONECUTTING -> STONECUTTING;
+                case SMITHING -> SMITHING;
+                default -> CRAFTING;
+            };
+        }
+    }
+
     public static final int BLANK = 0;
     public static final int ENCODED = 1;
     /** Largest amount a processing slot can ask for. */
@@ -43,9 +77,22 @@ public class PatternEncoder {
             onChange.run();
         }
     };
-    private boolean processing;
+    private Mode mode = Mode.CRAFTING;
     /** Whether crafting patterns encoded here may use substitutes. */
     private boolean substitutes;
+    /** Processing mode: the face of the machine each input goes into ({@link PatternData#AUTO} for any). */
+    private final int[] faces = new int[PatternData.INPUTS];
+    /** Processing mode: clicking an input picks its face instead of changing the item. */
+    private boolean editingFaces;
+    /** Stonecutting mode: which of the stonecutter's results is picked, and how many there are (server side). */
+    private int stoneChoice;
+    private int stoneOptions;
+    /** A stonecutter result to pick once the results are known (from a loaded pattern or a recipe viewer). */
+    private ItemStack wantedStoneResult = ItemStack.EMPTY;
+
+    {
+        java.util.Arrays.fill(faces, PatternData.AUTO);
+    }
 
     public PatternEncoder(Runnable onChange) {
         this.onChange = onChange;
@@ -75,7 +122,66 @@ public class PatternEncoder {
     }
 
     public boolean isProcessing() {
-        return processing;
+        return mode == Mode.PROCESSING;
+    }
+
+    public Mode mode() {
+        return mode;
+    }
+
+    /** The face of the machine a processing input goes into, or {@link PatternData#AUTO}. */
+    public int face(int input) {
+        return faces[input];
+    }
+
+    public void setFace(int input, int face) {
+        int f = face >= 0 && face < 6 ? face : PatternData.AUTO;
+        if (faces[input] == f) return;
+        faces[input] = f;
+        onChange.run();
+    }
+
+    /** The next face for an input, or the one before: any, down, up, north, south, west, east, then any again. */
+    public void cycleFace(int input, boolean back) {
+        int f = faces[input] + 1; // 0 = any, 1..6 = the directions
+        f = Math.floorMod(f + (back ? -1 : 1), 7);
+        setFace(input, f - 1);
+    }
+
+    public boolean editingFaces() {
+        return editingFaces;
+    }
+
+    public void setEditingFaces(boolean on) {
+        if (editingFaces == on) return;
+        editingFaces = on;
+        onChange.run();
+    }
+
+    public int stoneChoice() {
+        return stoneChoice;
+    }
+
+    public int stoneOptions() {
+        return stoneOptions;
+    }
+
+    /** Client side: the synced choice and count, for the result's tooltip. */
+    public void setStoneState(int choice, int options) {
+        stoneChoice = choice;
+        stoneOptions = options;
+    }
+
+    /** Picks the next (or previous) stonecutter result. */
+    public void cycleStone(boolean back) {
+        if (stoneOptions <= 0) return;
+        stoneChoice = Math.floorMod(stoneChoice + (back ? -1 : 1), stoneOptions);
+        onChange.run();
+    }
+
+    /** Picks this stonecutter result once the results are worked out (next refresh). */
+    public void wantStoneResult(ItemStack result) {
+        wantedStoneResult = result.copy();
     }
 
     public boolean substitutes() {
@@ -88,11 +194,19 @@ public class PatternEncoder {
         onChange.run();
     }
 
-    /** Switches mode. Crafting grids use one of each item and no fluids, so amounts drop back to 1 and fluids go. */
     public void setProcessing(boolean processing) {
-        if (this.processing == processing) return;
-        this.processing = processing;
-        if (!processing) {
+        setMode(processing ? Mode.PROCESSING : Mode.CRAFTING);
+    }
+
+    /**
+     * Switches mode. Only processing takes amounts and fluids, so in any other mode amounts drop back to 1 and fluids
+     * go. The other modes work their result out from the recipe again (see {@link #refresh}).
+     */
+    public void setMode(Mode mode) {
+        if (this.mode == mode) return;
+        this.mode = mode;
+        editingFaces = editingFaces && mode == Mode.PROCESSING;
+        if (mode != Mode.PROCESSING) {
             for (int i = 0; i < inputs.getContainerSize(); i++) {
                 ItemStack s = inputs.getItem(i);
                 if (GhostFluid.isFluid(s)) inputs.setItem(i, ItemStack.EMPTY);
@@ -108,12 +222,33 @@ public class PatternEncoder {
     public void clear() {
         inputs.clearContent();
         outputs.clearContent();
+        java.util.Arrays.fill(faces, PatternData.AUTO);
+        stoneChoice = 0;
         onChange.run();
     }
 
-    /** Recomputes the crafting result (crafting mode only, server side). */
+    /** Recomputes the result in the modes that take it from the recipe (server side). */
     public void refresh(ServerLevel level) {
-        if (processing) return;
+        if (mode == Mode.PROCESSING) return;
+        if (mode == Mode.STONECUTTING) {
+            List<ItemStack> results = PatternRecipes.stonecutterResults(plain(inputs.getItem(0)), level);
+            stoneOptions = results.size();
+            if (!wantedStoneResult.isEmpty()) {
+                for (int i = 0; i < results.size(); i++) {
+                    if (ItemStack.isSameItemSameComponents(results.get(i), wantedStoneResult)) stoneChoice = i;
+                }
+                if (!results.isEmpty()) wantedStoneResult = ItemStack.EMPTY;
+            }
+            if (stoneChoice >= stoneOptions) stoneChoice = 0;
+            ItemStack result = results.isEmpty() ? ItemStack.EMPTY : results.get(stoneChoice);
+            if (!ItemStack.matches(result, outputs.getItem(0))) outputs.setItem(0, result);
+            return;
+        }
+        if (mode == Mode.SMITHING) {
+            ItemStack result = PatternRecipes.smithingResult(plain(inputs.getItem(0)), plain(inputs.getItem(1)), plain(inputs.getItem(2)), level);
+            if (!ItemStack.matches(result, outputs.getItem(0))) outputs.setItem(0, result);
+            return;
+        }
         ItemStack result = ItemStack.EMPTY;
         List<ItemStack> grid = new ArrayList<>();
         for (int i = 0; i < inputs.getContainerSize(); i++) {
@@ -127,8 +262,25 @@ public class PatternEncoder {
         if (!ItemStack.matches(result, outputs.getItem(0))) outputs.setItem(0, result);
     }
 
+    /** An input as a recipe sees it: one item, nothing for a fluid. */
+    private static ItemStack plain(ItemStack s) {
+        return s.isEmpty() || GhostFluid.isFluid(s) ? ItemStack.EMPTY : s.copyWithCount(1);
+    }
+
     /** The pattern the grid describes, or null if it is not a complete pattern. */
     public @Nullable PatternData pattern() {
+        if (mode == Mode.STONECUTTING || mode == Mode.SMITHING) {
+            List<ItemStack> in = new ArrayList<>();
+            boolean any = false;
+            for (int i = 0; i < PatternData.INPUTS; i++) {
+                ItemStack s = i < mode.inputSlots() ? plain(inputs.getItem(i)) : ItemStack.EMPTY;
+                in.add(s);
+                any |= !s.isEmpty();
+            }
+            ItemStack result = outputs.getItem(0);
+            return !any || result.isEmpty() || GhostFluid.isFluid(result) ? null : PatternData.of(mode.kind(), in, result);
+        }
+        boolean processing = isProcessing();
         List<ItemStack> in = new ArrayList<>();
         List<FluidStack> fluidIn = new ArrayList<>();
         boolean any = false;
@@ -154,7 +306,9 @@ public class PatternEncoder {
             fluidOut.add(fluid);
         }
         if (out.stream().allMatch(ItemStack::isEmpty) && fluidOut.stream().allMatch(FluidStack::isEmpty)) return null;
-        return PatternData.processing(in, fluidIn, out, fluidOut);
+        List<Integer> sides = new ArrayList<>();
+        for (int f : faces) sides.add(f);
+        return PatternData.processing(in, fluidIn, out, fluidOut).withFaces(sides);
     }
 
     /**
@@ -204,8 +358,10 @@ public class PatternEncoder {
 
     /** Copies an encoded pattern back into the grid, so it can be changed and encoded again. */
     public void load(PatternData data) {
-        processing = data.processing();
-        if (!processing) substitutes = data.substitutes();
+        mode = Mode.of(data);
+        if (mode == Mode.CRAFTING) substitutes = data.substitutes();
+        for (int i = 0; i < faces.length; i++) faces[i] = data.processing() ? data.faces().get(i) : PatternData.AUTO;
+        if (mode == Mode.STONECUTTING) wantStoneResult(data.output());
         for (int i = 0; i < inputs.getContainerSize(); i++) {
             ItemStack item = data.inputs().get(i);
             inputs.setItem(i, item.isEmpty() ? GhostFluid.stack(data.fluidInputs().get(i)) : item.copy());
@@ -234,16 +390,25 @@ public class PatternEncoder {
     }
 
     public void save(ValueOutput output) {
-        output.putBoolean("processing", processing);
+        output.putString("mode", mode.name().toLowerCase(java.util.Locale.ROOT));
         output.putBoolean("substitutes", substitutes);
+        output.putIntArray("faces", faces.clone());
+        output.putInt("stone_choice", stoneChoice);
         ContainerHelper.saveAllItems(output.child("inputs"), inputs.getItems());
         ContainerHelper.saveAllItems(output.child("outputs"), outputs.getItems());
         ContainerHelper.saveAllItems(output.child("patterns"), patterns.getItems());
     }
 
     public void load(ValueInput input) {
-        processing = input.getBooleanOr("processing", false);
+        String saved = input.getStringOr("mode", input.getBooleanOr("processing", false) ? "processing" : "crafting");
+        mode = Mode.CRAFTING;
+        for (Mode m : Mode.values()) if (m.name().equalsIgnoreCase(saved)) mode = m;
         substitutes = input.getBooleanOr("substitutes", false);
+        java.util.Arrays.fill(faces, PatternData.AUTO);
+        input.getIntArray("faces").ifPresent(a -> {
+            for (int i = 0; i < Math.min(a.length, faces.length); i++) faces[i] = a[i] >= 0 && a[i] < 6 ? a[i] : PatternData.AUTO;
+        });
+        stoneChoice = Math.max(0, input.getIntOr("stone_choice", 0));
         inputs.getItems().clear();
         outputs.getItems().clear();
         patterns.getItems().clear();

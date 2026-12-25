@@ -67,7 +67,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
     @Override
     protected void containerTick() {
         super.containerTick();
-        cancelButton.active = menu.hasJob();
+        cancelButton.active = menu.hasJob() && !menu.standalone();
         cancelButton.visible = cancelButton.active;
         scroller.setRows(rows(), MEMORY_ROWS);
     }
@@ -82,11 +82,44 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
 
     // ------------------------------------------------------------------ drawing
 
+    /** Where the standalone status sits: between the grids on the regular Autocrafter, right of the input on the advanced one. */
+    private int infoX() {
+        return menu.isAdvanced() ? memoryX + 56 : AutocrafterMenu.REGULAR_INPUT_X + 58;
+    }
+
+    private int infoW() {
+        return menu.isAdvanced() ? statusW - 56 : AutocrafterMenu.REGULAR_OUTPUT_X - AutocrafterMenu.REGULAR_INPUT_X - 62;
+    }
+
+    private boolean onInfo(double mx, double my) {
+        if (!menu.standalone()) return false;
+        int outputY = menu.isAdvanced() ? AutocrafterMenu.ADVANCED_OUTPUT_Y : AutocrafterMenu.GRID_Y;
+        return isHovering(infoX(), AutocrafterMenu.GRID_Y, infoW(), 54, mx, my) || isHovering(memoryX - 1, outputY + 56, statusW, 40, mx, my);
+    }
+
+    /** Working on its own: the input and output grids, an arrow between them and what it made last. */
+    private void extractStandalone(GuiGraphicsExtractor g) {
+        int dividerColor = GuiUtil.system7() ? 0xFF888888 : 0xFF8B8B8B;
+        if (menu.isAdvanced()) {
+            int column = leftPos + COLUMN_X - 6;
+            g.fill(column, topPos + 18, column + 1, topPos + imageHeight - 6, dividerColor);
+            int divider = leftPos + memoryX - 7;
+            g.fill(divider, topPos + 18, divider + 1, topPos + imageHeight - 6, dividerColor);
+        } else {
+            GuiUtil.bigArrow(g, leftPos + infoX() + (infoW() - 16) / 2, topPos + AutocrafterMenu.GRID_Y + 10, GuiUtil.label());
+        }
+    }
+
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(g, mouseX, mouseY, partialTick);
         extractWindow(g);
         GuiUtil.slots(g, menu, leftPos, topPos);
+        if (menu.standalone()) {
+            extractStandalone(g);
+            if (menu.isAdvanced()) extractColumn(g, mouseX, mouseY);
+            return;
+        }
         // Divider between the crafter and its memory (and, on the Advanced Autocrafter, its upgrade column)
         int dividerColor = GuiUtil.system7() ? 0xFF888888 : 0xFF8B8B8B;
         int divider = leftPos + memoryX - 7;
@@ -253,6 +286,39 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         boxCut = null;
         AutocrafterMemoryPayload.State state = menu.clientState();
         extractLockedRows(g);
+        if (menu.standalone()) {
+            boolean adv = menu.isAdvanced();
+            int outputY = adv ? AutocrafterMenu.ADVANCED_OUTPUT_Y : AutocrafterMenu.GRID_Y;
+            g.text(font, Component.translatable("gui.ironvault.autocrafter.input"), (adv ? memoryX : AutocrafterMenu.REGULAR_INPUT_X) - 1,
+                    AutocrafterMenu.GRID_Y - 10, GuiUtil.label(), false);
+            g.text(font, Component.translatable("gui.ironvault.autocrafter.output"), (adv ? memoryX : AutocrafterMenu.REGULAR_OUTPUT_X) - 1,
+                    outputY - 10, GuiUtil.label(), false);
+            // What it made last, faded, under the arrow (beside the input on the advanced one)
+            ItemStack last = menu.lastMade();
+            int x = infoX() + (infoW() - 16) / 2;
+            int y = AutocrafterMenu.GRID_Y + (adv ? 10 : 30);
+            if (!last.isEmpty()) {
+                g.item(last, x, y);
+                g.fill(x, y, x + 16, y + 16, GuiUtil.system7() ? 0x88DDDDDD : 0x88C6C6C6);
+            }
+            // What it's doing, wrapped, under the output grid
+            int ty = outputY + 58;
+            int tw = Math.min(statusW, imageWidth - memoryX - 6);
+            for (var lineText : font.split(Component.translatable("gui.ironvault.autocrafter.standalone"), tw)) {
+                g.text(font, lineText, memoryX - 1, ty, GuiUtil.label(), false);
+                ty += 9;
+            }
+            ty += 1;
+            // The sentence under it only if it fits whole (its tooltip says it too)
+            var sentence = font.split(Component.translatable("gui.ironvault.autocrafter.standalone.short"), tw);
+            if (ty + sentence.size() * 9 <= imageHeight - 7) {
+                for (var lineText : sentence) {
+                    g.text(font, lineText, memoryX - 1, ty, GuiUtil.hint(), false);
+                    ty += 9;
+                }
+            }
+            return;
+        }
         int statusX = this.statusX;
         int statusW = this.statusW;
         if (menu.hasJob()) {
@@ -312,6 +378,27 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
     protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractTooltip(g, mouseX, mouseY);
         if (!menu.getCarried().isEmpty()) return;
+        if (menu.standalone()) {
+            List<Component> lines = new ArrayList<>();
+            Slot slot = hoveredSlot;
+            if (onInfo(mouseX, mouseY)) {
+                lines.add(Component.translatable("gui.ironvault.autocrafter.standalone"));
+                lines.add(Component.translatable("gui.ironvault.autocrafter.standalone.tooltip").withStyle(ChatFormatting.GRAY));
+                if (!menu.lastMade().isEmpty()) {
+                    lines.add(Component.translatable("gui.ironvault.autocrafter.last_made", menu.lastMade().getHoverName()).withStyle(ChatFormatting.DARK_GRAY));
+                }
+            } else if (slot != null && !slot.hasItem() && slot.index >= AutocrafterMenu.INPUT_START && slot.index < AutocrafterMenu.OUTPUT_START + 9) {
+                String key = slot.index < AutocrafterMenu.OUTPUT_START ? "gui.ironvault.autocrafter.input" : "gui.ironvault.autocrafter.output";
+                lines.add(Component.translatable(key));
+                lines.add(Component.translatable(key + ".tooltip").withStyle(ChatFormatting.GRAY));
+            }
+            if (!lines.isEmpty()) {
+                List<net.minecraft.util.FormattedCharSequence> split = new ArrayList<>();
+                for (Component c : lines) split.addAll(font.split(c, 200));
+                g.setTooltipForNextFrame(font, split, mouseX, mouseY);
+            }
+            return;
+        }
         if (boxCut != null && isHovering(statusX - 3, JOB_Y - 4, statusW + 5, boxBottom() - (JOB_Y - 4), mouseX, mouseY)) {
             g.setTooltipForNextFrame(font, font.split(boxCut, 180), mouseX, mouseY);
             return;
@@ -472,7 +559,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
             return true;
         }
-        int entry = entryAt(event.x(), event.y());
+        int entry = menu.standalone() ? -1 : entryAt(event.x(), event.y());
         if (entry >= 0 && (event.button() == 0 || event.button() == 1)) {
             int mode = event.hasShiftDown() ? TAKE_TO_INVENTORY : event.button() == 0 ? TAKE_STACK : TAKE_HALF;
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MEMORY_BUTTONS + entry * 3 + mode);
@@ -494,7 +581,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        boolean overMemory = mouseX >= leftPos + memoryX - 1 && mouseX < leftPos + scrollX + SCROLL_W
+        boolean overMemory = !menu.standalone() && mouseX >= leftPos + memoryX - 1 && mouseX < leftPos + scrollX + SCROLL_W
                 && mouseY >= topPos + memoryY - 1 && mouseY < topPos + memoryY + GRID_H;
         return (overMemory && scroller.scrolled(scrollY)) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }

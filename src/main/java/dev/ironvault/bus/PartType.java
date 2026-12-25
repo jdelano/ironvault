@@ -21,6 +21,8 @@ public enum PartType {
     PATTERN_ACCESS_TERMINAL("pattern_access_terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.ACCESS), TerminalPart.BOXES),
     UNIVERSAL_TERMINAL("universal_terminal", (host, side) -> new TerminalPart(host, side, TerminalKind.UNIVERSAL), TerminalPart.BOXES),
     PATTERN_PROVIDER("slim_pattern_provider", PatternProviderPart::new, new double[][]{{2, 2, 0, 14, 14, 3}, {5, 5, 3, 11, 11, 5}}),
+    ADVANCED_PATTERN_PROVIDER("slim_advanced_pattern_provider", (host, side) -> new PatternProviderPart(host, side, true),
+            new double[][]{{2, 2, 0, 14, 14, 3}, {5, 5, 3, 11, 11, 5}}),
     /** Slim Interfaces: pipes reach the network through the part's face. */
     INTERFACE("slim_interface", (host, side) -> new InterfacePart(host, side, false), new double[][]{{2, 2, 0, 14, 14, 3}, {5, 5, 3, 11, 11, 5}}),
     ADVANCED_INTERFACE("slim_advanced_interface", (host, side) -> new InterfacePart(host, side, true), new double[][]{{2, 2, 0, 14, 14, 3}, {5, 5, 3, 11, 11, 5}}),

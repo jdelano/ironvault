@@ -150,10 +150,15 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private int helpAmount;
     private @Nullable Resource helpStep;
 
+    /** With no network around it, it works on its own from its input and output slots. */
+    private final StandaloneCrafter standalone = new StandaloneCrafter(this::setChanged, this::patternList,
+            () -> level instanceof ServerLevel s ? s : null, this::isStandalone);
+
     private final ContainerData data = new ContainerData() {
         @Override
         public int get(int id) {
             if (id == 7) return isHelping() ? 1 : 0;
+            if (id == 8) return isStandalone() ? 1 : 0;
             CraftingJob job = jobs.peek();
             if (job == null) return id == 5 ? 0 : -1;
             CraftingJob.StepState step = job.currentStep();
@@ -174,9 +179,23 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
         @Override
         public int getCount() {
-            return 8;
+            return 9;
         }
     };
+
+    public StandaloneCrafter standalone() {
+        return standalone;
+    }
+
+    /**
+     * Whether it works on its own: no network around it but itself (or other Autocrafters beside it), so no cable,
+     * storage or power. Pipes then feed it ingredients and take its results.
+     */
+    public boolean isStandalone() {
+        if (level == null || level.isClientSide()) return false;
+        StorageNetwork network = NetworkManager.get(level, worldPosition);
+        return network == null || network.onlyAutocrafters();
+    }
 
     public AutocrafterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.AUTOCRAFTER.get(), pos, state);
@@ -491,7 +510,13 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         if (usageDirty && time % 20 == 0) refreshDiskUsage(serverLevel);
         if (time % INTERVAL != 0) return;
         StorageNetwork network = NetworkManager.get(serverLevel, worldPosition);
-        if (network == null || !network.isPowered()) return;
+        if (network == null || network.onlyAutocrafters()) {
+            if (standalone.craft(serverLevel, craftsPerOperation()) > 0) setChanged();
+            return;
+        }
+        if (!network.isPowered()) return;
+        // Back on a network: what it held working on its own goes into storage
+        if (time % 20 == 0 && !standalone.isEmpty()) standalone.emptyInto(network);
         CraftingJob job = jobs.peek();
         if (job == null && takeQueuedJob(network)) job = jobs.peek();
         if (job == null) {
@@ -563,6 +588,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         output.store("memory", DiskInventory.CODEC, builtin);
         output.store("fluid_memory", FluidDiskInventory.CODEC, builtinFluid);
         output.store("jobs", CraftingJob.CODEC.listOf(), List.copyOf(jobs));
+        standalone.save(output);
     }
 
     @Override
@@ -581,6 +607,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         builtinFluid.setOnChange(this::setChanged);
         jobs.clear();
         input.read("jobs", CraftingJob.CODEC.listOf()).ifPresent(jobs::addAll);
+        standalone.load(input);
         usageDirty = true;
     }
 
@@ -617,6 +644,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         Containers.dropContents(level, pos, patterns);
         Containers.dropContents(level, pos, disks);
         Containers.dropContents(level, pos, upgrades);
+        Containers.dropContents(level, pos, standalone.input());
+        Containers.dropContents(level, pos, standalone.output());
     }
 
     public boolean stillValid(Player player) {
@@ -630,7 +659,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new AutocrafterMenu(id, inventory, patterns, disks, upgrades, data, this, isAdvanced());
+        return new AutocrafterMenu(id, inventory, patterns, disks, upgrades, standalone.input(), standalone.output(), data, this, isAdvanced());
     }
 
     // ------------------------------------------------------------------ sneak-use insertion

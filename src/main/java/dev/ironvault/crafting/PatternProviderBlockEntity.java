@@ -21,41 +21,53 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-/** The Pattern Provider block: feeds machines on any of its six sides (see {@link PatternProviderLogic}). */
+/**
+ * The Pattern Provider block, and the Advanced Pattern Provider (36 pattern slots, follows each input's face): feeds
+ * machines on any of its six sides (see {@link PatternProviderLogic}).
+ */
 public class PatternProviderBlockEntity extends BlockEntity implements MenuProvider, PowerConsumer, dev.ironvault.power.EnergySupplier,
         dev.ironvault.block.QuickInsertTarget {
     public static final int PATTERN_SLOTS = PatternProviderLogic.PATTERN_SLOTS;
     private static final Direction[] ALL_SIDES = Direction.values();
 
-    private final PatternProviderLogic logic = new PatternProviderLogic(new PatternProviderLogic.Host() {
-        @Override
-        public @Nullable Level level() {
-            return level;
-        }
+    private final PatternProviderLogic logic;
 
-        @Override
-        public BlockPos pos() {
-            return worldPosition;
-        }
+    private PatternProviderLogic.Host host() {
+        return new PatternProviderLogic.Host() {
+            @Override
+            public @Nullable Level level() {
+                return level;
+            }
 
-        @Override
-        public Direction[] machineSides() {
-            return ALL_SIDES;
-        }
+            @Override
+            public BlockPos pos() {
+                return worldPosition;
+            }
 
-        @Override
-        public void markChanged() {
-            setChanged();
-        }
+            @Override
+            public Direction[] machineSides() {
+                return ALL_SIDES;
+            }
 
-        @Override
-        public void signalChanged(Direction side) {
-            if (level != null && !level.isClientSide()) level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
-        }
-    });
+            @Override
+            public void markChanged() {
+                setChanged();
+            }
+
+            @Override
+            public void signalChanged(Direction side) {
+                if (level != null && !level.isClientSide()) level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+            }
+        };
+    }
 
     public PatternProviderBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PATTERN_PROVIDER.get(), pos, state);
+        this.logic = new PatternProviderLogic(host(), state.is(dev.ironvault.setup.ModBlocks.ADVANCED_PATTERN_PROVIDER.get()));
+    }
+
+    public boolean isAdvanced() {
+        return logic.advanced();
     }
 
     public PatternProviderLogic logic() {

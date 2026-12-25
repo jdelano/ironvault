@@ -14,13 +14,17 @@ import net.minecraft.world.entity.player.Inventory;
  */
 public class PatternProviderScreen extends IronvaultScreen<PatternProviderMenu> {
     private static final int BOX_X = 8;
-    private static final int BOX_Y = 79;
+    private final int boxY;
     /** The redstone-pulse tick box, under the blocking one. */
-    private static final int PULSE_Y = 92;
+    private final int pulseY;
     private @org.jspecify.annotations.Nullable PriorityControl priority;
 
     public PatternProviderScreen(PatternProviderMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, PatternProviderMenu.WIDTH, PatternProviderMenu.INVENTORY_Y + 82);
+        super(menu, inventory, title, menu.width(), menu.inventoryY() + 82);
+        boxY = menu.inventoryY() - 37;
+        // The inventory is centred in the Advanced Pattern Provider's wider window, and so is its label
+        inventoryLabelX = (menu.width() - 162) / 2;
+        pulseY = boxY + 13;
     }
 
     @Override
@@ -54,11 +58,11 @@ public class PatternProviderScreen extends IronvaultScreen<PatternProviderMenu> 
     }
 
     private boolean onBlocking(double mx, double my) {
-        return onBox("gui.ironvault.provider.blocking", BOX_Y, mx, my);
+        return onBox("gui.ironvault.provider.blocking", boxY, mx, my);
     }
 
     private boolean onPulse(double mx, double my) {
-        return onBox("gui.ironvault.provider.pulse", PULSE_Y, mx, my);
+        return onBox("gui.ironvault.provider.pulse", pulseY, mx, my);
     }
 
     @Override
@@ -79,15 +83,15 @@ public class PatternProviderScreen extends IronvaultScreen<PatternProviderMenu> 
         super.extractBackground(g, mouseX, mouseY, partialTick);
         extractWindow(g);
         GuiUtil.slots(g, menu, leftPos, topPos);
-        GuiUtil.checkbox(g, leftPos + BOX_X, topPos + BOX_Y, 9, menu.blocking(), true);
-        GuiUtil.checkbox(g, leftPos + BOX_X, topPos + PULSE_Y, 9, menu.redstonePulse(), true);
+        GuiUtil.checkbox(g, leftPos + BOX_X, topPos + boxY, 9, menu.blocking(), true);
+        GuiUtil.checkbox(g, leftPos + BOX_X, topPos + pulseY, 9, menu.redstonePulse(), true);
     }
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractLabels(g, mouseX, mouseY);
-        g.text(font, Component.translatable("gui.ironvault.provider.blocking"), BOX_X + 13, BOX_Y + 1, GuiUtil.label(), false);
-        g.text(font, Component.translatable("gui.ironvault.provider.pulse"), BOX_X + 13, PULSE_Y + 1, GuiUtil.label(), false);
+        g.text(font, Component.translatable("gui.ironvault.provider.blocking"), BOX_X + 13, boxY + 1, GuiUtil.label(), false);
+        g.text(font, Component.translatable("gui.ironvault.provider.pulse"), BOX_X + 13, pulseY + 1, GuiUtil.label(), false);
         if (priority != null) priority.extractLabel(g, font);
     }
 

@@ -258,6 +258,30 @@ public final class RecipeTransfer {
     }
 
     /**
+     * A stonecutter recipe (one input, its result) or a smithing recipe (template, base and addition, in that order)
+     * into the Pattern Encoding Terminal, in that mode. The result is worked out again on the server; a stonecutter
+     * recipe's result picks which of the stonecutter's results the pattern makes.
+     *
+     * @return why it can't be encoded, or null when it can (and was sent, if {@code send})
+     */
+    public static @Nullable Component patternSingle(PatternTerminalMenu menu, dev.ironvault.crafting.PatternEncoder.Mode mode,
+                                                    List<SlotOptions> in, List<SlotOptions> out, boolean send) {
+        Set<ItemResource> stored = stored(menu);
+        List<ItemStack> inputs = new ArrayList<>();
+        for (SlotOptions slot : in) {
+            if (inputs.size() >= mode.inputSlots()) break;
+            ItemStack s = slot.items().isEmpty() ? ItemStack.EMPTY : choose(slot, stored).copyWithCount(1);
+            inputs.add(s);
+        }
+        List<ItemStack> outputs = merge(out, stored);
+        if (inputs.stream().allMatch(ItemStack::isEmpty) || outputs.isEmpty()) return Component.translatable("jei.ironvault.pattern.no_items");
+        if (send) {
+            ClientPacketDistributor.sendToServer(new PatternTransferPayload(menu.containerId, mode, inputs, List.of(outputs.getFirst())));
+        }
+        return null;
+    }
+
+    /**
      * For one slot, the shown item, or an alternative the network has if there is one. A slot that only
      * holds fluid gives its fluid as a {@link GhostFluid} marker stack.
      */

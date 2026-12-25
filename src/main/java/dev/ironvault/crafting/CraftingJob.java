@@ -486,11 +486,11 @@ public class CraftingJob {
             need.forEach((res, count) -> consume(res, count, memory));
             awaiting.merge(step.pattern().mainOutput(), step.pattern().mainAmount(), Long::sum);
         } else {
-            Optional<RecipeHolder<CraftingRecipe>> recipe = step.pattern().findRecipe(level);
-            if (recipe.isEmpty()) return Attempt.NO_INPUT;
-            CraftingInput input = step.pattern().craftingInput();
-            ItemStack result = recipe.get().value().assemble(input);
-            NonNullList<ItemStack> remainders = recipe.get().value().getRemainingItems(input);
+            // A crafting-table, stonecutter or smithing-table recipe, done here
+            PatternRecipes.Crafted crafted = PatternRecipes.craft(step.pattern(), step.pattern().inputs(), level);
+            if (crafted == null) return Attempt.NO_INPUT;
+            ItemStack result = crafted.result();
+            List<ItemStack> remainders = crafted.remainders();
             need.forEach((res, count) -> consume(res, count, memory));
             if (!result.isEmpty()) keep(ItemResource.of(result), result.getCount(), memory, network);
             for (ItemStack r : remainders) {
