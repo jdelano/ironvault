@@ -49,6 +49,7 @@ final class Tests06 {
         tests.register("substitute_with_data", () -> Tests06::substituteWithData);
         tests.register("furnace_from_cobblestone", () -> Tests06::furnaceFromCobblestone);
         tests.register("furnace_from_mixed_stone", () -> Tests06::furnaceFromMixedStone);
+        tests.register("nested_furnace_from_mixed_stone", () -> Tests06::nestedFurnaceFromMixedStone);
         tests.register("network_lock", () -> Tests06::networkLock);
         tests.register("wireless_terminal_key", () -> Tests06::wirelessTerminalKey);
         tests.register("planner_uses_byproducts", () -> Tests06::plannerUsesByproducts);
@@ -581,6 +582,60 @@ final class Tests06 {
             h.assertValueEqual(n.count(ItemResource.of(Items.FURNACE)), 1L, "the furnace made");
             h.assertValueEqual(n.count(deepslate), 0L, "the deepslate used");
             h.assertValueEqual(n.count(cobble), 11L, "5 cobblestone used");
+            h.assertValueEqual(crafter.queueSize(), 0, "job finished");
+        });
+    }
+
+    /**
+     * The furnace one layer down, with some cobbled deepslate and enough cobblestone: inside a blast furnace, and inside
+     * a recipe that takes cobblestone itself as well (so both layers draw on the same stone).
+     */
+    private static void nestedFurnaceFromMixedStone(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        IronvaultGameTests.powered(h, new BlockPos(2, 1, 0));
+        h.getBlockEntity(new BlockPos(0, 1, 0), dev.ironvault.block.entity.DiskDriveBlockEntity.class).getDisks()
+                .setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        ItemStack d = new ItemStack(Items.COBBLED_DEEPSLATE);
+        ItemStack e = ItemStack.EMPTY;
+        ItemStack i = new ItemStack(Items.IRON_INGOT);
+        ItemStack s = new ItemStack(Items.SMOOTH_STONE);
+        ItemStack c = new ItemStack(Items.COBBLESTONE);
+        var furnace = new dev.ironvault.crafting.PatternData(java.util.List.of(d, d, d, d, e, d, d, d, d), new ItemStack(Items.FURNACE), true);
+        var blast = new dev.ironvault.crafting.PatternData(java.util.List.of(i, i, i, i, new ItemStack(Items.FURNACE), i, s, s, s),
+                new ItemStack(Items.BLAST_FURNACE), false);
+        // An outer step that takes a furnace and 4 cobblestone (a processing pattern: only planned here)
+        var outer = new dev.ironvault.crafting.PatternData(java.util.List.of(new ItemStack(Items.FURNACE), new ItemStack(Items.COBBLESTONE, 4)),
+                new ItemStack(Items.LODESTONE), java.util.List.of(), true);
+        crafter.getPatterns().setItem(0, IronvaultGameTests.encoded(furnace));
+        crafter.getPatterns().setItem(1, IronvaultGameTests.encoded(blast));
+        StorageNetwork nw = network(h, new BlockPos(0, 1, 0));
+        java.util.Map<net.neoforged.neoforge.transfer.resource.Resource, java.util.List<dev.ironvault.crafting.PatternData>> patterns =
+                new java.util.HashMap<>(nw.patterns());
+        patterns.put(ItemResource.of(Items.LODESTONE), java.util.List.of(outer));
+        ItemResource deepslate = ItemResource.of(Items.COBBLED_DEEPSLATE);
+        ItemResource cobble = ItemResource.of(Items.COBBLESTONE);
+        nw.insert(deepslate, 3, false);
+        nw.insert(cobble, 9, false);
+        nw.insert(ItemResource.of(Items.IRON_INGOT), 5, false);
+        nw.insert(ItemResource.of(Items.SMOOTH_STONE), 3, false);
+
+        var shared = nw.plan(ItemResource.of(Items.LODESTONE), 1, nw.resourceSnapshot(), patterns);
+        h.assertTrue(shared.isPossible(), "3 deepslate + 9 cobblestone cover a furnace (8) and 4 more: missing " + shared.missing);
+        h.assertValueEqual(shared.reserve.get(cobble), 9L, "all 9 cobblestone");
+        h.assertValueEqual(shared.reserve.get(deepslate), 3L, "and the 3 deepslate");
+
+        var blastPlan = nw.plan(ItemResource.of(Items.BLAST_FURNACE), 1, nw.resourceSnapshot(), nw.patterns());
+        h.assertTrue(blastPlan.isPossible(), "a blast furnace, its furnace from 3 deepslate and 5 cobblestone: missing " + blastPlan.missing);
+        var job = dev.ironvault.crafting.CraftingJob.start(blastPlan, nw, null);
+        h.assertTrue(job != null, "job started");
+        crafter.addJob(job);
+        h.succeedWhen(() -> {
+            StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+            h.assertValueEqual(n.count(ItemResource.of(Items.BLAST_FURNACE)), 1L, "the blast furnace made");
+            h.assertValueEqual(n.count(deepslate), 0L, "the deepslate used");
+            h.assertValueEqual(n.count(cobble), 4L, "5 cobblestone used");
             h.assertValueEqual(crafter.queueSize(), 0, "job finished");
         });
     }
