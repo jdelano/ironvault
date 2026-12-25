@@ -55,10 +55,15 @@ enum DeviceTooltip implements IBlockComponentProvider {
     private static void driveLines(ITooltip tooltip, DiskDriveBlockEntity drive) {
         long used = 0;
         long capacity = 0;
+        long fe = 0;
+        long feCapacity = 0;
         int disks = 0;
         for (int i = 0; i < drive.slots(); i++) {
             ItemStack stack = drive.getDisks().getItem(i);
-            if (stack.getItem() instanceof StorageDiskItem disk) {
+            if (stack.getItem() instanceof dev.ironvault.item.EnergyDiskItem energy) {
+                fe += dev.ironvault.item.EnergyDiskItem.shownEnergy(stack);
+                feCapacity += energy.capacity();
+            } else if (stack.getItem() instanceof StorageDiskItem disk) {
                 used += disk.usedUnits(stack);
                 capacity += disk.tier().capacity();
             } else if (dev.ironvault.compat.ForeignCells.isCell(stack)) {
@@ -77,6 +82,10 @@ enum DeviceTooltip implements IBlockComponentProvider {
             if (capacity > 0) {
                 tooltip.add(Component.translatable("gui.ironvault.drive.total", GuiUtil.formatCount(used), GuiUtil.formatCount(capacity),
                         (int) Math.floor(100.0 * used / capacity)).withStyle(ChatFormatting.GRAY));
+            }
+            if (feCapacity > 0) {
+                tooltip.add(Component.translatable("gui.ironvault.drive.energy", dev.ironvault.item.EnergyDiskItem.shortFe(fe),
+                        dev.ironvault.item.EnergyDiskItem.shortFe(feCapacity)).withStyle(ChatFormatting.GRAY));
             }
         }
         if (!drive.isAdvanced()) return;

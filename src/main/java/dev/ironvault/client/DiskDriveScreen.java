@@ -2,6 +2,7 @@ package dev.ironvault.client;
 
 import dev.ironvault.block.entity.DiskDriveBlockEntity;
 import dev.ironvault.compat.ForeignCells;
+import dev.ironvault.item.EnergyDiskItem;
 import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.client.widget.ThemedButton;
 import dev.ironvault.menu.DiskDriveMenu;
@@ -148,20 +149,33 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
     }
 
     /** Green under 75% full, amber under 95%, red above. */
+    private static final int ENERGY_BAR = 0xFFE6B32A;
+
     static int statusColor(double fraction) {
         if (fraction < 0.75) return 0xFF3FD14A;
         if (fraction < 0.95) return 0xFFF0B030;
         return 0xFFE8402F;
     }
 
-    /** A disk's size in items; for another mod's cell, its size if it has one (an infinite cell counts towards no total). */
+    /** A disk's size in items; for another mod's cell, its size if it has one (an infinite cell counts towards no total). FE disks count apart. */
     private static long capacity(ItemStack stack) {
+        if (stack.getItem() instanceof EnergyDiskItem) return 0;
         return stack.getItem() instanceof StorageDiskItem disk ? disk.tier().capacity() : ForeignCells.info(stack).capacity();
     }
 
     /** Used space in item units: a bucket on a fluid disk counts as one item, matching its capacity. */
     private static long used(ItemStack stack) {
+        if (stack.getItem() instanceof EnergyDiskItem) return 0;
         return stack.getItem() instanceof StorageDiskItem disk ? disk.usedUnits(stack) : ForeignCells.info(stack).used();
+    }
+
+    /** An FE disk's bar and light: green when well charged, amber when low, red when empty (fuller is better). */
+    private static int energyColor(double charge) {
+        return switch (DiskDriveBlockEntity.energyLight(charge)) {
+            case "green" -> 0xFF3FD14A;
+            case "amber" -> 0xFFF0B030;
+            default -> 0xFFE8402F;
+        };
     }
 
     @Override
@@ -187,12 +201,13 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
             int sy = y + slot.y;
             boolean hasDisk = DiskDriveBlockEntity.isMedia(stack);
             double fraction = DiskDriveBlockEntity.fill(stack);
+            boolean energy = stack.getItem() instanceof EnergyDiskItem;
 
             // Status light to the left of the slot
             int lx = sx - 6;
             int ly = sy + 5;
             g.fill(lx - 1, ly - 1, lx + 4, ly + 6, 0xFF373737);
-            g.fill(lx, ly, lx + 3, ly + 5, hasDisk ? statusColor(fraction) : 0xFF4A4A4A);
+            g.fill(lx, ly, lx + 3, ly + 5, !hasDisk ? 0xFF4A4A4A : energy ? energyColor(fraction) : statusColor(fraction));
             if (hasDisk) g.fill(lx, ly, lx + 1, ly + 1, 0x80FFFFFF);
 
             // Fill bar to the right
@@ -202,7 +217,7 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
             g.fill(bx, by, bx + barW, by + BAR_H, GuiUtil.well());
             if (hasDisk) {
                 int w = (int) Math.round(barW * Math.min(1.0, fraction));
-                if (w > 0) g.fill(bx, by, bx + w, by + BAR_H, statusColor(fraction));
+                if (w > 0) g.fill(bx, by, bx + w, by + BAR_H, energy ? ENERGY_BAR : statusColor(fraction));
                 totalUsed += used(stack);
                 totalCapacity += capacity(stack);
             }
@@ -236,10 +251,23 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
             used += used(stack);
             capacity += capacity(stack);
         }
-        Component total = capacity == 0 ? Component.translatable("gui.ironvault.drive.no_disks")
-                : Component.translatable("gui.ironvault.drive.total", GuiUtil.formatCount(used), GuiUtil.formatCount(capacity),
-                (int) Math.floor(100.0 * used / capacity));
+        long fe = 0;
+        long feCapacity = 0;
+        for (int i = 0; i < menu.diskSlots(); i++) {
+            ItemStack stack = menu.slots.get(i).getItem();
+            if (!(stack.getItem() instanceof EnergyDiskItem disk)) continue;
+            fe += EnergyDiskItem.shownEnergy(stack);
+            feCapacity += disk.capacity();
+        }
+        // With FE disks in, the item total drops its "Used:" so the FE total fits beside it
+        Component total = capacity == 0 ? Component.translatable(feCapacity > 0 ? "gui.ironvault.drive.no_item_disks" : "gui.ironvault.drive.no_disks")
+                : Component.translatable(feCapacity > 0 ? "gui.ironvault.drive.total_short" : "gui.ironvault.drive.total",
+                GuiUtil.formatCount(used), GuiUtil.formatCount(capacity), (int) Math.floor(100.0 * used / capacity));
         g.text(font, total, 8, TOTAL_Y - 10, GuiUtil.hint(), false);
+        if (feCapacity > 0) {
+            Component energy = Component.translatable("gui.ironvault.drive.energy", EnergyDiskItem.shortFe(fe), EnergyDiskItem.shortFe(feCapacity));
+            g.text(font, energy, imageWidth - 8 - font.width(energy), TOTAL_Y - 10, GuiUtil.hint(), false);
+        }
     }
 
     @Override
@@ -262,6 +290,10 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
                 lines.add(stack.getHoverName());
                 disk.usageLines(stack, lines::add);
                 StorageDiskItem.filterLine(stack, lines::add);
+            } else if (stack.getItem() instanceof EnergyDiskItem disk) {
+                lines.add(stack.getHoverName());
+                lines.add(Component.translatable("tooltip.ironvault.disk.energy", String.format("%,d", EnergyDiskItem.shownEnergy(stack)),
+                        String.format("%,d", disk.capacity())).withStyle(net.minecraft.ChatFormatting.GRAY));
             } else {
                 lines.addAll(ForeignCells.info(stack).lines());
             }

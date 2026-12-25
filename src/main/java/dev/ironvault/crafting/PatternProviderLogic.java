@@ -164,8 +164,16 @@ public class PatternProviderLogic {
     /** Sides it has pushed inputs into (bit per direction): the only ones it takes outputs back from. */
     private int fedSides;
 
+    /** The FE Card slot and power priority (see {@link EnergySupply}). */
+    private final dev.ironvault.power.EnergySupply energy;
+
     public PatternProviderLogic(Host host) {
         this.host = host;
+        this.energy = new dev.ironvault.power.EnergySupply(host::level, host::pos, host::machineSides, host::markChanged);
+    }
+
+    public dev.ironvault.power.EnergySupply energy() {
+        return energy;
     }
 
     /** Only processing patterns: crafting patterns belong in an Autocrafter. */
@@ -596,6 +604,7 @@ public class PatternProviderLogic {
         output.putBoolean("redstone_pulse", pulse);
         output.putIntArray("pulses_waiting", pulsesWaiting.clone());
         output.putIntArray("pulse_timer", pulseTimer.clone());
+        energy.save(output);
     }
 
     public void load(ValueInput input) {
@@ -609,6 +618,7 @@ public class PatternProviderLogic {
         // A pulse that was on when the world saved stays on until it ends, so the block it powers sees it end.
         loadInts(input, "pulses_waiting", pulsesWaiting);
         loadInts(input, "pulse_timer", pulseTimer);
+        energy.load(input);
     }
 
     private static void loadInts(ValueInput input, String key, int[] into) {
@@ -633,6 +643,7 @@ public class PatternProviderLogic {
             }
             returns.set(i, ItemResource.EMPTY, 0);
         }
+        energy.takeDrops(drops);
         return drops;
     }
 }

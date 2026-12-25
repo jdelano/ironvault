@@ -99,6 +99,11 @@ public class InterfaceLogic {
 
         void markChanged();
 
+        /** Sides with machines its FE Card powers: all six for the block, its own side for the slim part. */
+        default net.minecraft.core.Direction[] machineSides() {
+            return net.minecraft.core.Direction.values();
+        }
+
         /** The first {@link dev.ironvault.crafting.CraftingJob.Source} row for this Interface's crafting jobs, one per entry after it. */
         default int jobRow() {
             return dev.ironvault.crafting.CardCrafting.INTERFACE_ROW;
@@ -114,6 +119,7 @@ public class InterfaceLogic {
     private static final int PLANS_PER_CHECK = 2;
 
     private final Host host;
+    private final dev.ironvault.power.EnergySupply energy;
     private final SimpleContainer config = new SimpleContainer(MAX_ENTRIES) {
         @Override
         public int getMaxStackSize() {
@@ -161,6 +167,7 @@ public class InterfaceLogic {
 
     public InterfaceLogic(Host host) {
         this.host = host;
+        this.energy = new dev.ironvault.power.EnergySupply(host::level, host::pos, host::machineSides, host::markChanged);
         Arrays.fill(settings, Settings.DEFAULT);
         stock = new Slots<>(MAX_ENTRIES, ItemResource.EMPTY, host::markChanged);
         fluidStock = new Slots<>(MAX_ENTRIES, FluidResource.EMPTY, host::markChanged);
@@ -180,6 +187,11 @@ public class InterfaceLogic {
 
     public SimpleContainer upgrades() {
         return upgrades;
+    }
+
+    /** The FE Card slot and power priority (see {@link dev.ironvault.power.EnergySupply}). */
+    public dev.ironvault.power.EnergySupply energy() {
+        return energy;
     }
 
     /** Entry rows in use: one, plus one per Stack Upgrade in an Advanced Interface. */
@@ -567,6 +579,7 @@ public class InterfaceLogic {
     public void save(ValueOutput output) {
         ContainerHelper.saveAllItems(output.child("config"), config.getItems());
         ContainerHelper.saveAllItems(output.child("upgrades"), upgrades.getItems());
+        energy.save(output);
         output.store("settings", Settings.CODEC.listOf(), List.of(settings));
         output.putString("accept", accept.name());
         output.putBoolean("exact", exact);
@@ -582,6 +595,7 @@ public class InterfaceLogic {
         ContainerHelper.loadAllItems(input.childOrEmpty("config"), config.getItems());
         upgrades.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("upgrades"), upgrades.getItems());
+        energy.load(input);
         Arrays.fill(settings, Settings.DEFAULT);
         List<Settings> saved = input.read("settings", Settings.CODEC.listOf()).orElse(List.of());
         for (int i = 0; i < Math.min(MAX_ENTRIES, saved.size()); i++) {
@@ -631,6 +645,7 @@ public class InterfaceLogic {
             ItemStack s = upgrades.removeItemNoUpdate(i);
             if (!s.isEmpty()) drops.add(s);
         }
+        energy.takeDrops(drops);
         return drops;
     }
 

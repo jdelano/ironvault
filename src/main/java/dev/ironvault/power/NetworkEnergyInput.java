@@ -11,7 +11,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A cable's energy input: FE pushed into it (by a Solar Panel, a Coal Generator or another mod's machine)
- * charges the Power Cells of the cable's network. Nothing can be drawn out this way.
+ * charges the Power Cells of the cable's network, and what they can't take charges its FE disks
+ * (see {@link StorageNetwork#acceptEnergy}). Nothing can be drawn out this way.
  */
 public final class NetworkEnergyInput implements EnergyHandler {
     private final Level level;
@@ -43,13 +44,7 @@ public final class NetworkEnergyInput implements EnergyHandler {
         TransferPreconditions.checkNonNegative(amount);
         StorageNetwork network = network();
         if (network == null || amount == 0) return 0;
-        int inserted = 0;
-        for (PowerCellBlockEntity cell : network.powerCells()) {
-            if (cell.isRemoved()) continue;
-            inserted += cell.getEnergyHandler().insert(amount - inserted, transaction);
-            if (inserted >= amount) break;
-        }
-        return inserted;
+        return network.acceptEnergy(amount, transaction);
     }
 
     @Override

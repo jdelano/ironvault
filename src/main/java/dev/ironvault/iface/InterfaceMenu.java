@@ -38,15 +38,25 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
     public static final int ADVANCED_GRID_Y = 18;
     public static final int BASIC_GRID_Y = 30;
     public static final int ADVANCED_INVENTORY_Y = 158;
-    public static final int BASIC_INVENTORY_Y = 96;
+    public static final int BASIC_INVENTORY_Y = 118;
+    /** The FE Card row of the basic Interface, under the hint. */
+    public static final int BASIC_ENERGY_Y = 84;
     public static final int UPGRADE_X = 186;
     public static final int UPGRADE_Y = 176;
     public static final int UPGRADE_SLOT = InterfaceLogic.MAX_ENTRIES;
     public static final int CARD_SLOT = UPGRADE_SLOT + 1;
     public static final int CARD_Y = UPGRADE_Y + 20;
-    public static final int PLAYER_START = CARD_SLOT + 1;
+    /** The FE Card slot (both kinds of Interface). */
+    public static final int ENERGY_SLOT = CARD_SLOT + 1;
+    public static final int ENERGY_Y = CARD_Y + 20;
+    public static final int PLAYER_START = ENERGY_SLOT + 1;
     public static final int BUTTON_ACCEPT = 0;
     public static final int BUTTON_EXACT = 1;
+    /** Power priority down or up by one, or by ten. */
+    public static final int BUTTON_PRIORITY_DOWN = 2;
+    public static final int BUTTON_PRIORITY_UP = 3;
+    public static final int BUTTON_PRIORITY_DOWN_10 = 4;
+    public static final int BUTTON_PRIORITY_UP_10 = 5;
     public static final int FIELD_TAGS = 0;
     private static final int SYNC_INTERVAL = 5;
 
@@ -64,6 +74,7 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
 
     private final Container config;
     private final Container upgrades;
+    private final Container energyCard;
     private final ContainerData data;
     private final @Nullable InterfaceLogic logic;
     private final Predicate<Player> valid;
@@ -74,11 +85,12 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
     private int syncTimer;
     private List<EntryView> clientEntries = List.of();
 
-    private InterfaceMenu(int id, Inventory inventory, Container config, Container upgrades, ContainerData data,
+    private InterfaceMenu(int id, Inventory inventory, Container config, Container upgrades, Container energyCard, ContainerData data,
                           @Nullable InterfaceLogic logic, Predicate<Player> valid, boolean advanced, String tags) {
         super(ModMenus.INTERFACE.get(), id);
         this.config = config;
         this.upgrades = upgrades;
+        this.energyCard = energyCard;
         this.data = data;
         this.logic = logic;
         this.valid = valid;
@@ -132,6 +144,7 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
                 return InterfaceMenu.this.advanced;
             }
         });
+        addSlot(new UpgradeSlot(energyCard, 0, advanced ? UPGRADE_X : GRID_X, advanced ? ENERGY_Y : BASIC_ENERGY_Y, t -> t == UpgradeItem.Type.ENERGY));
         addDataSlots(data);
         addStandardInventorySlots(inventory, 8, advanced ? ADVANCED_INVENTORY_Y : BASIC_INVENTORY_Y);
     }
@@ -140,7 +153,11 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
         ContainerData data = new ContainerData() {
             @Override
             public int get(int index) {
-                return index == 0 ? logic.accept().ordinal() : logic.exact() ? 1 : 0;
+                return switch (index) {
+                    case 0 -> logic.accept().ordinal();
+                    case 1 -> logic.exact() ? 1 : 0;
+                    default -> logic.energy().priority() + dev.ironvault.power.EnergySupply.MAX_PRIORITY; // kept non-negative for syncing
+                };
             }
 
             @Override
@@ -149,10 +166,11 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
 
             @Override
             public int getCount() {
-                return 2;
+                return 3;
             }
         };
-        return new InterfaceMenu(id, inventory, logic.config(), logic.upgrades(), data, logic, valid, logic.advanced(), logic.tags().text());
+        return new InterfaceMenu(id, inventory, logic.config(), logic.upgrades(), logic.energy().card(), data, logic, valid, logic.advanced(),
+                logic.tags().text());
     }
 
     public static void writeOpenData(FriendlyByteBuf buf, InterfaceLogic logic) {
@@ -163,8 +181,8 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
     public static InterfaceMenu client(int id, Inventory inventory, FriendlyByteBuf buf) {
         boolean advanced = buf.readBoolean();
         String tags = buf.readUtf(TagFilter.MAX_LENGTH);
-        return new InterfaceMenu(id, inventory, new SimpleContainer(InterfaceLogic.MAX_ENTRIES), new SimpleContainer(2),
-                new SimpleContainerData(2), null, p -> true, advanced, tags);
+        return new InterfaceMenu(id, inventory, new SimpleContainer(InterfaceLogic.MAX_ENTRIES), new SimpleContainer(2), new SimpleContainer(1),
+                new SimpleContainerData(3), null, p -> true, advanced, tags);
     }
 
     public boolean advanced() {
@@ -191,6 +209,15 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
 
     public boolean hasAutocraftingCard() {
         return advanced && UpgradeItem.is(upgrades.getItem(InterfaceLogic.CARD_SLOT), UpgradeItem.Type.AUTOCRAFTING);
+    }
+
+    /** Whether the FE Card is in, so the Interface powers the machines next to it. */
+    public boolean hasEnergyCard() {
+        return UpgradeItem.is(energyCard.getItem(0), UpgradeItem.Type.ENERGY);
+    }
+
+    public int priority() {
+        return data.get(2) - dev.ironvault.power.EnergySupply.MAX_PRIORITY;
     }
 
     public int unlockedEntries() {
@@ -244,6 +271,16 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (id >= BUTTON_PRIORITY_DOWN && id <= BUTTON_PRIORITY_UP_10) {
+            int delta = switch (id) {
+                case BUTTON_PRIORITY_DOWN -> -1;
+                case BUTTON_PRIORITY_UP -> 1;
+                case BUTTON_PRIORITY_DOWN_10 -> -10;
+                default -> 10;
+            };
+            if (logic != null) logic.energy().setPriority(logic.energy().priority() + delta);
+            return true;
+        }
         if (!advanced) return false;
         if (id == BUTTON_ACCEPT) {
             if (logic != null) logic.cycleAccept();
@@ -256,18 +293,22 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
         return false;
     }
 
-    /** Shift-click: a Stack Upgrade or Autocrafting Card goes into its slot; any other item becomes the first free entry. */
+    /** Shift-click: a Stack Upgrade, Autocrafting Card or FE Card goes into its slot; any other item becomes the first free entry. */
     @Override
     public ItemStack quickMoveStack(Player player, int slotIndex) {
         if (slotIndex < UPGRADE_SLOT) return ItemStack.EMPTY;
         Slot slot = slots.get(slotIndex);
         ItemStack stack = slot.getItem();
         if (stack.isEmpty()) return ItemStack.EMPTY;
-        if (slotIndex == UPGRADE_SLOT || slotIndex == CARD_SLOT) {
+        if (slotIndex == UPGRADE_SLOT || slotIndex == CARD_SLOT || slotIndex == ENERGY_SLOT) {
             ItemStack copy = stack.copy();
             if (!moveItemStackTo(stack, PLAYER_START, PLAYER_START + 36, true)) return ItemStack.EMPTY;
             slot.setChanged();
             return copy;
+        }
+        if (UpgradeItem.is(stack, UpgradeItem.Type.ENERGY)) {
+            UpgradeSlot.distribute(stack, slots, ENERGY_SLOT, ENERGY_SLOT + 1);
+            return ItemStack.EMPTY;
         }
         if (advanced && (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING))) {
             ItemStack copy = stack.copy();

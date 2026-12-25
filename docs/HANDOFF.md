@@ -33,7 +33,18 @@ Terminal falling back to used items JEI counts as the same for recipes (`RecipeT
 from 0.6.2. 0.6.2 had Pattern Providers keep a pattern's layout for blocks in
 `ironvault:keeps_pattern_layout` and pulse redstone after each batch (the contract with The Eternal Blade's Eternal
 Forge, github.com/jdelano/eternal-blade). 0.6.1 added numbered terminal updates (`menu/GridSync`), one save file per
-disk (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. `v0.6-wip` holds 0.6.9: with Substitutes on, copies of an ingredient carrying other data stand in
+disk (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. `v0.6-wip` holds 0.7.0: FE Disks and the FE Card. `item/EnergyDiskItem` (8 tiers, `DiskTier.energyCapacity`,
+1M x4 to 16G) keeps its charge by disk id in `storage/EnergyDiskSavedData` (one file); `storage/DiskEnergy` is a disk's
+transactional handler (one per disk, cached in the saved data, so every transaction sees one journal) and
+`storage/EnergyPool` all of a network's disks. Disk Drives take them (`DiskDriveBlockEntity.provideEnergyDisks`; the drive
+copies each charge onto its stack's `DISK_USAGE` once a second for the tooltip, charge bar and light). In
+`StorageNetwork`: `updatePower` gathers the disks each tick and pays upkeep from them when the Power Cells run short (a
+Creative Power Cell fills them); `acceptEnergy` is where all incoming FE goes (cells' own handlers first, then the disks
+only while the network runs; `NetworkEnergyInput` and the Power Cell's overflowing handler both use it);
+`supplyEnergy` (once a tick, called by any device with a card) pushes disk FE into machines through every
+`power/EnergySupplier` (Pattern Provider and Interface, block and part) in priority order. `power/EnergySupply` is the
+card slot, priority and the push itself (never into a `NetworkBlock`; `TEST_TARGETS` stands in for machines in game
+tests). The basic Interface window grew a row for the card (`InterfaceMenu.BASIC_ENERGY_Y`). Before that it held 0.6.9: with Substitutes on, copies of an ingredient carrying other data stand in
 (`Substitutes.acceptsVariant`/`carriesOver`: the result may differ only in data carried over from the copy;
 `CraftingPlan.Variants`/`copies`, `CraftingJob.heldCopies`, `keep(..., isTarget)`), and a JEI crafting transfer into
 the Pattern Encoding Terminal that makes nothing tries the viewer's other items per slot, then held or stored copies
@@ -99,7 +110,7 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (109 tests; 113 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests, and MA, like
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (113 tests; 117 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests, and MA, like
 Curios, makes the 12 mock-server-player tests fail; `-PwithCurios` adds the Curios test, and with Curios the 12 tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,

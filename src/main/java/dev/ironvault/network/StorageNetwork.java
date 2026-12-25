@@ -42,6 +42,9 @@ public class StorageNetwork {
     private long energyCapacity;
     private List<PowerCellBlockEntity> cells = List.of();
     private boolean creativePower;
+    /** The FE disks in the network's drives, as of this tick. */
+    private dev.ironvault.storage.EnergyPool energyDisks = dev.ironvault.storage.EnergyPool.EMPTY;
+    private long lastSupplyTick = Long.MIN_VALUE;
 
     StorageNetwork(ServerLevel level, Map<ServerLevel, Set<BlockPos>> members) {
         this.level = level;
@@ -77,7 +80,8 @@ public class StorageNetwork {
 
     /**
      * Charges this tick's upkeep to the network's Power Cells (at most once per game tick, however
-     * many times it is called). With too little stored energy the network goes offline.
+     * many times it is called), and to its FE disks when the cells run short: the network stays up before any machine
+     * gets power. With too little stored energy the network goes offline.
      */
     public void updatePower() {
         long now = level.getGameTime();
@@ -89,8 +93,10 @@ public class StorageNetwork {
         long capacity = 0;
         boolean creative = false;
         List<PowerCellBlockEntity> cells = new ArrayList<>();
+        List<dev.ironvault.storage.DiskEnergy> disks = new ArrayList<>();
         for (BlockEntity be : blockEntities()) {
             if (be instanceof PowerConsumer consumer) cost += consumer.energyUpkeep();
+            if (be instanceof dev.ironvault.block.entity.DiskDriveBlockEntity drive) drive.provideEnergyDisks(disks::add);
             if (be instanceof PowerCellBlockEntity cell) {
                 if (cell.isCreative()) {
                     // Unlimited, and kept out of the totals so they still describe the real cells.
@@ -106,16 +112,20 @@ public class StorageNetwork {
         energyCapacity = capacity;
         this.cells = cells;
         creativePower = creative;
+        energyDisks = disks.isEmpty() ? dev.ironvault.storage.EnergyPool.EMPTY : new dev.ironvault.storage.EnergyPool(disks);
+        long diskEnergy = energyDisks.getAmountAsLong();
         if (fresh) {
             // Networks are rebuilt whenever any network block in the level changes. The cells remember whether
             // their network was running, so a rebuild neither stops a running network nor skips the restart wait.
             for (PowerCellBlockEntity cell : cells) powered |= cell.networkRunning();
         }
+        long available = stored + diskEnergy;
         if (!Config.requirePower() || cost == 0 || creative) {
             // Networks whose devices cost nothing (e.g. a lone Vault Chest) run without a Power Cell,
-            // and a Creative Power Cell runs any network for free.
+            // and a Creative Power Cell runs any network for free (and keeps its FE disks full).
             powered = true;
-        } else if (cells.isEmpty() || stored < cost || (!powered && stored < (long) cost * RESTART_BUFFER_TICKS)) {
+            if (creative) energyDisks.fill();
+        } else if ((cells.isEmpty() && disks.isEmpty()) || available < cost || (!powered && available < (long) cost * RESTART_BUFFER_TICKS)) {
             // Once offline, wait for a second's worth of upkeep before restarting, so a network that
             // uses slightly more than it makes does not flicker on and off every tick.
             powered = false;
@@ -125,11 +135,68 @@ public class StorageNetwork {
                 if (remaining <= 0) break;
                 remaining -= cell.drain(remaining);
             }
-            stored -= cost;
+            // What the cells couldn't cover comes off the FE disks
+            if (remaining > 0) energyDisks.drain(remaining);
+            stored = Math.max(0, stored - cost);
             powered = true;
         }
         storedEnergy = stored;
         for (PowerCellBlockEntity cell : cells) cell.setNetworkRunning(powered);
+    }
+
+    /** The network's FE disks as one store, as of this tick (empty when it has none). */
+    public dev.ironvault.storage.EnergyPool energyDisks() {
+        updatePower();
+        return energyDisks;
+    }
+
+    /**
+     * FE coming into the network (from a cable, or past a full Power Cell): the Power Cells take what they can, and
+     * only what they can't take charges the FE disks, and only while the network is running.
+     * @return the FE taken.
+     */
+    public int acceptEnergy(int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+        if (amount <= 0) return 0;
+        int inserted = 0;
+        for (PowerCellBlockEntity cell : powerCells()) {
+            if (cell.isRemoved()) continue;
+            inserted += cell.ownHandler().insert(amount - inserted, transaction);
+            if (inserted >= amount) return inserted;
+        }
+        if (isPowered() && !energyDisks.isEmpty()) inserted += energyDisks.insert(amount - inserted, transaction);
+        return inserted;
+    }
+
+    /**
+     * Powers the machines of every device with an FE Card from the FE disks, highest priority first, at most once a
+     * game tick however many devices call it. Nothing while the network is offline.
+     */
+    public void supplyEnergy() {
+        long now = level.getGameTime();
+        if (now == lastSupplyTick) return;
+        lastSupplyTick = now;
+        if (!isPowered() || energyDisks.isEmpty() || energyDisks.getAmountAsLong() <= 0) return;
+        List<dev.ironvault.power.EnergySupply> suppliers = energySuppliers();
+        if (suppliers.isEmpty()) return;
+        suppliers.sort(Comparator.comparingInt(dev.ironvault.power.EnergySupply::priority).reversed());
+        for (dev.ironvault.power.EnergySupply supplier : suppliers) {
+            if (energyDisks.getAmountAsLong() <= 0) break;
+            supplier.supply(energyDisks);
+        }
+    }
+
+    /** Every device on the network with an FE Card in, cable parts included. */
+    public List<dev.ironvault.power.EnergySupply> energySuppliers() {
+        List<dev.ironvault.power.EnergySupply> list = new ArrayList<>();
+        for (BlockEntity be : blockEntities()) {
+            if (be instanceof dev.ironvault.power.EnergySupplier s && s.energySupply().active()) list.add(s.energySupply());
+            if (be instanceof dev.ironvault.bus.CableBusBlockEntity bus) {
+                for (var part : bus.parts().values()) {
+                    if (part instanceof dev.ironvault.power.EnergySupplier s && s.energySupply().active()) list.add(s.energySupply());
+                }
+            }
+        }
+        return list;
     }
 
     /** Whether the network has the energy to run. Always true when power is disabled in the config. */

@@ -10,7 +10,8 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * An upgrade card. Wireless terminals and Antennas take Range and Dimensional cards; wireless terminals also take the
- * Magnet, Restock, Pick Block and Universal expansion cards; Wireless Hubs take Range and Link cards;
+ * Magnet, Restock, Pick Block and Universal expansion cards; Wireless Hubs take Range and Link cards; Pattern Providers
+ * and Interfaces take an FE Card;
  * Importers/Exporters take Speed, Stack and Redstone cards; Block Breakers and Placers take Speed and Redstone cards,
  * and Block Breakers an Autocrafting Card too; Advanced Interfaces take Stack Upgrades and an Autocrafting Card.
  */
@@ -20,7 +21,9 @@ public class UpgradeItem extends Item {
         /** Wireless terminal expansion cards. */
         MAGNET, RESTOCK, PICK_BLOCK, UNIVERSAL,
         /** Lets a Block Breaker craft its own tools, and an Advanced Interface craft what it stocks. */
-        AUTOCRAFTING;
+        AUTOCRAFTING,
+        /** Lets a Pattern Provider or Interface power the machines it's attached to from the network's FE disks. */
+        ENERGY;
 
         /** Wireless range cards: Wireless Antennas and wireless terminals take them. */
         public boolean forWireless() {
@@ -52,9 +55,9 @@ public class UpgradeItem extends Item {
             return this == STACK || this == AUTOCRAFTING;
         }
 
-        /** How many of this card one device can use: one Redstone or Autocrafting Card, otherwise every slot. */
+        /** How many of this card one device can use: one Redstone, Autocrafting or FE Card, otherwise every slot. */
         public int maxPerDevice() {
-            return this == REDSTONE || this == AUTOCRAFTING ? 1 : Integer.MAX_VALUE;
+            return this == REDSTONE || this == AUTOCRAFTING || this == ENERGY ? 1 : Integer.MAX_VALUE;
         }
 
         /** Wireless Hubs take Range Upgrades (further reach) and Link Upgrades (more clients). */

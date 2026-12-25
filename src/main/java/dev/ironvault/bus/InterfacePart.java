@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  * A Slim Interface or Slim Advanced Interface on a cable: the same as the block (see {@link InterfaceLogic}), but pipes
  * reach it only through its face, so a cable and an Interface share one block. Crafted from the block and back.
  */
-public class InterfacePart extends Part implements MenuProvider, QuickInsertTarget {
+public class InterfacePart extends Part implements MenuProvider, QuickInsertTarget, dev.ironvault.power.EnergySupplier {
     private final boolean advanced;
     private final InterfaceLogic logic;
 
@@ -49,6 +49,11 @@ public class InterfacePart extends Part implements MenuProvider, QuickInsertTarg
             @Override
             public void markChanged() {
                 setChanged();
+            }
+
+            @Override
+            public Direction[] machineSides() {
+                return new Direction[]{side};
             }
 
             /** Interfaces on different sides of one cable keep their jobs apart. */
@@ -77,6 +82,12 @@ public class InterfacePart extends Part implements MenuProvider, QuickInsertTarg
     public void serverTick() {
         StorageNetwork network = network();
         if (network != null && network.isPowered()) logic.serverTick(network);
+        if (network != null && logic.energy().active()) network.supplyEnergy();
+    }
+
+    @Override
+    public dev.ironvault.power.EnergySupply energySupply() {
+        return logic.energy();
     }
 
     @Override
@@ -114,6 +125,7 @@ public class InterfacePart extends Part implements MenuProvider, QuickInsertTarg
 
     @Override
     public QuickInsertTarget.Result quickInsert(ItemStack stack, Player player) {
+        if (UpgradeItem.is(stack, UpgradeItem.Type.ENERGY)) return QuickInsertTarget.insertOne(logic.energy().card(), stack);
         return advanced && (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING))
                 ? QuickInsertTarget.insertOne(logic.upgrades(), stack) : QuickInsertTarget.Result.REFUSED;
     }

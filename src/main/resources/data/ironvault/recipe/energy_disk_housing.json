@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "P": "#c:glass_panes",
+    "R": "minecraft:redstone_block"
+  },
+  "pattern": [
+    "CPC",
+    "CRC",
+    "CCC"
+  ],
+  "result": {
+    "id": "ironvault:energy_disk_housing"
+  }
+}

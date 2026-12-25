@@ -6,6 +6,7 @@ import dev.ironvault.bus.FacadeItem;
 import dev.ironvault.bus.PartItem;
 import dev.ironvault.bus.TerminalItem;
 import dev.ironvault.bus.PartType;
+import dev.ironvault.item.EnergyDiskItem;
 import dev.ironvault.item.FluidDiskItem;
 import dev.ironvault.item.StorageDiskItem;
 import dev.ironvault.item.UpgradeItem;
@@ -142,6 +143,25 @@ public final class ModItems {
     public static final DeferredItem<FluidDiskItem> COSMIC_FLUID_DISK = ITEMS.registerItem("cosmic_fluid_disk",
             p -> new FluidDiskItem(p, DiskTier.COSMIC, COSMIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
 
+    // FE disks: an FE Disk Housing (made with a block of redstone) and the same storage chips
+    public static final DeferredItem<Item> ENERGY_DISK_HOUSING = ITEMS.registerSimpleItem("energy_disk_housing");
+    public static final DeferredItem<EnergyDiskItem> COPPER_ENERGY_DISK = ITEMS.registerItem("copper_energy_disk",
+            p -> new EnergyDiskItem(p, DiskTier.COPPER, COPPER_CHIP), p -> p.stacksTo(1));
+    public static final DeferredItem<EnergyDiskItem> IRON_ENERGY_DISK = ITEMS.registerItem("iron_energy_disk",
+            p -> new EnergyDiskItem(p, DiskTier.IRON, IRON_CHIP), p -> p.stacksTo(1));
+    public static final DeferredItem<EnergyDiskItem> GOLD_ENERGY_DISK = ITEMS.registerItem("gold_energy_disk",
+            p -> new EnergyDiskItem(p, DiskTier.GOLD, GOLD_CHIP), p -> p.stacksTo(1));
+    public static final DeferredItem<EnergyDiskItem> DIAMOND_ENERGY_DISK = ITEMS.registerItem("diamond_energy_disk",
+            p -> new EnergyDiskItem(p, DiskTier.DIAMOND, DIAMOND_CHIP), p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
+    public static final DeferredItem<EnergyDiskItem> NETHERITE_ENERGY_DISK = ITEMS.registerItem("netherite_energy_disk",
+            p -> new EnergyDiskItem(p, DiskTier.NETHERITE, NETHERITE_CHIP), p -> p.stacksTo(1).rarity(Rarity.RARE).fireResistant());
+    public static final DeferredItem<EnergyDiskItem> STELLAR_ENERGY_DISK = ITEMS.registerItem("stellar_energy_disk",
+            p -> new EnergyDiskItem(p, DiskTier.STELLAR, STELLAR_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<EnergyDiskItem> GALACTIC_ENERGY_DISK = ITEMS.registerItem("galactic_energy_disk",
+            p -> new EnergyDiskItem(p, DiskTier.GALACTIC, GALACTIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<EnergyDiskItem> COSMIC_ENERGY_DISK = ITEMS.registerItem("cosmic_energy_disk",
+            p -> new EnergyDiskItem(p, DiskTier.COSMIC, COSMIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+
     public static final DeferredItem<WirelessTerminalItem> WIRELESS_TERMINAL = ITEMS.registerItem("wireless_terminal",
             p -> new WirelessTerminalItem(p, dev.ironvault.menu.TerminalKind.BASIC), p -> p.stacksTo(1));
     public static final DeferredItem<WirelessTerminalItem> WIRELESS_CRAFTING_TERMINAL = ITEMS.registerItem("wireless_crafting_terminal",
@@ -169,6 +189,8 @@ public final class ModItems {
             p -> new UpgradeItem(p, UpgradeItem.Type.REDSTONE), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> AUTOCRAFTING_CARD = ITEMS.registerItem("autocrafting_card",
             p -> new UpgradeItem(p, UpgradeItem.Type.AUTOCRAFTING), p -> p.stacksTo(16));
+    public static final DeferredItem<UpgradeItem> ENERGY_CARD = ITEMS.registerItem("energy_card",
+            p -> new UpgradeItem(p, UpgradeItem.Type.ENERGY), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> MAGNET_CARD = ITEMS.registerItem("magnet_card",
             p -> new UpgradeItem(p, UpgradeItem.Type.MAGNET), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> RESTOCK_CARD = ITEMS.registerItem("restock_card",

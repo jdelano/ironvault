@@ -2,7 +2,10 @@ package dev.ironvault.block.entity;
 
 import dev.ironvault.block.QuickInsertTarget;
 import dev.ironvault.compat.ForeignCells;
+import dev.ironvault.item.EnergyDiskItem;
 import dev.ironvault.item.StorageDiskItem;
+import dev.ironvault.storage.DiskEnergy;
+import dev.ironvault.storage.EnergyDiskSavedData;
 import dev.ironvault.menu.DiskDriveMenu;
 import dev.ironvault.network.FluidStorage;
 import dev.ironvault.network.ItemStorage;
@@ -155,14 +158,27 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         return getBlockState().is(dev.ironvault.setup.ModBlocks.ADVANCED_DISK_DRIVE.get());
     }
 
-    /** What goes in a drive slot: an Iron Vault disk, or another mod's storage cell. */
+    /** What goes in a drive slot: an Iron Vault disk (items, fluids or FE), or another mod's storage cell. */
     public static boolean isMedia(ItemStack stack) {
-        return stack.getItem() instanceof StorageDiskItem || ForeignCells.isCell(stack);
+        return stack.getItem() instanceof StorageDiskItem || stack.getItem() instanceof EnergyDiskItem || ForeignCells.isCell(stack);
     }
 
     /** How full the disk or cell is, 0 to 1, as the item says (on the client, what the server last sent). */
     public static double fill(ItemStack stack) {
+        if (stack.getItem() instanceof EnergyDiskItem) return EnergyDiskItem.fillFraction(stack);
         return stack.getItem() instanceof StorageDiskItem ? StorageDiskItem.fillFraction(stack) : ForeignCells.info(stack).fill();
+    }
+
+    /** The FE disks in the drive, for the network's FE store. */
+    public void provideEnergyDisks(Consumer<DiskEnergy> consumer) {
+        if (!(level instanceof ServerLevel serverLevel)) return;
+        EnergyDiskSavedData data = null;
+        for (int i = 0; i < slots(); i++) {
+            ItemStack stack = disks.getItem(i);
+            if (!(stack.getItem() instanceof EnergyDiskItem disk)) continue;
+            if (data == null) data = EnergyDiskSavedData.get(serverLevel.getServer());
+            consumer.accept(data.handler(ensureId(stack), disk.capacity()));
+        }
     }
 
     /** The cell in a slot, mounted on first use and kept until a different item is in the slot. Server side only. */
@@ -307,6 +323,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
             cellsDirty = false;
             refreshCells();
         }
+        refreshEnergyDisks(serverLevel);
         if (!usageDirty) return;
         usageDirty = false;
         for (int i = 0; i < slots(); i++) {
@@ -321,6 +338,22 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
                 setChanged();
                 if (!light.equals(light(stack))) syncDirty = true;
             }
+        }
+    }
+
+    /** Copies each FE disk's charge onto its stack (for its tooltip, charge bar and light): it changes without the drive knowing. */
+    private void refreshEnergyDisks(ServerLevel serverLevel) {
+        EnergyDiskSavedData data = null;
+        for (int i = 0; i < slots(); i++) {
+            ItemStack stack = disks.getItem(i);
+            if (!(stack.getItem() instanceof EnergyDiskItem)) continue;
+            if (data == null) data = EnergyDiskSavedData.get(serverLevel.getServer());
+            ModComponents.DiskUsage usage = new ModComponents.DiskUsage(data.get(ensureId(stack)), 0);
+            if (usage.equals(stack.get(ModComponents.DISK_USAGE.get()))) continue;
+            String light = light(stack);
+            stack.set(ModComponents.DISK_USAGE.get(), usage);
+            setChanged();
+            if (!light.equals(light(stack))) syncDirty = true;
         }
     }
 
@@ -362,9 +395,15 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
 
     // ------------------------------------------------------------------ front panel
 
-    /** Green under 75% full, amber under 95%, red above (as in the drive's window). */
+    /** Green under 75% full, amber under 95%, red above (as in the drive's window). An FE disk shows its charge instead. */
     private static String light(ItemStack stack) {
+        if (stack.getItem() instanceof EnergyDiskItem) return energyLight(EnergyDiskItem.fillFraction(stack));
         return light(fill(stack));
+    }
+
+    /** An FE disk's light: green with a quarter of its charge or more, amber with less, red when empty. */
+    public static String energyLight(double charge) {
+        return charge >= 0.25 ? "green" : charge > 0 ? "amber" : "red";
     }
 
     private static String light(double fill) {
@@ -398,6 +437,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         for (int i = 0; i < slots(); i++) {
             ItemStack stack = disks.getItem(i);
             String kind = stack.getItem() instanceof StorageDiskItem disk ? disk.tier().getSerializedName() + (disk.isFluid() ? "_fluid" : "")
+                    : stack.getItem() instanceof EnergyDiskItem energy ? energy.tier().getSerializedName() + "_energy"
                     : ForeignCells.isCell(stack) ? "cell" : null;
             if (kind == null) continue;
             int bay = bay(i, advanced);

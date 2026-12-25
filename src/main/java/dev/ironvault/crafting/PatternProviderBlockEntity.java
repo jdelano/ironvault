@@ -22,7 +22,8 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /** The Pattern Provider block: feeds machines on any of its six sides (see {@link PatternProviderLogic}). */
-public class PatternProviderBlockEntity extends BlockEntity implements MenuProvider, PowerConsumer {
+public class PatternProviderBlockEntity extends BlockEntity implements MenuProvider, PowerConsumer, dev.ironvault.power.EnergySupplier,
+        dev.ironvault.block.QuickInsertTarget {
     public static final int PATTERN_SLOTS = PatternProviderLogic.PATTERN_SLOTS;
     private static final Direction[] ALL_SIDES = Direction.values();
 
@@ -71,6 +72,24 @@ public class PatternProviderBlockEntity extends BlockEntity implements MenuProvi
         logic.tickRedstone();
         StorageNetwork network = NetworkManager.get(serverLevel, worldPosition);
         if (network != null && network.isPowered()) logic.serverTick(network);
+        if (network != null && logic.energy().active()) network.supplyEnergy();
+    }
+
+    @Override
+    public dev.ironvault.power.EnergySupply energySupply() {
+        return logic.energy();
+    }
+
+    /** Sneak-use an FE Card on it to put the card in. */
+    @Override
+    public dev.ironvault.block.QuickInsertTarget.Result quickInsert(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player) {
+        return dev.ironvault.item.UpgradeItem.is(stack, dev.ironvault.item.UpgradeItem.Type.ENERGY)
+                ? dev.ironvault.block.QuickInsertTarget.insertOne(logic.energy().card(), stack) : dev.ironvault.block.QuickInsertTarget.Result.REFUSED;
+    }
+
+    @Override
+    public Component quickInsertName() {
+        return getDisplayName();
     }
 
     @Override
@@ -103,6 +122,6 @@ public class PatternProviderBlockEntity extends BlockEntity implements MenuProvi
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new PatternProviderMenu(id, inventory, logic.patterns(), logic, this::stillValid);
+        return new PatternProviderMenu(id, inventory, logic.patterns(), logic.energy().card(), logic, this::stillValid);
     }
 }

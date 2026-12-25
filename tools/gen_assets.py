@@ -755,10 +755,11 @@ def tex_wireless_blocks():
 DRIVE_COLS = [2, 9]
 DRIVE_ROWS = [1, 4, 7, 10, 13]
 DRIVE_BAYS = len(DRIVE_COLS) * len(DRIVE_ROWS)
-# drive_disks.png palette: a 4x2 disk face per kind at ((k % 4) * 4, (k // 4) * 2); lights on row 12; casing at (15, 15).
+# drive_disks.png palette: a 4x2 disk face per kind at ((k % 4) * 4, (k // 4) * 2); lights on row 14; casing at (15, 15).
 # "cell": another mod's storage cell (Applied Energistics 2), drawn as a grey cell with a teal label.
-DRIVE_KINDS = [f"{t}{'_fluid' if f else ''}" for t in ["copper", "iron", "gold", "diamond", "netherite", "stellar", "galactic", "cosmic"]
-               for f in (False, True)] + ["cell"]
+DRIVE_KINDS = [f"{t}{f}" for t in ["copper", "iron", "gold", "diamond", "netherite", "stellar", "galactic", "cosmic"]
+               for f in ("", "_fluid", "_energy")] + ["cell"]
+DRIVE_LIGHT_ROW = 14
 DRIVE_LIGHTS = {"green": "#3FD14A", "amber": "#F0B030", "red": "#E8402F"}
 
 
@@ -782,11 +783,15 @@ def tex_drive_disks():
             # Fluid disks carry their blue label
             img.putpixel((x0 + 1, y0 + 1), rgb(FLUID_LABEL))
             img.putpixel((x0 + 2, y0 + 1), rgb(FLUID_LABEL))
+        elif kind.endswith("_energy"):
+            # FE disks: a red label with a spark of yellow
+            img.putpixel((x0 + 1, y0 + 1), rgb(ENERGY_LABEL))
+            img.putpixel((x0 + 2, y0 + 1), rgb(ENERGY_BOLT))
         else:
             img.putpixel((x0 + 1, y0 + 1), rgb("#F4F1E6"))
             img.putpixel((x0 + 2, y0 + 1), rgb("#F4F1E6"))
     for i, color in enumerate(DRIVE_LIGHTS.values()):
-        img.putpixel((i, 12), rgb(color))
+        img.putpixel((i, DRIVE_LIGHT_ROW), rgb(color))
     img.putpixel((15, 15), rgb(BEZEL))
     save(img, "block", "drive_disks")
 
@@ -827,7 +832,17 @@ def fluid_drop(img, x, y):
     img.putpixel((x + 1, y + 2), rgb("#FFFFFF"))
 
 
-def tex_disk(name, body, dark, light, fluid=False):
+ENERGY_LABEL = "#B8261C"
+ENERGY_BOLT = "#FFD84A"
+
+
+def energy_bolt(img, x, y):
+    """A 4x6 lightning bolt whose top-left column is x, top row y."""
+    for (dx, dy) in ((2, 0), (3, 0), (1, 1), (2, 1), (0, 2), (1, 2), (2, 2), (3, 2), (2, 3), (1, 4), (2, 4), (1, 5)):
+        img.putpixel((x + dx, y + dy), rgb(ENERGY_BOLT))
+
+
+def tex_disk(name, body, dark, light, fluid=False, energy=False):
     img = new()
     d = ImageDraw.Draw(img)
     d.rectangle([2, 2, 13, 13], fill=rgb(body), outline=rgb(dark))
@@ -838,6 +853,10 @@ def tex_disk(name, body, dark, light, fluid=False):
         # Fluid disks: a blue label with a droplet
         d.rectangle([4, 7, 11, 13], fill=rgb(FLUID_LABEL), outline=rgb(dark))
         fluid_drop(img, 6, 8)
+    elif energy:
+        # FE disks: a red label with a lightning bolt
+        d.rectangle([4, 7, 11, 13], fill=rgb(ENERGY_LABEL), outline=rgb(dark))
+        energy_bolt(img, 6, 7)
     else:
         d.rectangle([4, 8, 11, 12], fill=rgb("#F4F1E6"), outline=rgb(dark))
         d.line([5, 10, 10, 10], fill=rgb("#9A9A9A"))
@@ -863,6 +882,17 @@ def tex_fluid_housing():
     d.rectangle([4, 7, 11, 13], outline=rgb(FLUID_LABEL))
     fluid_drop(img, 6, 8)
     save(img, "item", "fluid_disk_housing")
+
+
+def tex_energy_housing():
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.rectangle([2, 2, 13, 13], outline=rgb("#5C5E64"), fill=rgb("#3B3D43"))
+    d.line([3, 3, 12, 3], fill=rgb("#A3A6AD"))
+    d.rectangle([5, 2, 10, 6], fill=rgb("#B9BCC2"), outline=rgb("#6A6D73"))
+    d.rectangle([4, 7, 11, 13], outline=rgb(ENERGY_LABEL))
+    energy_bolt(img, 6, 7)
+    save(img, "item", "energy_disk_housing")
 
 
 def tex_chip(name, body, light):
@@ -939,6 +969,10 @@ def tex_card(name, accent, symbol):
         img.putpixel((12, 6), rgb("#F4F1E6"))
         img.putpixel((12, 8), rgb("#F4F1E6"))
         d.line([8, 10, 11, 10], fill=rgb("#8B6A3E"))
+    elif symbol == "energy":
+        # A lightning bolt: powers machines
+        for (x, y) in ((11, 5), (12, 5), (10, 6), (11, 6), (9, 7), (10, 7), (11, 7), (12, 7), (11, 8), (10, 9), (11, 9), (10, 10)):
+            img.putpixel((x, y), rgb("#FFD84A"))
     elif symbol == "universal":
         # Four tab squares in a 2x2 grid, like the Universal Terminal's tabs
         for (x, y, c) in ((8, 5, "#4FD1E8"), (11, 5, "#E8C04A"), (8, 8, "#E87FB0"), (11, 8, "#F4F1E6")):
@@ -1058,6 +1092,9 @@ def textures():
     tex_fluid_housing()
     for tier, colors in DISK_COLORS.items():
         tex_disk(f"{tier}_fluid_disk", *colors, fluid=True)
+    tex_energy_housing()
+    for tier, colors in DISK_COLORS.items():
+        tex_disk(f"{tier}_energy_disk", *colors, energy=True)
     tex_chip("iron_storage_chip", "#C9CBD0", "#EDEEF0")
     tex_chip("gold_storage_chip", "#F2C94C", "#FFF0A8")
     tex_chip("diamond_storage_chip", "#4EE6D6", "#B8FFF6")
@@ -1073,6 +1110,7 @@ def textures():
     tex_card("link_upgrade", "#E87FB0", "link")
     tex_card("redstone_card", "#8E1B12", "redstone")
     tex_card("autocrafting_card", "#D9A066", "autocraft")
+    tex_card("energy_card", "#E6B32A", "energy")
     tex_card("magnet_card", "#C9CBD0", "magnet")
     tex_card("restock_card", "#E8C04A", "restock")
     tex_card("pick_block_card", "#4FD1E8", "pick")
@@ -1144,7 +1182,7 @@ def disk_drive():
         for i, light in enumerate(DRIVE_LIGHTS):
             write_json(os.path.join(ASSETS, "models", "block", "drive", f"light_{light}_{slot}.json"), {
                 "textures": {"t": tex, "particle": tex},
-                "elements": [box(x0 + 4, x0 + 5, y0, [i, 12, i + 1, 13], light=True)],
+                "elements": [box(x0 + 4, x0 + 5, y0, [i, DRIVE_LIGHT_ROW, i + 1, DRIVE_LIGHT_ROW + 1], light=True)],
             })
 
     def variant(model, y):
@@ -1584,7 +1622,8 @@ def models():
                  "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "link_upgrade", "redstone_card", "wireless_crafting_terminal",
                  "wireless_pattern_terminal", "wireless_pattern_access_terminal", "wireless_crafting_status_terminal", "wireless_universal_terminal",
                  "magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card",
-                 "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "autocrafter_upgrade_kit"]:
+                 "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "autocrafter_upgrade_kit",
+                 "energy_disk_housing", "energy_card"]:
         flat_item(item)
     facade_item()
     # An encoded pattern draws as what it makes while Shift is held (client EncodedPatternItemModel)
@@ -1593,6 +1632,7 @@ def models():
     block_item("fluid_ghost", "minecraft:item/bucket")
     for tier in TIERS:
         flat_item(f"{tier}_fluid_disk")
+        flat_item(f"{tier}_energy_disk")
 
 
 
@@ -1939,6 +1979,11 @@ def recipes():
     for tier in TIERS:
         shapeless(f"{tier}_fluid_disk", [m("fluid_disk_housing"), m(f"{tier}_storage_chip")], category="misc")
     RECIPES.extend(["fluid_disk_housing"] + [f"{tier}_fluid_disk" for tier in TIERS])
+    # FE disks: an FE Disk Housing (a block of redstone where the fluid housing has a bucket) and the same chips
+    shaped("energy_disk_housing", ["CPC", "CRC", "CCC"], {"C": Cu, "P": "#c:glass_panes", "R": "minecraft:redstone_block"}, category="misc")
+    for tier in TIERS:
+        shapeless(f"{tier}_energy_disk", [m("energy_disk_housing"), m(f"{tier}_storage_chip")], category="misc")
+    RECIPES.extend(["energy_disk_housing"] + [f"{tier}_energy_disk" for tier in TIERS])
     RECIPES.extend(["vault_chest", "copper_storage_chip", "copper_storage_disk", "disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
                     "stellar_storage_chip", "stellar_storage_disk", "galactic_storage_chip", "galactic_storage_disk",
                     "cosmic_storage_chip", "cosmic_storage_disk"])
@@ -2001,7 +2046,10 @@ def recipes():
     shaped("universal_card", [" U ", "ECE", " R "], {"U": m("universal_terminal"), "E": E, "C": C, "R": R}, category="misc")
     shaped("autocrafting_card", ["RPR", "WCW", "RPR"], {"R": R, "P": m("blank_pattern"), "W": "minecraft:crafting_table", "C": C},
            category="misc")
-    RECIPES.extend(["magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card"])
+    # FE Card: cheap, mostly redstone and copper, so every machine can have one
+    shaped("energy_card", ["RCR", "KVK", "RCR"], {"R": R, "C": "minecraft:copper_ingot", "K": "minecraft:redstone_torch", "V": C},
+           category="misc")
+    RECIPES.extend(["magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card", "energy_card"])
     RECIPES.extend(["storage_bus", "level_emitter", "interface", "advanced_interface", "slim_interface", "interface_from_slim",
                     "slim_advanced_interface", "advanced_interface_from_slim", "network_lock", "block_breaker", "block_placer"])
     RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "advanced_disk_drive", "chest_link", "importer",
@@ -2546,6 +2594,15 @@ def build_lang():
         "item.ironvault.stellar_fluid_disk": "Stellar Fluid Disk",
         "item.ironvault.galactic_fluid_disk": "Galactic Fluid Disk",
         "item.ironvault.cosmic_fluid_disk": "Cosmic Fluid Disk",
+        "item.ironvault.energy_disk_housing": "FE Disk Housing",
+        "item.ironvault.copper_energy_disk": "Copper FE Disk",
+        "item.ironvault.iron_energy_disk": "Iron FE Disk",
+        "item.ironvault.gold_energy_disk": "Gold FE Disk",
+        "item.ironvault.diamond_energy_disk": "Diamond FE Disk",
+        "item.ironvault.netherite_energy_disk": "Netherite FE Disk",
+        "item.ironvault.stellar_energy_disk": "Stellar FE Disk",
+        "item.ironvault.galactic_energy_disk": "Galactic FE Disk",
+        "item.ironvault.cosmic_energy_disk": "Cosmic FE Disk",
         "item.ironvault.iron_storage_chip": "Iron Storage Chip",
         "item.ironvault.gold_storage_chip": "Gold Storage Chip",
         "item.ironvault.diamond_storage_chip": "Diamond Storage Chip",
@@ -2559,6 +2616,7 @@ def build_lang():
         "item.ironvault.stack_upgrade": "Stack Upgrade",
         "item.ironvault.redstone_card": "Redstone Card",
         "item.ironvault.autocrafting_card": "Autocrafting Card",
+        "item.ironvault.energy_card": "FE Card",
         "gui.ironvault.upgrade_slot.takes": "Takes: %s",
         "item.ironvault.magnet_card": "Magnet Card",
         "item.ironvault.restock_card": "Restock Card",
@@ -2595,6 +2653,14 @@ def build_lang():
         "tooltip.ironvault.disk.types": "Types: %s / %s",
         "tooltip.ironvault.disk.buckets": "Buckets: %s / %s",
         "tooltip.ironvault.disk.fluid_types": "Fluids: %s / %s",
+        "tooltip.ironvault.disk.energy": "Energy: %s / %s FE",
+        "gui.ironvault.drive.energy": "FE: %s / %s",
+        "gui.ironvault.drive.total_short": "%s / %s (%s%%)",
+        "gui.ironvault.drive.no_item_disks": "No item disks",
+        "gui.ironvault.energy.priority": "Power priority",
+        "gui.ironvault.energy.priority.tooltip": "With FE in short supply, devices with a higher priority power their machines first. Shift-click the buttons to change it by 10.",
+        "gui.ironvault.energy.off": "Power: off",
+        "gui.ironvault.energy.card.hint": "FE Card: powers the machines this is attached to from the network's FE disks.",
         "tooltip.ironvault.wireless.unlinked": "Not linked: sneak-use on any network block",
         "tooltip.ironvault.wireless.linked": "Linked to %s, %s, %s",
 
@@ -2813,7 +2879,8 @@ def build_lang():
                               "shift-clicking the result crafts in bulk.",
                               "Use it on a cable to mount it as a thin panel."],
         "disk_drive": ["Holds up to 10 Storage Disks.",
-                       "Disks are filled before linked chests."],
+                       "Disks are filled before linked chests.",
+                       "FE Disks in it store power for machines."],
         "advanced_disk_drive": ["Holds up to 20 Storage Disks. Settings:",
                                 "a filter, a priority, exact matching",
                                 "and voiding overflow. Its front shows",
@@ -2830,6 +2897,7 @@ def build_lang():
                       "network: anything put in goes into storage, and",
                       "each of its 9 entries keeps a stack (or 16",
                       "buckets) of something ready to take out.",
+                      "With an FE Card it powers the blocks beside it.",
                       "Craft it alone for a Slim Interface."],
         "disk_workbench": ["Gives a disk its own filter: it then only",
                            "takes what that allows, in any drive.",
@@ -2954,6 +3022,9 @@ def build_lang():
         "fluid_disk_housing": ["Combine with a Storage Chip to make a",
                                "Fluid Disk: one bucket per item the chip holds.",
                                "Sneak-use an empty disk to get both back."],
+        "energy_disk_housing": ["Combine with a Storage Chip to make an",
+                                "FE Disk, which stores power for machines.",
+                                "Sneak-use an empty disk to get both back."],
         "copper_fluid_disk": ["Stores 1,024 buckets of up to 8 fluids.", "Put it in a Vault Chest or Disk Drive, or sneak-",
                                 "use it on one to insert it.",
                               "Sneak-use in the air while empty to take it apart."],
@@ -3007,7 +3078,8 @@ def build_lang():
                              "the results back. A furnace works from any side:",
                              "what cooks goes in the top, fuel (add it to the",
                              "pattern) in the side. Needs an Autocrafter on the",
-                             "network. Craft it alone for a Slim Pattern Provider."],
+                             "network. Craft it alone for a Slim Pattern Provider.",
+                             "With an FE Card it also powers that machine."],
         "crafting_status_terminal": ["Lists every crafting job on the network:",
                                      "what it makes, what it is waiting for and",
                                      "how far along it is. Click X to cancel a",
@@ -3095,6 +3167,43 @@ def build_lang():
                               "Advanced Interface: has what it keeps",
                               "crafted when the network runs out.",
                               "Sneak-use it on a device to insert it."],
+        "copper_energy_disk": ["Stores 1,000,000 FE in a Disk Drive. FE the",
+                             "Power Cells can't hold charges it; devices",
+                             "with an FE Card power machines from it.",
+                             "Sneak-use in the air while empty to take it apart."],
+        "iron_energy_disk": ["Stores 4,000,000 FE in a Disk Drive. FE the",
+                             "Power Cells can't hold charges it; devices",
+                             "with an FE Card power machines from it.",
+                             "Sneak-use in the air while empty to take it apart."],
+        "gold_energy_disk": ["Stores 16,000,000 FE in a Disk Drive. FE the",
+                             "Power Cells can't hold charges it; devices",
+                             "with an FE Card power machines from it.",
+                             "Sneak-use in the air while empty to take it apart."],
+        "diamond_energy_disk": ["Stores 64,000,000 FE in a Disk Drive. FE the",
+                             "Power Cells can't hold charges it; devices",
+                             "with an FE Card power machines from it.",
+                             "Sneak-use in the air while empty to take it apart."],
+        "netherite_energy_disk": ["Stores 256,000,000 FE in a Disk Drive. FE the",
+                             "Power Cells can't hold charges it; devices",
+                             "with an FE Card power machines from it.",
+                             "Sneak-use in the air while empty to take it apart."],
+        "stellar_energy_disk": ["Stores 1,024,000,000 FE in a Disk Drive. FE the",
+                             "Power Cells can't hold charges it; devices",
+                             "with an FE Card power machines from it.",
+                             "Sneak-use in the air while empty to take it apart."],
+        "galactic_energy_disk": ["Stores 4,096,000,000 FE in a Disk Drive. FE the",
+                             "Power Cells can't hold charges it; devices",
+                             "with an FE Card power machines from it.",
+                             "Sneak-use in the air while empty to take it apart."],
+        "cosmic_energy_disk": ["Stores 16,384,000,000 FE in a Disk Drive. FE the",
+                             "Power Cells can't hold charges it; devices",
+                             "with an FE Card power machines from it.",
+                             "Sneak-use in the air while empty to take it apart."],
+        "energy_card": ["Pattern Provider or Interface: powers the",
+                        "machines it's attached to from the network's",
+                        "FE Disks, as fast as they take it. Set a power",
+                        "priority for when FE runs short.",
+                        "Sneak-use it on a device to insert it."],
         "redstone_card": ["Importer/Exporter, Block Breaker/Placer:",
                           "lets a redstone signal control it. A button",
                           "below the card slots picks: always on, with",

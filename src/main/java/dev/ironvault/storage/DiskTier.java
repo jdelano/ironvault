@@ -36,6 +36,11 @@ public enum DiskTier {
         return name;
     }
 
+    /** FE an FE disk of this tier holds: 1M for copper, four times as much each tier up, to 16G for cosmic. */
+    public long energyCapacity() {
+        return 1_000_000L << (2 * ordinal());
+    }
+
     public long capacity() {
         return capacity;
     }

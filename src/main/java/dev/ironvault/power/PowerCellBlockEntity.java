@@ -65,8 +65,46 @@ public class PowerCellBlockEntity extends BlockEntity {
         return getBlockState().getBlock() instanceof CreativePowerCellBlock;
     }
 
-    /** The handler exposed to cables and generators: insert only (nothing at all for a creative cell). */
+    /**
+     * What generators and other mods' cables see: insert only (nothing at all for a creative cell). FE this cell
+     * can't take goes on to the network (its other cells, then its FE disks).
+     */
+    private final EnergyHandler overflowing = new EnergyHandler() {
+        @Override
+        public long getAmountAsLong() {
+            return energy.getAmountAsLong();
+        }
+
+        @Override
+        public long getCapacityAsLong() {
+            return energy.getCapacityAsLong();
+        }
+
+        @Override
+        public int insert(int amount, TransactionContext transaction) {
+            TransferPreconditions.checkNonNegative(amount);
+            int inserted = energy.insert(amount, transaction);
+            if (inserted < amount && level != null && !level.isClientSide()) {
+                StorageNetwork network = NetworkManager.get(level, worldPosition);
+                if (network != null) inserted += network.acceptEnergy(amount - inserted, transaction);
+            }
+            return inserted;
+        }
+
+        @Override
+        public int extract(int amount, TransactionContext transaction) {
+            TransferPreconditions.checkNonNegative(amount);
+            return 0;
+        }
+    };
+
+    /** The handler exposed to cables and generators (see {@link #overflowing}). */
     public EnergyHandler getEnergyHandler() {
+        return isCreative() ? ALWAYS_FULL : overflowing;
+    }
+
+    /** This cell's own store, with no overflow: what the network fills. */
+    public EnergyHandler ownHandler() {
         return isCreative() ? ALWAYS_FULL : energy;
     }
 

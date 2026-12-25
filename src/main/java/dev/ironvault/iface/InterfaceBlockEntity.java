@@ -24,7 +24,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /** The Interface and Advanced Interface blocks (see {@link InterfaceLogic}): pipes reach the network on all six sides. */
-public class InterfaceBlockEntity extends BlockEntity implements MenuProvider, PowerConsumer, QuickInsertTarget {
+public class InterfaceBlockEntity extends BlockEntity implements MenuProvider, PowerConsumer, QuickInsertTarget, dev.ironvault.power.EnergySupplier {
     private final InterfaceLogic logic = new InterfaceLogic(new InterfaceLogic.Host() {
         @Override
         public @Nullable Level level() {
@@ -68,6 +68,12 @@ public class InterfaceBlockEntity extends BlockEntity implements MenuProvider, P
         if (!(level instanceof ServerLevel serverLevel)) return;
         StorageNetwork network = NetworkManager.get(serverLevel, worldPosition);
         if (network != null && network.isPowered()) logic.serverTick(network);
+        if (network != null && logic.energy().active()) network.supplyEnergy();
+    }
+
+    @Override
+    public dev.ironvault.power.EnergySupply energySupply() {
+        return logic.energy();
     }
 
     @Override
@@ -106,6 +112,7 @@ public class InterfaceBlockEntity extends BlockEntity implements MenuProvider, P
 
     @Override
     public Result quickInsert(ItemStack stack, Player player) {
+        if (UpgradeItem.is(stack, UpgradeItem.Type.ENERGY)) return QuickInsertTarget.insertOne(logic.energy().card(), stack);
         return isAdvanced() && (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING))
                 ? QuickInsertTarget.insertOne(logic.upgrades(), stack) : Result.REFUSED;
     }

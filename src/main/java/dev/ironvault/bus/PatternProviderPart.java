@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
  * A slim Pattern Provider on a cable: it feeds only the machine it faces, and takes results back from it
  * (or through its face, which machines and hoppers can push into). Crafted from the block and back.
  */
-public class PatternProviderPart extends Part implements MenuProvider {
+public class PatternProviderPart extends Part implements MenuProvider, dev.ironvault.power.EnergySupplier, dev.ironvault.block.QuickInsertTarget {
     private final PatternProviderLogic logic;
 
     public PatternProviderPart(CableBusBlockEntity host, Direction side) {
@@ -80,6 +80,24 @@ public class PatternProviderPart extends Part implements MenuProvider {
         logic.tickRedstone();
         StorageNetwork network = network();
         if (network != null && network.isPowered()) logic.serverTick(network);
+        if (network != null && logic.energy().active()) network.supplyEnergy();
+    }
+
+    @Override
+    public dev.ironvault.power.EnergySupply energySupply() {
+        return logic.energy();
+    }
+
+    /** Sneak-use an FE Card on it to put the card in. */
+    @Override
+    public dev.ironvault.block.QuickInsertTarget.Result quickInsert(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player) {
+        return dev.ironvault.item.UpgradeItem.is(stack, dev.ironvault.item.UpgradeItem.Type.ENERGY)
+                ? dev.ironvault.block.QuickInsertTarget.insertOne(logic.energy().card(), stack) : dev.ironvault.block.QuickInsertTarget.Result.REFUSED;
+    }
+
+    @Override
+    public Component quickInsertName() {
+        return getDisplayName();
     }
 
     @Override
@@ -112,6 +130,6 @@ public class PatternProviderPart extends Part implements MenuProvider {
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new PatternProviderMenu(id, inventory, logic.patterns(), logic, this::stillValid);
+        return new PatternProviderMenu(id, inventory, logic.patterns(), logic.energy().card(), logic, this::stillValid);
     }
 }

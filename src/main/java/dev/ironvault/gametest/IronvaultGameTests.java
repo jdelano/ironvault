@@ -125,6 +125,7 @@ public final class IronvaultGameTests {
         TEST_FUNCTIONS.register("wireless_cards", () -> IronvaultGameTests::wirelessCards);
         TEST_FUNCTIONS.register("wireless_universal_card", () -> IronvaultGameTests::wirelessUniversalCard);
         Tests06.register(TEST_FUNCTIONS);
+        PowerTests.register(TEST_FUNCTIONS);
     }
 
     private IronvaultGameTests() {
