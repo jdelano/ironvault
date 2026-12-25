@@ -240,15 +240,17 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
      */
     private void extractLockedRows(GuiGraphicsExtractor g) {
         if (!menu.isAdvanced()) return;
+        for (int i = menu.unlockedPatterns(); i < AutocrafterBlockEntity.MAX_PATTERN_SLOTS; i++) lockedSlot(g, menu.slots.get(i));
+    }
+
+    /** A pattern slot locked until another Stack Upgrade goes in: striped over, with a padlock when it still holds a pattern. */
+    static void lockedSlot(GuiGraphicsExtractor g, Slot slot) {
         boolean s7 = GuiUtil.system7();
         int shade = s7 ? 0xA0DDDDDD : 0xA08B8B8B;
         int stripe = s7 ? 0x40000000 : 0x40373737;
-        for (int i = menu.unlockedPatterns(); i < AutocrafterBlockEntity.MAX_PATTERN_SLOTS; i++) {
-            Slot slot = menu.slots.get(i);
-            g.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, shade);
-            for (int y = 1; y < 16; y += 2) g.fill(slot.x, slot.y + y, slot.x + 16, slot.y + y + 1, stripe);
-            if (slot.hasItem()) padlock(g, slot.x + 9, slot.y);
-        }
+        g.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, shade);
+        for (int y = 1; y < 16; y += 2) g.fill(slot.x, slot.y + y, slot.x + 16, slot.y + y + 1, stripe);
+        if (slot.hasItem()) padlock(g, slot.x + 9, slot.y);
     }
 
     /** Bottom edge of the job's box (below the window's top). */
@@ -301,16 +303,26 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
                 g.item(last, x, y);
                 g.fill(x, y, x + 16, y + 16, GuiUtil.system7() ? 0x88DDDDDD : 0x88C6C6C6);
             }
+            // Its FE, as a bar under the arrow (beside the input on the advanced one)
+            int bx = infoX() + 1;
+            int bw = infoW() - 2;
+            int by = AutocrafterMenu.GRID_Y + 50;
+            GuiUtil.inset(g, bx - 1, by - 1, bw + 2, 6);
+            g.fill(bx, by, bx + bw, by + 4, GuiUtil.well());
+            int fill = (int) ((long) bw * Math.min(menu.standaloneEnergy(), menu.standaloneCapacity()) / Math.max(1, menu.standaloneCapacity()));
+            if (fill > 0) g.fill(bx, by, bx + fill, by + 4, 0xFFE6332A);
             // What it's doing, wrapped, under the output grid
+            boolean starved = menu.starved();
             int ty = outputY + 58;
             int tw = Math.min(statusW, imageWidth - memoryX - 6);
-            for (var lineText : font.split(Component.translatable("gui.ironvault.autocrafter.standalone"), tw)) {
-                g.text(font, lineText, memoryX - 1, ty, GuiUtil.label(), false);
+            for (var lineText : font.split(Component.translatable(starved ? "gui.ironvault.autocrafter.no_power" : "gui.ironvault.autocrafter.standalone"), tw)) {
+                g.text(font, lineText, memoryX - 1, ty, starved ? GuiUtil.alert() : GuiUtil.label(), false);
                 ty += 9;
             }
             ty += 1;
             // The sentence under it only if it fits whole (its tooltip says it too)
-            var sentence = font.split(Component.translatable("gui.ironvault.autocrafter.standalone.short"), tw);
+            var sentence = font.split(Component.translatable(starved ? "gui.ironvault.autocrafter.no_power.short"
+                    : "gui.ironvault.autocrafter.standalone.short"), tw);
             if (ty + sentence.size() * 9 <= imageHeight - 7) {
                 for (var lineText : sentence) {
                     g.text(font, lineText, memoryX - 1, ty, GuiUtil.hint(), false);
@@ -382,8 +394,10 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             List<Component> lines = new ArrayList<>();
             Slot slot = hoveredSlot;
             if (onInfo(mouseX, mouseY)) {
-                lines.add(Component.translatable("gui.ironvault.autocrafter.standalone"));
+                lines.add(Component.translatable(menu.starved() ? "gui.ironvault.autocrafter.no_power" : "gui.ironvault.autocrafter.standalone"));
                 lines.add(Component.translatable("gui.ironvault.autocrafter.standalone.tooltip").withStyle(ChatFormatting.GRAY));
+                lines.add(Component.translatable("gui.ironvault.autocrafter.energy", GuiUtil.formatCount(menu.standaloneEnergy()),
+                        GuiUtil.formatCount(menu.standaloneCapacity()), AutocrafterBlockEntity.STANDALONE_CRAFT_FE).withStyle(ChatFormatting.RED));
                 if (!menu.lastMade().isEmpty()) {
                     lines.add(Component.translatable("gui.ironvault.autocrafter.last_made", menu.lastMade().getHoverName()).withStyle(ChatFormatting.DARK_GRAY));
                 }

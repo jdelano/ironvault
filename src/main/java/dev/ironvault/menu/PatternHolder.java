@@ -103,7 +103,7 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
     private static List<PatternHolder> provider(@Nullable Component machine, ItemStack icon, BlockPos pos, PatternProviderLogic logic,
                                                 BooleanSupplier valid, Component fallback) {
         List<PatternHolder> rows = new ArrayList<>();
-        for (int row = 0; row < logic.patterns().getContainerSize() / SLOTS; row++) {
+        for (int row = 0; row < logic.unlockedPatterns() / SLOTS; row++) {
             rows.add(new PatternHolder(machine == null ? fallback : machine, icon, pos, true, guard(logic.patterns(), row * SLOTS, valid), row));
         }
         return rows;

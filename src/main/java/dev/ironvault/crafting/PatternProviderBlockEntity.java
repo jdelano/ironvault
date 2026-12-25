@@ -95,6 +95,9 @@ public class PatternProviderBlockEntity extends BlockEntity implements MenuProvi
     /** Sneak-use an FE Card on it to put the card in. */
     @Override
     public dev.ironvault.block.QuickInsertTarget.Result quickInsert(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player) {
+        if (dev.ironvault.item.UpgradeItem.is(stack, dev.ironvault.item.UpgradeItem.Type.STACK) && logic.advanced()) {
+            return dev.ironvault.block.QuickInsertTarget.insertOne(logic.upgrades(), stack);
+        }
         return dev.ironvault.item.UpgradeItem.is(stack, dev.ironvault.item.UpgradeItem.Type.ENERGY)
                 ? dev.ironvault.block.QuickInsertTarget.insertOne(logic.energy().card(), stack) : dev.ironvault.block.QuickInsertTarget.Result.REFUSED;
     }
@@ -134,6 +137,6 @@ public class PatternProviderBlockEntity extends BlockEntity implements MenuProvi
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new PatternProviderMenu(id, inventory, logic.patterns(), logic.energy().card(), logic, this::stillValid);
+        return new PatternProviderMenu(id, inventory, logic.patterns(), logic.upgrades(), logic.energy().card(), logic, this::stillValid);
     }
 }

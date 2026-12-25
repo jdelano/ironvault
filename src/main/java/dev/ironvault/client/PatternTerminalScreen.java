@@ -23,7 +23,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Pattern Encoding Terminal: a terminal with a ghost grid for writing crafting, processing, stonecutting and smithing
- * patterns. One button cycles the mode; in processing mode the Faces button lets inputs pick the face they go into.
+ * patterns. Four mode buttons sit 2x2 left of the grid, the current one pressed in; under them, the Faces button
+ * (processing: inputs pick the face they go into) or the tree button, and Clear.
  */
 public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
     private @Nullable IconButton encodeButton;
@@ -58,29 +59,30 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
         int y = topPos + layout.sectionY();
         laidOutMode = menu.mode();
         int mx = x + PatternTerminalMenu.MODE_X;
-        // One button for the mode: it shows the current one, and a click moves on to the next
-        addRenderableWidget(new IconButton(mx, y - 1, 14, 14, () -> modeIcon(menu.mode()), null, () -> true,
-                () -> {
-                    String key = "gui.ironvault.pattern.mode." + menu.mode().name().toLowerCase(java.util.Locale.ROOT);
-                    return Component.translatable(key).append("\n")
-                            .append(Component.translatable(key + ".tooltip").withStyle(ChatFormatting.GRAY)).append("\n")
-                            .append(Component.translatable("gui.ironvault.pattern.mode.next",
-                                    Component.translatable("gui.ironvault.pattern.mode." + menu.mode().next().name().toLowerCase(java.util.Locale.ROOT)))
-                                    .withStyle(ChatFormatting.DARK_GRAY));
-                },
-                b -> button(modeButton(menu.mode().next()))));
-        facesButton = addRenderableWidget(new IconButton(mx, y + 17, 14, 14, () -> Icons.FACES, null, menu::editingFaces,
+        // The four modes, 2x2, the current one pressed in
+        PatternEncoder.Mode[] modes = PatternEncoder.Mode.values();
+        for (int i = 0; i < modes.length; i++) {
+            PatternEncoder.Mode mode = modes[i];
+            String key = "gui.ironvault.pattern.mode." + mode.name().toLowerCase(java.util.Locale.ROOT);
+            addRenderableWidget(new IconButton(mx + (i % 2) * MODE_STEP, y - 1 + (i / 2) * MODE_STEP, MODE_SIZE, MODE_SIZE, () -> modeIcon(mode), null,
+                    () -> menu.mode() == mode, () -> Component.translatable(key).append("\n")
+                    .append(Component.translatable(key + ".tooltip").withStyle(ChatFormatting.GRAY)),
+                    b -> button(modeButton(mode))));
+        }
+        // Under them: Faces (processing) or the pattern tree, and Clear
+        int toolsY = y + 38;
+        facesButton = addRenderableWidget(new IconButton(mx, toolsY, MODE_SIZE, MODE_SIZE, () -> Icons.FACES, null, menu::editingFaces,
                 () -> Component.translatable(menu.editingFaces() ? "gui.ironvault.pattern.faces.on" : "gui.ironvault.pattern.faces.off").append("\n")
                         .append(Component.translatable("gui.ironvault.pattern.faces.tooltip").withStyle(ChatFormatting.GRAY)),
                 b -> button(PatternTerminalMenu.BUTTON_FACES)));
         facesButton.visible = menu.isProcessing();
         // In the same place outside processing mode: encode this pattern and the patterns for its parts
-        treeButton = addRenderableWidget(new IconButton(mx, y + 17, 14, 14, () -> Icons.TREE, null, () -> false,
+        treeButton = addRenderableWidget(new IconButton(mx, toolsY, MODE_SIZE, MODE_SIZE, () -> Icons.TREE, null, () -> false,
                 () -> Component.translatable("gui.ironvault.tree.button").append("\n")
                         .append(Component.translatable("gui.ironvault.tree.button.tooltip").withStyle(ChatFormatting.GRAY)),
                 b -> minecraft.setScreen(new PatternTreeScreen(this, menu))));
         treeButton.visible = !menu.isProcessing();
-        addRenderableWidget(IconButton.of(mx + 1, y + 37, Icons.CLEAR, () -> Component.translatable("gui.ironvault.clear_grid"),
+        addRenderableWidget(IconButton.of(mx + MODE_STEP, toolsY, Icons.CLEAR, () -> Component.translatable("gui.ironvault.clear_grid"),
                 b -> button(PatternTerminalMenu.BUTTON_CLEAR)));
         substitutesButton = addRenderableWidget(new IconButton(x + PatternTerminalMenu.OUT_X + 1, y + 40, 14, 14, () -> Icons.SUBSTITUTES, null,
                 menu::substitutes, () -> Component.translatable(menu.substitutes() ? "gui.ironvault.pattern.substitutes.on" : "gui.ironvault.pattern.substitutes.off")
@@ -99,6 +101,10 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
                 b -> button(PatternTerminalMenu.BUTTON_ENCODE)));
         updateEncodeButton();
     }
+
+    /** The mode buttons: 12 pixels square, a pixel apart. */
+    private static final int MODE_SIZE = 12;
+    private static final int MODE_STEP = MODE_SIZE + 1;
 
     private static String[] modeIcon(PatternEncoder.Mode mode) {
         return switch (mode) {

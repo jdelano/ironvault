@@ -61,8 +61,10 @@ import org.jspecify.annotations.Nullable;
  */
 public class PatternProviderLogic {
     public static final int PATTERN_SLOTS = 9;
-    /** Pattern slots of an Advanced Pattern Provider. */
-    public static final int ADVANCED_PATTERN_SLOTS = 36;
+    /** Pattern slots of an Advanced Pattern Provider: a row of nine, and a row more for each Stack Upgrade. */
+    public static final int ADVANCED_PATTERN_SLOTS = 45;
+    /** Stack Upgrade slots of an Advanced Pattern Provider. */
+    public static final int STACK_SLOTS = 4;
     private static final int PULL_INTERVAL = 10;
     /** Blocks that take a pattern's inputs by position: input {@code i} into slot {@code i}. Other mods add theirs. */
     public static final TagKey<Block> KEEPS_PATTERN_LAYOUT = TagKey.create(Registries.BLOCK, Ironvault.id("keeps_pattern_layout"));
@@ -99,12 +101,14 @@ public class PatternProviderLogic {
     /** An Advanced Pattern Provider puts each input into the face of the machine its pattern names. */
     private final boolean followsFaces;
     private final SimpleContainer patterns;
+    /** An Advanced Pattern Provider's Stack Upgrades: each opens another row of nine pattern slots. */
+    private final SimpleContainer upgrades;
 
     private SimpleContainer newPatterns(int size) {
         return new SimpleContainer(size) {
             @Override
             public boolean canPlaceItem(int slot, ItemStack stack) {
-                return accepts(stack);
+                return accepts(stack) && slot < unlockedPatterns();
             }
 
             @Override
@@ -184,6 +188,24 @@ public class PatternProviderLogic {
         this.host = host;
         this.followsFaces = advanced;
         this.patterns = newPatterns(advanced ? ADVANCED_PATTERN_SLOTS : PATTERN_SLOTS);
+        this.upgrades = new SimpleContainer(advanced ? STACK_SLOTS : 0) {
+            @Override
+            public boolean canPlaceItem(int slot, ItemStack stack) {
+                return dev.ironvault.item.UpgradeItem.is(stack, dev.ironvault.item.UpgradeItem.Type.STACK)
+                        && dev.ironvault.item.UpgradeItem.roomFor(this, slot, dev.ironvault.item.UpgradeItem.Type.STACK, STACK_SLOTS);
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
+
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                host.markChanged();
+            }
+        };
         this.energy = new dev.ironvault.power.EnergySupply(host::level, host::pos, host::machineSides, host::markChanged);
     }
 
@@ -215,9 +237,26 @@ public class PatternProviderLogic {
         return followsFaces;
     }
 
+    public SimpleContainer upgrades() {
+        return upgrades;
+    }
+
+    /** Pattern slots in use: nine, plus nine per Stack Upgrade on an Advanced Pattern Provider. */
+    public int unlockedPatterns() {
+        return unlockedPatterns(patterns.getContainerSize(), upgrades);
+    }
+
+    /** Pattern slots in use, for a provider with {@code slots} slots and these cards (the menu works it out on the client too). */
+    public static int unlockedPatterns(int slots, net.minecraft.world.Container upgrades) {
+        if (slots <= PATTERN_SLOTS) return slots;
+        int cards = Math.min(STACK_SLOTS, dev.ironvault.item.UpgradeItem.count(upgrades, dev.ironvault.item.UpgradeItem.Type.STACK));
+        return Math.min(slots, PATTERN_SLOTS * (1 + cards));
+    }
+
+    /** The patterns it can push: those in unlocked slots (a locked row keeps its patterns but doesn't use them). */
     public List<PatternData> patternList() {
         List<PatternData> list = new ArrayList<>();
-        for (int i = 0; i < patterns.getContainerSize(); i++) {
+        for (int i = 0, n = unlockedPatterns(); i < n; i++) {
             PatternData data = PatternItem.data(patterns.getItem(i));
             if (data != null && data.processing()) list.add(data);
         }
@@ -225,7 +264,7 @@ public class PatternProviderLogic {
     }
 
     public boolean hasPattern(PatternData pattern) {
-        for (int i = 0; i < patterns.getContainerSize(); i++) {
+        for (int i = 0, n = unlockedPatterns(); i < n; i++) {
             if (pattern.equals(PatternItem.data(patterns.getItem(i)))) return true;
         }
         return false;
@@ -643,6 +682,7 @@ public class PatternProviderLogic {
 
     public void save(ValueOutput output) {
         ContainerHelper.saveAllItems(output.child("patterns"), patterns.getItems());
+        if (upgrades.getContainerSize() > 0) ContainerHelper.saveAllItems(output.child("upgrades"), upgrades.getItems());
         returns.serialize(output.child("returns"));
         fluidReturns.serialize(output.child("fluid_returns"));
         output.putInt("machine_sides", fedSides);
@@ -656,6 +696,11 @@ public class PatternProviderLogic {
     public void load(ValueInput input) {
         patterns.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("patterns"), patterns.getItems());
+        if (upgrades.getContainerSize() > 0) {
+            upgrades.getItems().clear();
+            ContainerHelper.loadAllItems(input.childOrEmpty("upgrades"), upgrades.getItems());
+            dev.ironvault.item.UpgradeItem.spread(upgrades);
+        }
         returns.deserialize(input.childOrEmpty("returns"));
         fluidReturns.deserialize(input.childOrEmpty("fluid_returns"));
         fedSides = input.getIntOr("machine_sides", 0);
@@ -677,6 +722,10 @@ public class PatternProviderLogic {
         List<ItemStack> drops = new ArrayList<>();
         for (int i = 0; i < patterns.getContainerSize(); i++) {
             ItemStack s = patterns.removeItemNoUpdate(i);
+            if (!s.isEmpty()) drops.add(s);
+        }
+        for (int i = 0; i < upgrades.getContainerSize(); i++) {
+            ItemStack s = upgrades.removeItemNoUpdate(i);
             if (!s.isEmpty()) drops.add(s);
         }
         for (int i = 0; i < returns.size(); i++) {

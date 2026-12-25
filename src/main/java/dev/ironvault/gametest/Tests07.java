@@ -253,11 +253,18 @@ final class Tests07 {
         h.setBlock(furnacePos, Blocks.FURNACE);
         PatternProviderBlockEntity provider = h.getBlockEntity(new BlockPos(1, 1, 1), PatternProviderBlockEntity.class);
         h.assertTrue(provider.isAdvanced(), "advanced");
-        h.assertValueEqual(provider.logic().patterns().getContainerSize(), PatternProviderLogic.ADVANCED_PATTERN_SLOTS, "36 slots");
+        h.assertValueEqual(provider.logic().patterns().getContainerSize(), PatternProviderLogic.ADVANCED_PATTERN_SLOTS, "45 slots");
+        h.assertValueEqual(provider.logic().unlockedPatterns(), 9, "a row of nine open without Stack Upgrades");
+        for (int i = 0; i < 3; i++) provider.logic().upgrades().setItem(i, new ItemStack(ModItems.STACK_UPGRADE.get()));
+        h.assertValueEqual(provider.logic().unlockedPatterns(), 36, "three Stack Upgrades open three more rows");
         List<Integer> faces = new ArrayList<>(List.of(PatternData.AUTO, Direction.NORTH.get3DDataValue()));
         PatternData smelt = PatternData.processing(stacks(Items.COBBLESTONE, Items.OAK_LOG), stacks(Items.STONE)).withFaces(faces);
         h.assertTrue(smelt.face(1) == Direction.NORTH, "the log goes in the north face");
-        provider.logic().patterns().setItem(35, encoded(smelt));
+        provider.logic().patterns().setItem(40, encoded(smelt));
+        h.assertFalse(provider.logic().hasPattern(smelt), "a pattern in the locked fifth row isn't used");
+        provider.logic().upgrades().setItem(3, new ItemStack(ModItems.STACK_UPGRADE.get()));
+        h.assertValueEqual(provider.logic().unlockedPatterns(), 45, "four open all five rows");
+        h.assertTrue(provider.logic().hasPattern(smelt), "now it is");
         StorageNetwork net = network(h, new BlockPos(0, 1, 0));
         net.insert(ItemResource.of(Items.COBBLESTONE), 1, false);
         net.insert(ItemResource.of(Items.OAK_LOG), 1, false);
@@ -301,11 +308,21 @@ final class Tests07 {
         }
     }
 
+    private static int feIn(GameTestHelper h, BlockPos rel, int amount) {
+        var handler = h.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK, h.absolutePos(rel), Direction.UP);
+        try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+            int n = handler.insert(amount, tx);
+            tx.commit();
+            return n;
+        }
+    }
+
     /**
-     * An Autocrafter with no network works on its own: pipes put planks in (one slot's worth: an ingredient never takes
-     * every slot), it crafts chests into its output, and pipes take them out. Items no pattern uses stay out, and the
-     * input can't be emptied by pipes. Beside another Autocrafter it still works alone; joined to a real network it
-     * stops taking pipe input and puts what it holds into storage.
+     * An Autocrafter with no storage on its network works on its own: pipes put planks in (one slot's worth: an
+     * ingredient never takes every slot), it crafts chests into its output, and pipes take them out. Items no pattern uses
+     * stay out, and the input can't be emptied by pipes. It needs FE: with none it waits; FE for three crafts makes three
+     * chests; a Creative Power Cell beside it (still no storage) runs it at full speed. Beside another Autocrafter it still
+     * works alone; once its network has storage it stops taking pipe input and puts what it holds into storage.
      */
     private static void standaloneAutocrafter(GameTestHelper h) {
         BlockPos at = new BlockPos(1, 1, 1);
@@ -321,6 +338,17 @@ final class Tests07 {
         h.assertValueEqual(pipeIn(handler, Items.DIRT, 10), 0, "no pattern uses dirt");
         h.assertValueEqual(pipeIn(handler, P, 128), 64, "planks take one slot");
         h.startSequence()
+                .thenExecuteAfter(30, () -> {
+                    h.assertValueEqual(crafter.standalone().output().countItem(Items.CHEST), 0, "no power, no crafts");
+                    h.assertTrue(crafter.starved(), "it says it needs power");
+                    h.assertValueEqual(feIn(h, at, 3 * AutocrafterBlockEntity.STANDALONE_CRAFT_FE), 3 * AutocrafterBlockEntity.STANDALONE_CRAFT_FE,
+                            "it takes FE");
+                })
+                .thenExecuteAfter(30, () -> {
+                    h.assertValueEqual(crafter.standalone().output().countItem(Items.CHEST), 3, "FE for three crafts makes three chests");
+                    h.setBlock(new BlockPos(1, 1, 2), ModBlocks.CREATIVE_POWER_CELL.get());
+                    h.assertTrue(crafter.isStandalone(), "a Power Cell isn't storage: still on its own");
+                })
                 .thenWaitUntil(() -> h.assertValueEqual(crafter.standalone().output().countItem(Items.CHEST), 8, "eight chests made"))
                 .thenExecute(() -> {
                     h.assertValueEqual(crafter.standalone().count(P), 0, "all planks used");
@@ -359,6 +387,7 @@ final class Tests07 {
         Item A = Items.AIR, I = inferium;
         BlockPos at = new BlockPos(1, 1, 1);
         h.setBlock(at, ModBlocks.AUTOCRAFTER.get());
+        h.setBlock(new BlockPos(1, 1, 2), ModBlocks.CREATIVE_POWER_CELL.get());
         AutocrafterBlockEntity crafter = h.getBlockEntity(at, AutocrafterBlockEntity.class);
         crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(A, I, A, I, master, I, A, I, A), new ItemStack(prudentium))));
         var handler = pipes(h, at);

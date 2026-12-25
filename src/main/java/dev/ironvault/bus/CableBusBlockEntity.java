@@ -195,6 +195,12 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
     }
 
     @Override
+    public boolean isStorageDevice() {
+        for (Part part : parts.values()) if (part.isStorageDevice()) return true;
+        return false;
+    }
+
+    @Override
     public void provideStorages(Consumer<ItemStorage> consumer) {
         for (Part part : parts.values()) part.provideStorages(consumer);
     }

@@ -70,6 +70,11 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     public static final int BUILTIN_FLUID_TYPES = 4;
     private static final int INTERVAL = 4;
     private static final int CRAFTS_PER_OPERATION = 2;
+    /** Working on its own, each craft costs this much FE: with less power coming in than its top speed uses, it crafts slower. */
+    public static final int STANDALONE_CRAFT_FE = 40;
+    /** The FE it holds for working on its own (an Advanced Autocrafter, at its higher speed, holds more). */
+    public static final int STANDALONE_CAPACITY = 4_000;
+    public static final int ADVANCED_STANDALONE_CAPACITY = 32_000;
 
     /**
      * The Advanced Autocrafter: four times the speed, works on up to four independent steps of a job at
@@ -153,12 +158,22 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     /** With no network around it, it works on its own from its input and output slots. */
     private final StandaloneCrafter standalone = new StandaloneCrafter(this::setChanged, this::patternList,
             () -> level instanceof ServerLevel s ? s : null, this::isStandalone);
+    /**
+     * The FE it crafts with when working on its own: anything can push FE in (another mod's cable, a generator beside
+     * it), and Power Cells on its network top it up. It takes none while it works for jobs.
+     */
+    private final net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler standaloneEnergy;
+    /** The game tick FE last came in, so a trickle of power doesn't read as none. */
+    private long fedAt = Long.MIN_VALUE;
 
     private final ContainerData data = new ContainerData() {
         @Override
         public int get(int id) {
             if (id == 7) return isHelping() ? 1 : 0;
-            if (id == 8) return isStandalone() ? 1 : 0;
+            if (id == 8) return (isStandalone() ? 1 : 0) | (starved() ? 2 : 0);
+            // The FE it holds working on its own, in two halves (synced values are short)
+            if (id == 9) return standaloneEnergy.getAmountAsInt() & 0x7FFF;
+            if (id == 10) return standaloneEnergy.getAmountAsInt() >> 15 & 0x7FFF;
             CraftingJob job = jobs.peek();
             if (job == null) return id == 5 ? 0 : -1;
             CraftingJob.StepState step = job.currentStep();
@@ -179,7 +194,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
         @Override
         public int getCount() {
-            return 9;
+            return 11;
         }
     };
 
@@ -187,18 +202,69 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         return standalone;
     }
 
+    /** What other mods' cables and generators push FE into: its own store while it works on its own, nothing otherwise. */
+    public net.neoforged.neoforge.transfer.energy.EnergyHandler standaloneEnergy() {
+        return standaloneEnergy;
+    }
+
+    public int standaloneCapacity() {
+        return standaloneEnergy.getCapacityAsInt();
+    }
+
+    /** Working on its own, without FE for a craft and none coming in for a second. */
+    public boolean starved() {
+        return level != null && standaloneEnergy.getAmountAsInt() < STANDALONE_CRAFT_FE
+                && (fedAt == Long.MIN_VALUE || level.getGameTime() - fedAt > 20) && isStandalone();
+    }
+
     /**
-     * Whether it works on its own: no network around it but itself (or other Autocrafters beside it), so no cable,
-     * storage or power. Pipes then feed it ingredients and take its results.
+     * Whether it works on its own: its network has no storage device (no Disk Drive, Vault Chest, Chest Link or Storage
+     * Bus), so there's nothing for it to craft jobs from; it may still have cables and power devices. Pipes then feed it
+     * ingredients and take its results, and it crafts with FE.
      */
     public boolean isStandalone() {
         if (level == null || level.isClientSide()) return false;
         StorageNetwork network = NetworkManager.get(level, worldPosition);
-        return network == null || network.onlyAutocrafters();
+        return network == null || !network.hasStorageDevice();
+    }
+
+    /**
+     * One operation working on its own: tops its FE up from the network's Power Cells, then makes as many crafts as it
+     * can pay for, at {@link #STANDALONE_CRAFT_FE} each, up to its usual crafts per operation.
+     */
+    private void standaloneTick(ServerLevel level, @Nullable StorageNetwork network) {
+        int room = standaloneEnergy.getCapacityAsInt() - standaloneEnergy.getAmountAsInt();
+        if (network != null && room > 0) {
+            int got = network.drawFromCells(room);
+            if (got > 0) {
+                standaloneEnergy.set(standaloneEnergy.getAmountAsInt() + got);
+                fedAt = level.getGameTime();
+            }
+        }
+        int affordable = Math.min(craftsPerOperation(), standaloneEnergy.getAmountAsInt() / STANDALONE_CRAFT_FE);
+        int made = affordable > 0 ? standalone.craft(level, affordable) : 0;
+        if (made > 0) {
+            standaloneEnergy.set(standaloneEnergy.getAmountAsInt() - made * STANDALONE_CRAFT_FE);
+            setChanged();
+        }
     }
 
     public AutocrafterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.AUTOCRAFTER.get(), pos, state);
+        int capacity = state.is(dev.ironvault.setup.ModBlocks.ADVANCED_AUTOCRAFTER.get()) ? ADVANCED_STANDALONE_CAPACITY : STANDALONE_CAPACITY;
+        standaloneEnergy = new net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler(capacity, capacity, 0) {
+            @Override
+            public int insert(int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+                int n = isStandalone() ? super.insert(amount, transaction) : 0;
+                if (n > 0 && level != null) fedAt = level.getGameTime();
+                return n;
+            }
+
+            @Override
+            protected void onEnergyChanged(int previousAmount) {
+                setChanged();
+            }
+        };
         builtin.setOnChange(this::setChanged);
         builtinFluid.setOnChange(this::setChanged);
     }
@@ -417,6 +483,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     /** 2 FE/t idle, 4 FE/t while crafting; the Advanced Autocrafter 8 and 32, plus 8 per Speed Upgrade while crafting. */
     @Override
     public int energyUpkeep() {
+        // Working on its own it pays per craft from its own FE instead
+        if (isStandalone()) return 0;
         boolean working = !jobs.isEmpty() || isHelping();
         if (isAdvanced()) return working ? 32 + SPEED_UPKEEP * speedUpgrades() : 8;
         return working ? 4 : 2;
@@ -510,8 +578,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         if (usageDirty && time % 20 == 0) refreshDiskUsage(serverLevel);
         if (time % INTERVAL != 0) return;
         StorageNetwork network = NetworkManager.get(serverLevel, worldPosition);
-        if (network == null || network.onlyAutocrafters()) {
-            if (standalone.craft(serverLevel, craftsPerOperation()) > 0) setChanged();
+        if (network == null || !network.hasStorageDevice()) {
+            standaloneTick(serverLevel, network);
             return;
         }
         if (!network.isPowered()) return;
@@ -589,6 +657,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         output.store("fluid_memory", FluidDiskInventory.CODEC, builtinFluid);
         output.store("jobs", CraftingJob.CODEC.listOf(), List.copyOf(jobs));
         standalone.save(output);
+        output.putInt("standalone_energy", standaloneEnergy.getAmountAsInt());
     }
 
     @Override
@@ -608,6 +677,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         jobs.clear();
         input.read("jobs", CraftingJob.CODEC.listOf()).ifPresent(jobs::addAll);
         standalone.load(input);
+        standaloneEnergy.set(Math.clamp(input.getIntOr("standalone_energy", 0), 0, standaloneEnergy.getCapacityAsInt()));
         usageDirty = true;
     }
 

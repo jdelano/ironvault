@@ -3,8 +3,9 @@
 `v0.6-wip` holds 0.8.0 (0.7.1, never released, is folded into it):
 - Charging Card (`UpgradeItem.Type.CHARGING`, `WirelessCards.charge`: every 10 ticks, FE from `network.energyDisks()`
   into each inventory item's `Capabilities.Energy.ITEM`; `testItemEnergy` stands in for an FE item in game tests).
-- Advanced Pattern Provider block and slim part (`PatternProviderLogic(host, advanced)`: 36 slots, `insertByFace`
-  follows `PatternData.faces()`; the menu reads its slot count from the open buffer; window 3 rows of 12).
+- Advanced Pattern Provider block and slim part (`PatternProviderLogic(host, advanced)`: 45 slots, a row of 9 open plus
+  one per Stack Upgrade in `upgrades()` (`unlockedPatterns`), `insertByFace` follows `PatternData.faces()`; the menu reads
+  its slot count from the open buffer; window 220 wide, 5 rows of 9, panel = 4 Stack slots then the FE Card).
 - `PatternData.kind()` (CRAFTING, STONECUTTING, SMITHING) and `faces()` (a `Direction` ordinal per input or `AUTO`),
   both optional in the codec. `PatternRecipes.craft` runs any kind; `findRecipe` stays crafting-only. `PatternData.seed()`:
   a pattern that makes more of an item it takes (template copy) is planned with a seed from storage
@@ -12,12 +13,17 @@
 - `PatternEncoder.Mode` (CRAFTING, PROCESSING, STONECUTTING, SMITHING; saved as "mode", old "processing" still read),
   per-input faces and editing, stonecutter result choice (`stoneChoice`, `wantStoneResult`). The menu's data slots: mode
   bits, nine faces, stone choice/count. JEI/REI "+" for stonecutter and smithing (`RecipeTransfer.patternSingle`,
-  `PatternTransferPayload.mode`).
+  `PatternTransferPayload.mode`). The encoder's four mode buttons sit 2x2 (12 px) left of the grid; `GRID_X` 28,
+  `ARROW_X` 85, `OUT_X` 116.
 - Pattern trees: `crafting/PatternTree` (recipe index per RecipeManager, rows with `Status`, `Choice` overrides, raw tag
   `ironvault:tree_raw_materials`, `convertsBack` skips round trips), `PatternTerminalMenu.tree`, `PatternTreeRequestPayload`
   / `PatternTreePayload`, `client/PatternTreeScreen`. Payload registrar version is "6".
-- Standalone Autocrafters: `StandaloneCrafter` (9 input, 9 output; insert caps per item; reused items go back to the
-  input), `StorageNetwork.onlyAutocrafters()`, the Autocrafter's item capability, data slot 8, and the window's grids.
+- Standalone Autocrafters: an Autocrafter whose network has no storage device (`StorageNetwork.hasStorageDevice()`,
+  `StorageProvider.isStorageDevice()`, `Part.isStorageDevice()` for Chest Links and Storage Buses; rechecked once a
+  second). `StandaloneCrafter` (9 input, 9 output; insert caps per item; reused items go back to the input). It crafts
+  with its own FE (`standaloneEnergy`, Energy capability, 4,000/32,000 FE; Power Cells top it up via
+  `StorageNetwork.drawFromCells`), `STANDALONE_CRAFT_FE` = 40 a craft, so speed follows power; no upkeep then.
+  Data slots 8 (standalone, starved) and 9-10 (FE in two halves).
 - Terminal search by tooltip text (`SearchQuery`: `~text` terms, quoted phrases, `tooltipText`; `GridScreen` caches
   each item's tooltip text while the screen is open, keyed by the advanced-tooltips setting).
 

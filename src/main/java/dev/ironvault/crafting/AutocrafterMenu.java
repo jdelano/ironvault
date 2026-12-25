@@ -214,6 +214,15 @@ public class AutocrafterMenu extends AbstractContainerMenu {
         addDataSlots(data);
     }
 
+    /** The FE it holds for working on its own. */
+    public int standaloneEnergy() {
+        return data.get(9) | data.get(10) << 15;
+    }
+
+    public int standaloneCapacity() {
+        return advanced ? AutocrafterBlockEntity.ADVANCED_STANDALONE_CAPACITY : AutocrafterBlockEntity.STANDALONE_CAPACITY;
+    }
+
     /** Client side: what the Autocrafter made last while working on its own. */
     public ItemStack lastMade() {
         Resource target = clientState.target();
@@ -222,7 +231,12 @@ public class AutocrafterMenu extends AbstractContainerMenu {
 
     /** Whether the Autocrafter works on its own (no network around it): its input and output grids show. */
     public boolean standalone() {
-        return data.get(8) != 0;
+        return (data.get(8) & 1) != 0;
+    }
+
+    /** Working on its own with no FE for a craft and none coming in. */
+    public boolean starved() {
+        return (data.get(8) & 2) != 0;
     }
 
     /** Client side: the opener writes whether it is the Advanced Autocrafter. */
@@ -230,7 +244,7 @@ public class AutocrafterMenu extends AbstractContainerMenu {
         return new AutocrafterMenu(id, inventory, new SimpleContainer(AutocrafterBlockEntity.MAX_PATTERN_SLOTS),
                 new SimpleContainer(AutocrafterBlockEntity.DISK_SLOTS), new SimpleContainer(AutocrafterBlockEntity.UPGRADE_SLOTS),
                 new SimpleContainer(StandaloneCrafter.INPUT_SLOTS), new SimpleContainer(StandaloneCrafter.OUTPUT_SLOTS),
-                new SimpleContainerData(9), null, advanced);
+                new SimpleContainerData(11), null, advanced);
     }
 
     public boolean isAdvanced() {

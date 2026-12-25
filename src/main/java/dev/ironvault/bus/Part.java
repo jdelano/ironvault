@@ -95,6 +95,11 @@ public abstract class Part {
         return false;
     }
 
+    /** Whether this part is storage for the network (a Chest Link or a Storage Bus); see {@link dev.ironvault.network.StorageProvider#isStorageDevice}. */
+    public boolean isStorageDevice() {
+        return false;
+    }
+
     public void provideStorages(Consumer<ItemStorage> consumer) {
     }
 

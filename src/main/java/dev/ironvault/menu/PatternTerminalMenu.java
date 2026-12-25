@@ -39,9 +39,10 @@ public class PatternTerminalMenu extends GridMenu {
     public static final int SECTION_H = 54;
     /** Positions within the section, relative to {@link TerminalLayout#sectionX()} and {@link TerminalLayout#sectionY()}. */
     public static final int MODE_X = 0;
-    public static final int GRID_X = 20;
-    public static final int ARROW_X = 78;
-    public static final int OUT_X = 112;
+    /** The grid starts right of the 2x2 mode buttons; the arrow and the result move over with it. */
+    public static final int GRID_X = 28;
+    public static final int ARROW_X = 85;
+    public static final int OUT_X = 116;
     public static final int PATTERN_X = 144;
     public static final int BLANK_Y = 0;
     public static final int ENCODED_Y = 36;

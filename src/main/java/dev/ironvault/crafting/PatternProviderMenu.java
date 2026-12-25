@@ -1,5 +1,8 @@
 package dev.ironvault.crafting;
 
+import dev.ironvault.item.UpgradeItem;
+import dev.ironvault.menu.UpgradePanel;
+import dev.ironvault.menu.UpgradeSlot;
 import dev.ironvault.setup.ModMenus;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -14,17 +17,17 @@ import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Nine processing pattern slots (36 in an Advanced Pattern Provider, in four rows), the blocking-mode and redstone-pulse tick boxes, the FE Card slot (with the power
+ * Nine processing pattern slots, the blocking-mode and redstone-pulse tick boxes, the FE Card slot (with the power
  * priority once a card is in) and the player's inventory.
+ *
+ * <p>An Advanced Pattern Provider's window has five rows of nine pattern slots, one open and one more per Stack Upgrade
+ * (a row locked again keeps its patterns but doesn't use them), and its upgrade panel holds four Stack Upgrades above the
+ * FE Card. The window is wider than the grid so its name fits in the title bar; the grid and the inventory are centred.
  */
 public class PatternProviderMenu extends AbstractContainerMenu {
     public static final int PATTERN_X = 62;
     public static final int PATTERN_Y = 18;
     public static final int INVENTORY_Y = 116;
-    /** An Advanced Pattern Provider's window is wider: three rows of twelve, the same height as the regular one. */
-    public static final int ADVANCED_X = 8;
-    public static final int ADVANCED_COLUMNS = 12;
-    public static final int ADVANCED_WIDTH = 2 * ADVANCED_X + ADVANCED_COLUMNS * 18;
     public static final int BUTTON_BLOCKING = 0;
     public static final int BUTTON_PULSE = 1;
     /** Power priority down or up by one, or by ten. */
@@ -33,21 +36,25 @@ public class PatternProviderMenu extends AbstractContainerMenu {
     public static final int BUTTON_PRIORITY_DOWN_10 = 4;
     public static final int BUTTON_PRIORITY_UP_10 = 5;
     public static final int WIDTH = 176;
-
+    /** The Advanced Pattern Provider's window: five rows of nine under a title bar wide enough for its name. */
+    public static final int ADVANCED_WIDTH = 220;
+    public static final int ADVANCED_INVENTORY_Y = INVENTORY_Y + 2 * 18;
 
     /** Server side: whether the provider (block or part) is still there and in reach. */
     private final @Nullable Predicate<Player> valid;
     private final @Nullable PatternProviderLogic logic;
     private final ContainerData data;
     private final Container card;
+    private final Container upgrades;
     private final int patternSlots;
 
-    public PatternProviderMenu(int id, Inventory inventory, Container patterns, Container card, @Nullable PatternProviderLogic logic,
-                               @Nullable Predicate<Player> valid) {
+    public PatternProviderMenu(int id, Inventory inventory, Container patterns, Container upgrades, Container card,
+                               @Nullable PatternProviderLogic logic, @Nullable Predicate<Player> valid) {
         super(ModMenus.PATTERN_PROVIDER.get(), id);
         this.valid = valid;
         this.logic = logic;
         this.card = card;
+        this.upgrades = upgrades;
         this.patternSlots = patterns.getContainerSize();
         this.data = logic == null ? new SimpleContainerData(3) : new ContainerData() {
             @Override
@@ -69,12 +76,13 @@ public class PatternProviderMenu extends AbstractContainerMenu {
             }
         };
         boolean wide = isAdvanced();
-        int columns = wide ? ADVANCED_COLUMNS : 3;
+        int columns = wide ? 9 : 3;
+        int gridX = wide ? (ADVANCED_WIDTH - 9 * 18) / 2 + 1 : PATTERN_X;
         for (int i = 0; i < patternSlots; i++) {
-            addSlot(new Slot(patterns, i, (wide ? ADVANCED_X : PATTERN_X) + (i % columns) * 18, PATTERN_Y + (i / columns) * 18) {
+            addSlot(new Slot(patterns, i, gridX + (i % columns) * 18, PATTERN_Y + (i / columns) * 18) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
-                    return PatternProviderLogic.accepts(stack);
+                    return getContainerSlot() < unlockedPatterns() && PatternProviderLogic.accepts(stack);
                 }
 
                 @Override
@@ -83,38 +91,71 @@ public class PatternProviderMenu extends AbstractContainerMenu {
                 }
             });
         }
-        addSlot(new dev.ironvault.menu.UpgradeSlot(card, 0, dev.ironvault.menu.UpgradePanel.slotX(width()), dev.ironvault.menu.UpgradePanel.slotY(0),
-                t -> t == dev.ironvault.item.UpgradeItem.Type.ENERGY));
-        addStandardInventorySlots(inventory, (width() - 162) / 2, inventoryY());
+        // The upgrade panel: Stack Upgrades (advanced only), then the FE Card
+        int w = width();
+        for (int i = 0; i < upgrades.getContainerSize(); i++) {
+            addSlot(new UpgradeSlot(upgrades, i, UpgradePanel.slotX(w), UpgradePanel.slotY(i), t -> t == UpgradeItem.Type.STACK));
+        }
+        addSlot(new UpgradeSlot(card, 0, UpgradePanel.slotX(w), UpgradePanel.slotY(upgrades.getContainerSize()),
+                t -> t == UpgradeItem.Type.ENERGY));
+        addStandardInventorySlots(inventory, inventoryX(), inventoryY());
         addDataSlots(data);
     }
 
     public static PatternProviderMenu client(int id, Inventory inventory, int patternSlots) {
-        int size = patternSlots == PatternProviderLogic.ADVANCED_PATTERN_SLOTS ? patternSlots : PatternProviderLogic.PATTERN_SLOTS;
-        return new PatternProviderMenu(id, inventory, new SimpleContainer(size), new SimpleContainer(1), null, null);
+        boolean advanced = patternSlots == PatternProviderLogic.ADVANCED_PATTERN_SLOTS;
+        return new PatternProviderMenu(id, inventory, new SimpleContainer(advanced ? patternSlots : PatternProviderLogic.PATTERN_SLOTS),
+                new SimpleContainer(advanced ? PatternProviderLogic.STACK_SLOTS : 0), new SimpleContainer(1), null, null);
     }
 
-    /** Whether this is an Advanced Pattern Provider's window (36 pattern slots). */
+    /** Whether this is an Advanced Pattern Provider's window (45 pattern slots). */
     public boolean isAdvanced() {
         return patternSlots > PatternProviderLogic.PATTERN_SLOTS;
     }
 
-    public int inventoryY() {
-        return INVENTORY_Y;
+    public int patternSlots() {
+        return patternSlots;
+    }
+
+    /** Pattern slots in use (the rest are locked until more Stack Upgrades go in). */
+    public int unlockedPatterns() {
+        return PatternProviderLogic.unlockedPatterns(patternSlots, upgrades);
     }
 
     public int width() {
         return isAdvanced() ? ADVANCED_WIDTH : WIDTH;
     }
 
-    /** The FE Card slot's index, after the patterns. */
-    public int cardSlot() {
+    public int inventoryX() {
+        return (width() - 162) / 2 + 1;
+    }
+
+    public int inventoryY() {
+        return isAdvanced() ? ADVANCED_INVENTORY_Y : INVENTORY_Y;
+    }
+
+    /** Where the pattern grid starts (the tick boxes line up with it). */
+    public int gridX() {
+        return isAdvanced() ? (ADVANCED_WIDTH - 9 * 18) / 2 + 1 : 8;
+    }
+
+    /** Slots in the upgrade panel: the Stack Upgrades and the FE Card. */
+    public int panelSlots() {
+        return upgrades.getContainerSize() + 1;
+    }
+
+    private int upgradeStart() {
         return patternSlots;
+    }
+
+    /** The FE Card slot's index, after the patterns and the Stack Upgrades. */
+    public int cardSlot() {
+        return patternSlots + upgrades.getContainerSize();
     }
 
     /** Whether the FE Card is in, so the provider powers its machines. */
     public boolean hasEnergyCard() {
-        return dev.ironvault.item.UpgradeItem.is(card.getItem(0), dev.ironvault.item.UpgradeItem.Type.ENERGY);
+        return UpgradeItem.is(card.getItem(0), UpgradeItem.Type.ENERGY);
     }
 
     public int priority() {
@@ -159,9 +200,11 @@ public class PatternProviderMenu extends AbstractContainerMenu {
         if (slotIndex < playerStart) {
             moveItemStackTo(stack, playerStart, playerStart + 36, true);
         } else if (PatternProviderLogic.accepts(stack)) {
-            moveItemStackTo(stack, 0, cardSlot, false);
-        } else if (dev.ironvault.item.UpgradeItem.is(stack, dev.ironvault.item.UpgradeItem.Type.ENERGY)) {
-            dev.ironvault.menu.UpgradeSlot.distribute(stack, slots, cardSlot, cardSlot + 1);
+            moveItemStackTo(stack, 0, unlockedPatterns(), false);
+        } else if (UpgradeItem.is(stack, UpgradeItem.Type.STACK) && upgrades.getContainerSize() > 0) {
+            UpgradeSlot.distribute(stack, slots, upgradeStart(), cardSlot);
+        } else if (UpgradeItem.is(stack, UpgradeItem.Type.ENERGY)) {
+            UpgradeSlot.distribute(stack, slots, cardSlot, cardSlot + 1);
         } else {
             return ItemStack.EMPTY;
         }

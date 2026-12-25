@@ -142,6 +142,11 @@ public class StorageBusPart extends Part implements MenuProvider {
     }
 
     @Override
+    public boolean isStorageDevice() {
+        return true;
+    }
+
+    @Override
     public void provideStorages(Consumer<ItemStorage> consumer) {
         if (target() == null) return;
         HandlerStorage inner = new HandlerStorage(this::target, priority);
