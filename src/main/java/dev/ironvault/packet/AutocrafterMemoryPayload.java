@@ -27,8 +27,8 @@ public record AutocrafterMemoryPayload(int containerId, State state) implements 
      */
     public record State(Resource target, long used, long capacity, int types, int maxTypes, long needed, int locked,
                         long fluidUsed, long fluidCapacity, int fluidTypes, int fluidMaxTypes, long fluidNeeded,
-                        List<ResourceEntry> contents, Resource helpStep, int helpAmount, List<Resource> reserved) {
-        public static final State EMPTY = new State(ItemResource.EMPTY, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), ItemResource.EMPTY, 0, List.of());
+                        List<ResourceEntry> contents, Resource helpStep, int helpAmount, List<Resource> reserved, long loops) {
+        public static final State EMPTY = new State(ItemResource.EMPTY, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), ItemResource.EMPTY, 0, List.of(), 0L);
 
         public static final StreamCodec<RegistryFriendlyByteBuf, State> STREAM_CODEC = StreamCodec.of((buf, s) -> {
             Resources.STREAM_CODEC.encode(buf, s.target);
@@ -47,10 +47,12 @@ public record AutocrafterMemoryPayload(int containerId, State state) implements 
             Resources.STREAM_CODEC.encode(buf, s.helpStep);
             buf.writeVarInt(s.helpAmount);
             Resources.STREAM_CODEC.apply(ByteBufCodecs.list(16)).encode(buf, s.reserved);
+            buf.writeLong(s.loops);
         }, buf -> new State(Resources.STREAM_CODEC.decode(buf), buf.readVarLong(), buf.readVarLong(), buf.readVarInt(),
                 buf.readVarInt(), buf.readVarLong(), buf.readVarInt(), buf.readVarLong(), buf.readVarLong(), buf.readVarInt(),
                 buf.readVarInt(), buf.readVarLong(), ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(4096)).decode(buf),
-                Resources.STREAM_CODEC.decode(buf), buf.readVarInt(), Resources.STREAM_CODEC.apply(ByteBufCodecs.list(16)).decode(buf)));
+                Resources.STREAM_CODEC.decode(buf), buf.readVarInt(), Resources.STREAM_CODEC.apply(ByteBufCodecs.list(16)).decode(buf),
+                buf.readLong()));
     }
 
     public static final Type<AutocrafterMemoryPayload> TYPE = new Type<>(Ironvault.id("autocrafter_memory"));

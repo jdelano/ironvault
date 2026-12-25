@@ -22,7 +22,15 @@
   back, returned there); per-input-slot reservations (`reserve`, saved as "standalone_reserved", synced in
   `AutocrafterMemoryPayload.State.reserved`; `RESERVE_BUTTONS` + slot from the screen's padlock mode). Switched by `AutocrafterBlockEntity.setStandalone` (saved "standalone_mode"; not while `busy()`; disks and built-in memory
   come out going Standalone, `StandaloneCrafter.takeAll` coming back); `StorageNetwork.autocrafters()` leaves standalone
-  ones out, so they get no jobs and their patterns aren't the network's. `StandaloneCrafter` (9 input, 9 output; insert caps per item; reused items go back to the input). It crafts
+  ones out, so they get no jobs and their patterns aren't the network's. Standalone, `AutocrafterBlock.joinsOn` refuses a side
+  with an Interface facing it (`interfaceFacing`: Interface block or `InterfacePart`), so the Interface ends its network.
+  It's a `StorageProvider` (`StandaloneCrafter.storage()`: insert-only, `Integer.MAX_VALUE` priority, prefers what it
+  accepts). `standaloneTick` builds `Junction`s (facing Interfaces on a powered network that doesn't contain it), draws FE
+  through those with an FE Card (`StorageNetwork.drawEnergyAcross`: disks, cells, then standalone crafters' spare), shares
+  FE with standalone crafters on its own network (`shareEnergy`, half the difference), then pushes output into the
+  junctions' item capability and into its own network (`insertExcept`, skipping its own storage). `updatePower` uses
+  standalone crafters' FE last for upkeep. Per-pattern loop bits `loopPatterns` ("standalone_loops"), `LOOP_BUTTONS`,
+  synced in `State.loops`; `StandaloneCrafter.Entry(pattern, loop)` and `addToInput` (follows `mayInsert`). `StandaloneCrafter` (9 input, 9 output; insert caps per item; reused items go back to the input). It crafts
   with its own FE (`standaloneEnergy`, Energy capability, 4,000/32,000 FE; FE Disks then Power Cells top it up via
   `StorageNetwork.drawEnergy`, which leaves the cells a second of upkeep), `STANDALONE_CRAFT_FE` = 40 a craft, so speed follows power; no upkeep then.
   Data slots 8 (standalone, starved, busy) and 9-10 (FE in two halves).
@@ -151,7 +159,7 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (124 tests; 128 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (128 tests; 132 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
 Curios, makes the 16 mock-server-player tests fail (MA sends them a payload they can't receive); `-PwithCurios` adds the Curios test, and with Curios the tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,

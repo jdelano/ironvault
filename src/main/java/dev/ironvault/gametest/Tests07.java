@@ -57,6 +57,10 @@ final class Tests07 {
         tests.register("pattern_tree_rules", () -> Tests07::patternTreeRules);
         tests.register("standalone_reserved_slots_and_keep", () -> Tests07::standaloneReservedAndKeep);
         tests.register("standalone_on_a_network", () -> Tests07::standaloneOnANetwork);
+        tests.register("standalone_interface_junction", () -> Tests07::standaloneJunction);
+        tests.register("standalone_shared_interface", () -> Tests07::standaloneSharedInterface);
+        tests.register("standalone_row", () -> Tests07::standaloneRow);
+        tests.register("standalone_loop_pattern", () -> Tests07::standaloneLoopPattern);
         if (net.neoforged.fml.ModList.get() != null && net.neoforged.fml.ModList.get().isLoaded("mysticalagriculture")) {
             tests.register("standalone_autocrafter_keeps_crystals", () -> Tests07::standaloneKeepsCrystals);
         }
@@ -385,17 +389,17 @@ final class Tests07 {
 
     /**
      * An Autocrafter with a job can't be switched to work on its own. Once switched, on a network with storage, it takes no
-     * jobs and its patterns don't make anything craftable there, but it crafts from pipes with the network's power.
+     * jobs and its patterns don't make anything craftable there. Planks coming into the network go to it before the disk;
+     * the chests it makes go into storage, with the network's power.
      */
     private static void standaloneOnANetwork(GameTestHelper h) {
         AutocrafterBlockEntity crafter = crafterNetwork(h);
         Item P = Items.OAK_PLANKS;
         crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(P, P, P, P, Items.AIR, P, P, P, P), new ItemStack(Items.CHEST))));
         StorageNetwork net = network(h, new BlockPos(0, 1, 0));
-        net.insert(ItemResource.of(P), 16, false);
+        net.insert(ItemResource.of(P), 24, false);
         request(h, crafter, Items.CHEST, 2);
         h.assertFalse(crafter.setStandalone(true, null), "not while it has a job");
-        BlockPos at = new BlockPos(1, 1, 0);
         h.startSequence()
                 .thenWaitUntil(() -> h.assertValueEqual(crafter.queueSize(), 0, "the job is done"))
                 .thenExecute(() -> {
@@ -403,9 +407,146 @@ final class Tests07 {
                     StorageNetwork n = network(h, new BlockPos(0, 1, 0));
                     h.assertTrue(n.autocrafters().isEmpty(), "the network has no Autocrafter for jobs now");
                     h.assertFalse(n.patterns().containsKey(ItemResource.of(Items.CHEST)), "and chests aren't craftable there");
-                    h.assertValueEqual(pipeIn(pipes(h, at), P, 16), 16, "pipes feed it");
+                    h.assertValueEqual(n.insert(ItemResource.of(P), 16, false), 16L, "planks come into the network");
+                    h.assertValueEqual(crafter.standalone().count(P), 16, "and go to the Autocrafter first");
+                    h.assertValueEqual(n.insert(ItemResource.of(Items.DIRT), 4, false), 4L, "dirt goes to the disk");
                 })
-                .thenWaitUntil(() -> h.assertValueEqual(crafter.standalone().output().countItem(Items.CHEST), 2, "it crafts with the network's power"))
+                .thenWaitUntil(() -> h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.CHEST)), 4L,
+                        "its chests go into storage"))
+                .thenExecute(() -> {
+                    h.assertTrue(crafter.standalone().output().isEmpty(), "none left in its output");
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(P)), 8L, "the stored planks weren't touched");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The layout from the request: an Importer on a cable feeds an Autocrafter working on its own; an Interface on its
+     * other side is where its network ends. With no power the Importer's network is down; an FE Card in the Interface
+     * powers the Autocrafter from the storage network, and the Autocrafter keeps its own network running. Planks go in,
+     * seeds stay (nothing takes them), and the chests go through the Interface into storage.
+     */
+    private static void standaloneJunction(GameTestHelper h) {
+        Item P = Items.OAK_PLANKS;
+        BlockPos chestAt = new BlockPos(0, 1, 0);
+        h.setBlock(chestAt, Blocks.CHEST);
+        var chest = h.getBlockEntity(chestAt, net.minecraft.world.level.block.entity.ChestBlockEntity.class);
+        chest.setItem(0, new ItemStack(Items.WHEAT_SEEDS, 5));
+        chest.setItem(1, new ItemStack(P, 16));
+        IronvaultGameTests.part(h, new BlockPos(1, 1, 0), Direction.WEST, dev.ironvault.bus.PartType.IMPORTER);
+        BlockPos at = new BlockPos(2, 1, 0);
+        h.setBlock(at, ModBlocks.AUTOCRAFTER.get());
+        AutocrafterBlockEntity crafter = h.getBlockEntity(at, AutocrafterBlockEntity.class);
+        crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(P, P, P, P, Items.AIR, P, P, P, P), new ItemStack(Items.CHEST))));
+        crafter.setStandalone(true, null);
+        BlockPos ifaceAt = new BlockPos(3, 1, 0);
+        h.setBlock(ifaceAt, ModBlocks.INTERFACE.get());
+        h.setBlock(new BlockPos(4, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.getBlockEntity(new BlockPos(4, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        var cell = IronvaultGameTests.powerCell(h, new BlockPos(4, 1, 1), dev.ironvault.power.PowerCellBlockEntity.CAPACITY);
+        var level = h.getLevel();
+        StorageNetwork sub = network(h, new BlockPos(1, 1, 0));
+        h.assertTrue(sub.contains(level, h.absolutePos(at)), "the Autocrafter is on the Importer's network");
+        h.assertFalse(sub.contains(level, h.absolutePos(ifaceAt)), "the Interface isn't: that network ends there");
+        h.assertFalse(network(h, ifaceAt).contains(level, h.absolutePos(at)), "and the Autocrafter isn't on the storage network");
+        h.startSequence()
+                .thenExecuteAfter(40, () -> {
+                    h.assertValueEqual(IronvaultGameTests.count(chest, P), 16, "no power came in: the Importer's network is down");
+                    h.getBlockEntity(ifaceAt, dev.ironvault.iface.InterfaceBlockEntity.class).logic().energy().card()
+                            .setItem(0, new ItemStack(ModItems.ENERGY_CARD.get()));
+                })
+                .thenWaitUntil(() -> h.assertValueEqual(network(h, ifaceAt).count(ItemResource.of(Items.CHEST)), 2L,
+                        "both chests went through the Interface into storage"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(IronvaultGameTests.count(chest, P), 0, "the Importer took the planks");
+                    h.assertValueEqual(IronvaultGameTests.count(chest, Items.WHEAT_SEEDS), 5, "nothing on that network takes seeds");
+                    h.assertTrue(crafter.standalone().output().isEmpty(), "nothing left in its output");
+                    h.assertTrue(cell.getEnergy() < dev.ironvault.power.PowerCellBlockEntity.CAPACITY, "the power came from the storage network");
+                })
+                .thenSucceed();
+    }
+
+    /** Two Autocrafters working on their own share one Interface: each pushes its results into it and takes power through it. */
+    private static void standaloneSharedInterface(GameTestHelper h) {
+        Item P = Items.OAK_PLANKS, A = Items.AIR;
+        BlockPos ifaceAt = new BlockPos(1, 1, 1);
+        h.setBlock(ifaceAt, ModBlocks.INTERFACE.get());
+        h.getBlockEntity(ifaceAt, dev.ironvault.iface.InterfaceBlockEntity.class).logic().energy().card().setItem(0, new ItemStack(ModItems.ENERGY_CARD.get()));
+        h.setBlock(new BlockPos(1, 1, 2), ModBlocks.DISK_DRIVE.get());
+        h.getBlockEntity(new BlockPos(1, 1, 2), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        powered(h, new BlockPos(1, 1, 3));
+        BlockPos left = new BlockPos(0, 1, 1), right = new BlockPos(2, 1, 1);
+        h.setBlock(left, ModBlocks.AUTOCRAFTER.get());
+        h.setBlock(right, ModBlocks.AUTOCRAFTER.get());
+        AutocrafterBlockEntity chests = h.getBlockEntity(left, AutocrafterBlockEntity.class);
+        AutocrafterBlockEntity tables = h.getBlockEntity(right, AutocrafterBlockEntity.class);
+        chests.getPatterns().setItem(0, encoded(new PatternData(stacks(P, P, P, P, A, P, P, P, P), new ItemStack(Items.CHEST))));
+        tables.getPatterns().setItem(0, encoded(new PatternData(stacks(P, P, A, P, P, A, A, A, A), new ItemStack(Items.CRAFTING_TABLE))));
+        chests.setStandalone(true, null);
+        tables.setStandalone(true, null);
+        h.assertValueEqual(pipeIn(pipes(h, left), P, 16), 16, "planks for two chests");
+        h.assertValueEqual(pipeIn(pipes(h, right), P, 8), 8, "planks for two crafting tables");
+        h.succeedWhen(() -> {
+            StorageNetwork main = network(h, ifaceAt);
+            h.assertValueEqual(main.count(ItemResource.of(Items.CHEST)), 2L, "the chests went in");
+            h.assertValueEqual(main.count(ItemResource.of(Items.CRAFTING_TABLE)), 2L, "and the crafting tables");
+        });
+    }
+
+    /**
+     * Two Autocrafters side by side, working on their own, share a network: the ingots the first makes go to the second
+     * (a pattern there uses them), not into storage, and the FE the second takes through its Interface reaches the first.
+     */
+    private static void standaloneRow(GameTestHelper h) {
+        Item N = Items.IRON_NUGGET, I = Items.IRON_INGOT, A = Items.AIR;
+        BlockPos first = new BlockPos(0, 1, 1), second = new BlockPos(1, 1, 1), ifaceAt = new BlockPos(2, 1, 1);
+        h.setBlock(first, ModBlocks.AUTOCRAFTER.get());
+        h.setBlock(second, ModBlocks.AUTOCRAFTER.get());
+        h.setBlock(ifaceAt, ModBlocks.INTERFACE.get());
+        h.getBlockEntity(ifaceAt, dev.ironvault.iface.InterfaceBlockEntity.class).logic().energy().card().setItem(0, new ItemStack(ModItems.ENERGY_CARD.get()));
+        h.setBlock(new BlockPos(2, 1, 2), ModBlocks.DISK_DRIVE.get());
+        h.getBlockEntity(new BlockPos(2, 1, 2), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        powered(h, new BlockPos(2, 1, 3));
+        AutocrafterBlockEntity ingots = h.getBlockEntity(first, AutocrafterBlockEntity.class);
+        AutocrafterBlockEntity shears = h.getBlockEntity(second, AutocrafterBlockEntity.class);
+        ingots.getPatterns().setItem(0, encoded(new PatternData(stacks(N, N, N, N, N, N, N, N, N), new ItemStack(I))));
+        shears.getPatterns().setItem(0, encoded(new PatternData(stacks(A, I, A, I, A, A, A, A, A), new ItemStack(Items.SHEARS))));
+        ingots.setStandalone(true, null);
+        shears.setStandalone(true, null);
+        h.assertValueEqual(pipeIn(pipes(h, first), N, 18), 18, "nuggets for two ingots");
+        h.succeedWhen(() -> {
+            StorageNetwork main = network(h, ifaceAt);
+            h.assertValueEqual(main.count(ItemResource.of(Items.SHEARS)), 1L, "shears made from the first one's ingots");
+            h.assertValueEqual(main.count(ItemResource.of(I)), 0L, "the ingots didn't go into storage");
+            h.assertTrue(ingots.standalone().output().isEmpty(), "nothing left in the first one's output");
+        });
+    }
+
+    /**
+     * A pattern set to send its result back: the ingots go into the input, where the shears pattern uses them. Set back to
+     * the output, the next ingot goes there.
+     */
+    private static void standaloneLoopPattern(GameTestHelper h) {
+        Item N = Items.IRON_NUGGET, I = Items.IRON_INGOT, A = Items.AIR;
+        BlockPos at = new BlockPos(1, 1, 1);
+        h.setBlock(at, ModBlocks.AUTOCRAFTER.get());
+        h.setBlock(new BlockPos(1, 1, 2), ModBlocks.CREATIVE_POWER_CELL.get());
+        AutocrafterBlockEntity crafter = h.getBlockEntity(at, AutocrafterBlockEntity.class);
+        crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(N, N, N, N, N, N, N, N, N), new ItemStack(I))));
+        crafter.getPatterns().setItem(1, encoded(new PatternData(stacks(A, I, A, I, A, A, A, A, A), new ItemStack(Items.SHEARS))));
+        crafter.setStandalone(true, null);
+        crafter.toggleLoop(0);
+        h.assertTrue(crafter.loops(0), "the ingot pattern sends its result back");
+        h.assertValueEqual(pipeIn(pipes(h, at), N, 18), 18, "nuggets for two ingots");
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(crafter.standalone().output().countItem(Items.SHEARS), 1, "shears from the ingots"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(crafter.standalone().output().countItem(I), 0, "no ingot went to the output");
+                    h.assertValueEqual(crafter.standalone().count(I), 0, "both were used");
+                    crafter.toggleLoop(0);
+                    h.assertValueEqual(pipeIn(pipes(h, at), N, 9), 9, "nuggets for one more");
+                })
+                .thenWaitUntil(() -> h.assertValueEqual(crafter.standalone().output().countItem(I), 1, "now the ingot goes to the output"))
                 .thenSucceed();
     }
 

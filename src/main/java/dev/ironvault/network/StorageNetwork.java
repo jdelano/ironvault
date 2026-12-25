@@ -41,6 +41,8 @@ public class StorageNetwork {
     private long storedEnergy;
     private long energyCapacity;
     private List<PowerCellBlockEntity> cells = List.of();
+    /** Autocrafters working on their own: the FE they hold keeps the network up when nothing else can. */
+    private List<dev.ironvault.crafting.AutocrafterBlockEntity> crafterSources = List.of();
     private boolean creativePower;
     /** The FE disks in the network's drives, as of this tick. */
     private dev.ironvault.storage.EnergyPool energyDisks = dev.ironvault.storage.EnergyPool.EMPTY;
@@ -80,8 +82,9 @@ public class StorageNetwork {
 
     /**
      * Charges this tick's upkeep to the network's Power Cells (at most once per game tick, however
-     * many times it is called), and to its FE disks when the cells run short: the network stays up before any machine
-     * gets power. With too little stored energy the network goes offline.
+     * many times it is called), to its FE disks when the cells run short, and last to the FE of Autocrafters on it that
+     * work on their own (a network behind an Autocrafter, powered through an Interface): the network stays up before any
+     * machine gets power. With too little stored energy the network goes offline.
      */
     public void updatePower() {
         long now = level.getGameTime();
@@ -94,8 +97,14 @@ public class StorageNetwork {
         boolean creative = false;
         List<PowerCellBlockEntity> cells = new ArrayList<>();
         List<dev.ironvault.storage.DiskEnergy> disks = new ArrayList<>();
+        List<dev.ironvault.crafting.AutocrafterBlockEntity> crafters = new ArrayList<>();
+        long crafterEnergy = 0;
         for (BlockEntity be : blockEntities()) {
             if (be instanceof PowerConsumer consumer) cost += consumer.energyUpkeep();
+            if (be instanceof dev.ironvault.crafting.AutocrafterBlockEntity a && a.isStandalone()) {
+                crafters.add(a);
+                crafterEnergy += a.standaloneEnergy().getAmountAsLong();
+            }
             if (be instanceof dev.ironvault.block.entity.DiskDriveBlockEntity drive) drive.provideEnergyDisks(disks::add);
             if (be instanceof PowerCellBlockEntity cell) {
                 if (cell.isCreative()) {
@@ -111,6 +120,7 @@ public class StorageNetwork {
         upkeep = cost;
         energyCapacity = capacity;
         this.cells = cells;
+        crafterSources = crafters;
         creativePower = creative;
         energyDisks = disks.isEmpty() ? dev.ironvault.storage.EnergyPool.EMPTY : new dev.ironvault.storage.EnergyPool(disks);
         long diskEnergy = energyDisks.getAmountAsLong();
@@ -119,13 +129,13 @@ public class StorageNetwork {
             // their network was running, so a rebuild neither stops a running network nor skips the restart wait.
             for (PowerCellBlockEntity cell : cells) powered |= cell.networkRunning();
         }
-        long available = stored + diskEnergy;
+        long available = stored + diskEnergy + crafterEnergy;
         if (!Config.requirePower() || cost == 0 || creative) {
             // Networks whose devices cost nothing (e.g. a lone Vault Chest) run without a Power Cell,
             // and a Creative Power Cell runs any network for free (and keeps its FE disks full).
             powered = true;
             if (creative) energyDisks.fill();
-        } else if ((cells.isEmpty() && disks.isEmpty()) || available < cost || (!powered && available < (long) cost * RESTART_BUFFER_TICKS)) {
+        } else if ((cells.isEmpty() && disks.isEmpty() && crafters.isEmpty()) || available < cost || (!powered && available < (long) cost * RESTART_BUFFER_TICKS)) {
             // Once offline, wait for a second's worth of upkeep before restarting, so a network that
             // uses slightly more than it makes does not flicker on and off every tick.
             powered = false;
@@ -135,8 +145,12 @@ public class StorageNetwork {
                 if (remaining <= 0) break;
                 remaining -= cell.drain(remaining);
             }
-            // What the cells couldn't cover comes off the FE disks
-            if (remaining > 0) energyDisks.drain(remaining);
+            // What the cells couldn't cover comes off the FE disks, then the Autocrafters
+            if (remaining > 0) remaining -= (int) Math.min(remaining, energyDisks.drain(remaining));
+            for (dev.ironvault.crafting.AutocrafterBlockEntity a : crafters) {
+                if (remaining <= 0) break;
+                remaining -= a.drainStandaloneEnergy(remaining);
+            }
             stored = Math.max(0, stored - cost);
             powered = true;
         }
@@ -251,6 +265,34 @@ public class StorageNetwork {
         for (PowerCellBlockEntity cell : cells) {
             if (taken >= max || spare <= 0) break;
             int got = cell.drain((int) Math.min(max - taken, spare));
+            taken += got;
+            spare -= got;
+        }
+        return taken;
+    }
+
+    /** The Autocrafters on the network that work on their own, as of this tick. */
+    public List<dev.ironvault.crafting.AutocrafterBlockEntity> standaloneCrafters() {
+        updatePower();
+        return crafterSources;
+    }
+
+    /**
+     * Takes up to {@code max} FE for an Autocrafter beyond one of the network's Interfaces (with an FE Card): like
+     * {@link #drawEnergy}, then from the FE of Autocrafters on this network that work on their own, so power passes along
+     * a chain of them. What's left keeps the network up. @return the FE taken.
+     */
+    public int drawEnergyAcross(int max) {
+        int taken = drawEnergy(max);
+        if (taken >= max || creativePower) return taken;
+        long spare = 0;
+        for (dev.ironvault.crafting.AutocrafterBlockEntity a : crafterSources) spare += a.standaloneEnergy().getAmountAsLong();
+        // Cells left above their reserve were all taken; the reserve is kept in the Autocrafters too
+        spare -= Math.max(0, (long) upkeep * RESTART_BUFFER_TICKS - storedEnergy);
+        for (dev.ironvault.crafting.AutocrafterBlockEntity a : crafterSources) {
+            if (taken >= max || spare <= 0) break;
+            if (a.isRemoved()) continue;
+            int got = a.drainStandaloneEnergy((int) Math.min(max - taken, spare));
             taken += got;
             spare -= got;
         }
@@ -387,6 +429,18 @@ public class StorageNetwork {
         if (resource.isEmpty() || amount <= 0) return 0;
         long credited = creditJobs(resource, amount, simulate);
         return credited + insert(storages(), resource, amount - credited, simulate);
+    }
+
+    /**
+     * Inserts what an Autocrafter working on its own made: jobs waiting for it first, then any storage but the
+     * Autocrafter's own input ({@code except}). @return how many went in.
+     */
+    public long insertExcept(ItemResource resource, long amount, ItemStorage except) {
+        if (resource.isEmpty() || amount <= 0) return 0;
+        long credited = creditJobs(resource, amount, false);
+        List<ItemStorage> list = storages();
+        list.remove(except);
+        return credited + insert(list, resource, amount - credited, false);
     }
 
     /** @return how many were removed. Lowest-priority storages are drained first. */

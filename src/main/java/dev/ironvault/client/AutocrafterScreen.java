@@ -44,6 +44,9 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
     private final int scrollX;
     private Button cancelButton;
     private dev.ironvault.client.widget.@org.jspecify.annotations.Nullable IconButton reserveButton;
+    /** Over the output grid: while on, a click on a pattern sends its result back into the input (or out again). */
+    private dev.ironvault.client.widget.@org.jspecify.annotations.Nullable IconButton loopButton;
+    private boolean looping;
     private dev.ironvault.client.widget.@org.jspecify.annotations.Nullable IconButton modeButton;
     /** The mode switch sits at the right end of the title bar, across from the close box, in both modes. */
     private static final int MODE_W = 12;
@@ -75,8 +78,23 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
                 12, 12, () -> dev.ironvault.client.widget.Icons.RESERVE, null, () -> reserving,
                 () -> Component.translatable(reserving ? "gui.ironvault.autocrafter.reserve.on" : "gui.ironvault.autocrafter.reserve").append("\n")
                         .append(Component.translatable("gui.ironvault.autocrafter.reserve.tooltip").withStyle(ChatFormatting.GRAY)),
-                b -> reserving = !reserving));
+                b -> {
+                    reserving = !reserving;
+                    if (reserving) looping = false;
+                }));
         reserveButton.visible = menu.standalone();
+        // Over the output grid's right end: choose patterns whose result goes back into the input
+        int outputX = menu.isAdvanced() ? memoryX : AutocrafterMenu.REGULAR_OUTPUT_X;
+        int outputY = menu.isAdvanced() ? AutocrafterMenu.ADVANCED_OUTPUT_Y : AutocrafterMenu.GRID_Y;
+        loopButton = addRenderableWidget(new dev.ironvault.client.widget.IconButton(leftPos + outputX + 54 - 12, topPos + outputY - 13,
+                12, 12, () -> dev.ironvault.client.widget.Icons.LOOP, null, () -> looping,
+                () -> Component.translatable(looping ? "gui.ironvault.autocrafter.loop.on" : "gui.ironvault.autocrafter.loop").append("\n")
+                        .append(Component.translatable("gui.ironvault.autocrafter.loop.tooltip").withStyle(ChatFormatting.GRAY)),
+                b -> {
+                    looping = !looping;
+                    if (looping) reserving = false;
+                }));
+        loopButton.visible = menu.standalone();
         modeButton = addRenderableWidget(new dev.ironvault.client.widget.IconButton(leftPos + imageWidth - GuiUtil.CLOSE_X - MODE_W, topPos + 2,
                 MODE_W, MODE_W, () -> menu.standalone() ? dev.ironvault.client.widget.Icons.MODE_STANDALONE : dev.ironvault.client.widget.Icons.MODE_NETWORK,
                 null, () -> false, () -> {
@@ -98,8 +116,12 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         cancelButton.active = menu.hasJob() && !menu.standalone();
         cancelButton.visible = cancelButton.active;
         if (reserveButton != null) reserveButton.visible = menu.standalone();
+        if (loopButton != null) loopButton.visible = menu.standalone();
         if (modeButton != null) modeButton.active = menu.standalone() || !menu.busy();
-        if (!menu.standalone()) reserving = false;
+        if (!menu.standalone()) {
+            reserving = false;
+            looping = false;
+        }
         scroller.setRows(rows(), MEMORY_ROWS);
     }
 
@@ -263,6 +285,12 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         for (int i = 0; i < AutocrafterBlockEntity.DISK_SLOTS; i++) {
             if ((locked & (1 << i)) != 0) padlock(g, memoryX + i * 18 + 9, l.diskY());
         }
+    }
+
+    private static void loopMark(GuiGraphicsExtractor g, int x, int y) {
+        g.fill(x, y, x + 9, y + 9, 0xFFFFFFFF);
+        g.outline(x, y, 9, 9, 0xFF000000);
+        GuiUtil.icon(g, dev.ironvault.client.widget.Icons.LOOP, x + 1, y + 1, 7, 7, 0xFF000000);
     }
 
     private static void padlock(GuiGraphicsExtractor g, int x, int y) {
@@ -537,6 +565,11 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         if (pattern >= menu.unlockedPatterns()) {
             lines = new ArrayList<>(lines);
             lines.add(Component.translatable("gui.ironvault.autocrafter.pattern_locked").withStyle(ChatFormatting.GOLD));
+        } else if (pattern >= 0 && menu.standalone()) {
+            lines = new ArrayList<>(lines);
+            lines.add(Component.translatable(menu.loops(pattern) ? "gui.ironvault.autocrafter.loop.back" : "gui.ironvault.autocrafter.loop.out")
+                    .withStyle(menu.loops(pattern) ? ChatFormatting.BLUE : ChatFormatting.GRAY));
+            if (looping) lines.add(Component.translatable("gui.ironvault.autocrafter.loop.hint").withStyle(ChatFormatting.DARK_GRAY));
         }
         List<Component> reserved = reservationLines(hoveredSlot);
         if (!reserved.isEmpty()) {
@@ -611,6 +644,9 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
     protected void renderSlotContents(GuiGraphicsExtractor g, net.minecraft.world.item.ItemStack stack, Slot slot,
                                       @org.jspecify.annotations.Nullable String itemCount) {
         if (patternSlot(slot) < 0 || !GuiUtil.patternAsOutput(g, font, stack, slot.x, slot.y)) super.renderSlotContents(g, stack, slot, itemCount);
+        // A pattern whose result goes back into the input (working on its own): a circling arrow in its corner, over the item
+        int pattern = patternSlot(slot);
+        if (pattern >= 0 && pattern < menu.unlockedPatterns() && menu.standalone() && menu.loops(pattern)) loopMark(g, slot.x, slot.y);
     }
 
     /** The pattern slot a menu slot is, or -1. */
@@ -638,6 +674,15 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
                 Slot slot = menu.slots.get(AutocrafterMenu.INPUT_START + i);
                 if (!isHovering(slot.x, slot.y, 16, 16, event.x(), event.y())) continue;
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId, AutocrafterMenu.RESERVE_BUTTONS + i);
+                return true;
+            }
+        }
+        // Loop on: a click on a pattern switches where its result goes instead of moving it
+        if (looping && menu.standalone() && (event.button() == 0 || event.button() == 1)) {
+            for (int i = 0; i < menu.unlockedPatterns(); i++) {
+                Slot slot = menu.slots.get(i);
+                if (!slot.hasItem() || !isHovering(slot.x, slot.y, 16, 16, event.x(), event.y())) continue;
+                minecraft.gameMode.handleInventoryButtonClick(menu.containerId, AutocrafterMenu.LOOP_BUTTONS + i);
                 return true;
             }
         }

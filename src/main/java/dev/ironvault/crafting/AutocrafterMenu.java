@@ -93,6 +93,8 @@ public class AutocrafterMenu extends AbstractContainerMenu {
     public static final int KEEP_X = 246;
     /** Reserve input slot {@code i} for the carried item (or what's in it), or clear its reservation: {@code RESERVE_BUTTONS + i}. */
     public static final int RESERVE_BUTTONS = 20_000;
+    /** Send pattern slot {@code i}'s result back into the input, or to the output again: {@code LOOP_BUTTONS + i}. */
+    public static final int LOOP_BUTTONS = 30_000;
     /** Where the standalone input and output grids sit, in each tier's window. */
     public static final int REGULAR_INPUT_X = 72;
     public static final int REGULAR_OUTPUT_X = 180;
@@ -241,6 +243,11 @@ public class AutocrafterMenu extends AbstractContainerMenu {
 
     public int standaloneCapacity() {
         return advanced ? AutocrafterBlockEntity.ADVANCED_STANDALONE_CAPACITY : AutocrafterBlockEntity.STANDALONE_CAPACITY;
+    }
+
+    /** Client side: whether a pattern slot's result goes back into the input (working on its own). */
+    public boolean loops(int slot) {
+        return slot >= 0 && slot < 64 && (clientState.loops() & 1L << slot) != 0;
     }
 
     /** Client side: the item an input slot is reserved for, or an empty stack. */
@@ -395,7 +402,7 @@ public class AutocrafterMenu extends AbstractContainerMenu {
                 memory.types(), memory.maxTypes(), job == null ? 0 : job.memoryItems(), be.lockedDisks(),
                 memory.fluidUsed(), memory.fluidCapacity(), memory.fluidTypes(), memory.fluidMaxTypes(),
                 job == null ? 0 : job.memoryFluid(), contents, helpStep == null ? ItemResource.EMPTY : helpStep,
-                helpTarget == null ? 0 : be.helpAmount(), reservedList(be.standalone()));
+                helpTarget == null ? 0 : be.helpAmount(), reservedList(be.standalone()), be.loopPatterns());
     }
 
     private static List<Resource> reservedList(StandaloneCrafter crafter) {
@@ -438,6 +445,12 @@ public class AutocrafterMenu extends AbstractContainerMenu {
         }
         if (id == BUTTON_DISK_PUT || id == BUTTON_DISK_TAKE || id == BUTTON_DISK_TO_INVENTORY) {
             return advanced && be != null && !be.isStandalone() && clickDiskStack(id);
+        }
+        if (id >= LOOP_BUTTONS && id < LOOP_BUTTONS + AutocrafterBlockEntity.MAX_PATTERN_SLOTS) {
+            if (be == null || !be.isStandalone()) return false;
+            be.toggleLoop(id - LOOP_BUTTONS);
+            syncTimer = 0;
+            return true;
         }
         if (id >= RESERVE_BUTTONS && id < RESERVE_BUTTONS + StandaloneCrafter.INPUT_SLOTS) {
             if (be == null || !standalone()) return false;

@@ -40,6 +40,10 @@ import org.jspecify.annotations.Nullable;
  *     there only if its recipe gives it back, and it goes back there, so what's kept is never used up by accident.</li>
  *     <li>A worn copy of an ingredient that wears with each craft counts as the ingredient; the most worn goes first.
  *     A pattern with substitutes takes the other items its recipe accepts.</li>
+ *     <li>A pattern can send its result back into the input instead of the output (for the next step of a chain, like
+ *     Mystical Agriculture's essence tiers); it crafts only when the input takes the result.</li>
+ *     <li>On a network (the one on its sides that aren't Interfaces), it's storage that only takes things in: what its
+ *     patterns use, by the same rules as pipes, before any other storage.</li>
  * </ul>
  */
 public final class StandaloneCrafter {
@@ -47,7 +51,11 @@ public final class StandaloneCrafter {
     public static final int OUTPUT_SLOTS = 9;
     public static final int KEEP_SLOTS = 3;
 
-    private final Supplier<List<PatternData>> patterns;
+    /** A pattern and whether its result goes back into the input. */
+    public record Entry(PatternData pattern, boolean loop) {
+    }
+
+    private final Supplier<List<Entry>> patterns;
     private final Supplier<@Nullable ServerLevel> level;
     private final BooleanSupplier standalone;
     private final SimpleContainer input;
@@ -57,10 +65,48 @@ public final class StandaloneCrafter {
     /** Per input slot, the item it's reserved for (one, count 1), or empty for a free slot. */
     private final SimpleContainer reserved;
     private final ResourceHandler<ItemResource> pipes;
+    /** The input slots alone: they take what pipes (or the network) bring, and give nothing back. */
+    private final ResourceHandler<ItemResource> in;
+    /** The input as network storage: it takes what its patterns use, first of every storage, and holds nothing to take. */
+    private final dev.ironvault.network.ItemStorage storage = new dev.ironvault.network.ItemStorage() {
+        @Override
+        public void collect(Map<ItemResource, Long> out) {
+        }
+
+        @Override
+        public long insert(ItemResource resource, long amount, boolean simulate) {
+            if (resource.isEmpty() || amount <= 0) return 0;
+            try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                int n = in.insert(resource, (int) Math.min(Integer.MAX_VALUE, amount), tx);
+                if (!simulate) tx.commit();
+                return n;
+            }
+        }
+
+        @Override
+        public long extract(ItemResource resource, long amount, boolean simulate) {
+            return 0;
+        }
+
+        @Override
+        public boolean contains(ItemResource resource) {
+            return false;
+        }
+
+        @Override
+        public boolean prefers(ItemResource resource) {
+            return insert(resource, 1, true) > 0;
+        }
+
+        @Override
+        public int priority() {
+            return Integer.MAX_VALUE;
+        }
+    };
     /** What the last craft made, for the window. */
     private ItemStack lastMade = ItemStack.EMPTY;
 
-    public StandaloneCrafter(Runnable onChange, Supplier<List<PatternData>> patterns, Supplier<@Nullable ServerLevel> level, BooleanSupplier standalone) {
+    public StandaloneCrafter(Runnable onChange, Supplier<List<Entry>> patterns, Supplier<@Nullable ServerLevel> level, BooleanSupplier standalone) {
         this.patterns = patterns;
         this.level = level;
         this.standalone = standalone;
@@ -102,7 +148,7 @@ public final class StandaloneCrafter {
                 onChange.run();
             }
         };
-        ResourceHandler<ItemResource> in = new DelegatingResourceHandler<>(VanillaContainerWrapper.of(input)) {
+        this.in = new DelegatingResourceHandler<>(VanillaContainerWrapper.of(input)) {
             @Override
             public int insert(int index, ItemResource resource, int amount, TransactionContext transaction) {
                 return standalone.getAsBoolean() ? super.insert(index, resource, amount, transaction) : 0;
@@ -157,6 +203,11 @@ public final class StandaloneCrafter {
         reserved.setItem(slot, ItemStack.EMPTY);
     }
 
+    /** The input as storage on its network (working on its own). */
+    public dev.ironvault.network.ItemStorage storage() {
+        return storage;
+    }
+
     /** What pipes see: they put ingredients in (while it works on its own) and take results out. */
     public ResourceHandler<ItemResource> pipes() {
         return pipes;
@@ -193,7 +244,8 @@ public final class StandaloneCrafter {
         ServerLevel lvl = level.get();
         int most = 0;
         Set<ItemResource> variants = new HashSet<>();
-        for (PatternData pattern : patterns.get()) {
+        for (Entry entry : patterns.get()) {
+            PatternData pattern = entry.pattern();
             if (pattern.processing()) continue;
             List<List<ItemResource>> alternatives = pattern.substitutes() && lvl != null ? Substitutes.slots(pattern, lvl) : List.of();
             int inGrid = 0;
@@ -227,9 +279,9 @@ public final class StandaloneCrafter {
         int made = 0;
         for (int n = 0; n < crafts; n++) {
             boolean any = false;
-            for (PatternData pattern : patterns.get()) {
-                if (pattern.processing()) continue;
-                if (craftOnce(pattern, level)) {
+            for (Entry entry : patterns.get()) {
+                if (entry.pattern().processing()) continue;
+                if (craftOnce(entry.pattern(), entry.loop(), level)) {
                     any = true;
                     made++;
                     break;
@@ -245,8 +297,11 @@ public final class StandaloneCrafter {
         return index < INPUT_SLOTS ? input.getItem(index) : keep.getItem(index - INPUT_SLOTS);
     }
 
-    /** One craft of a pattern, if the input has what it takes and the output has room for what it makes. */
-    private boolean craftOnce(PatternData pattern, ServerLevel level) {
+    /**
+     * One craft of a pattern, if the input has what it takes and there's room for what it makes: in the output, or for a
+     * pattern that sends its result back ({@code loop}), in the input, as pipes would put it there.
+     */
+    private boolean craftOnce(PatternData pattern, boolean loop, ServerLevel level) {
         Map<Integer, Integer> take = new HashMap<>();
         List<ItemStack> grid = match(pattern, level, take);
         if (grid == null) return false;
@@ -260,7 +315,7 @@ public final class StandaloneCrafter {
         // What comes back as one of the ingredients goes back where it came from; the result and anything else go out
         List<ItemStack> back = new ArrayList<>();
         List<ItemStack> out = new ArrayList<>();
-        out.add(crafted.result().copy());
+        if (!loop) out.add(crafted.result().copy());
         for (ItemStack r : crafted.remainders()) {
             if (r.isEmpty()) continue;
             boolean ingredient = false;
@@ -284,6 +339,7 @@ public final class StandaloneCrafter {
         for (ItemStack r : out) {
             if (!addTo(outCopy, r).isEmpty()) return false;
         }
+        if (loop && !addToInput(inCopy, crafted.result()).isEmpty()) return false;
         for (int i = 0; i < INPUT_SLOTS; i++) input.setItem(i, inCopy.getItem(i));
         for (int i = 0; i < KEEP_SLOTS; i++) keep.setItem(i, keepCopy.getItem(i));
         for (int i = 0; i < OUTPUT_SLOTS; i++) output.setItem(i, outCopy.getItem(i));
@@ -354,6 +410,28 @@ public final class StandaloneCrafter {
         SimpleContainer c = new SimpleContainer(from.getContainerSize());
         for (int i = 0; i < from.getContainerSize(); i++) c.setItem(i, from.getItem(i).copy());
         return c;
+    }
+
+    /** Adds a stack to the input (or a copy of it) by the rules pipes follow; returns what didn't fit. */
+    private ItemStack addToInput(SimpleContainer c, ItemStack stack) {
+        ItemStack left = stack.copy();
+        for (int pass = 0; pass < 2 && !left.isEmpty(); pass++) {
+            for (int i = 0; i < c.getContainerSize() && !left.isEmpty(); i++) {
+                ItemStack there = c.getItem(i);
+                if (pass == 0 ? there.isEmpty() : !there.isEmpty()) continue;
+                if (!mayInsert(c, i, left)) continue;
+                if (there.isEmpty()) {
+                    int move = Math.min(left.getCount(), left.getMaxStackSize());
+                    c.setItem(i, left.copyWithCount(move));
+                    left.shrink(move);
+                } else {
+                    int move = Math.min(left.getCount(), there.getMaxStackSize() - there.getCount());
+                    there.grow(move);
+                    left.shrink(move);
+                }
+            }
+        }
+        return left;
     }
 
     /** Adds a stack to a container's slots, the same item's first; returns what didn't fit. */

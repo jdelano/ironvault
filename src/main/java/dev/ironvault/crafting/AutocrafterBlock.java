@@ -16,6 +16,16 @@ import org.jspecify.annotations.Nullable;
 
 /** Holds up to 9 encoded patterns and crafts them on request. More Autocrafters run more jobs at once. */
 public class AutocrafterBlock extends NetworkEntityBlock {
+    /**
+     * Working on its own, an Autocrafter doesn't join the network through an Interface facing it (a block, or a Slim
+     * Interface on a cable): its network ends there, and the Interface is where its results go out and power comes in.
+     */
+    @Override
+    public boolean joinsOn(net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.core.Direction side) {
+        return !(level.getBlockEntity(pos) instanceof AutocrafterBlockEntity crafter && crafter.isStandalone()
+                && AutocrafterBlockEntity.interfaceFacing(level, pos, side) != null);
+    }
+
     public static final MapCodec<AutocrafterBlock> CODEC = simpleCodec(AutocrafterBlock::new);
 
     public AutocrafterBlock(Properties properties) {

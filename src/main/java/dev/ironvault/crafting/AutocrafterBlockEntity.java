@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -50,7 +52,7 @@ import org.jspecify.annotations.Nullable;
  * pattern slots, and each Speed Upgrade (up to four) adds another helping of crafts per operation. Rows
  * locked again by taking a Stack Upgrade out keep their patterns, unused, until they are taken out.
  */
-public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider, PowerConsumer, QuickInsertTarget {
+public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider, PowerConsumer, QuickInsertTarget, dev.ironvault.network.StorageProvider {
     /** Pattern slots in a row; a regular Autocrafter has just the one row. */
     public static final int PATTERN_SLOTS = 9;
     public static final int PATTERN_ROWS = 5;
@@ -156,7 +158,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private @Nullable Resource helpStep;
 
     /** With no network around it, it works on its own from its input and output slots. */
-    private final StandaloneCrafter standalone = new StandaloneCrafter(this::setChanged, this::patternList,
+    private final StandaloneCrafter standalone = new StandaloneCrafter(this::setChanged, this::standalonePatterns,
             () -> level instanceof ServerLevel s ? s : null, this::isStandalone);
     /**
      * The FE it crafts with when working on its own: anything can push FE in (another mod's cable, a generator beside
@@ -167,6 +169,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private long fedAt = Long.MIN_VALUE;
     /** Switched to work on its own (Standalone) rather than for the network's jobs (Network, the default). */
     private boolean standaloneMode;
+    /** Working on its own: the pattern slots (bits) whose result goes back into the input instead of the output. */
+    private long loopPatterns;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -267,22 +271,32 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         standaloneMode = on;
         usageDirty = true;
         setChanged();
+        // Working on its own it doesn't join the Interfaces facing it: the networks on either side split (or join again)
+        NetworkManager.invalidate(level);
         if (level instanceof ServerLevel serverLevel) refreshDiskUsage(serverLevel);
         return true;
     }
 
     /**
-     * One operation working on its own: tops its FE up from the network's Power Cells, then makes as many crafts as it
-     * can pay for, at {@link #STANDALONE_CRAFT_FE} each, up to its usual crafts per operation.
+     * One operation working on its own: tops its FE up (from its network's FE Disks and Power Cells, through each
+     * Interface facing it that has an FE Card from the network beyond, and from Autocrafters on its network holding more
+     * than it), makes as many crafts as it can pay for, at {@link #STANDALONE_CRAFT_FE} each, up to its usual crafts per
+     * operation, then pushes its results out: into the Interfaces facing it, then into storage on its own network (not its
+     * own input); what nothing takes stays in its output.
      */
     private void standaloneTick(ServerLevel level, @Nullable StorageNetwork network) {
+        List<Junction> junctions = junctions(level);
         int room = standaloneEnergy.getCapacityAsInt() - standaloneEnergy.getAmountAsInt();
-        if (network != null && room > 0) {
-            int got = network.drawEnergy(room);
-            if (got > 0) {
-                standaloneEnergy.set(standaloneEnergy.getAmountAsInt() + got);
-                fedAt = level.getGameTime();
-            }
+        int got = 0;
+        if (network != null && room > 0) got += network.drawEnergy(room);
+        for (Junction j : junctions) {
+            if (got >= room) break;
+            if (j.powers()) got += j.network().drawEnergyAcross(room - got);
+        }
+        if (network != null && got < room) got += shareEnergy(network, room - got, standaloneEnergy.getAmountAsInt() + got);
+        if (got > 0) {
+            standaloneEnergy.set(standaloneEnergy.getAmountAsInt() + got);
+            fedAt = level.getGameTime();
         }
         int affordable = Math.min(craftsPerOperation(), standaloneEnergy.getAmountAsInt() / STANDALONE_CRAFT_FE);
         int made = affordable > 0 ? standalone.craft(level, affordable) : 0;
@@ -290,7 +304,109 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
             standaloneEnergy.set(standaloneEnergy.getAmountAsInt() - made * STANDALONE_CRAFT_FE);
             setChanged();
         }
+        for (Junction j : junctions) pushResults(level, j);
+        if (network != null && network.isPowered() && !standalone.output().isEmpty()) pushResults(network);
     }
+
+    /**
+     * FE from the other Autocrafters on its network working on their own: from each holding more than it, half the
+     * difference, so power fed in through one Interface spreads along a row of them without going back and forth.
+     */
+    private int shareEnergy(StorageNetwork network, int max, int have) {
+        int taken = 0;
+        for (AutocrafterBlockEntity other : network.standaloneCrafters()) {
+            if (taken >= max) break;
+            if (other == this || other.isRemoved()) continue;
+            int diff = other.standaloneEnergy.getAmountAsInt() - (have + taken);
+            if (diff < 2) continue;
+            taken += other.drainStandaloneEnergy(Math.min(max - taken, diff / 2));
+        }
+        return taken;
+    }
+
+    /** Puts what's in its output into storage on its own network (another Autocrafter's input included, not its own). */
+    private void pushResults(StorageNetwork network) {
+        SimpleContainer out = standalone.output();
+        boolean moved = false;
+        for (int i = 0; i < out.getContainerSize(); i++) {
+            ItemStack stack = out.getItem(i);
+            if (stack.isEmpty()) continue;
+            int n = (int) network.insertExcept(ItemResource.of(stack), stack.getCount(), standalone.storage());
+            if (n <= 0) continue;
+            stack.shrink(n);
+            moved = true;
+        }
+        if (moved) out.setChanged();
+    }
+
+    /** An Interface facing an Autocrafter working on its own, on a running network the Autocrafter isn't part of. */
+    private record Junction(BlockPos pos, Direction side, StorageNetwork network, boolean powers) {
+    }
+
+    /** The Interfaces it hands results to and takes power from: one per side at most. */
+    private List<Junction> junctions(ServerLevel level) {
+        List<Junction> list = new ArrayList<>();
+        for (Direction dir : Direction.values()) {
+            BlockPos at = worldPosition.relative(dir);
+            if (!level.isLoaded(at)) continue;
+            dev.ironvault.power.EnergySupplier face = interfaceFacing(level, worldPosition, dir);
+            if (face == null) continue;
+            StorageNetwork beyond = NetworkManager.get(level, at);
+            // Not its own network seen through another side: results would only come back in, and FE go round
+            if (beyond == null || !beyond.isPowered() || beyond.contains(level, worldPosition)) continue;
+            list.add(new Junction(at, dir, beyond, face.energySupply().active()));
+        }
+        return list;
+    }
+
+    /**
+     * The Interface (block, or Slim Interface on a cable) facing an Autocrafter's side {@code dir}, or null. Working on its
+     * own, an Autocrafter doesn't join the network through it: it's where the Autocrafter's network ends.
+     */
+    public static dev.ironvault.power.@Nullable EnergySupplier interfaceFacing(net.minecraft.world.level.BlockGetter level, BlockPos pos, Direction dir) {
+        BlockPos at = pos.relative(dir);
+        BlockEntity be = level.getBlockEntity(at);
+        if (be instanceof dev.ironvault.iface.InterfaceBlockEntity iface) return iface;
+        if (be instanceof dev.ironvault.bus.CableBusBlockEntity bus && bus.getPart(dir.getOpposite()) instanceof dev.ironvault.bus.InterfacePart part) return part;
+        return null;
+    }
+
+    /** Puts what's in its output into an Interface facing it, which passes it on to its network as it does for pipes. */
+    private void pushResults(ServerLevel level, Junction j) {
+        var handler = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, j.pos(), j.side().getOpposite());
+        if (handler == null) return;
+        SimpleContainer out = standalone.output();
+        boolean moved = false;
+        for (int i = 0; i < out.getContainerSize(); i++) {
+            ItemStack stack = out.getItem(i);
+            if (stack.isEmpty()) continue;
+            try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                int n = handler.insert(ItemResource.of(stack), stack.getCount(), tx);
+                if (n <= 0) continue;
+                tx.commit();
+                stack.shrink(n);
+                moved = true;
+            }
+        }
+        if (moved) out.setChanged();
+    }
+
+    /** Working on its own, it's storage on its network that only takes in what its patterns use. */
+    @Override
+    public void provideStorages(java.util.function.Consumer<dev.ironvault.network.ItemStorage> consumer) {
+        if (standaloneMode) consumer.accept(standalone.storage());
+    }
+
+    /**
+     * Gives up to {@code max} of the FE it holds working on its own, to keep its network up or to power another
+     * Autocrafter through an Interface. @return the FE given.
+     */
+    public int drainStandaloneEnergy(int max) {
+        int n = Math.min(Math.max(0, max), standaloneEnergy.getAmountAsInt());
+        if (n > 0) standaloneEnergy.set(standaloneEnergy.getAmountAsInt() - n);
+        return n;
+    }
+
 
     public AutocrafterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.AUTOCRAFTER.get(), pos, state);
@@ -375,6 +491,33 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     /** The patterns it can craft: those in unlocked slots. */
+    /** The patterns it crafts working on its own, each with where its result goes. */
+    private List<StandaloneCrafter.Entry> standalonePatterns() {
+        List<StandaloneCrafter.Entry> list = new ArrayList<>();
+        for (int i = 0, n = unlockedPatterns(); i < n; i++) {
+            PatternData data = PatternItem.data(patterns.getItem(i));
+            if (data != null && !data.processing()) list.add(new StandaloneCrafter.Entry(data, loops(i)));
+        }
+        return list;
+    }
+
+    /** Whether the pattern in slot {@code slot} sends its result back into the input (working on its own). */
+    public boolean loops(int slot) {
+        return slot >= 0 && slot < 64 && (loopPatterns & 1L << slot) != 0;
+    }
+
+    /** Sends a pattern slot's result back into the input, or to the output again. */
+    public void toggleLoop(int slot) {
+        if (slot < 0 || slot >= MAX_PATTERN_SLOTS) return;
+        loopPatterns ^= 1L << slot;
+        setChanged();
+    }
+
+    /** The pattern slots whose result goes back into the input, as bits (for the window). */
+    public long loopPatterns() {
+        return loopPatterns;
+    }
+
     public List<PatternData> patternList() {
         List<PatternData> list = new ArrayList<>();
         for (int i = 0, n = unlockedPatterns(); i < n; i++) {
@@ -701,6 +844,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         standalone.save(output);
         output.putInt("standalone_energy", standaloneEnergy.getAmountAsInt());
         output.putBoolean("standalone_mode", standaloneMode);
+        if (loopPatterns != 0) output.putLong("standalone_loops", loopPatterns);
     }
 
     @Override
@@ -722,6 +866,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         standalone.load(input);
         standaloneEnergy.set(Math.clamp(input.getIntOr("standalone_energy", 0), 0, standaloneEnergy.getCapacityAsInt()));
         standaloneMode = input.getBooleanOr("standalone_mode", false);
+        loopPatterns = input.getLongOr("standalone_loops", 0L);
         usageDirty = true;
     }
 
