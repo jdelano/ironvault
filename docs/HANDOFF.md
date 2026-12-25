@@ -1,6 +1,8 @@
 # Handoff notes (for continuing in a new Claude Code session)
 
-`main` is release 0.6.8 (tag `v0.6.8`; jars for every release are on the `downloads` branch). In 0.6.8 a click through a facade's opening reaches the part on that side
+`main` is release 0.7.0 (tag `v0.7.0`; jars for every release are on the `downloads` branch): FE Disks and the FE
+Card, Power Cells with no input limit, one upgrade panel for every device, and Advanced Interface entries that push and
+pull (see the `v0.6-wip` notes below, which describe 0.7.0). In 0.6.8 a click through a facade's opening reaches the part on that side
 (`CableBusBlock.pick`/`inHole`, using the part's plate as the model's hole does), and facades are sturdy faces for
 ladders and torches: the cable block has `dynamicShape()` (its shape comes from the block entity, so faces aren't
 cached as the bare core's) and every shape change updates the neighbours' shapes (`CableBusBlockEntity.changed`). 0.6.7 had terminals' sort order, direction and filter saved in the client config
@@ -33,7 +35,7 @@ Terminal falling back to used items JEI counts as the same for recipes (`RecipeT
 from 0.6.2. 0.6.2 had Pattern Providers keep a pattern's layout for blocks in
 `ironvault:keeps_pattern_layout` and pulse redstone after each batch (the contract with The Eternal Blade's Eternal
 Forge, github.com/jdelano/eternal-blade). 0.6.1 added numbered terminal updates (`menu/GridSync`), one save file per
-disk (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. `v0.6-wip` holds 0.7.0: FE Disks and the FE Card. `item/EnergyDiskItem` (8 tiers, `DiskTier.energyCapacity`,
+disk (`storage/DiskFiles`) and a fast Exporter with thousands of item kinds. 0.7.0 has FE Disks and the FE Card. `item/EnergyDiskItem` (8 tiers, `DiskTier.energyCapacity`,
 1M x4 to 16G) keeps its charge by disk id in `storage/EnergyDiskSavedData` (one file); `storage/DiskEnergy` is a disk's
 transactional handler (one per disk, cached in the saved data, so every transaction sees one journal) and
 `storage/EnergyPool` all of a network's disks. Disk Drives take them (`DiskDriveBlockEntity.provideEnergyDisks`; the drive
