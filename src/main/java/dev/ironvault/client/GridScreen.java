@@ -476,32 +476,10 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         return new int[]{leftPos + TerminalLayout.GRID_X + cx * 18, topPos + TerminalLayout.GRID_Y + cy * 18};
     }
 
-    /** Upgrade side panel (wireless terminals, Vault Chest), right of the window. */
-    private static final int PANEL_W = 28;
-    private static final int PANEL_Y = 10;
-
-    private int panelX() {
-        return GridMenu.sidePanelX(imageWidth);
-    }
-
-    private int panelHeight() {
-        return menu.sideSlotCount() * 18 + 24 + (showsMagnet() ? 20 : 0);
-    }
-
-    /** Areas outside the main window that the screen uses (the side panel), so JEI can avoid them. */
+    /** The Magnet Card's mode button under the cards in the upgrade panel (wireless terminals, Vault Chest). */
     @Override
-    public List<Rect2i> getExtraAreas() {
-        List<Rect2i> areas = new ArrayList<>();
-        if (menu.hasSidePanel()) areas.add(new Rect2i(leftPos + panelX(), topPos + PANEL_Y, PANEL_W + 1, panelHeight() + 1));
-        areas.addAll(tabAreas());
-        return areas;
-    }
-
-    @Override
-    protected boolean hasClickedOutside(double mx, double my, int xo, int yo) {
-        boolean inPanel = menu.hasSidePanel() && mx >= xo + panelX() && mx < xo + panelX() + PANEL_W
-                && my >= yo + PANEL_Y && my < yo + PANEL_Y + panelHeight();
-        return !inPanel && super.hasClickedOutside(mx, my, xo, yo);
+    protected int upgradePanelExtra() {
+        return showsMagnet() ? 20 : 0;
     }
 
     // --------------------------------------------------------------- drawing
@@ -513,7 +491,6 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         boolean s7 = GuiUtil.system7();
         int x = leftPos;
         int y = topPos;
-        if (menu.hasSidePanel()) GuiUtil.panel(g, x + panelX(), y + PANEL_Y, PANEL_W, panelHeight());
         extractWindow(g);
         GuiUtil.textField(g, searchFieldX, y + TerminalLayout.SEARCH_Y, searchFieldW, TerminalLayout.SEARCH_H);
         clearSearch.visible = !search.getValue().isEmpty();

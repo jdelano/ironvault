@@ -30,7 +30,9 @@ public class UpgradeSlot extends Slot {
 
     @Override
     public boolean mayPlace(ItemStack stack) {
-        return stack.getItem() instanceof UpgradeItem u && accepts.test(u.type()) && UpgradeItem.roomFor(container, getContainerSlot(), u.type());
+        // The device's own container has the last word (how many of a card it can use)
+        return stack.getItem() instanceof UpgradeItem u && accepts.test(u.type()) && UpgradeItem.roomFor(container, getContainerSlot(), u.type())
+                && container.canPlaceItem(getContainerSlot(), stack);
     }
 
     /** The card types this slot takes, for the hints in an empty slot. */

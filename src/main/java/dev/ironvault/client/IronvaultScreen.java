@@ -95,13 +95,39 @@ public abstract class IronvaultScreen<T extends AbstractContainerMenu> extends A
 
     /** Areas outside the window that the screen draws on (tabs, side panels), so recipe viewers keep clear of them. */
     public List<Rect2i> getExtraAreas() {
-        return tabAreas;
+        Rect2i panel = upgradePanel();
+        if (panel == null) return tabAreas;
+        List<Rect2i> areas = new java.util.ArrayList<>(tabAreas);
+        areas.add(panel);
+        return areas;
     }
 
     @Override
     protected boolean hasClickedOutside(double mx, double my, int xo, int yo) {
         for (Rect2i r : tabAreas) if (r.contains((int) mx, (int) my)) return false;
+        Rect2i panel = upgradePanel();
+        if (panel != null && panel.contains((int) mx, (int) my)) return false;
         return super.hasClickedOutside(mx, my, xo, yo);
+    }
+
+    /**
+     * The upgrade card panel off the window's right edge (see {@link dev.ironvault.menu.UpgradePanel}), in screen
+     * coordinates, sized to the slots placed in it and the controls under them; null when the screen has none.
+     */
+    protected @Nullable Rect2i upgradePanel() {
+        int bottom = -1;
+        for (Slot slot : menu.slots) {
+            if (slot.isActive() && slot.x >= imageWidth) bottom = Math.max(bottom, slot.y + 16);
+        }
+        if (bottom < 0) return null;
+        int top = dev.ironvault.menu.UpgradePanel.TOP;
+        int height = bottom + dev.ironvault.menu.UpgradePanel.PADDING - top + upgradePanelExtra();
+        return new Rect2i(leftPos + dev.ironvault.menu.UpgradePanel.x(imageWidth), topPos + top, dev.ironvault.menu.UpgradePanel.WIDTH, height);
+    }
+
+    /** Height the controls under the cards take (a mode button, a priority), when they show. */
+    protected int upgradePanelExtra() {
+        return 0;
     }
 
     /** Where the mouse is this frame, for the close and zoom boxes' hover look. */
@@ -115,8 +141,10 @@ public abstract class IronvaultScreen<T extends AbstractContainerMenu> extends A
         super.extractBackground(g, mouseX, mouseY, partialTick);
     }
 
-    /** Draws the main window. */
+    /** Draws the main window, and the upgrade card panel behind its right edge. */
     protected void extractWindow(GuiGraphicsExtractor g) {
+        Rect2i panel = upgradePanel();
+        if (panel != null) GuiUtil.panel(g, panel.getX(), panel.getY(), panel.getWidth(), panel.getHeight());
         GuiUtil.window(g, font, leftPos, topPos, imageWidth, imageHeight, title, hasZoomBox(), windowMouseX, windowMouseY);
     }
 

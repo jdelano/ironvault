@@ -19,9 +19,9 @@ import net.neoforged.neoforge.transfer.transaction.TransactionContext;
  */
 public class PowerCellBlockEntity extends BlockEntity {
     public static final int CAPACITY = 100_000;
-    public static final int MAX_INPUT = 1_000;
 
-    private final SimpleEnergyHandler energy = new SimpleEnergyHandler(CAPACITY, MAX_INPUT, 0) {
+    /** No limit on how fast it charges: the rate is whatever feeds it (it takes up to its free space at once). */
+    private final SimpleEnergyHandler energy = new SimpleEnergyHandler(CAPACITY, CAPACITY, 0) {
         @Override
         protected void onEnergyChanged(int previousAmount) {
             setChanged();

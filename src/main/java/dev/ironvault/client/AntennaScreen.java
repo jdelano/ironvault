@@ -24,8 +24,8 @@ public class AntennaScreen extends IronvaultScreen<AntennaMenu> {
         int range = AntennaBlockEntity.range(menu.upgrades());
         Component text = range < 0 ? Component.translatable("gui.ironvault.antenna.unlimited")
                 : Component.translatable("gui.ironvault.antenna.range", range);
-        g.text(font, text, (imageWidth - font.width(text)) / 2, 46, GuiUtil.label(), false);
+        g.text(font, text, (imageWidth - font.width(text)) / 2, 34, GuiUtil.label(), false);
         Component hint = Component.translatable("gui.ironvault.antenna.hint");
-        g.text(font, hint, (imageWidth - font.width(hint)) / 2, 58, GuiUtil.hint(), false);
+        g.text(font, hint, (imageWidth - font.width(hint)) / 2, 46, GuiUtil.hint(), false);
     }
 }

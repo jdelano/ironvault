@@ -23,11 +23,8 @@ import net.minecraft.world.entity.player.Inventory;
  * redstone mode.
  */
 public class TransferScreen extends IronvaultScreen<TransferMenu> {
-    /** Bounds of the upgrade side panel, relative to the window. */
-    public static final int PANEL_X = 176 + 1;
-    public static final int PANEL_W = 28;
-    public static final int PANEL_H = 4 * 18 + 14;
-    private static final int REDSTONE_H = 22;
+    /** Height the Redstone Card's mode button adds under the cards in the upgrade panel. */
+    static final int REDSTONE_H = 20;
     private static final int KEEP_X = 34;
     private static final int KEEP_W = 40;
     private static final int CRAFT_X = 78;
@@ -49,7 +46,8 @@ public class TransferScreen extends IronvaultScreen<TransferMenu> {
                 .tooltip(Tooltip.create(Component.translatable("gui.ironvault.mode.tooltip"))).build());
         addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.clear_filter"), b -> pressButton(TransferMenu.BUTTON_CLEAR))
                 .bounds(leftPos + imageWidth - 55, topPos + 17, 48, 16).build());
-        redstoneButton = addRenderableWidget(IconButton.tool(leftPos + TransferMenu.UPGRADE_X - 1, topPos + PANEL_H + 1,
+        redstoneButton = addRenderableWidget(IconButton.tool(leftPos + TransferMenu.UPGRADE_X - 1,
+                topPos + dev.ironvault.menu.UpgradePanel.controlsY(dev.ironvault.item.UpgradeItem.SLOTS),
                 this::redstoneIcon, () -> false, this::redstoneTooltip, b -> pressButton(TransferMenu.BUTTON_REDSTONE)));
         redstoneButton.visible = menu.hasRedstoneCard();
         EditBox tags = addRenderableWidget(fields.add(font, leftPos + 7, topPos + TransferMenu.TAGS_Y, imageWidth - 14, TransferMenu.FIELD_TAGS,
@@ -125,25 +123,14 @@ public class TransferScreen extends IronvaultScreen<TransferMenu> {
         return super.mouseClicked(event, doubleClick);
     }
 
-    private int panelHeight() {
-        return PANEL_H + (menu.hasRedstoneCard() ? REDSTONE_H : 0);
-    }
-
     @Override
-    public java.util.List<net.minecraft.client.renderer.Rect2i> getExtraAreas() {
-        return java.util.List.of(new net.minecraft.client.renderer.Rect2i(leftPos + PANEL_X, topPos, PANEL_W, panelHeight()));
-    }
-
-    @Override
-    protected boolean hasClickedOutside(double mx, double my, int xo, int yo) {
-        boolean inPanel = mx >= xo + PANEL_X && mx < xo + PANEL_X + PANEL_W && my >= yo && my < yo + panelHeight();
-        return !inPanel && super.hasClickedOutside(mx, my, xo, yo);
+    protected int upgradePanelExtra() {
+        return menu.hasRedstoneCard() ? REDSTONE_H : 0;
     }
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(g, mouseX, mouseY, partialTick);
-        GuiUtil.panel(g, leftPos + PANEL_X, topPos, PANEL_W, panelHeight());
         extractWindow(g);
         GuiUtil.slots(g, menu, leftPos, topPos);
         fields.drawFrames(g);

@@ -56,11 +56,9 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     public static final int PATTERN_ROWS = 5;
     public static final int MAX_PATTERN_SLOTS = PATTERN_SLOTS * PATTERN_ROWS;
     public static final int DISK_SLOTS = 4;
-    /** Upgrade slots (Advanced only): Stack Upgrades, then Speed Upgrades, up to four of each. */
-    public static final int UPGRADE_STACK = 0;
-    public static final int UPGRADE_SPEED = 1;
-    public static final int UPGRADE_SLOTS = 2;
+    /** Card slots (Advanced only), one card each: up to four Stack Upgrades and four Speed Upgrades. */
     public static final int MAX_UPGRADES = 4;
+    public static final int UPGRADE_SLOTS = 2 * MAX_UPGRADES;
     /** FE/t each Speed Upgrade adds while crafting. */
     public static final int SPEED_UPKEEP = 8;
     public static final int MAX_QUEUE = 8;
@@ -123,12 +121,13 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private final SimpleContainer upgrades = new SimpleContainer(UPGRADE_SLOTS) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return isAdvanced() && acceptsUpgrade(slot, stack);
+            return isAdvanced() && stack.getItem() instanceof UpgradeItem card && acceptsUpgrade(card.type())
+                    && UpgradeItem.roomFor(this, slot, card.type(), MAX_UPGRADES);
         }
 
         @Override
         public int getMaxStackSize() {
-            return MAX_UPGRADES;
+            return 1;
         }
 
         @Override
@@ -205,27 +204,27 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         return inv == null || inv.total() == 0;
     }
 
-    /** Upgrade slot 0 takes Stack Upgrades, slot 1 Speed Upgrades. */
-    public static boolean acceptsUpgrade(int slot, ItemStack stack) {
-        return UpgradeItem.is(stack, slot == UPGRADE_STACK ? UpgradeItem.Type.STACK : UpgradeItem.Type.SPEED);
+    /** The cards an Advanced Autocrafter takes: Stack and Speed Upgrades. */
+    public static boolean acceptsUpgrade(UpgradeItem.Type type) {
+        return type == UpgradeItem.Type.STACK || type == UpgradeItem.Type.SPEED;
     }
 
-    /** How many upgrades of a slot's kind count (a stack can't hold more than four, but saves are trusted no further). */
-    public static int upgradeCount(ItemStack stack, int slot) {
-        return acceptsUpgrade(slot, stack) ? Math.min(MAX_UPGRADES, stack.getCount()) : 0;
+    /** How many cards of a type count (at most four, whatever a save holds). */
+    public static int upgradeCount(net.minecraft.world.Container upgrades, UpgradeItem.Type type) {
+        return Math.min(MAX_UPGRADES, UpgradeItem.count(upgrades, type));
     }
 
     /** Pattern slots in use: nine, plus nine per Stack Upgrade on an Advanced Autocrafter. */
-    public static int unlockedPatterns(boolean advanced, ItemStack stackUpgrades) {
-        return advanced ? PATTERN_SLOTS * (1 + upgradeCount(stackUpgrades, UPGRADE_STACK)) : PATTERN_SLOTS;
+    public static int unlockedPatterns(boolean advanced, net.minecraft.world.Container upgrades) {
+        return advanced ? PATTERN_SLOTS * (1 + upgradeCount(upgrades, UpgradeItem.Type.STACK)) : PATTERN_SLOTS;
     }
 
     public int unlockedPatterns() {
-        return unlockedPatterns(isAdvanced(), upgrades.getItem(UPGRADE_STACK));
+        return unlockedPatterns(isAdvanced(), upgrades);
     }
 
     public int speedUpgrades() {
-        return isAdvanced() ? upgradeCount(upgrades.getItem(UPGRADE_SPEED), UPGRADE_SPEED) : 0;
+        return isAdvanced() ? upgradeCount(upgrades, UpgradeItem.Type.SPEED) : 0;
     }
 
     /** What is on a disk (null if it has never been used). */
@@ -575,6 +574,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         ContainerHelper.loadAllItems(input.childOrEmpty("disks"), disks.getItems());
         upgrades.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("upgrades"), upgrades.getItems());
+        UpgradeItem.spread(upgrades);
         builtin = input.read("memory", DiskInventory.CODEC).orElseGet(DiskInventory::new);
         builtin.setOnChange(this::setChanged);
         builtinFluid = input.read("fluid_memory", FluidDiskInventory.CODEC).orElseGet(FluidDiskInventory::new);

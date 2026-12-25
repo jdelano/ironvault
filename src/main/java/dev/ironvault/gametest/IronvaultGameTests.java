@@ -2517,7 +2517,15 @@ public final class IronvaultGameTests {
         h.assertValueEqual(adv.unlockedPatterns(), 9, "one row without upgrades");
         h.assertTrue(patterns.canPlaceItem(8, planks) && !patterns.canPlaceItem(9, planks), "only the first row takes patterns");
         h.assertTrue(!regular.getUpgrades().canPlaceItem(0, new ItemStack(ModItems.STACK_UPGRADE.get())), "a regular Autocrafter takes no upgrades");
-        h.assertTrue(!adv.getUpgrades().canPlaceItem(0, new ItemStack(ModItems.SPEED_UPGRADE.get())), "Speed Upgrades don't go in the Stack slot");
+        h.assertTrue(adv.getUpgrades().canPlaceItem(0, new ItemStack(ModItems.SPEED_UPGRADE.get())), "any card slot takes either card");
+        // Saves from before one card per slot kept up to four in one slot: they come apart into one card per slot
+        net.minecraft.world.SimpleContainer old = new net.minecraft.world.SimpleContainer(dev.ironvault.crafting.AutocrafterBlockEntity.UPGRADE_SLOTS);
+        old.setItem(0, new ItemStack(ModItems.STACK_UPGRADE.get(), 4));
+        old.setItem(1, new ItemStack(ModItems.SPEED_UPGRADE.get(), 3));
+        dev.ironvault.item.UpgradeItem.spread(old);
+        h.assertValueEqual(dev.ironvault.item.UpgradeItem.count(old, dev.ironvault.item.UpgradeItem.Type.STACK), 4, "four Stack Upgrades kept");
+        h.assertValueEqual(dev.ironvault.item.UpgradeItem.count(old, dev.ironvault.item.UpgradeItem.Type.SPEED), 3, "three Speed Upgrades kept");
+        for (int i = 0; i < old.getContainerSize(); i++) h.assertTrue(old.getItem(i).getCount() <= 1, "one card per slot");
 
         // Through the window: shift-clicking six Stack Upgrades puts four in; the memory stack takes and gives back disks
         net.minecraft.world.entity.player.Player player = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
@@ -2526,7 +2534,7 @@ public final class IronvaultGameTests {
         int hotbar = menu.slots.size() - 9;
         player.getInventory().setItem(0, new ItemStack(ModItems.STACK_UPGRADE.get(), 6));
         menu.quickMoveStack(player, hotbar);
-        h.assertValueEqual(adv.getUpgrades().getItem(0).getCount(), 4, "four Stack Upgrades at most");
+        h.assertValueEqual(dev.ironvault.item.UpgradeItem.count(adv.getUpgrades(), dev.ironvault.item.UpgradeItem.Type.STACK), 4, "four Stack Upgrades at most, one per slot");
         h.assertValueEqual(player.getInventory().getItem(0).getCount(), 2, "two left over");
         h.assertValueEqual(adv.unlockedPatterns(), 45, "five rows with four Stack Upgrades");
         menu.setCarried(new ItemStack(ModItems.IRON_DISK.get()));
@@ -2535,7 +2543,9 @@ public final class IronvaultGameTests {
         h.assertTrue(menu.clickMenuButton(player, dev.ironvault.crafting.AutocrafterMenu.BUTTON_DISK_TAKE), "disk taken off the stack");
         h.assertTrue(menu.getCarried().is(ModItems.IRON_DISK.get()) && adv.getDisks().isEmpty(), "disk back on the cursor");
 
-        adv.getUpgrades().setItem(0, new ItemStack(ModItems.STACK_UPGRADE.get(), 2));
+        adv.getUpgrades().clearContent();
+        adv.getUpgrades().setItem(0, new ItemStack(ModItems.STACK_UPGRADE.get()));
+        adv.getUpgrades().setItem(1, new ItemStack(ModItems.STACK_UPGRADE.get()));
         h.assertValueEqual(adv.unlockedPatterns(), 27, "three rows with two");
         h.assertTrue(patterns.canPlaceItem(26, planks) && !patterns.canPlaceItem(27, planks), "rows four and five stay locked");
         patterns.setItem(20, planks);
@@ -2548,10 +2558,11 @@ public final class IronvaultGameTests {
                 "...as one machine: rows two and three go on under the first, with its name");
 
         h.assertValueEqual(adv.craftsPerOperation(), 8, "8 crafts per operation without Speed Upgrades");
-        adv.getUpgrades().setItem(1, new ItemStack(ModItems.SPEED_UPGRADE.get(), 3));
+        for (int i = 2; i < 5; i++) adv.getUpgrades().setItem(i, new ItemStack(ModItems.SPEED_UPGRADE.get()));
         h.assertValueEqual(adv.craftsPerOperation(), 32, "8 more per Speed Upgrade");
 
         adv.getUpgrades().setItem(0, ItemStack.EMPTY);
+        adv.getUpgrades().setItem(1, ItemStack.EMPTY);
         h.assertTrue(patterns.getItem(20).is(ModItems.ENCODED_PATTERN.get()), "a locked row keeps its pattern");
         h.assertTrue(adv.patternList().isEmpty(), "...but doesn't use it");
         h.succeed();
@@ -2593,7 +2604,7 @@ public final class IronvaultGameTests {
         ItemStack cards = new ItemStack(ModItems.SPEED_UPGRADE.get(), 6);
         for (int i = 0; i < 5; i++) sneakUse(h, player, cards, new BlockPos(2, 1, 0));
         var adv = h.getBlockEntity(new BlockPos(2, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
-        h.assertValueEqual(adv.getUpgrades().getItem(dev.ironvault.crafting.AutocrafterBlockEntity.UPGRADE_SPEED).getCount(), 4, "four Speed Upgrades went in");
+        h.assertValueEqual(dev.ironvault.item.UpgradeItem.count(adv.getUpgrades(), dev.ironvault.item.UpgradeItem.Type.SPEED), 4, "four Speed Upgrades went in");
         h.assertValueEqual(cards.getCount(), 2, "the fifth was refused");
         ItemStack stackCard = new ItemStack(ModItems.STACK_UPGRADE.get());
         h.assertValueEqual(sneakUse(h, player, stackCard, new BlockPos(1, 1, 1)), net.minecraft.world.InteractionResult.FAIL, "a regular Autocrafter refuses cards");
@@ -2728,7 +2739,8 @@ public final class IronvaultGameTests {
         craftingSetup(h, 0);
         var requester = requester(h, new BlockPos(1, 2, 0));
         h.assertValueEqual(requester.unlockedJobs(), 8, "one row to start");
-        requester.upgrades().setItem(0, new ItemStack(ModItems.STACK_UPGRADE.get(), 2));
+        requester.upgrades().setItem(0, new ItemStack(ModItems.STACK_UPGRADE.get()));
+        requester.upgrades().setItem(1, new ItemStack(ModItems.STACK_UPGRADE.get()));
         h.assertValueEqual(requester.unlockedJobs(), 24, "three rows with two Stack Upgrades");
         requester.setTarget(3, new ItemStack(Items.ENDER_PEARL));
         var s = requester.settings(3);

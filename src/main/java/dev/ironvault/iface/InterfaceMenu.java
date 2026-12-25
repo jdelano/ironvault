@@ -38,17 +38,12 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
     public static final int ADVANCED_GRID_Y = 18;
     public static final int BASIC_GRID_Y = 30;
     public static final int ADVANCED_INVENTORY_Y = 158;
-    public static final int BASIC_INVENTORY_Y = 118;
-    /** The FE Card row of the basic Interface, under the hint. */
-    public static final int BASIC_ENERGY_Y = 84;
-    public static final int UPGRADE_X = 186;
-    public static final int UPGRADE_Y = 176;
+    public static final int BASIC_INVENTORY_Y = 96;
+    public static final int BASIC_W = 176;
+    public static final int ADVANCED_W = 290;
+    /** The Advanced Interface's card slots (Stack Upgrades, an Autocrafting Card), then the FE Card's, in the upgrade panel. */
     public static final int UPGRADE_SLOT = InterfaceLogic.MAX_ENTRIES;
-    public static final int CARD_SLOT = UPGRADE_SLOT + 1;
-    public static final int CARD_Y = UPGRADE_Y + 20;
-    /** The FE Card slot (both kinds of Interface). */
-    public static final int ENERGY_SLOT = CARD_SLOT + 1;
-    public static final int ENERGY_Y = CARD_Y + 20;
+    public static final int ENERGY_SLOT = UPGRADE_SLOT + InterfaceLogic.UPGRADE_SLOTS;
     public static final int PLAYER_START = ENERGY_SLOT + 1;
     public static final int BUTTON_ACCEPT = 0;
     public static final int BUTTON_EXACT = 1;
@@ -117,34 +112,22 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
                 }
             });
         }
-        addSlot(new UpgradeSlot(upgrades, InterfaceLogic.STACK_SLOT, UPGRADE_X, UPGRADE_Y, t -> t == UpgradeItem.Type.STACK) {
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return InterfaceMenu.this.advanced && super.mayPlace(stack);
-            }
+        int panelX = dev.ironvault.menu.UpgradePanel.slotX(advanced ? ADVANCED_W : BASIC_W);
+        for (int i = 0; i < InterfaceLogic.UPGRADE_SLOTS; i++) {
+            addSlot(new UpgradeSlot(upgrades, i, panelX, dev.ironvault.menu.UpgradePanel.slotY(i), t -> InterfaceLogic.cardLimit(t) > 0) {
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return InterfaceMenu.this.advanced && super.mayPlace(stack);
+                }
 
-            @Override
-            public int getMaxStackSize() {
-                return InterfaceLogic.MAX_UPGRADES;
-            }
-
-            @Override
-            public boolean isActive() {
-                return InterfaceMenu.this.advanced;
-            }
-        });
-        addSlot(new UpgradeSlot(upgrades, InterfaceLogic.CARD_SLOT, UPGRADE_X, CARD_Y, t -> t == UpgradeItem.Type.AUTOCRAFTING) {
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return InterfaceMenu.this.advanced && super.mayPlace(stack);
-            }
-
-            @Override
-            public boolean isActive() {
-                return InterfaceMenu.this.advanced;
-            }
-        });
-        addSlot(new UpgradeSlot(energyCard, 0, advanced ? UPGRADE_X : GRID_X, advanced ? ENERGY_Y : BASIC_ENERGY_Y, t -> t == UpgradeItem.Type.ENERGY));
+                @Override
+                public boolean isActive() {
+                    return InterfaceMenu.this.advanced;
+                }
+            });
+        }
+        addSlot(new UpgradeSlot(energyCard, 0, panelX, dev.ironvault.menu.UpgradePanel.slotY(advanced ? InterfaceLogic.UPGRADE_SLOTS : 0),
+                t -> t == UpgradeItem.Type.ENERGY));
         addDataSlots(data);
         addStandardInventorySlots(inventory, 8, advanced ? ADVANCED_INVENTORY_Y : BASIC_INVENTORY_Y);
     }
@@ -181,7 +164,7 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
     public static InterfaceMenu client(int id, Inventory inventory, FriendlyByteBuf buf) {
         boolean advanced = buf.readBoolean();
         String tags = buf.readUtf(TagFilter.MAX_LENGTH);
-        return new InterfaceMenu(id, inventory, new SimpleContainer(InterfaceLogic.MAX_ENTRIES), new SimpleContainer(2), new SimpleContainer(1),
+        return new InterfaceMenu(id, inventory, new SimpleContainer(InterfaceLogic.MAX_ENTRIES), new SimpleContainer(InterfaceLogic.UPGRADE_SLOTS), new SimpleContainer(1),
                 new SimpleContainerData(3), null, p -> true, advanced, tags);
     }
 
@@ -204,11 +187,11 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
     }
 
     public int unlockedRows() {
-        return InterfaceLogic.unlockedRows(advanced, upgrades.getItem(InterfaceLogic.STACK_SLOT));
+        return InterfaceLogic.unlockedRows(advanced, upgrades);
     }
 
     public boolean hasAutocraftingCard() {
-        return advanced && UpgradeItem.is(upgrades.getItem(InterfaceLogic.CARD_SLOT), UpgradeItem.Type.AUTOCRAFTING);
+        return advanced && UpgradeItem.count(upgrades, UpgradeItem.Type.AUTOCRAFTING) > 0;
     }
 
     /** Whether the FE Card is in, so the Interface powers the machines next to it. */
@@ -300,7 +283,7 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
         Slot slot = slots.get(slotIndex);
         ItemStack stack = slot.getItem();
         if (stack.isEmpty()) return ItemStack.EMPTY;
-        if (slotIndex == UPGRADE_SLOT || slotIndex == CARD_SLOT || slotIndex == ENERGY_SLOT) {
+        if (slotIndex >= UPGRADE_SLOT && slotIndex <= ENERGY_SLOT) {
             ItemStack copy = stack.copy();
             if (!moveItemStackTo(stack, PLAYER_START, PLAYER_START + 36, true)) return ItemStack.EMPTY;
             slot.setChanged();
@@ -311,11 +294,8 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
             return ItemStack.EMPTY;
         }
         if (advanced && (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING))) {
-            ItemStack copy = stack.copy();
-            if (moveItemStackTo(stack, UPGRADE_SLOT, CARD_SLOT + 1, false)) {
-                slot.setChanged();
-                return copy;
-            }
+            UpgradeSlot.distribute(stack, slots, UPGRADE_SLOT, ENERGY_SLOT);
+            return ItemStack.EMPTY;
         }
         int free = -1;
         for (int i = 0; i < unlockedEntries(); i++) {

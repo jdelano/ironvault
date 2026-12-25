@@ -233,7 +233,8 @@ final class Tests06 {
         InterfaceLogic logic = h.getBlockEntity(at, InterfaceBlockEntity.class).logic();
         ResourceHandler<ItemResource> handler = items(h, at);
         h.assertValueEqual(logic.entries(), 9, "one row to start");
-        logic.upgrades().setItem(0, new ItemStack(ModItems.STACK_UPGRADE.get(), 2));
+        logic.upgrades().setItem(0, new ItemStack(ModItems.STACK_UPGRADE.get()));
+        logic.upgrades().setItem(1, new ItemStack(ModItems.STACK_UPGRADE.get()));
         h.assertValueEqual(logic.entries(), 27, "a row per Stack Upgrade");
 
         logic.setTarget(0, new ItemStack(Items.DIAMOND_SWORD));

@@ -26,7 +26,7 @@ import static dev.ironvault.crafting.JobRequesterMenu.*;
  * striped out, like the Advanced Autocrafter's.
  */
 public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
-    private static final int W = 280;
+    private static final int W = JobRequesterMenu.WIDTH;
     private static final int H = 240;
     private static final int EDITOR_X = 160;
     private static final int EDITOR_W = W - 8 - EDITOR_X;
@@ -299,13 +299,6 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
         if (hasTarget(selected)) {
             for (int y : FIELD_Y) GuiUtil.textField(g, leftPos + FIELD_X, topPos + y, FIELD_W, 13);
         }
-        // A faded Stack Upgrade in its slot while it's empty
-        if (!menu.slots.get(UPGRADE_SLOT).hasItem()) {
-            int x = leftPos + UPGRADE_X;
-            int y = topPos + UPGRADE_Y;
-            g.item(new ItemStack(ModItems.STACK_UPGRADE.get()), x, y);
-            g.fill(x, y, x + 16, y + 16, GuiUtil.system7() ? 0xAADDDDDD : 0xAA8B8B8B);
-        }
     }
 
     /** A job's tick box (System 7 marks a ticked box with an X) and the status light beside it. */
@@ -407,7 +400,7 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
             }
         }
         g.text(font, Component.translatable("gui.ironvault.requester.upgrades"), UPGRADE_X, UPGRADE_Y - 15, GuiUtil.label(), false);
-        g.text(font, Component.translatable("gui.ironvault.requester.rows", menu.unlockedRows(), MAX_ROWS), UPGRADE_X + 22, UPGRADE_Y + 5,
+        g.text(font, Component.translatable("gui.ironvault.requester.rows", menu.unlockedRows(), MAX_ROWS), UPGRADE_X, UPGRADE_Y - 2,
                 GuiUtil.hint(), false);
     }
 
@@ -447,8 +440,6 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
         if (slot.index < MAX_JOBS) {
             g.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.ironvault.requester.slot"),
                     Component.translatable("gui.ironvault.requester.slot.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
-        } else if (slot.index == UPGRADE_SLOT) {
-            g.setComponentTooltipForNextFrame(font, upgradeTooltip(List.of()), mouseX, mouseY);
         }
     }
 
@@ -456,7 +447,6 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
     protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         List<Component> lines = super.getTooltipFromContainerItem(stack);
         if (hoveredSlot == null) return lines;
-        if (hoveredSlot.index == UPGRADE_SLOT) return upgradeTooltip(lines);
         if (hoveredSlot.index < MAX_JOBS) {
             JobRequesterMenu.JobView job = menu.job(hoveredSlot.index);
             lines = new ArrayList<>(lines.subList(0, 1));
@@ -504,10 +494,4 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
         return Component.literal(amount + " ").append(dev.ironvault.crafting.Resources.name(e.resource()));
     }
 
-    private List<Component> upgradeTooltip(List<Component> itemLines) {
-        List<Component> lines = new ArrayList<>(itemLines);
-        if (lines.isEmpty()) lines.add(Component.translatable("gui.ironvault.requester.upgrades"));
-        lines.add(Component.translatable("gui.ironvault.requester.upgrades.hint").withStyle(ChatFormatting.GRAY));
-        return lines;
-    }
 }

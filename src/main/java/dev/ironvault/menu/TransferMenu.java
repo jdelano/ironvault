@@ -25,8 +25,8 @@ public class TransferMenu extends AbstractContainerMenu implements TextMenu {
     /** The Exporter's keep amount and craft-if-missing row. */
     public static final int EXPORT_Y = 74;
     /** Upgrade slots sit in a side panel to the right of the main window. */
-    public static final int UPGRADE_X = 184;
-    public static final int UPGRADE_Y = 8;
+    public static final int UPGRADE_X = UpgradePanel.slotX(176);
+    public static final int UPGRADE_Y = UpgradePanel.SLOT_Y;
     public static final int UPGRADE_START = TransferPart.FILTER_SLOTS;
     public static final int PLAYER_START = UPGRADE_START + UpgradeItem.SLOTS;
     public static final int BUTTON_TOGGLE_MODE = 0;

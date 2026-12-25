@@ -17,10 +17,6 @@ import net.minecraft.world.entity.player.Inventory;
 
 /** Block Breaker and Block Placer: the tool slot or the list of blocks, a status line, and the upgrade panel. */
 public class WorldPartScreen extends IronvaultScreen<WorldPartMenu> {
-    private static final int PANEL_X = TransferScreen.PANEL_X;
-    private static final int PANEL_W = TransferScreen.PANEL_W;
-    private static final int PANEL_H = TransferScreen.PANEL_H;
-    private static final int REDSTONE_H = 22;
     private static final net.minecraft.world.item.ItemStack TOOL_GHOST = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE);
     private static final net.minecraft.world.item.ItemStack PATTERN_GHOST = new net.minecraft.world.item.ItemStack(dev.ironvault.setup.ModItems.ENCODED_PATTERN.get());
 
@@ -38,7 +34,8 @@ public class WorldPartScreen extends IronvaultScreen<WorldPartMenu> {
     @Override
     protected void init() {
         super.init();
-        redstoneButton = addRenderableWidget(IconButton.tool(leftPos + WorldPartMenu.UPGRADE_X - 1, topPos + PANEL_H + 1,
+        redstoneButton = addRenderableWidget(IconButton.tool(leftPos + WorldPartMenu.UPGRADE_X - 1,
+                topPos + dev.ironvault.menu.UpgradePanel.controlsY(dev.ironvault.item.UpgradeItem.SLOTS),
                 this::redstoneIcon, () -> false, this::redstoneTooltip, b -> press(WorldPartMenu.BUTTON_REDSTONE)));
         redstoneButton.visible = menu.hasRedstoneCard();
         if (!menu.isBreaker()) {
@@ -72,25 +69,14 @@ public class WorldPartScreen extends IronvaultScreen<WorldPartMenu> {
         redstoneButton.visible = menu.hasRedstoneCard();
     }
 
-    private int panelHeight() {
-        return PANEL_H + (menu.hasRedstoneCard() ? REDSTONE_H : 0);
-    }
-
     @Override
-    public List<Rect2i> getExtraAreas() {
-        return List.of(new Rect2i(leftPos + PANEL_X, topPos, PANEL_W, panelHeight()));
-    }
-
-    @Override
-    protected boolean hasClickedOutside(double mx, double my, int xo, int yo) {
-        boolean inPanel = mx >= xo + PANEL_X && mx < xo + PANEL_X + PANEL_W && my >= yo && my < yo + panelHeight();
-        return !inPanel && super.hasClickedOutside(mx, my, xo, yo);
+    protected int upgradePanelExtra() {
+        return menu.hasRedstoneCard() ? TransferScreen.REDSTONE_H : 0;
     }
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(g, mouseX, mouseY, partialTick);
-        GuiUtil.panel(g, leftPos + PANEL_X, topPos, PANEL_W, panelHeight());
         extractWindow(g);
         GuiUtil.slots(g, menu, leftPos, topPos);
     }

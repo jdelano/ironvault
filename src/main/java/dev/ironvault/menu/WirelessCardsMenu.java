@@ -24,8 +24,7 @@ import org.jspecify.annotations.Nullable;
  * Access, Crafting Status). The terminal stays put while this is open.
  */
 public class WirelessCardsMenu extends AbstractContainerMenu {
-    public static final int CARDS_X = 35;
-    public static final int CARDS_Y = 22;
+    public static final int WIDTH = 176;
     public static final int INVENTORY_Y = 84;
 
     private final Container cards;
@@ -48,7 +47,7 @@ public class WirelessCardsMenu extends AbstractContainerMenu {
         this.item = item;
         this.terminalSlot = terminalSlot;
         for (int i = 0; i < WirelessTerminalItem.SLOTS; i++) {
-            addSlot(new UpgradeSlot(cards, i, CARDS_X + i * 18, CARDS_Y, UpgradeItem.Type::forTerminal));
+            addSlot(new UpgradeSlot(cards, i, UpgradePanel.slotX(WIDTH), UpgradePanel.slotY(i), UpgradeItem.Type::forTerminal));
         }
         addStandardInventorySlots(inventory, 8, INVENTORY_Y);
         addDataSlot(new DataSlot() {

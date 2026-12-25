@@ -109,11 +109,10 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         extractMemory(g, mouseX, mouseY);
     }
 
-    /** What each column slot takes, drawn faded while it is empty. */
-    private final ItemStack[] columnGhosts = {
-            new ItemStack(ModItems.IRON_DISK.get()), new ItemStack(ModItems.STACK_UPGRADE.get()), new ItemStack(ModItems.SPEED_UPGRADE.get())};
+    /** What the column's slot takes, drawn faded while it is empty. */
+    private final ItemStack diskGhost = new ItemStack(ModItems.IRON_DISK.get());
 
-    /** The upgrade column: the memory disks (one stack standing for the four hidden disk slots), then the two upgrade slots. */
+    /** The column: the memory disks (one stack standing for the four hidden disk slots). Its cards are in the upgrade panel. */
     private void extractColumn(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int x = leftPos + COLUMN_X;
         GuiUtil.slot(g, x - 1, topPos + COLUMN_Y - 1);
@@ -123,13 +122,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             g.item(top, x, topPos + COLUMN_Y);
             g.itemDecorations(font, top, x, topPos + COLUMN_Y, disks.size() > 1 ? Integer.toString(disks.size()) : null);
         }
-        for (int i = 0; i < columnGhosts.length; i++) {
-            boolean empty = i == 0 ? disks.isEmpty() : !menu.slots.get(UPGRADE_START + i - 1).hasItem();
-            if (!empty) continue;
-            int y = topPos + COLUMN_Y + i * COLUMN_STEP;
-            g.item(columnGhosts[i], x, y);
-            g.fill(x, y, x + 16, y + 16, GuiUtil.system7() ? 0xAADDDDDD : 0xAA8B8B8B);
-        }
+        if (disks.isEmpty()) GuiUtil.ghostItem(g, diskGhost, x, topPos + COLUMN_Y);
         if (onDiskStack(mouseX, mouseY)) g.fill(x, topPos + COLUMN_Y, x + 16, topPos + COLUMN_Y + 16, 0x80FFFFFF);
     }
 
@@ -372,8 +365,6 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         if (diskSlot(slot) >= 0) {
             g.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.ironvault.autocrafter.disk_slot"),
                     Component.translatable("gui.ironvault.autocrafter.disk_slot.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
-        } else if (upgradeSlot(slot) >= 0) {
-            g.setComponentTooltipForNextFrame(font, upgradeTooltip(upgradeSlot(slot), List.of()), mouseX, mouseY);
         } else if (patternSlot(slot) >= menu.unlockedPatterns()) {
             g.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.ironvault.autocrafter.row_locked"),
                     Component.translatable("gui.ironvault.autocrafter.row_locked.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
@@ -389,8 +380,10 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             lines = new ArrayList<>(lines);
             lines.add(Component.translatable("gui.ironvault.autocrafter.disk_locked").withStyle(ChatFormatting.GOLD));
         }
-        int upgrade = upgradeSlot(hoveredSlot);
-        if (upgrade >= 0) lines = upgradeTooltip(upgrade, lines);
+        if (upgradeSlot(hoveredSlot) >= 0) {
+            lines = new ArrayList<>(lines);
+            lines.addAll(upgradeStatus());
+        }
         int pattern = patternSlot(hoveredSlot);
         if (pattern >= menu.unlockedPatterns()) {
             lines = new ArrayList<>(lines);
@@ -399,21 +392,23 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         return lines;
     }
 
-    /** An upgrade slot's tooltip (after the card's own lines, if it holds any): what the cards do and what they do now. */
-    private List<Component> upgradeTooltip(int upgrade, List<Component> itemLines) {
-        List<Component> lines = new ArrayList<>(itemLines);
-        if (upgrade == AutocrafterBlockEntity.UPGRADE_STACK) {
-            if (lines.isEmpty()) lines.add(Component.translatable("gui.ironvault.autocrafter.stack_slot"));
-            lines.add(Component.translatable("gui.ironvault.autocrafter.stack_slot.hint").withStyle(ChatFormatting.GRAY));
-            lines.add(Component.translatable("gui.ironvault.autocrafter.stack_slot.now", menu.unlockedPatterns() / AutocrafterBlockEntity.PATTERN_SLOTS,
-                    AutocrafterBlockEntity.PATTERN_ROWS).withStyle(ChatFormatting.DARK_GRAY));
-        } else {
-            if (lines.isEmpty()) lines.add(Component.translatable("gui.ironvault.autocrafter.speed_slot"));
-            lines.add(Component.translatable("gui.ironvault.autocrafter.speed_slot.hint").withStyle(ChatFormatting.GRAY));
-            lines.add(Component.translatable("gui.ironvault.autocrafter.speed_slot.now", 1 + menu.speedUpgrades(),
-                    AutocrafterBlockEntity.SPEED_UPKEEP * menu.speedUpgrades()).withStyle(ChatFormatting.DARK_GRAY));
-        }
-        return lines;
+    /** What the cards in the upgrade panel do now: rows of patterns open, and the crafting speed. */
+    private List<Component> upgradeStatus() {
+        return List.of(
+                Component.translatable("gui.ironvault.autocrafter.stack_slot.now", menu.unlockedPatterns() / AutocrafterBlockEntity.PATTERN_SLOTS,
+                        AutocrafterBlockEntity.PATTERN_ROWS).withStyle(ChatFormatting.DARK_GRAY),
+                Component.translatable("gui.ironvault.autocrafter.speed_slot.now", 1 + menu.speedUpgrades(),
+                        AutocrafterBlockEntity.SPEED_UPKEEP * menu.speedUpgrades()).withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    /** An empty card slot: what it takes, then what the cards do now. */
+    @Override
+    protected @org.jspecify.annotations.Nullable Component slotGhostTooltip(Slot slot) {
+        Component takes = super.slotGhostTooltip(slot);
+        if (takes == null || upgradeSlot(slot) < 0) return takes;
+        net.minecraft.network.chat.MutableComponent tip = takes.copy();
+        for (Component line : upgradeStatus()) tip.append("\n").append(line);
+        return tip;
     }
 
     /** The memory stack's tooltip: the disks in it and how to use it. */

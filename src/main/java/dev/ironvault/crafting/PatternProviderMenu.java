@@ -28,8 +28,7 @@ public class PatternProviderMenu extends AbstractContainerMenu {
     public static final int BUTTON_PRIORITY_UP = 3;
     public static final int BUTTON_PRIORITY_DOWN_10 = 4;
     public static final int BUTTON_PRIORITY_UP_10 = 5;
-    public static final int CARD_X = 152;
-    public static final int CARD_Y = 18;
+    public static final int WIDTH = 176;
     /** The FE Card slot's index, after the patterns. */
     public static final int CARD_SLOT = PatternProviderLogic.PATTERN_SLOTS;
     public static final int PLAYER_START = CARD_SLOT + 1;
@@ -78,7 +77,8 @@ public class PatternProviderMenu extends AbstractContainerMenu {
                 }
             });
         }
-        addSlot(new dev.ironvault.menu.UpgradeSlot(card, 0, CARD_X, CARD_Y, t -> t == dev.ironvault.item.UpgradeItem.Type.ENERGY));
+        addSlot(new dev.ironvault.menu.UpgradeSlot(card, 0, dev.ironvault.menu.UpgradePanel.slotX(WIDTH), dev.ironvault.menu.UpgradePanel.slotY(0),
+                t -> t == dev.ironvault.item.UpgradeItem.Type.ENERGY));
         addStandardInventorySlots(inventory, 8, INVENTORY_Y);
         addDataSlots(data);
     }

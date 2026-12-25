@@ -31,11 +31,13 @@ public class JobRequesterMenu extends AbstractContainerMenu {
     public static final int GRID_Y = 18;
     /** A job slot, then its tick box under it. */
     public static final int ROW_H = 27;
+    public static final int WIDTH = 280;
+    /** The Stack Upgrades' place under the job editor, where the window says how many rows are open. */
     public static final int UPGRADE_X = 177;
     public static final int UPGRADE_Y = 176;
     public static final int INVENTORY_Y = 158;
     public static final int UPGRADE_SLOT = JobRequesterBlockEntity.MAX_JOBS;
-    public static final int PLAYER_START = UPGRADE_SLOT + 1;
+    public static final int PLAYER_START = UPGRADE_SLOT + JobRequesterBlockEntity.MAX_UPGRADES;
     private static final int SYNC_INTERVAL = 5;
 
     /** One job as the screen sees it. */
@@ -102,26 +104,20 @@ public class JobRequesterMenu extends AbstractContainerMenu {
                 }
             });
         }
-        addSlot(new Slot(upgrades, 0, UPGRADE_X, UPGRADE_Y) {
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return UpgradeItem.is(stack, UpgradeItem.Type.STACK);
-            }
-
-            @Override
-            public int getMaxStackSize() {
-                return JobRequesterBlockEntity.MAX_UPGRADES;
-            }
-        });
+        for (int i = 0; i < JobRequesterBlockEntity.MAX_UPGRADES; i++) {
+            addSlot(new dev.ironvault.menu.UpgradeSlot(upgrades, i, dev.ironvault.menu.UpgradePanel.slotX(WIDTH), dev.ironvault.menu.UpgradePanel.slotY(i),
+                    t -> t == UpgradeItem.Type.STACK));
+        }
         addStandardInventorySlots(inventory, 8, INVENTORY_Y);
     }
 
     public static JobRequesterMenu client(int id, Inventory inventory) {
-        return new JobRequesterMenu(id, inventory, new SimpleContainer(JobRequesterBlockEntity.MAX_JOBS), new SimpleContainer(1), null);
+        return new JobRequesterMenu(id, inventory, new SimpleContainer(JobRequesterBlockEntity.MAX_JOBS),
+                new SimpleContainer(JobRequesterBlockEntity.MAX_UPGRADES), null);
     }
 
     public int unlockedRows() {
-        return JobRequesterBlockEntity.unlockedRows(upgrades.getItem(0));
+        return JobRequesterBlockEntity.unlockedRows(upgrades);
     }
 
     public int unlockedJobs() {
@@ -183,18 +179,15 @@ public class JobRequesterMenu extends AbstractContainerMenu {
         Slot slot = slots.get(slotIndex);
         ItemStack stack = slot.getItem();
         if (stack.isEmpty()) return ItemStack.EMPTY;
-        if (slotIndex == UPGRADE_SLOT) {
+        if (slotIndex < PLAYER_START) {
             ItemStack copy = stack.copy();
             if (!moveItemStackTo(stack, PLAYER_START, PLAYER_START + 36, true)) return ItemStack.EMPTY;
             slot.setChanged();
             return copy;
         }
         if (UpgradeItem.is(stack, UpgradeItem.Type.STACK)) {
-            ItemStack copy = stack.copy();
-            if (moveItemStackTo(stack, UPGRADE_SLOT, UPGRADE_SLOT + 1, false)) {
-                slot.setChanged();
-                return copy;
-            }
+            dev.ironvault.menu.UpgradeSlot.distribute(stack, slots, UPGRADE_SLOT, PLAYER_START);
+            return ItemStack.EMPTY;
         }
         int free = -1;
         for (int i = 0; i < unlockedJobs(); i++) {

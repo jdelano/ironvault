@@ -94,7 +94,11 @@ public class UpgradeItem extends Item {
 
     /** Whether {@code container} has room for another card of {@code type} in {@code slot} (see {@link Type#maxPerDevice()}). */
     public static boolean roomFor(Container container, int slot, Type type) {
-        int max = type.maxPerDevice();
+        return roomFor(container, slot, type, type.maxPerDevice());
+    }
+
+    /** Whether {@code slot} may take one more card of {@code type} when the device uses at most {@code max} of them. */
+    public static boolean roomFor(Container container, int slot, Type type, int max) {
         if (max == Integer.MAX_VALUE) return true;
         int others = 0;
         for (int i = 0; i < container.getContainerSize(); i++) {
@@ -109,5 +113,33 @@ public class UpgradeItem extends Item {
             if (is(upgrades.getItem(i), type)) n += upgrades.getItem(i).getCount();
         }
         return n;
+    }
+
+    /**
+     * Splits stacks of cards into one card per slot, in order (saves from before every device held one card per slot
+     * kept up to four in one). Cards that don't fit any more are left where they were.
+     */
+    public static void spread(Container upgrades) {
+        java.util.List<ItemStack> cards = new java.util.ArrayList<>();
+        for (int i = 0; i < upgrades.getContainerSize(); i++) {
+            ItemStack stack = upgrades.getItem(i);
+            if (stack.getCount() <= 1) continue;
+            for (int n = 1; n < stack.getCount(); n++) cards.add(stack.copyWithCount(1));
+            stack.setCount(1);
+        }
+        for (int i = 0; i < upgrades.getContainerSize() && !cards.isEmpty(); i++) {
+            if (upgrades.getItem(i).isEmpty()) upgrades.setItem(i, cards.removeFirst());
+        }
+        if (!cards.isEmpty()) {
+            // No room: put the rest back on the first card of their kind rather than lose them
+            for (ItemStack card : cards) {
+                for (int i = 0; i < upgrades.getContainerSize(); i++) {
+                    if (ItemStack.isSameItemSameComponents(upgrades.getItem(i), card)) {
+                        upgrades.getItem(i).grow(1);
+                        break;
+                    }
+                }
+            }
+        }
     }
 }

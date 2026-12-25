@@ -108,15 +108,16 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
             JobRequesterBlockEntity.this.setChanged();
         }
     };
-    private final SimpleContainer upgrades = new SimpleContainer(1) {
+    /** Card slots, one card each: up to four Stack Upgrades. */
+    private final SimpleContainer upgrades = new SimpleContainer(MAX_UPGRADES) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return UpgradeItem.is(stack, UpgradeItem.Type.STACK);
+            return UpgradeItem.is(stack, UpgradeItem.Type.STACK) && UpgradeItem.roomFor(this, slot, UpgradeItem.Type.STACK, MAX_UPGRADES);
         }
 
         @Override
         public int getMaxStackSize() {
-            return MAX_UPGRADES;
+            return 1;
         }
 
         @Override
@@ -150,12 +151,12 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
     }
 
     /** Job rows in use: one, plus one per Stack Upgrade. */
-    public static int unlockedRows(ItemStack upgrades) {
-        return 1 + (UpgradeItem.is(upgrades, UpgradeItem.Type.STACK) ? Math.min(MAX_UPGRADES, upgrades.getCount()) : 0);
+    public static int unlockedRows(net.minecraft.world.Container upgrades) {
+        return 1 + Math.min(MAX_UPGRADES, UpgradeItem.count(upgrades, UpgradeItem.Type.STACK));
     }
 
     public int unlockedJobs() {
-        return COLUMNS * unlockedRows(upgrades.getItem(0));
+        return COLUMNS * unlockedRows(upgrades);
     }
 
     public Settings settings(int job) {
@@ -382,6 +383,7 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
         ContainerHelper.loadAllItems(input.childOrEmpty("targets"), targets.getItems());
         upgrades.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("upgrades"), upgrades.getItems());
+        UpgradeItem.spread(upgrades);
         Arrays.fill(settings, Settings.DEFAULT);
         List<Settings> saved = input.read("settings", Settings.CODEC.listOf()).orElse(List.of());
         for (int i = 0; i < Math.min(MAX_JOBS, saved.size()); i++) settings[i] = saved.get(i).clamped();

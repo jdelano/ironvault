@@ -29,7 +29,8 @@ import org.jspecify.annotations.Nullable;
  * never get any (so FE can't go round in a loop).
  */
 public final class EnergySupply {
-    public static final int MAX_PRIORITY = 999;
+    /** Priorities run from -99 to 99 (they fit under the card in the upgrade panel). */
+    public static final int MAX_PRIORITY = 99;
     /** Game tests only: energy handlers standing in for machines, by position (tests can't add blocks that take FE). */
     public static final Map<BlockPos, EnergyHandler> TEST_TARGETS = new HashMap<>();
 

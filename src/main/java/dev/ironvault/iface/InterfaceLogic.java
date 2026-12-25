@@ -110,9 +110,8 @@ public class InterfaceLogic {
         }
     }
 
-    /** The upgrade slots: Stack Upgrades (up to four in one slot) and an Autocrafting Card. */
-    public static final int STACK_SLOT = 0;
-    public static final int CARD_SLOT = 1;
+    /** The Advanced Interface's card slots, one card each: up to four Stack Upgrades and an Autocrafting Card. */
+    public static final int UPGRADE_SLOTS = MAX_UPGRADES + 1;
     /** Ticks between looks for entries to craft. */
     private static final int CRAFT_CHECK = 40;
     /** Crafting plans worked out per look, at most. */
@@ -132,16 +131,17 @@ public class InterfaceLogic {
             host.markChanged();
         }
     };
-    private final SimpleContainer upgrades = new SimpleContainer(2) {
+    private final SimpleContainer upgrades = new SimpleContainer(UPGRADE_SLOTS) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            if (slot == CARD_SLOT) return host.advanced() && UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING) && getItem(CARD_SLOT).isEmpty();
-            return UpgradeItem.is(stack, UpgradeItem.Type.STACK);
+            if (!host.advanced() || !(stack.getItem() instanceof UpgradeItem card)) return false;
+            int max = cardLimit(card.type());
+            return max > 0 && UpgradeItem.roomFor(this, slot, card.type(), max);
         }
 
         @Override
         public int getMaxStackSize() {
-            return MAX_UPGRADES;
+            return 1;
         }
 
         @Override
@@ -194,19 +194,29 @@ public class InterfaceLogic {
         return energy;
     }
 
-    /** Entry rows in use: one, plus one per Stack Upgrade in an Advanced Interface. */
-    public static int unlockedRows(boolean advanced, ItemStack upgrades) {
-        if (!advanced) return 1;
-        return 1 + (UpgradeItem.is(upgrades, UpgradeItem.Type.STACK) ? Math.min(MAX_UPGRADES, upgrades.getCount()) : 0);
+    /** How many cards of a type an Advanced Interface uses: four Stack Upgrades, one Autocrafting Card. */
+    public static int cardLimit(UpgradeItem.Type type) {
+        return switch (type) {
+            case STACK -> MAX_UPGRADES;
+            case AUTOCRAFTING -> 1;
+            default -> 0;
+        };
     }
 
+    /** Entry rows in use: one, plus one per Stack Upgrade in an Advanced Interface. */
+    public static int unlockedRows(boolean advanced, net.minecraft.world.Container upgrades) {
+        if (!advanced) return 1;
+        return 1 + Math.min(MAX_UPGRADES, UpgradeItem.count(upgrades, UpgradeItem.Type.STACK));
+    }
+
+
     public int entries() {
-        return COLUMNS * unlockedRows(host.advanced(), upgrades.getItem(STACK_SLOT));
+        return COLUMNS * unlockedRows(host.advanced(), upgrades);
     }
 
     /** An Advanced Interface with an Autocrafting Card has what it keeps crafted when the network runs out. */
     public boolean crafts() {
-        return host.advanced() && UpgradeItem.is(upgrades.getItem(CARD_SLOT), UpgradeItem.Type.AUTOCRAFTING);
+        return host.advanced() && UpgradeItem.count(upgrades, UpgradeItem.Type.AUTOCRAFTING) > 0;
     }
 
     public Settings settings(int entry) {
@@ -595,6 +605,7 @@ public class InterfaceLogic {
         ContainerHelper.loadAllItems(input.childOrEmpty("config"), config.getItems());
         upgrades.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("upgrades"), upgrades.getItems());
+        UpgradeItem.spread(upgrades);
         energy.load(input);
         Arrays.fill(settings, Settings.DEFAULT);
         List<Settings> saved = input.read("settings", Settings.CODEC.listOf()).orElse(List.of());

@@ -35,8 +35,6 @@ import static dev.ironvault.iface.InterfaceMenu.*;
  * can be put in under the entries.
  */
 public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
-    private static final int BASIC_W = 176;
-    private static final int ADVANCED_W = 290;
     private static final int ADVANCED_H = 240;
     private static final int EDITOR_X = 180;
     private static final int EDITOR_W = ADVANCED_W - 8 - EDITOR_X;
@@ -44,6 +42,8 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
     private static final String[] FIELD_KEYS = {"keep", "min", "limit"};
     private static final int FILTER_Y = 112;
     private static final int TAGS_Y = 133;
+    /** The Advanced Interface's status of its cards, bottom right. */
+    private static final int STATUS_Y = 166;
     /** Where the filter row (the Accepts button, then the Exact box and its label) ends: the grid's right edge. */
     private static final int FILTER_END = 7 + COLUMNS * 18 + 1;
     private static final int TYPING_PAUSE = 8;
@@ -59,18 +59,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
     private int hold;
     private boolean loading;
     private int shownEntry = -1;
-    private @Nullable Button priorityDown;
-    private @Nullable Button priorityUp;
-    /** The power priority's "-" button and value: right of the FE Card slot in the Advanced Interface, at the right of the row in the basic one. */
-    private int priorityX() {
-        return menu.advanced() ? InterfaceMenu.UPGRADE_X + 22 : 120;
-    }
-
-    private int priorityY() {
-        return (menu.advanced() ? InterfaceMenu.ENERGY_Y : InterfaceMenu.BASIC_ENERGY_Y) + 3;
-    }
-
-    private static final int PRIORITY_W = 48;
+    private @Nullable PriorityControl priority;
 
     public InterfaceScreen(InterfaceMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, menu.advanced() ? ADVANCED_W : BASIC_W,
@@ -81,13 +70,13 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
     @Override
     protected void init() {
         super.init();
-        priorityDown = addRenderableWidget(dev.ironvault.client.widget.ThemedButton.builder(Component.literal("-"),
-                b -> pressPriority(minecraft.hasShiftDown() ? InterfaceMenu.BUTTON_PRIORITY_DOWN_10 : InterfaceMenu.BUTTON_PRIORITY_DOWN))
-                .bounds(leftPos + priorityX(), topPos + priorityY(), 12, 12).build());
-        priorityUp = addRenderableWidget(dev.ironvault.client.widget.ThemedButton.builder(Component.literal("+"),
-                b -> pressPriority(minecraft.hasShiftDown() ? InterfaceMenu.BUTTON_PRIORITY_UP_10 : InterfaceMenu.BUTTON_PRIORITY_UP))
-                .bounds(leftPos + priorityX() + PRIORITY_W - 12, topPos + priorityY(), 12, 12).build());
-        showPriority();
+        priority = new PriorityControl(leftPos, topPos, imageWidth, menu.advanced() ? InterfaceLogic.UPGRADE_SLOTS + 1 : 1, menu::hasEnergyCard,
+                menu::priority, delta -> pressPriority(switch (delta) {
+                    case 1 -> InterfaceMenu.BUTTON_PRIORITY_UP;
+                    case -1 -> InterfaceMenu.BUTTON_PRIORITY_DOWN;
+                    case 10 -> InterfaceMenu.BUTTON_PRIORITY_UP_10;
+                    default -> InterfaceMenu.BUTTON_PRIORITY_DOWN_10;
+                }), this::addRenderableWidget);
         if (!menu.advanced()) return;
         for (int i = 0; i < fields.length; i++) {
             EditBox box = new dev.ironvault.client.widget.FlatEditBox(font, leftPos + EDITOR_X + 3, topPos + FIELD_Y[i] + 2, EDITOR_W - 5, 10,
@@ -134,34 +123,15 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
         if (menu.clickMenuButton(minecraft.player, id)) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
     }
 
-    /** The priority only shows while the FE Card is in. */
-    private void showPriority() {
-        boolean shown = menu.hasEnergyCard();
-        if (priorityDown != null) priorityDown.visible = shown;
-        if (priorityUp != null) priorityUp.visible = shown;
-    }
-
-    private boolean onPriority(double mx, double my) {
-        return menu.hasEnergyCard() && isHovering(menu.advanced() ? priorityX() : 30, priorityY() - 1,
-                menu.advanced() ? PRIORITY_W : priorityX() + PRIORITY_W - 30, 14, mx, my);
-    }
-
-    /** Under the hint (basic) or beside the slot (advanced): the priority with a card in, a word on the card without one. */
-    private void extractEnergyRow(GuiGraphicsExtractor g) {
-        int y = priorityY() + 2;
-        if (menu.hasEnergyCard()) {
-            if (!menu.advanced()) g.text(font, Component.translatable("gui.ironvault.energy.priority"), 30, y, GuiUtil.label(), false);
-            GuiUtil.centeredText(g, font, Component.literal(Integer.toString(menu.priority())), priorityX() + PRIORITY_W / 2, y, GuiUtil.label());
-        } else {
-            int x = menu.advanced() ? InterfaceMenu.UPGRADE_X + 22 : 30;
-            GuiUtil.fittedText(g, font, Component.translatable("gui.ironvault.energy.off"), x, y, imageWidth - x - 6, GuiUtil.hint());
-        }
+    @Override
+    protected int upgradePanelExtra() {
+        return menu.hasEnergyCard() ? PriorityControl.HEIGHT : 0;
     }
 
     @Override
     protected void containerTick() {
         super.containerTick();
-        showPriority();
+        if (priority != null) priority.tick();
         if (!menu.advanced()) return;
         textFields.tick();
         if (acceptButton != null) {
@@ -368,7 +338,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             for (int i = 0; i < Math.min(3, lines.size()); i++) {
                 g.text(font, lines.get(i), 8, BASIC_GRID_Y + 21 + i * (font.lineHeight + 1), GuiUtil.hint(), false);
             }
-            extractEnergyRow(g);
+            if (priority != null) priority.extractLabel(g, font);
             return;
         }
         g.text(font, Component.translatable("gui.ironvault.interface.exact"), exactX + 11, FILTER_Y + 5, GuiUtil.label(), false);
@@ -396,12 +366,17 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             GuiUtil.fittedText(g, font, Component.translatable("gui.ironvault.interface.stored", amount(selected, entry.stored())),
                     x, 127, EDITOR_W, GuiUtil.hint());
         }
-        g.text(font, Component.translatable("gui.ironvault.interface.upgrades"), UPGRADE_X, UPGRADE_Y - 15, GuiUtil.label(), false);
-        g.text(font, Component.translatable("gui.ironvault.requester.rows", menu.unlockedRows(), InterfaceLogic.MAX_ROWS),
-                UPGRADE_X + 22, UPGRADE_Y + 5, GuiUtil.hint(), false);
+        // What the cards in the upgrade panel do, under the entry's amounts
+        int sx = EDITOR_X;
+        int sw = EDITOR_W;
+        g.text(font, Component.translatable("gui.ironvault.interface.upgrades"), sx, STATUS_Y, GuiUtil.label(), false);
+        GuiUtil.fittedText(g, font, Component.translatable("gui.ironvault.requester.rows", menu.unlockedRows(), InterfaceLogic.MAX_ROWS),
+                sx, STATUS_Y + 13, sw, GuiUtil.hint());
         GuiUtil.fittedText(g, font, Component.translatable(menu.hasAutocraftingCard() ? "gui.ironvault.interface.crafts.on" : "gui.ironvault.interface.crafts.off"),
-                UPGRADE_X + 22, CARD_Y + 5, imageWidth - UPGRADE_X - 22 - 6, GuiUtil.hint());
-        extractEnergyRow(g);
+                sx, STATUS_Y + 24, sw, GuiUtil.hint());
+        GuiUtil.fittedText(g, font, menu.hasEnergyCard() ? Component.translatable("gui.ironvault.energy.on", menu.priority())
+                : Component.translatable("gui.ironvault.energy.off"), sx, STATUS_Y + 35, sw, GuiUtil.hint());
+        if (priority != null) priority.extractLabel(g, font);
     }
 
     // ------------------------------------------------------------------ tooltips
@@ -414,8 +389,8 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             g.setTooltipForNextFrame(font, font.split(Component.translatable("gui.ironvault.interface.exact.tooltip"), 200), mouseX, mouseY);
             return;
         }
-        if (onPriority(mouseX, mouseY)) {
-            g.setTooltipForNextFrame(font, font.split(Component.translatable("gui.ironvault.energy.priority.tooltip"), 200), mouseX, mouseY);
+        if (priority != null && priority.hovered(leftPos, topPos, mouseX, mouseY)) {
+            g.setTooltipForNextFrame(font, font.split(priority.tooltip(), 200), mouseX, mouseY);
             return;
         }
         if (menu.advanced() && hasTarget(selected)) {
@@ -433,14 +408,6 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             g.setComponentTooltipForNextFrame(font, List.of(Component.translatable("gui.ironvault.interface.slot"),
                     Component.translatable("gui.ironvault.interface.slot.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
         }
-    }
-
-    @Override
-    protected @Nullable Component slotGhostTooltip(Slot slot) {
-        if (slot.index == UPGRADE_SLOT) return Component.translatable("gui.ironvault.interface.upgrades.hint");
-        if (slot.index == CARD_SLOT) return Component.translatable("gui.ironvault.interface.card.hint");
-        if (slot.index == InterfaceMenu.ENERGY_SLOT) return Component.translatable("gui.ironvault.energy.card.hint");
-        return super.slotGhostTooltip(slot);
     }
 
     @Override

@@ -22,20 +22,26 @@ public class WirelessCardsScreen extends IronvaultScreen<WirelessCardsMenu> {
     private @Nullable IconButton magnetButton;
 
     public WirelessCardsScreen(WirelessCardsMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, 176, WirelessCardsMenu.INVENTORY_Y + 82);
+        super(menu, inventory, title, WirelessCardsMenu.WIDTH, WirelessCardsMenu.INVENTORY_Y + 82);
     }
 
     @Override
     protected void init() {
         super.init();
-        magnetButton = addRenderableWidget(IconButton.tool(leftPos + WirelessCardsMenu.CARDS_X + WirelessTerminalItem.SLOTS * 18 + 3,
-                topPos + WirelessCardsMenu.CARDS_Y - 1, this::magnetIcon, () -> menu.magnetMode() != WirelessCards.MAGNET_OFF,
+        // Under the cards in the upgrade panel, as in the terminal's own window
+        magnetButton = addRenderableWidget(IconButton.tool(leftPos + dev.ironvault.menu.UpgradePanel.slotX(imageWidth) - 1,
+                topPos + dev.ironvault.menu.UpgradePanel.controlsY(WirelessTerminalItem.SLOTS), this::magnetIcon, () -> menu.magnetMode() != WirelessCards.MAGNET_OFF,
                 this::magnetTooltip, b -> {
                     if (menu.clickMenuButton(minecraft.player, GridMenu.BUTTON_MAGNET)) {
                         minecraft.gameMode.handleInventoryButtonClick(menu.containerId, GridMenu.BUTTON_MAGNET);
                     }
                 }));
         magnetButton.visible = menu.hasCard(UpgradeItem.Type.MAGNET);
+    }
+
+    @Override
+    protected int upgradePanelExtra() {
+        return menu.hasCard(UpgradeItem.Type.MAGNET) ? 20 : 0;
     }
 
     @Override
@@ -124,8 +130,8 @@ public class WirelessCardsScreen extends IronvaultScreen<WirelessCardsMenu> {
     private boolean hintCut;
 
     /** The text area under the cards: three lines, clear of the cards above and the Inventory label below. */
-    private static final int TEXT_TOP = WirelessCardsMenu.CARDS_Y + 20;
-    private static final int TEXT_LINES = 3;
+    private static final int TEXT_TOP = 22;
+    private static final int TEXT_LINES = 5;
     private static final int LINE_H = 9;
     private static final int TEXT_MARGIN = 8;
     private static final int TEXT_W = 176 - 2 * TEXT_MARGIN;

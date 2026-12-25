@@ -72,7 +72,7 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
      * known: {@link #applyLayout} puts them right of the window ({@link #sideSlotX}).
      */
     public static final int UPGRADE_X = 184;
-    public static final int UPGRADE_Y = 18;
+    public static final int UPGRADE_Y = UpgradePanel.SLOT_Y;
 
     /** First and count of the slots in the side panel (upgrade cards, or a Vault Chest's disk). */
     private int sideSlotStart = -1;

@@ -45,7 +45,7 @@ public class AutocrafterMenu extends AbstractContainerMenu {
     public static final int ADVANCED_WIDTH = 300;
     public static final int ADVANCED_HEIGHT = 202;
     public static final int ADVANCED_INVENTORY_Y = 120;
-    /** The Advanced Autocrafter's upgrade column: memory disks, Stack Upgrades, Speed Upgrades. */
+    /** The Advanced Autocrafter's column: its memory disks, as one stack (its cards are in the upgrade panel). */
     public static final int COLUMN_X = 276;
     public static final int COLUMN_Y = 18;
     public static final int COLUMN_STEP = 20;
@@ -155,7 +155,8 @@ public class AutocrafterMenu extends AbstractContainerMenu {
             });
         }
         for (int i = 0; i < AutocrafterBlockEntity.UPGRADE_SLOTS; i++) {
-            addSlot(new Slot(upgrades, i, COLUMN_X, COLUMN_Y + (i + 1) * COLUMN_STEP) {
+            addSlot(new dev.ironvault.menu.UpgradeSlot(upgrades, i, dev.ironvault.menu.UpgradePanel.slotX(ADVANCED_WIDTH),
+                    dev.ironvault.menu.UpgradePanel.slotY(i), AutocrafterBlockEntity::acceptsUpgrade) {
                 @Override
                 public boolean isActive() {
                     return advanced;
@@ -163,12 +164,7 @@ public class AutocrafterMenu extends AbstractContainerMenu {
 
                 @Override
                 public boolean mayPlace(ItemStack stack) {
-                    return advanced && AutocrafterBlockEntity.acceptsUpgrade(getContainerSlot(), stack);
-                }
-
-                @Override
-                public int getMaxStackSize() {
-                    return AutocrafterBlockEntity.MAX_UPGRADES;
+                    return advanced && super.mayPlace(stack);
                 }
             });
         }
@@ -198,12 +194,11 @@ public class AutocrafterMenu extends AbstractContainerMenu {
 
     /** Pattern slots in use (the rest are locked until more Stack Upgrades go in). */
     public int unlockedPatterns() {
-        return AutocrafterBlockEntity.unlockedPatterns(advanced, upgrades.getItem(AutocrafterBlockEntity.UPGRADE_STACK));
+        return AutocrafterBlockEntity.unlockedPatterns(advanced, upgrades);
     }
 
     public int speedUpgrades() {
-        return advanced ? AutocrafterBlockEntity.upgradeCount(upgrades.getItem(AutocrafterBlockEntity.UPGRADE_SPEED),
-                AutocrafterBlockEntity.UPGRADE_SPEED) : 0;
+        return advanced ? AutocrafterBlockEntity.upgradeCount(upgrades, dev.ironvault.item.UpgradeItem.Type.SPEED) : 0;
     }
 
     /** The memory disks, in slot order (empty slots left out). */
@@ -394,8 +389,9 @@ public class AutocrafterMenu extends AbstractContainerMenu {
             moveItemStackTo(stack, 0, DISK_START, false);
         } else if (slots.get(DISK_START).mayPlace(stack)) {
             moveItemStackTo(stack, DISK_START, UPGRADE_START, false);
-        } else if (slots.get(UPGRADE_START).mayPlace(stack) || slots.get(UPGRADE_START + 1).mayPlace(stack)) {
-            moveItemStackTo(stack, UPGRADE_START, PLAYER_START, false);
+        } else if (advanced && stack.getItem() instanceof dev.ironvault.item.UpgradeItem card && AutocrafterBlockEntity.acceptsUpgrade(card.type())) {
+            dev.ironvault.menu.UpgradeSlot.distribute(stack, slots, UPGRADE_START, PLAYER_START);
+            return ItemStack.EMPTY;
         } else {
             return ItemStack.EMPTY;
         }

@@ -13,8 +13,6 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 public class AntennaMenu extends AbstractContainerMenu {
-    public static final int UPGRADE_X = 53;
-    public static final int UPGRADE_Y = 22;
 
     private final Container upgrades;
     private final @Nullable AntennaBlockEntity antenna;
@@ -24,7 +22,7 @@ public class AntennaMenu extends AbstractContainerMenu {
         this.upgrades = upgrades;
         this.antenna = antenna;
         for (int i = 0; i < UpgradeItem.SLOTS; i++) {
-            addSlot(new UpgradeSlot(upgrades, i, UPGRADE_X + i * 18, UPGRADE_Y, UpgradeItem.Type::forWireless));
+            addSlot(new UpgradeSlot(upgrades, i, UpgradePanel.slotX(176), UpgradePanel.slotY(i), UpgradeItem.Type::forWireless));
         }
         addStandardInventorySlots(inventory, 8, 84);
     }

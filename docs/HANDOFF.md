@@ -44,7 +44,13 @@ only while the network runs; `NetworkEnergyInput` and the Power Cell's overflowi
 `supplyEnergy` (once a tick, called by any device with a card) pushes disk FE into machines through every
 `power/EnergySupplier` (Pattern Provider and Interface, block and part) in priority order. `power/EnergySupply` is the
 card slot, priority and the push itself (never into a `NetworkBlock`; `TEST_TARGETS` stands in for machines in game
-tests). The basic Interface window grew a row for the card (`InterfaceMenu.BASIC_ENERGY_Y`). Before that it held 0.6.9: with Substitutes on, copies of an ingredient carrying other data stand in
+tests). Power Cells take any rate (their handler's max insert is their capacity). Every
+device's cards are in one upgrade panel (`menu/UpgradePanel`: off the window's right edge, one card per slot; menus
+place their `UpgradeSlot`s with `slotX`/`slotY`, and `IronvaultScreen.upgradePanel` draws the panel, keeps JEI clear
+of it and counts clicks on it as inside, from any active slot right of the window; `upgradePanelExtra` adds room for a
+card's controls under the cards, such as `client/PriorityControl`). The Advanced Interface, Job Requester and Advanced
+Autocrafter hold one card per slot now (per-type limits in their containers' `canPlaceItem`, which `UpgradeSlot.mayPlace`
+also asks); old saves' stacks are split on load (`UpgradeItem.spread`). Before that it held 0.6.9: with Substitutes on, copies of an ingredient carrying other data stand in
 (`Substitutes.acceptsVariant`/`carriesOver`: the result may differ only in data carried over from the copy;
 `CraftingPlan.Variants`/`copies`, `CraftingJob.heldCopies`, `keep(..., isTarget)`), and a JEI crafting transfer into
 the Pattern Encoding Terminal that makes nothing tries the viewer's other items per slot, then held or stored copies

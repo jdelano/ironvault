@@ -73,8 +73,8 @@ final class PowerTests {
         h.assertTrue(cable != null, "the cable takes FE");
 
         int before = cell.getEnergy();
-        h.assertValueEqual(insert(cable, 800), 800, "all taken");
-        h.assertValueEqual(cell.getEnergy(), before + 800, "a cell with room takes it all");
+        h.assertValueEqual(insert(cable, 50_000), 50_000, "all taken");
+        h.assertValueEqual(cell.getEnergy(), before + 50_000, "a cell with room takes it all at once, however much");
         h.assertValueEqual(fe(h, disk), 0L, "the disk gets nothing while the cell has room");
 
         cell.setEnergy(PowerCellBlockEntity.CAPACITY - 300);
@@ -94,7 +94,7 @@ final class PowerTests {
         h.assertFalse(off.isPowered(), "no power: offline");
         EnergyHandler offCable = h.getLevel().getCapability(Capabilities.Energy.BLOCK, h.absolutePos(new BlockPos(4, 1, 1)), Direction.UP);
         insert(offCable, 5000);
-        h.assertValueEqual(offCell.getEnergy(), PowerCellBlockEntity.MAX_INPUT, "its cell charges");
+        h.assertValueEqual(offCell.getEnergy(), 5000, "its cell charges, with no limit on the rate");
         h.assertValueEqual(fe(h, offDisk), 0L, "an offline network charges no disk");
         h.succeed();
     }

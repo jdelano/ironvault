@@ -22,10 +22,8 @@ import org.jspecify.annotations.Nullable;
 public class WirelessHubMenu extends AbstractContainerMenu {
     /** Wider than a chest, so "Advanced Wireless Hub" and a client's place fit. */
     public static final int WIDTH = 200;
-    public static final int UPGRADE_X = (WIDTH - 4 * 18) / 2 + 1;
-    public static final int UPGRADE_Y = 22;
     public static final int INVENTORY_X = (WIDTH - 9 * 18) / 2 + 1;
-    public static final int INVENTORY_Y = 152;
+    public static final int INVENTORY_Y = 132;
 
     /**
      * One linked client: where it is, whether it is an Advanced Client, whether its area is loaded, and how
@@ -54,7 +52,8 @@ public class WirelessHubMenu extends AbstractContainerMenu {
         this.chunks = chunks;
         this.entries = new ArrayList<>(entries);
         for (int i = 0; i < UpgradeItem.SLOTS; i++) {
-            addSlot(new UpgradeSlot(upgrades, i, UPGRADE_X + i * 18, UPGRADE_Y, UpgradeItem.Type::forHub));
+            addSlot(new UpgradeSlot(upgrades, i, dev.ironvault.menu.UpgradePanel.slotX(WIDTH), dev.ironvault.menu.UpgradePanel.slotY(i),
+                    UpgradeItem.Type::forHub));
         }
         addStandardInventorySlots(inventory, INVENTORY_X, INVENTORY_Y);
     }

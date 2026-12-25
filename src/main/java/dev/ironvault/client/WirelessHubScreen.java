@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
 /** A Wireless Hub: upgrade slots, its range and places, and the clients linked to it. */
 public class WirelessHubScreen extends IronvaultScreen<WirelessHubMenu> {
     private static final int LIST_X = 8;
-    private static final int LIST_Y = 74;
+    private static final int LIST_Y = 54;
     private static final int ROW_H = 20;
     private static final int ROWS = 3;
     private static final int SCROLL_W = 12;
@@ -118,17 +118,17 @@ public class WirelessHubScreen extends IronvaultScreen<WirelessHubMenu> {
         int range = WirelessHubBlockEntity.range(menu.upgrades());
         Component reach = menu.advanced() ? Component.translatable("gui.ironvault.wireless_hub.range_advanced", range)
                 : Component.translatable("gui.ironvault.wireless_hub.range", range);
-        GuiUtil.centeredText(g, font, reach, imageWidth / 2, 43, GuiUtil.label());
+        GuiUtil.centeredText(g, font, reach, imageWidth / 2, 21, GuiUtil.label());
         int capacity = WirelessHubBlockEntity.capacity(menu.upgrades());
         long connected = 0;
         for (int i = 0; i < entries().size(); i++) if (statusColor(i, entries().get(i)) == OK) connected++;
         Component places = Component.translatable("gui.ironvault.wireless_hub.clients", connected, Math.min(entries().size(), capacity), capacity);
-        GuiUtil.centeredText(g, font, places, imageWidth / 2, 53, GuiUtil.hint());
+        GuiUtil.centeredText(g, font, places, imageWidth / 2, 31, GuiUtil.hint());
         // Basic hubs never cross dimensions; Advanced Hubs keep their network's chunks loaded.
         Component extra = !menu.advanced() ? Component.translatable("gui.ironvault.wireless_hub.same_dimension")
                 : menu.chunks() > 0 ? dev.ironvault.wireless.WirelessChunkLoader.describe(menu.chunks())
                 : Component.translatable("gui.ironvault.wireless_hub.no_chunks");
-        GuiUtil.centeredText(g, font, extra, imageWidth / 2, 63, GuiUtil.hint());
+        GuiUtil.centeredText(g, font, extra, imageWidth / 2, 41, GuiUtil.hint());
     }
 
     private int rowAt(double mx, double my) {
