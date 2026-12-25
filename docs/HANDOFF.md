@@ -87,6 +87,13 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
   `client/GhostTargets`.
 - `docs/TRANSLATING.md` for translators.
 
+## Watch list
+- Substitutes (reported, not reproduced): a furnace pattern encoded with cobbled deepslate, Substitutes on, used inside
+  another recipe, was once refused as missing cobbled deepslate although cobblestone was stored. Game tests
+  `furnace_from_cobblestone`, `furnace_from_mixed_stone` and `nested_furnace_from_mixed_stone` pass on 0.6.8 and 0.6.9;
+  a likely cause is the job being short of stone overall (the shortfall is reported under the encoded item only). If it
+  comes up again, get where it was refused, the amounts stored, and whether other jobs were running.
+
 ## Ideas not done yet
 - EMI and Mekanism chemicals (no official 26.1 builds of either when 0.6.0 was made).
 - An in-game guide (for example GuideME) and a public documentation page.
