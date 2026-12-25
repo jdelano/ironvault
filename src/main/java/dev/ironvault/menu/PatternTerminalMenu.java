@@ -176,6 +176,14 @@ public class PatternTerminalMenu extends GridMenu {
 
     /** Fills the whole grid from a JEI recipe. Fluids come as {@link GhostFluid} marker stacks. */
     public void setRecipe(boolean processingMode, List<ItemStack> inputs, List<ItemStack> outputs) {
+        setRecipe(processingMode, inputs, outputs, List.of());
+    }
+
+    /**
+     * As above; for a crafting recipe whose items make no recipe as given, tries the {@code alternatives} for each slot
+     * (slots given the same item together, so two of a wrong item are swapped as a pair) until the grid makes something.
+     */
+    public void setRecipe(boolean processingMode, List<ItemStack> inputs, List<ItemStack> outputs, List<List<ItemStack>> alternatives) {
         encoder.setProcessing(processingMode);
         encoder.clear();
         for (int i = 0; i < Math.min(inputs.size(), PatternData.INPUTS); i++) {
@@ -187,7 +195,90 @@ public class PatternTerminalMenu extends GridMenu {
             }
         }
         refresh();
+        if (!processingMode && encoder.outputs.getItem(0).isEmpty()) fitAlternatives(alternatives);
+        if (!processingMode && encoder.outputs.getItem(0).isEmpty()) fitFromHeld();
         broadcastChanges();
+    }
+
+    /**
+     * Last resort for a grid that makes nothing: a viewer can only show an item without the data the recipe looks for (a
+     * jetpack with no tier, when the recipe takes any tier-2 jetpack). Tries copies of that item the player carries or
+     * the network stores, each stripped of the data the recipe doesn't need (a jetpack's charge), so the pattern records
+     * the kind of item, not one particular copy.
+     */
+    private void fitFromHeld() {
+        java.util.Set<net.minecraft.world.item.Item> tried = new java.util.HashSet<>();
+        for (int i = 0; i < PatternData.INPUTS; i++) {
+            ItemStack first = encoder.inputs.getItem(i).copy();
+            if (first.isEmpty() || GhostFluid.isFluid(first) || !tried.add(first.getItem())) continue;
+            List<Integer> group = new java.util.ArrayList<>();
+            for (int j = 0; j < PatternData.INPUTS; j++) {
+                if (ItemStack.isSameItemSameComponents(encoder.inputs.getItem(j), first)) group.add(j);
+            }
+            for (ItemStack copy : heldCopies(first)) {
+                if (!setGroup(group, copy)) continue;
+                // The data the recipe doesn't look at comes off again
+                ItemStack lean = copy;
+                for (var entry : copy.getComponentsPatch().entrySet()) {
+                    if (entry.getValue().isEmpty()) continue;
+                    ItemStack without = lean.copy();
+                    without.remove(entry.getKey());
+                    if (setGroup(group, without)) lean = without;
+                }
+                setGroup(group, lean);
+                return;
+            }
+            setGroup(group, first);
+        }
+    }
+
+    /** Puts {@code stack} in every slot of {@code group}; whether the grid then makes something. */
+    private boolean setGroup(List<Integer> group, ItemStack stack) {
+        for (int j : group) encoder.inputs.setItem(j, stack.copyWithCount(1));
+        refresh();
+        return !encoder.outputs.getItem(0).isEmpty();
+    }
+
+    /** Copies of an item with other data than {@code stack}: in the player's inventory, then in the network. */
+    private List<ItemStack> heldCopies(ItemStack stack) {
+        List<ItemStack> found = new java.util.ArrayList<>();
+        var inventory = playerInventory;
+        for (int i = 0; i < inventory.getContainerSize() && found.size() < 16; i++) {
+            ItemStack s = inventory.getItem(i);
+            if (s.is(stack.getItem()) && !ItemStack.isSameItemSameComponents(s, stack)) found.add(s.copyWithCount(1));
+        }
+        var network = network();
+        if (network != null) {
+            for (var res : network.snapshot().keySet()) {
+                if (found.size() >= 32) break;
+                if (res.getItem() == stack.getItem() && !ItemStack.isSameItemSameComponents(res.toStack(1), stack)) found.add(res.toStack(1));
+            }
+        }
+        return found;
+    }
+
+    private void fitAlternatives(List<List<ItemStack>> alternatives) {
+        java.util.Set<Integer> tried = new java.util.HashSet<>();
+        for (int i = 0; i < Math.min(alternatives.size(), PatternData.INPUTS); i++) {
+            if (alternatives.get(i).isEmpty() || !tried.add(i)) continue;
+            ItemStack first = encoder.inputs.getItem(i).copy();
+            // Every slot holding the same item, swapped together
+            List<Integer> group = new java.util.ArrayList<>();
+            for (int j = 0; j < PatternData.INPUTS; j++) {
+                if (ItemStack.isSameItemSameComponents(encoder.inputs.getItem(j), first)) {
+                    group.add(j);
+                    tried.add(j);
+                }
+            }
+            for (ItemStack alt : alternatives.get(i)) {
+                if (alt.isEmpty() || ItemStack.isSameItemSameComponents(alt, first)) continue;
+                for (int j : group) encoder.inputs.setItem(j, ghostValue(alt, false));
+                refresh();
+                if (!encoder.outputs.getItem(0).isEmpty()) return;
+            }
+            for (int j : group) encoder.inputs.setItem(j, first.copy());
+            refresh();
+        }
     }
 
     @Override

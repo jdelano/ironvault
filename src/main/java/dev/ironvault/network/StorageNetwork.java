@@ -232,7 +232,8 @@ public class StorageNetwork {
     public dev.ironvault.crafting.CraftingPlan plan(Resource target, int amount, Map<Resource, Long> stock,
                                                     Map<Resource, List<dev.ironvault.crafting.PatternData>> patterns) {
         return dev.ironvault.crafting.CraftingPlan.plan(target, amount, stock, patterns, dev.ironvault.crafting.Substitutes.planner(level),
-                dev.ironvault.crafting.Reusables.planner(level), dev.ironvault.crafting.RecipeFamily.planner(level));
+                dev.ironvault.crafting.Reusables.planner(level), dev.ironvault.crafting.RecipeFamily.planner(level),
+                dev.ironvault.crafting.Substitutes.variants(level));
     }
 
     public Map<Resource, List<dev.ironvault.crafting.PatternData>> patterns() {

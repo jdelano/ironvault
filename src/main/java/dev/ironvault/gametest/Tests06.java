@@ -46,6 +46,8 @@ final class Tests06 {
         tests.register("family_substitutes", () -> Tests06::familySubstitutes);
         tests.register("facade_over_terminal", () -> Tests06::facadeOverTerminal);
         tests.register("ladder_on_facade", () -> Tests06::ladderOnFacade);
+        tests.register("substitute_with_data", () -> Tests06::substituteWithData);
+        tests.register("furnace_from_cobblestone", () -> Tests06::furnaceFromCobblestone);
         tests.register("network_lock", () -> Tests06::networkLock);
         tests.register("wireless_terminal_key", () -> Tests06::wirelessTerminalKey);
         tests.register("planner_uses_byproducts", () -> Tests06::plannerUsesByproducts);
@@ -455,6 +457,93 @@ final class Tests06 {
         var south = dev.ironvault.bus.CableBusBlock.pick(bus, state, new net.minecraft.world.phys.Vec3(abs.getX() + 0.5, abs.getY() + 0.5, abs.getZ() + 1));
         h.assertTrue(south != null && south.kind() == dev.ironvault.bus.CableBusBlock.Component.Kind.FACADE, "a facade with no part behind it is whole");
         h.succeed();
+    }
+
+    /**
+     * A copy of an ingredient carrying other data stands in for it when the pattern allows substitutes: a red shulker
+     * box pattern encoded with an empty shulker box takes a filled one (as a gold jetpack takes a charged iron jetpack),
+     * and the box it makes keeps the contents. Without substitutes the filled box doesn't count.
+     */
+    private static void substituteWithData(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        IronvaultGameTests.powered(h, new BlockPos(2, 1, 0));
+        h.getBlockEntity(new BlockPos(0, 1, 0), dev.ironvault.block.entity.DiskDriveBlockEntity.class).getDisks()
+                .setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        ItemStack e = ItemStack.EMPTY;
+        var dye = new dev.ironvault.crafting.PatternData(java.util.List.of(new ItemStack(Items.SHULKER_BOX), new ItemStack(Items.RED_DYE), e, e, e, e, e, e, e),
+                new ItemStack(Items.RED_SHULKER_BOX), true);
+        h.assertTrue(dye.findRecipe(h.getLevel()).isPresent(), "the dyeing recipe exists");
+        crafter.getPatterns().setItem(0, IronvaultGameTests.encoded(dye));
+        StorageNetwork nw = network(h, new BlockPos(0, 1, 0));
+        ItemStack filled = new ItemStack(Items.SHULKER_BOX);
+        filled.set(net.minecraft.core.component.DataComponents.CONTAINER,
+                net.minecraft.world.item.component.ItemContainerContents.fromItems(java.util.List.of(new ItemStack(Items.DIAMOND, 5))));
+        ItemResource filledRes = ItemResource.of(filled);
+        nw.insert(filledRes, 1, false);
+        nw.insert(ItemResource.of(Items.RED_DYE), 1, false);
+        ItemResource red = ItemResource.of(Items.RED_SHULKER_BOX);
+
+        var strict = dev.ironvault.crafting.CraftingPlan.plan(red, 1, nw.resourceSnapshot(), nw.patterns());
+        h.assertTrue(!strict.isPossible(), "without substitutes, a filled box isn't the empty one encoded");
+        var plan = nw.plan(red, 1, nw.resourceSnapshot(), nw.patterns());
+        h.assertTrue(plan.isPossible(), "with substitutes, the filled box stands in: " + plan.missing);
+        h.assertValueEqual(plan.reserve.get(filledRes), 1L, "the filled box is taken");
+        var job = dev.ironvault.crafting.CraftingJob.start(plan, nw, null);
+        h.assertTrue(job != null, "job started");
+        crafter.addJob(job);
+        ItemStack madeRed = new ItemStack(Items.RED_SHULKER_BOX);
+        madeRed.set(net.minecraft.core.component.DataComponents.CONTAINER, filled.get(net.minecraft.core.component.DataComponents.CONTAINER));
+        h.succeedWhen(() -> {
+            StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+            h.assertValueEqual(n.count(ItemResource.of(madeRed)), 1L, "a red box with the diamonds still in it");
+            h.assertValueEqual(n.count(filledRes), 0L, "the filled box was used");
+            h.assertValueEqual(crafter.queueSize(), 0, "job finished");
+        });
+    }
+
+    /**
+     * A furnace pattern encoded with cobbled deepslate, substitutes on, and only cobblestone in storage: the furnace is
+     * made from cobblestone, asked for directly and as part of a blast furnace.
+     */
+    private static void furnaceFromCobblestone(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        IronvaultGameTests.powered(h, new BlockPos(2, 1, 0));
+        h.getBlockEntity(new BlockPos(0, 1, 0), dev.ironvault.block.entity.DiskDriveBlockEntity.class).getDisks()
+                .setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        ItemStack d = new ItemStack(Items.COBBLED_DEEPSLATE);
+        ItemStack e = ItemStack.EMPTY;
+        var furnace = new dev.ironvault.crafting.PatternData(java.util.List.of(d, d, d, d, e, d, d, d, d), new ItemStack(Items.FURNACE), true);
+        ItemStack i = new ItemStack(Items.IRON_INGOT);
+        ItemStack s = new ItemStack(Items.SMOOTH_STONE);
+        var blast = new dev.ironvault.crafting.PatternData(java.util.List.of(i, i, i, i, new ItemStack(Items.FURNACE), i, s, s, s),
+                new ItemStack(Items.BLAST_FURNACE), false);
+        h.assertTrue(furnace.findRecipe(h.getLevel()).isPresent() && blast.findRecipe(h.getLevel()).isPresent(), "the recipes exist");
+        var slots = dev.ironvault.crafting.Substitutes.slots(furnace, h.getLevel());
+        h.assertTrue(!slots.isEmpty() && slots.get(0).contains(ItemResource.of(Items.COBBLESTONE)), "cobblestone works in a deepslate slot: " + slots);
+        crafter.getPatterns().setItem(0, IronvaultGameTests.encoded(furnace));
+        crafter.getPatterns().setItem(1, IronvaultGameTests.encoded(blast));
+        StorageNetwork nw = network(h, new BlockPos(0, 1, 0));
+        nw.insert(ItemResource.of(Items.COBBLESTONE), 16, false);
+        nw.insert(ItemResource.of(Items.IRON_INGOT), 5, false);
+        nw.insert(ItemResource.of(Items.SMOOTH_STONE), 3, false);
+        var direct = nw.plan(ItemResource.of(Items.FURNACE), 1, nw.resourceSnapshot(), nw.patterns());
+        h.assertTrue(direct.isPossible(), "a furnace from cobblestone: missing " + direct.missing);
+        h.assertValueEqual(direct.reserve.get(ItemResource.of(Items.COBBLESTONE)), 8L, "8 cobblestone");
+        var layered = nw.plan(ItemResource.of(Items.BLAST_FURNACE), 1, nw.resourceSnapshot(), nw.patterns());
+        h.assertTrue(layered.isPossible(), "a blast furnace, its furnace from cobblestone: missing " + layered.missing);
+        var job = dev.ironvault.crafting.CraftingJob.start(layered, nw, null);
+        h.assertTrue(job != null, "job started");
+        crafter.addJob(job);
+        h.succeedWhen(() -> {
+            StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+            h.assertValueEqual(n.count(ItemResource.of(Items.BLAST_FURNACE)), 1L, "the blast furnace made");
+            h.assertValueEqual(n.count(ItemResource.of(Items.COBBLESTONE)), 8L, "8 cobblestone used");
+            h.assertValueEqual(crafter.queueSize(), 0, "job finished");
+        });
     }
 
     /** A facade is a sturdy face, as the block it looks like: a ladder holds on it, and drops when the facade comes off. */

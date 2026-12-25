@@ -39,14 +39,61 @@ public final class Substitutes {
     private Substitutes() {
     }
 
+    /** Whether stored copies of an encoded ingredient with other data stand in for it, by pattern and copy. */
+    private static final Map<PatternData, Map<ItemResource, Boolean>> VARIANTS = new HashMap<>();
+
+    private static void forgetIfReloaded(ServerLevel level) {
+        RecipeManager manager = level.getServer().getRecipeManager();
+        if (manager != cachedFor || CACHE.size() >= MAX_CACHED || VARIANTS.size() >= MAX_CACHED) {
+            CACHE.clear();
+            VARIANTS.clear();
+            cachedFor = manager;
+        }
+    }
+
+    /**
+     * Whether a copy of an encoded ingredient that carries other data (a charged jetpack for the uncharged one encoded,
+     * a filled shulker box for an empty one) can stand in for it in a pattern that allows substitutes: the recipe still
+     * takes it there, and makes the pattern's result, which may carry that data over (the charge moves to the new
+     * jetpack) but differs in nothing else.
+     */
+    public static boolean acceptsVariant(PatternData pattern, Resource encoded, Resource candidate, ServerLevel level) {
+        if (!pattern.substitutes() || pattern.processing() || candidate.equals(encoded)
+                || !(encoded instanceof ItemResource want) || !(candidate instanceof ItemResource copy) || want.getItem() != copy.getItem()) {
+            return false;
+        }
+        forgetIfReloaded(level);
+        Map<ItemResource, Boolean> known = VARIANTS.computeIfAbsent(pattern, k -> new HashMap<>());
+        Boolean ok = known.get(copy);
+        if (ok == null) {
+            ok = variantWorks(pattern, want, copy, level);
+            if (known.size() < MAX_CANDIDATES * 16) known.put(copy, ok);
+        }
+        return ok;
+    }
+
+    /** What the planner asks about copies of an ingredient with other data, on this server. */
+    public static CraftingPlan.Variants variants(ServerLevel level) {
+        return (pattern, encoded, candidate) -> acceptsVariant(pattern, encoded, candidate, level);
+    }
+
+    private static boolean variantWorks(PatternData pattern, ItemResource encoded, ItemResource copy, ServerLevel level) {
+        Optional<RecipeHolder<CraftingRecipe>> holder = pattern.findRecipe(level);
+        if (holder.isEmpty()) return false;
+        List<ItemStack> grid = new ArrayList<>(pattern.inputs());
+        for (int i = 0; i < grid.size(); i++) {
+            ItemStack s = grid.get(i);
+            if (s.isEmpty() || !ItemResource.of(s).equals(encoded)) continue;
+            grid.set(i, copy.toStack(s.getCount()));
+            return makesResult(holder.get().value(), grid, pattern, level);
+        }
+        return false;
+    }
+
     /** For each of the 9 grid slots, the other items that work there (an empty list when none or not allowed). */
     public static List<List<ItemResource>> slots(PatternData pattern, ServerLevel level) {
         if (!pattern.substitutes()) return NONE;
-        RecipeManager manager = level.getServer().getRecipeManager();
-        if (manager != cachedFor || CACHE.size() >= MAX_CACHED) {
-            CACHE.clear();
-            cachedFor = manager;
-        }
+        forgetIfReloaded(level);
         List<List<ItemResource>> known = CACHE.get(pattern);
         if (known == null) {
             known = compute(pattern, level);
@@ -104,11 +151,50 @@ public final class Substitutes {
         return any ? List.copyOf(slots) : NONE;
     }
 
-    /** Whether the grid crafts exactly the pattern's result with this recipe. */
+    /**
+     * Whether the grid crafts the pattern's result with this recipe: exactly, or differing only in data that the grid's
+     * ingredients differ in from the encoded ones (a jetpack made from a charged one carries the charge over).
+     */
     static boolean makesResult(CraftingRecipe recipe, List<ItemStack> grid, PatternData pattern, ServerLevel level) {
         CraftingInput input = CraftingInput.of(3, 3, grid);
         if (!recipe.matches(input, level)) return false;
         ItemStack result = recipe.assemble(input);
-        return ItemStack.matches(result, pattern.output());
+        return ItemStack.matches(result, pattern.output()) || carriesOver(result, grid, pattern);
+    }
+
+    /**
+     * Whether a result that isn't exactly the pattern's differs from it only in data carried over from a copy used in
+     * place of the encoded item: data the copy itself differs in (a charge), or data the result took from it as it is
+     * (some mods copy all of an ingredient's data onto the result, and work some of it out again later).
+     */
+    private static boolean carriesOver(ItemStack result, List<ItemStack> grid, PatternData pattern) {
+        ItemStack expected = pattern.output();
+        if (!ItemStack.isSameItem(result, expected) || result.getCount() != expected.getCount()) return false;
+        Set<net.minecraft.core.component.DataComponentType<?>> changed = new java.util.HashSet<>();
+        List<ItemStack> copies = new ArrayList<>();
+        for (int i = 0; i < grid.size() && i < pattern.inputs().size(); i++) {
+            ItemStack held = grid.get(i);
+            ItemStack encoded = pattern.inputs().get(i);
+            if (held.isEmpty() || encoded.isEmpty() || held.getItem() != encoded.getItem()) continue;
+            Set<net.minecraft.core.component.DataComponentType<?>> differs = differing(held, encoded);
+            if (differs.isEmpty()) continue;
+            changed.addAll(differs);
+            copies.add(held);
+        }
+        if (changed.isEmpty()) return false;
+        for (var type : differing(result, expected)) {
+            if (changed.contains(type)) continue;
+            Object value = result.get(type);
+            if (copies.stream().noneMatch(c -> java.util.Objects.equals(c.get(type), value))) return false;
+        }
+        return true;
+    }
+
+    /** The kinds of data two stacks of an item differ in. */
+    private static Set<net.minecraft.core.component.DataComponentType<?>> differing(ItemStack a, ItemStack b) {
+        Set<net.minecraft.core.component.DataComponentType<?>> types = new java.util.HashSet<>();
+        for (var c : a.getComponents()) if (!java.util.Objects.equals(c.value(), b.get(c.type()))) types.add(c.type());
+        for (var c : b.getComponents()) if (!java.util.Objects.equals(c.value(), a.get(c.type()))) types.add(c.type());
+        return types;
     }
 }

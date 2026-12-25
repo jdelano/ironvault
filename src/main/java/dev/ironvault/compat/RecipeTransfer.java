@@ -215,12 +215,21 @@ public final class RecipeTransfer {
         if (!send) return true;
         Set<ItemResource> stored = stored(menu);
         List<ItemStack> inputs = new ArrayList<>();
+        // The other items the viewer shows for each slot, in case the first choice makes no recipe (the server checks)
+        List<List<ItemStack>> alternatives = new ArrayList<>();
         for (SlotOptions slot : grid) {
             ItemStack s = choose(slot, stored);
             inputs.add(GhostFluid.isFluid(s) ? ItemStack.EMPTY : s.copyWithCount(1));
+            List<ItemStack> others = new ArrayList<>();
+            for (ItemStack o : slot.items()) {
+                if (others.size() >= PatternTransferPayload.MAX_ALTERNATIVES) break;
+                if (!ItemStack.isSameItemSameComponents(o, s)) others.add(o.copyWithCount(1));
+            }
+            alternatives.add(others);
         }
         while (inputs.size() < PatternData.INPUTS) inputs.add(ItemStack.EMPTY);
-        ClientPacketDistributor.sendToServer(new PatternTransferPayload(menu.containerId, false, inputs, List.of()));
+        while (alternatives.size() < PatternData.INPUTS) alternatives.add(List.of());
+        ClientPacketDistributor.sendToServer(new PatternTransferPayload(menu.containerId, false, inputs, List.of(), alternatives));
         return true;
     }
 

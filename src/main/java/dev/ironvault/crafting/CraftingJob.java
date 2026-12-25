@@ -354,8 +354,13 @@ public class CraftingJob {
      * waits in the buffer.
      */
     private void keep(Resource res, long amount, CraftingMemory memory, @Nullable StorageNetwork network) {
+        keep(res, amount, memory, network, false);
+    }
+
+    /** As above; {@code isTarget} also sends a result that only carries other data than the target (a charge) to storage. */
+    private void keep(Resource res, long amount, CraftingMemory memory, @Nullable StorageNetwork network, boolean isTarget) {
         long stored;
-        if (res.equals(target)) stored = network == null ? 0 : network.store(res, amount, false);
+        if (isTarget || res.equals(target)) stored = network == null ? 0 : network.store(res, amount, false);
         else stored = memory.insert(res, amount, false);
         if (stored < amount) buffer.merge(res, amount - stored, Long::sum);
     }
@@ -507,7 +512,7 @@ public class CraftingJob {
         PatternData pattern = step.pattern();
         List<List<ItemResource>> alternatives = Substitutes.slots(pattern, level);
         Map<Resource, Reusables.Wear> wearing = Reusables.wearing(pattern, level);
-        if (alternatives.isEmpty() && wearing.isEmpty()) return null;
+        if (alternatives.isEmpty() && wearing.isEmpty() && !holdsCopies(pattern, memory, level)) return null;
         Optional<RecipeHolder<CraftingRecipe>> recipe = pattern.findRecipe(level);
         if (recipe.isEmpty()) return null;
         Map<Resource, Long> use = new LinkedHashMap<>();
@@ -524,6 +529,10 @@ public class CraftingJob {
             Reusables.Wear wear = wearing.get(wanted);
             if (wear != null) options.addAll(wornCopies(wanted, wear, memory));
             if (!options.contains(wanted)) options.add(wanted);
+            // Copies with other data the job holds (a charged jetpack for the uncharged one encoded)
+            for (ItemResource copy : heldCopies(wanted, memory)) {
+                if (!options.contains(copy) && Substitutes.acceptsVariant(pattern, wanted, copy, level)) options.add(copy);
+            }
             if (!alternatives.isEmpty()) options.addAll(alternatives.get(i));
             ItemResource pick = null;
             for (ItemResource option : options) {
@@ -554,12 +563,38 @@ public class CraftingJob {
         ItemStack result = craft.assemble(input);
         NonNullList<ItemStack> remainders = craft.getRemainingItems(input);
         use.forEach((res, count) -> consume(res, count, memory));
-        if (!result.isEmpty()) keep(ItemResource.of(result), result.getCount(), memory, network);
+        // A result carrying a substitute's data (the charge of the jetpack it was made from) is still the job's result
+        if (!result.isEmpty()) keep(ItemResource.of(result), result.getCount(), memory, network, pattern.mainOutput().equals(target));
         for (ItemStack r : remainders) {
             if (!r.isEmpty()) buffer.merge(ItemResource.of(r), (long) r.getCount(), Long::sum);
         }
         steps.set(index, new StepState(pattern, step.crafts(), step.done() + 1));
         return Attempt.DONE;
+    }
+
+    /** Copies of an item the job holds (buffer or memory) that carry other data than {@code res} itself. */
+    private List<ItemResource> heldCopies(ItemResource res, CraftingMemory memory) {
+        java.util.Set<ItemResource> found = new java.util.LinkedHashSet<>();
+        for (Resource r : buffer.keySet()) {
+            if (r instanceof ItemResource item && item.getItem() == res.getItem() && !item.equals(res)) found.add(item);
+        }
+        for (Resource r : memory.contents().keySet()) {
+            if (r instanceof ItemResource item && item.getItem() == res.getItem() && !item.equals(res)) found.add(item);
+        }
+        return new ArrayList<>(found);
+    }
+
+    /** Whether the job holds a copy with other data of an encoded ingredient that the pattern can use instead. */
+    private boolean holdsCopies(PatternData pattern, CraftingMemory memory, ServerLevel level) {
+        if (!pattern.substitutes()) return false;
+        for (ItemStack encoded : pattern.inputs()) {
+            if (encoded.isEmpty()) continue;
+            ItemResource wanted = ItemResource.of(encoded);
+            for (ItemResource copy : heldCopies(wanted, memory)) {
+                if (Substitutes.acceptsVariant(pattern, wanted, copy, level)) return true;
+            }
+        }
+        return false;
     }
 
     /** Copies of a wearing ingredient the job holds, worn or not, the most worn first. */

@@ -91,6 +91,9 @@ public final class CraftingPlan {
     /** Items a chosen pattern can make (all its ingredients can be had), not only ones storage has. */
     private final Set<Resource> craftable = new HashSet<>();
     private Function<PatternData, List<PatternData>> family = p -> List.of();
+    private Variants variants = (p, encoded, candidate) -> false;
+    /** Stored items by item type, for finding copies of an ingredient with other data (built when first needed). */
+    private @org.jspecify.annotations.Nullable Map<net.minecraft.world.item.Item, List<ItemResource>> stockByItem;
     /** Recipes borrowed from a pattern's family to make a substitute no pattern makes, by the item they make. */
     private final Map<Resource, List<PatternData>> borrowed = new HashMap<>();
     private final Map<Resource, Boolean> onPath = new HashMap<>();
@@ -159,8 +162,26 @@ public final class CraftingPlan {
     public static CraftingPlan plan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns,
                                     Function<PatternData, Map<Resource, List<Resource>>> substitutes,
                                     Function<PatternData, Reusables.Returned> reusables, Function<PatternData, List<PatternData>> family) {
+        return plan(target, amount, stock, patterns, substitutes, reusables, family, (p, encoded, candidate) -> false);
+    }
+
+    /**
+     * Whether a stored copy of an encoded ingredient that carries other data (a charged jetpack for an uncharged one) can
+     * stand in for it in a pattern that allows substitutes (see {@link Substitutes#variants}).
+     */
+    @FunctionalInterface
+    public interface Variants {
+        boolean accepts(PatternData pattern, Resource encoded, Resource candidate);
+    }
+
+    /** Plans with everything above, and {@code variants}: stored copies of an ingredient with other data. */
+    public static CraftingPlan plan(Resource target, int amount, Map<Resource, Long> stock, Map<Resource, List<PatternData>> patterns,
+                                    Function<PatternData, Map<Resource, List<Resource>>> substitutes,
+                                    Function<PatternData, Reusables.Returned> reusables, Function<PatternData, List<PatternData>> family,
+                                    Variants variants) {
         CraftingPlan plan = new CraftingPlan(target, amount, stock, patterns, substitutes, reusables);
         plan.family = family;
+        plan.variants = variants;
         plan.visit(target, 0);
         plan.distribute(Map.of());
         plan.useByproducts();
@@ -252,6 +273,8 @@ public final class CraftingPlan {
                 boolean all = true;
                 for (Resource in : inputs.keySet()) {
                     boolean had = visit(in, depth + 1);
+                    // A stored copy with other data (a charged jetpack) can stand in for it
+                    if (!had && p.substitutes() && !copies(p, in).isEmpty()) had = true;
                     // An ingredient no pattern makes can be crafted as another item the recipe accepts (looked at
                     // here, so it's ordered before this item and its crafts come first)
                     List<Resource> others = alternatives.get(in);
@@ -370,7 +393,11 @@ public final class CraftingPlan {
                 Reusables.Wear wear = pattern.substitutes() ? back.wearing().get(in.getKey()) : null;
                 if (wear != null && in.getKey() instanceof ItemResource item) want = wornFirst(item, wear, want, demand);
                 List<Resource> others = alternatives.get(in.getKey());
-                if (others != null && !others.isEmpty()) {
+                if (pattern.substitutes() && want > 0) {
+                    List<Resource> copies = copies(pattern, in.getKey());
+                    if (!copies.isEmpty()) want = substitute(in.getKey(), want, copies, demand);
+                }
+                if (others != null && !others.isEmpty() && want > 0) {
                     want = substitute(in.getKey(), want, others, demand);
                     if (want > 0 && !craftable.contains(in.getKey())) want = craftSubstitute(in.getKey(), want, others, demand);
                 }
@@ -449,6 +476,25 @@ public final class CraftingPlan {
             return want - lacking;
         }
         return want;
+    }
+
+    /**
+     * Stored copies of an encoded ingredient that carry other data (a charged jetpack for the uncharged one encoded) and
+     * that the pattern can use instead of it.
+     */
+    private List<Resource> copies(PatternData pattern, Resource encoded) {
+        if (!(encoded instanceof ItemResource item)) return List.of();
+        if (stockByItem == null) {
+            stockByItem = new HashMap<>();
+            for (Resource r : stock.keySet()) {
+                if (r instanceof ItemResource stored) stockByItem.computeIfAbsent(stored.getItem(), k -> new ArrayList<>()).add(stored);
+            }
+        }
+        List<Resource> found = new ArrayList<>();
+        for (ItemResource stored : stockByItem.getOrDefault(item.getItem(), List.of())) {
+            if (!stored.equals(item) && stock.getOrDefault(stored, 0L) > 0 && variants.accepts(pattern, item, stored)) found.add(stored);
+        }
+        return found;
     }
 
     /** How much of {@code res} storage has that nothing in the plan claims yet. */
