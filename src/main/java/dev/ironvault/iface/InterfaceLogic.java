@@ -65,16 +65,42 @@ public class InterfaceLogic {
     }
 
     /**
-     * An Advanced Interface entry's amounts: {@code keep} ready for pipes (the most it holds), {@code min} left in the
-     * network (it never takes the network below this), and {@code limit}: pipes may put this in only while the network
-     * holds fewer (0 for no limit). Fluid amounts are in mB.
+     * What an Advanced Interface entry does with its item or fluid: keeps some ready for the blocks next to it to take
+     * out, pushes it into the blocks it's attached to, or pulls it out of them into the network.
      */
-    public record Settings(int keep, int min, int limit) {
-        public static final Settings DEFAULT = new Settings(0, 0, 0);
+    public enum Mode {
+        KEEP, PUSH, PULL;
+
+        public Mode next() {
+            return values()[(ordinal() + 1) % values().length];
+        }
+
+        static Mode parse(String name) {
+            try {
+                return valueOf(name);
+            } catch (IllegalArgumentException e) {
+                return KEEP;
+            }
+        }
+    }
+
+    /**
+     * An Advanced Interface entry's mode and amounts (fluid amounts in mB). {@code keep}: in Keep ready, the most it
+     * holds for pipes; in Push, how much the machine should hold (0: as much as fits); in Pull, how much to leave in the
+     * machine. {@code min}: never take the network below this (Keep ready, Push). {@code limit}: in Keep ready, pipes
+     * may put this in only while the network holds fewer; in Pull, stop once the network holds this many (0: no limit).
+     */
+    public record Settings(int keep, int min, int limit, Mode mode) {
+        public static final Settings DEFAULT = new Settings(0, 0, 0, Mode.KEEP);
         static final Codec<Settings> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.INT.optionalFieldOf("keep", 0).forGetter(Settings::keep),
                 Codec.INT.optionalFieldOf("min", 0).forGetter(Settings::min),
-                Codec.INT.optionalFieldOf("limit", 0).forGetter(Settings::limit)).apply(i, Settings::new));
+                Codec.INT.optionalFieldOf("limit", 0).forGetter(Settings::limit),
+                Codec.STRING.xmap(Mode::parse, Mode::name).optionalFieldOf("mode", Mode.KEEP).forGetter(Settings::mode)).apply(i, Settings::new));
+
+        public Settings(int keep, int min, int limit) {
+            this(keep, min, limit, Mode.KEEP);
+        }
 
         /** A newly picked entry keeps a stack ready, or 16 buckets of a fluid. */
         public static Settings forTarget(ItemStack target) {
@@ -85,9 +111,12 @@ public class InterfaceLogic {
 
         public Settings clamped(boolean fluid) {
             return new Settings(Math.clamp(keep, 0, fluid ? MAX_KEEP_FLUID : MAX_KEEP), Math.clamp(min, 0, MAX_AMOUNT),
-                    Math.clamp(limit, 0, MAX_AMOUNT));
+                    Math.clamp(limit, 0, MAX_AMOUNT), mode);
         }
     }
+
+    /** Most an entry pushes or pulls per operation (every {@code REFILL_INTERVAL} ticks): a stack, or 4 buckets. */
+    public static final int MOVE_FLUID = 4_000;
 
     /** Where the Interface is and which kind it is. */
     public interface Host {
@@ -274,7 +303,25 @@ public class InterfaceLogic {
 
     public void edit(int entry, int keep, int min, int limit) {
         if (!host.advanced() || entry < 0 || entry >= MAX_ENTRIES || config.getItem(entry).isEmpty()) return;
-        settings[entry] = new Settings(keep, min, limit).clamped(GhostFluid.isFluid(config.getItem(entry)));
+        settings[entry] = new Settings(keep, min, limit, settings[entry].mode()).clamped(GhostFluid.isFluid(config.getItem(entry)));
+        host.markChanged();
+    }
+
+    /** An entry's mode (always Keep ready in a basic Interface). */
+    public Mode mode(int entry) {
+        return host.advanced() ? settings[entry].mode() : Mode.KEEP;
+    }
+
+    /**
+     * Moves an entry on to its next mode. Its first amount means something else in each mode, so it starts again from
+     * that mode's default: a stack (16 buckets) kept ready or kept in the machine, or everything pulled.
+     */
+    public void cycleMode(int entry) {
+        if (!host.advanced() || entry < 0 || entry >= MAX_ENTRIES || config.getItem(entry).isEmpty()) return;
+        Settings s = settings[entry];
+        Mode next = s.mode().next();
+        int keep = next == Mode.PULL ? 0 : Settings.forTarget(config.getItem(entry)).keep();
+        settings[entry] = new Settings(keep, s.min(), s.limit(), next);
         host.markChanged();
     }
 
@@ -505,8 +552,11 @@ public class InterfaceLogic {
         int n = entries();
         for (int i = 0; i < MAX_ENTRIES; i++) {
             Resource target = i < n ? target(i) : ItemResource.EMPTY;
-            refill(network, i, stock, target instanceof ItemResource item ? item : ItemResource.EMPTY);
-            refill(network, i, fluidStock, target instanceof FluidResource fluid ? fluid : FluidResource.EMPTY);
+            // Only an entry that keeps its item ready holds any: one that pushes or pulls hands its stock back
+            Resource held = mode(i) == Mode.KEEP ? target : ItemResource.EMPTY;
+            refill(network, i, stock, held instanceof ItemResource item ? item : ItemResource.EMPTY);
+            refill(network, i, fluidStock, held instanceof FluidResource fluid ? fluid : FluidResource.EMPTY);
+            if (i < n && mode(i) != Mode.KEEP && !target.isEmpty()) move(network, i, target);
         }
         if (crafts()) craftShortages(network);
     }
@@ -526,9 +576,12 @@ public class InterfaceLogic {
         java.util.Map<Resource, java.util.List<dev.ironvault.crafting.PatternData>> patterns = null;
         for (int i = 0; i < entries() && plans < PLANS_PER_CHECK; i++) {
             Resource target = target(i);
-            if (target.isEmpty()) continue;
+            if (target.isEmpty() || mode(i) == Mode.PULL) continue;
             long spare = Math.max(0, stored(network, target) - min(i));
-            long missing = keep(i) - held(i) - spare;
+            // Push: what the machine is short of its amount (with no amount set, there's no telling how much it takes)
+            if (mode(i) == Mode.PUSH && keep(i) <= 0) continue;
+            long have = mode(i) == Mode.PUSH ? inMachines(i) : held(i);
+            long missing = keep(i) - have - spare;
             if (missing <= 0) continue;
             CraftingJob.Source source = new CraftingJob.Source(here, host.jobRow() + i);
             if (CardCrafting.running(network, source)) continue;
@@ -582,6 +635,102 @@ public class InterfaceLogic {
         if (take <= 0) return;
         int got = (int) network.extractAny(wanted, take, false);
         if (got > 0) slots.set(entry, wanted, amount + got);
+    }
+
+    // ------------------------------------------------------------------ pushing and pulling
+
+    /** The item or fluid handlers of the blocks it's attached to (other mods' machines; never the network's own blocks). */
+    private <R extends Resource> List<ResourceHandler<R>> machines(net.neoforged.neoforge.capabilities.BlockCapability<ResourceHandler<R>,
+            net.minecraft.core.@Nullable Direction> capability) {
+        Level level = host.level();
+        if (level == null) return List.of();
+        List<ResourceHandler<R>> list = new ArrayList<>();
+        for (net.minecraft.core.Direction dir : host.machineSides()) {
+            BlockPos at = host.pos().relative(dir);
+            if (!level.isLoaded(at) || level.getBlockState(at).getBlock() instanceof dev.ironvault.network.NetworkBlock) continue;
+            ResourceHandler<R> handler = level.getCapability(capability, at, dir.getOpposite());
+            if (handler != null) list.add(handler);
+        }
+        return list;
+    }
+
+    private static <R extends Resource> long amountIn(ResourceHandler<R> handler, R resource) {
+        long n = 0;
+        for (int i = 0; i < handler.size(); i++) if (resource.equals(handler.getResource(i))) n += handler.getAmountAsLong(i);
+        return n;
+    }
+
+    /** How much of an entry's item or fluid the blocks it's attached to hold. */
+    public long inMachines(int entry) {
+        Resource target = target(entry);
+        long n = 0;
+        if (target instanceof ItemResource item) {
+            for (ResourceHandler<ItemResource> h : machines(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK)) n += amountIn(h, item);
+        } else if (target instanceof FluidResource fluid) {
+            for (ResourceHandler<FluidResource> h : machines(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK)) n += amountIn(h, fluid);
+        }
+        return n;
+    }
+
+    /** One operation of a pushing or pulling entry: up to a stack (4 buckets), shared between the blocks it's attached to. */
+    private void move(StorageNetwork network, int entry, Resource target) {
+        if (target instanceof ItemResource item) {
+            int budget = item.getMaxStackSize();
+            for (ResourceHandler<ItemResource> h : machines(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK)) {
+                if (budget <= 0) break;
+                budget -= moveWith(network, entry, h, item, budget);
+            }
+        } else if (target instanceof FluidResource fluid) {
+            int budget = MOVE_FLUID;
+            for (ResourceHandler<FluidResource> h : machines(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK)) {
+                if (budget <= 0) break;
+                budget -= moveWith(network, entry, h, fluid, budget);
+            }
+        }
+    }
+
+    /** Pushes into or pulls out of one block. @return how much moved. */
+    private <R extends Resource> int moveWith(StorageNetwork network, int entry, ResourceHandler<R> machine, R resource, int budget) {
+        Settings s = settings[entry];
+        long there = amountIn(machine, resource);
+        if (s.mode() == Mode.PUSH) {
+            long room = s.keep() <= 0 ? budget : Math.min(budget, s.keep() - there);
+            room = Math.min(room, stored(network, resource) - s.min());
+            if (room <= 0) return 0;
+            int accepted;
+            try (net.neoforged.neoforge.transfer.transaction.Transaction sim = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                accepted = machine.insert(resource, (int) room, sim);
+            }
+            if (accepted <= 0) return 0;
+            int taken = (int) network.extractAny(resource, accepted, false);
+            if (taken <= 0) return 0;
+            int inserted;
+            try (net.neoforged.neoforge.transfer.transaction.Transaction tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                inserted = machine.insert(resource, taken, tx);
+                tx.commit();
+            }
+            if (inserted < taken) network.store(resource, taken - inserted, false);
+            return inserted;
+        }
+        long want = Math.min(budget, there - s.keep());
+        if (s.limit() > 0) want = Math.min(want, s.limit() - stored(network, resource));
+        if (want <= 0) return 0;
+        want = Math.min(want, network.store(resource, want, true));
+        if (want <= 0) return 0;
+        int got;
+        try (net.neoforged.neoforge.transfer.transaction.Transaction tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+            got = machine.extract(resource, (int) want, tx);
+            tx.commit();
+        }
+        if (got <= 0) return 0;
+        int stored = (int) network.store(resource, got, false);
+        if (stored < got) {
+            try (net.neoforged.neoforge.transfer.transaction.Transaction tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                machine.insert(resource, got - stored, tx);
+                tx.commit();
+            }
+        }
+        return stored;
     }
 
     // ------------------------------------------------------------------ saving, removal
@@ -671,7 +820,9 @@ public class InterfaceLogic {
             }
             Settings s = settings[i];
             long inNetwork = network != null && network.isPowered() ? stored(network, t) : 0;
-            views.add(new InterfaceMenu.EntryView(keep(i), s.min(), s.limit(), held(i), inNetwork));
+            Mode mode = mode(i);
+            long held = mode == Mode.KEEP ? held(i) : inMachines(i);
+            views.add(new InterfaceMenu.EntryView(keep(i), s.min(), s.limit(), (int) Math.min(Integer.MAX_VALUE, held), inNetwork, mode.ordinal()));
         }
         return views;
     }

@@ -38,8 +38,12 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
     private static final int ADVANCED_H = 240;
     private static final int EDITOR_X = 180;
     private static final int EDITOR_W = ADVANCED_W - 8 - EDITOR_X;
-    private static final int[] FIELD_Y = {46, 72, 98};
+    /** The mode button under the entry's name, then a row for each field the mode uses. */
+    private static final int MODE_Y = 34;
+    private static final int[] FIELD_Y = {62, 88, 114};
     private static final String[] FIELD_KEYS = {"keep", "min", "limit"};
+    /** Where the entry's amounts read out, under its fields. */
+    private static final int HELD_Y = 132;
     private static final int FILTER_Y = 112;
     private static final int TAGS_Y = 133;
     /** The Advanced Interface's status of its cards, bottom right. */
@@ -52,6 +56,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
     private final EditBox[] fields = new EditBox[3];
     private final FieldSet textFields;
     private @Nullable Button acceptButton;
+    private @Nullable Button modeButton;
     /** The Exact box's x: its label ends at FILTER_END, so it never runs into the divider, however long it is. */
     private int exactX;
     private int selected;
@@ -80,7 +85,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
         if (!menu.advanced()) return;
         for (int i = 0; i < fields.length; i++) {
             EditBox box = new dev.ironvault.client.widget.FlatEditBox(font, leftPos + EDITOR_X + 3, topPos + FIELD_Y[i] + 2, EDITOR_W - 5, 10,
-                    Component.translatable("gui.ironvault.interface." + FIELD_KEYS[i]));
+                    Component.translatable("gui.ironvault.interface." + FIELD_KEYS[i] + ".keep"));
             box.setBordered(false);
             box.setTextColor(GuiUtil.fieldText());
             box.setTextShadow(!GuiUtil.system7());
@@ -91,6 +96,8 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             });
             fields[i] = addRenderableWidget(box);
         }
+        modeButton = addRenderableWidget(ThemedButton.builder(Component.empty(), b -> pressButton(InterfaceMenu.BUTTON_MODE + selected))
+                .bounds(leftPos + EDITOR_X, topPos + MODE_Y, EDITOR_W, 14).build());
         exactX = FILTER_END - 11 - font.width(Component.translatable("gui.ironvault.interface.exact"));
         acceptButton = addRenderableWidget(ThemedButton.builder(acceptLabel(), b -> pressButton(BUTTON_ACCEPT))
                 .bounds(leftPos + 7, topPos + FILTER_Y, exactX - 4 - 7, 16).build());
@@ -141,9 +148,18 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
         }
         if (selected >= menu.unlockedEntries()) select(0);
         boolean editable = hasTarget(selected);
-        for (EditBox box : fields) {
-            box.visible = editable;
-            box.setEditable(editable);
+        InterfaceLogic.Mode mode = menu.entry(selected).modeValue();
+        for (int i = 0; i < fields.length; i++) {
+            int row = row(mode, i);
+            fields[i].visible = editable && row >= 0;
+            fields[i].setEditable(editable && row >= 0);
+            if (row >= 0) fields[i].setY(topPos + FIELD_Y[row] + 2);
+        }
+        if (modeButton != null) {
+            modeButton.visible = editable;
+            modeButton.setMessage(Component.translatable("gui.ironvault.interface.mode." + modeKey(mode)));
+            modeButton.setTooltip(Tooltip.create(Component.translatable("gui.ironvault.interface.mode." + modeKey(mode) + ".tooltip")
+                    .append("\n").append(Component.translatable("gui.ironvault.interface.mode.click").withStyle(ChatFormatting.DARK_GRAY))));
         }
         if (editIn > 0 && --editIn == 0) sendEdit();
         if (hold > 0) hold--;
@@ -160,6 +176,32 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             shownEntry = selected;
             editIn = -1;
         }
+    }
+
+    private static String modeKey(InterfaceLogic.Mode mode) {
+        return mode.name().toLowerCase(Locale.ROOT);
+    }
+
+    /** The fields each mode uses, in order (keep, min, limit): Push has no use for a limit, Pull none for a minimum. */
+    private static int row(InterfaceLogic.Mode mode, int field) {
+        return switch (mode) {
+            case KEEP -> field;
+            case PUSH -> field == 2 ? -1 : field;
+            case PULL -> field == 1 ? -1 : field == 2 ? 1 : 0;
+        };
+    }
+
+    /** "Keep ready (max)", "Keep in machine"...: a field's label in the entry's mode. */
+    private Component fieldLabel(InterfaceLogic.Mode mode, int field, boolean fluid) {
+        Component label = Component.translatable("gui.ironvault.interface." + FIELD_KEYS[field] + "." + modeKey(mode));
+        return fluid ? label.copy().append(" (mB)") : label;
+    }
+
+    /** "Holding 12 of 64" for an entry kept ready; what the attached blocks hold for one that pushes or pulls. */
+    private Component heldText(int entry, InterfaceMenu.EntryView view) {
+        return view.modeValue() == InterfaceLogic.Mode.KEEP
+                ? Component.translatable("gui.ironvault.interface.held", amount(entry, view.held()), amount(entry, view.keep()))
+                : Component.translatable("gui.ironvault.interface.in_machine", amount(entry, view.held()));
     }
 
     private void select(int entry) {
@@ -271,6 +313,12 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             return;
         }
         super.renderSlotContents(g, stack, slot, null);
+        // An entry that pushes or pulls gets a badge over its item, and shows what the machines hold, not faded
+        InterfaceLogic.Mode mode = menu.advanced() && !stack.isEmpty() ? menu.entry(slot.index).modeValue() : InterfaceLogic.Mode.KEEP;
+        if (mode != InterfaceLogic.Mode.KEEP) {
+            modeBadge(g, slot.x + 9, slot.y, mode == InterfaceLogic.Mode.PUSH);
+            return;
+        }
         int held = menu.entry(slot.index).held();
         if (held <= 0) {
             // An entry with nothing ready shows its item faded; an empty entry stays a plain cell
@@ -302,10 +350,25 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             g.outline(x, y, 16, 16, SELECTED);
         }
         if (hasTarget(selected)) {
-            for (int y : FIELD_Y) GuiUtil.textField(g, leftPos + EDITOR_X, topPos + y, EDITOR_W, 13);
+            InterfaceLogic.Mode mode = menu.entry(selected).modeValue();
+            for (int i = 0; i < FIELD_KEYS.length; i++) {
+                int row = row(mode, i);
+                if (row >= 0) GuiUtil.textField(g, leftPos + EDITOR_X, topPos + FIELD_Y[row], EDITOR_W, 13);
+            }
         }
         textFields.drawFrames(g);
         GuiUtil.checkbox(g, leftPos + exactX, topPos + FILTER_Y + 4, 9, menu.exact(), true);
+    }
+
+    /** A 7x7 badge: an orange arrow pointing out (push) or a blue one pointing in (pull). */
+    private static void modeBadge(GuiGraphicsExtractor g, int x, int y, boolean push) {
+        int color = push ? 0xFFFFA733 : 0xFF5AAEFF;
+        g.fill(x, y, x + 7, y + 7, 0xFF1E1E1E);
+        for (int r = 0; r < 5; r++) {
+            int w = r <= 2 ? r + 1 : 5 - r; // a triangle, three wide at its middle row
+            if (push) g.fill(x + 2, y + 1 + r, x + 2 + w, y + 2 + r, color);
+            else g.fill(x + 5 - w, y + 1 + r, x + 5, y + 2 + r, color);
+        }
     }
 
     /** Rows a Stack Upgrade hasn't opened: striped, with any entry left in them faded. */
@@ -357,14 +420,14 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             if (fluid.isEmpty()) g.item(target, x, 18);
             else FluidRender.icon(g, fluid, x, 18);
             GuiUtil.fittedText(g, font, target.getHoverName(), x + 20, 22, EDITOR_W - 20, GuiUtil.label());
+            InterfaceLogic.Mode mode = entry.modeValue();
             for (int i = 0; i < FIELD_KEYS.length; i++) {
-                Component label = Component.translatable("gui.ironvault.interface." + FIELD_KEYS[i]);
-                GuiUtil.fittedText(g, font, isFluid(selected) ? label.copy().append(" (mB)") : label, x, FIELD_Y[i] - 10, EDITOR_W, GuiUtil.label());
+                int row = row(mode, i);
+                if (row >= 0) GuiUtil.fittedText(g, font, fieldLabel(mode, i, isFluid(selected)), x, FIELD_Y[row] - 10, EDITOR_W, GuiUtil.label());
             }
-            g.text(font, Component.translatable("gui.ironvault.interface.held", amount(selected, entry.held()), amount(selected, entry.keep())),
-                    x, 116, GuiUtil.label(), false);
+            GuiUtil.fittedText(g, font, heldText(selected, entry), x, HELD_Y, EDITOR_W, GuiUtil.label());
             GuiUtil.fittedText(g, font, Component.translatable("gui.ironvault.interface.stored", amount(selected, entry.stored())),
-                    x, 127, EDITOR_W, GuiUtil.hint());
+                    x, HELD_Y + 11, EDITOR_W, GuiUtil.hint());
         }
         // What the cards in the upgrade panel do, under the entry's amounts
         int sx = EDITOR_X;
@@ -394,9 +457,11 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             return;
         }
         if (menu.advanced() && hasTarget(selected)) {
-            for (int i = 0; i < FIELD_Y.length; i++) {
-                if (isHovering(EDITOR_X, FIELD_Y[i] - 10, EDITOR_W, 23, mouseX, mouseY) && !fields[i].isFocused()) {
-                    g.setTooltipForNextFrame(font, font.split(Component.translatable("gui.ironvault.interface." + FIELD_KEYS[i] + ".tooltip"), 200),
+            InterfaceLogic.Mode mode = menu.entry(selected).modeValue();
+            for (int i = 0; i < FIELD_KEYS.length; i++) {
+                int row = row(mode, i);
+                if (row >= 0 && isHovering(EDITOR_X, FIELD_Y[row] - 10, EDITOR_W, 23, mouseX, mouseY) && !fields[i].isFocused()) {
+                    g.setTooltipForNextFrame(font, font.split(Component.translatable("gui.ironvault.interface." + FIELD_KEYS[i] + "." + modeKey(mode) + ".tooltip"), 200),
                             mouseX, mouseY);
                     return;
                 }
@@ -417,14 +482,15 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
         int index = hoveredSlot.index;
         InterfaceMenu.EntryView entry = menu.entry(index);
         lines = new ArrayList<>(lines.subList(0, 1));
-        lines.add(Component.translatable("gui.ironvault.interface.held", amount(index, entry.held()), amount(index, entry.keep()))
-                .withStyle(ChatFormatting.GRAY));
+        InterfaceLogic.Mode mode = menu.advanced() ? entry.modeValue() : InterfaceLogic.Mode.KEEP;
+        if (menu.advanced()) lines.add(Component.translatable("gui.ironvault.interface.mode." + modeKey(mode)).withStyle(ChatFormatting.YELLOW));
+        lines.add(heldText(index, entry).copy().withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("gui.ironvault.interface.stored", amount(index, entry.stored())).withStyle(ChatFormatting.GRAY));
-        if (entry.min() > 0) {
+        if (entry.min() > 0 && row(mode, 1) >= 0) {
             lines.add(Component.translatable("gui.ironvault.interface.slot.min", amount(index, entry.min())).withStyle(ChatFormatting.GRAY));
         }
-        if (entry.limit() > 0) {
-            lines.add(Component.translatable("gui.ironvault.interface.slot.limit", amount(index, entry.limit())).withStyle(ChatFormatting.GRAY));
+        if (entry.limit() > 0 && row(mode, 2) >= 0) {
+            lines.add(Component.translatable("gui.ironvault.interface.slot.limit." + modeKey(mode), amount(index, entry.limit())).withStyle(ChatFormatting.GRAY));
         }
         lines.add(Component.translatable("gui.ironvault.requester.slot.clear").withStyle(ChatFormatting.DARK_GRAY));
         return lines;

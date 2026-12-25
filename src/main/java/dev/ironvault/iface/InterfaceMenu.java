@@ -52,19 +52,28 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
     public static final int BUTTON_PRIORITY_UP = 3;
     public static final int BUTTON_PRIORITY_DOWN_10 = 4;
     public static final int BUTTON_PRIORITY_UP_10 = 5;
+    /** Moves entry {@code n} on to its next mode: {@code BUTTON_MODE + n}. */
+    public static final int BUTTON_MODE = 100;
     public static final int FIELD_TAGS = 0;
     private static final int SYNC_INTERVAL = 5;
 
     /** One entry as the screen sees it: its amounts, what it holds ready, and how much the network has. */
-    public record EntryView(int keep, int min, int limit, int held, long stored) {
-        public static final EntryView EMPTY = new EntryView(0, 0, 0, 0, 0);
+    /** {@code held}: what it holds ready, or for an entry that pushes or pulls, what the blocks it's attached to hold. */
+    public record EntryView(int keep, int min, int limit, int held, long stored, int mode) {
+        public static final EntryView EMPTY = new EntryView(0, 0, 0, 0, 0, 0);
         public static final StreamCodec<RegistryFriendlyByteBuf, EntryView> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, EntryView::keep,
                 ByteBufCodecs.VAR_INT, EntryView::min,
                 ByteBufCodecs.VAR_INT, EntryView::limit,
                 ByteBufCodecs.VAR_INT, EntryView::held,
                 ByteBufCodecs.VAR_LONG, EntryView::stored,
+                ByteBufCodecs.VAR_INT, EntryView::mode,
                 EntryView::new);
+
+        public InterfaceLogic.Mode modeValue() {
+            InterfaceLogic.Mode[] all = InterfaceLogic.Mode.values();
+            return mode >= 0 && mode < all.length ? all[mode] : InterfaceLogic.Mode.KEEP;
+        }
     }
 
     private final Container config;
@@ -265,6 +274,10 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
             return true;
         }
         if (!advanced) return false;
+        if (id >= BUTTON_MODE && id < BUTTON_MODE + InterfaceLogic.MAX_ENTRIES) {
+            if (logic != null) logic.cycleMode(id - BUTTON_MODE);
+            return true;
+        }
         if (id == BUTTON_ACCEPT) {
             if (logic != null) logic.cycleAccept();
             return true;

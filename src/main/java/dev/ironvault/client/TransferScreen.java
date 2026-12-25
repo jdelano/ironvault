@@ -25,6 +25,16 @@ import net.minecraft.world.entity.player.Inventory;
 public class TransferScreen extends IronvaultScreen<TransferMenu> {
     /** Height the Redstone Card's mode button adds under the cards in the upgrade panel. */
     static final int REDSTONE_H = 20;
+    private static final int STATUS_LINES = 2;
+
+    private static String lineText(net.minecraft.util.FormattedCharSequence line) {
+        StringBuilder sb = new StringBuilder();
+        line.accept((index, style, codePoint) -> {
+            sb.appendCodePoint(codePoint);
+            return true;
+        });
+        return sb.toString();
+    }
     private static final int KEEP_X = 34;
     private static final int KEEP_W = 40;
     private static final int CRAFT_X = 78;
@@ -163,10 +173,18 @@ public class TransferScreen extends IronvaultScreen<TransferMenu> {
             });
             color = GuiUtil.alert();
         }
-        // Long messages are cut to the window; hover for the whole text
-        boolean cut = GuiUtil.fittedText(g, font, text, 8, ty, imageWidth - 16, color);
-        if (cut && mouseX >= leftPos + 8 && mouseX < leftPos + imageWidth - 8 && mouseY >= topPos + ty - 1 && mouseY < topPos + ty + 9) {
-            g.setTooltipForNextFrame(font, text, mouseX, mouseY);
+        // Up to two lines; anything longer is cut short, the whole of it on hover
+        java.util.List<net.minecraft.util.FormattedCharSequence> lines = font.split(text, imageWidth - 16);
+        boolean cut = lines.size() > STATUS_LINES;
+        for (int i = 0; i < Math.min(STATUS_LINES, lines.size()); i++) {
+            if (cut && i == STATUS_LINES - 1) {
+                GuiUtil.fittedText(g, font, Component.literal(lineText(lines.get(i)) + " ..."), 8, ty + i * 10, imageWidth - 16, color);
+            } else {
+                g.text(font, lines.get(i), 8, ty + i * 10, color, false);
+            }
+        }
+        if (cut && mouseX >= leftPos + 8 && mouseX < leftPos + imageWidth - 8 && mouseY >= topPos + ty - 1 && mouseY < topPos + ty + STATUS_LINES * 10) {
+            g.setTooltipForNextFrame(font, font.split(text, 200), mouseX, mouseY);
         }
     }
 

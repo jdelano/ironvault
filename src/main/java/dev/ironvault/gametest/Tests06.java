@@ -41,6 +41,7 @@ final class Tests06 {
     static void register(DeferredRegister<Consumer<GameTestHelper>> tests) {
         tests.register("interface_pipes_in_and_out", () -> Tests06::interfacePipesInAndOut);
         tests.register("advanced_interface_filters", () -> Tests06::advancedInterfaceFilters);
+        tests.register("advanced_interface_push_pull", () -> Tests06::advancedInterfacePushPull);
         tests.register("pattern_substitutes", () -> Tests06::patternSubstitutes);
         tests.register("crafted_substitutes", () -> Tests06::craftedSubstitutes);
         tests.register("family_substitutes", () -> Tests06::familySubstitutes);
@@ -226,6 +227,53 @@ final class Tests06 {
     }
 
     /** An Advanced Interface's filter modes, exact matching, per-entry minimum and accept limit, and Stack Upgrade rows. */
+    /**
+     * Advanced Interface entries that push into and pull out of the chest beside it, with their amounts: push until the
+     * chest has 10; push all but 50 of the network's; pull all but 2; pull only until the network has 10.
+     */
+    private static void advancedInterfacePushPull(GameTestHelper h) {
+        StorageNetwork nw = diskNetwork(h);
+        BlockPos at = new BlockPos(0, 1, 1);
+        h.setBlock(at, ModBlocks.ADVANCED_INTERFACE.get());
+        h.setBlock(new BlockPos(0, 1, 2), Blocks.CHEST);
+        var chest = h.getBlockEntity(new BlockPos(0, 1, 2), net.minecraft.world.level.block.entity.ChestBlockEntity.class);
+        chest.setItem(0, new ItemStack(Items.DIRT, 20));
+        chest.setItem(1, new ItemStack(Items.IRON_INGOT, 20));
+        nw.insert(ItemResource.of(Items.COBBLESTONE), 64, false);
+        nw.insert(ItemResource.of(Items.STONE), 64, false);
+        nw.insert(ItemResource.of(Items.IRON_INGOT), 5, false);
+        InterfaceLogic logic = h.getBlockEntity(at, InterfaceBlockEntity.class).logic();
+        logic.setTarget(0, new ItemStack(Items.COBBLESTONE));
+        logic.cycleMode(0);
+        h.assertTrue(logic.mode(0) == InterfaceLogic.Mode.PUSH, "Keep ready, then Push");
+        logic.edit(0, 10, 0, 0);
+        logic.setTarget(1, new ItemStack(Items.STONE));
+        logic.cycleMode(1);
+        logic.edit(1, 0, 50, 0);
+        logic.setTarget(2, new ItemStack(Items.DIRT));
+        logic.cycleMode(2);
+        logic.cycleMode(2);
+        h.assertTrue(logic.mode(2) == InterfaceLogic.Mode.PULL, "then Pull");
+        logic.edit(2, 2, 0, 0);
+        logic.setTarget(3, new ItemStack(Items.IRON_INGOT));
+        logic.cycleMode(3);
+        logic.cycleMode(3);
+        logic.edit(3, 0, 0, 10);
+        h.succeedWhen(() -> {
+            h.assertValueEqual(chest.countItem(Items.COBBLESTONE), 10, "pushed until the chest has 10");
+            h.assertValueEqual(chest.countItem(Items.STONE), 14, "pushed all but the 50 left in the network");
+            h.assertValueEqual(chest.countItem(Items.DIRT), 2, "pulled all but 2");
+            h.assertValueEqual(chest.countItem(Items.IRON_INGOT), 15, "pulled until the network had 10");
+            StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+            h.assertValueEqual(n.count(ItemResource.of(Items.COBBLESTONE)), 54L, "54 cobblestone left");
+            h.assertValueEqual(n.count(ItemResource.of(Items.STONE)), 50L, "50 stone left");
+            h.assertValueEqual(n.count(ItemResource.of(Items.DIRT)), 18L, "18 dirt pulled in");
+            h.assertValueEqual(n.count(ItemResource.of(Items.IRON_INGOT)), 10L, "10 iron in the network");
+            h.assertValueEqual(logic.held(0) + logic.held(2), 0, "entries that push or pull hold nothing themselves");
+            h.assertValueEqual(logic.inMachines(2), 2L, "it sees what the chest holds");
+        });
+    }
+
     private static void advancedInterfaceFilters(GameTestHelper h) {
         StorageNetwork net = diskNetwork(h);
         BlockPos at = new BlockPos(0, 1, 1);

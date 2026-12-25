@@ -50,7 +50,10 @@ place their `UpgradeSlot`s with `slotX`/`slotY`, and `IronvaultScreen.upgradePan
 of it and counts clicks on it as inside, from any active slot right of the window; `upgradePanelExtra` adds room for a
 card's controls under the cards, such as `client/PriorityControl`). The Advanced Interface, Job Requester and Advanced
 Autocrafter hold one card per slot now (per-type limits in their containers' `canPlaceItem`, which `UpgradeSlot.mayPlace`
-also asks); old saves' stacks are split on load (`UpgradeItem.spread`). Before that it held 0.6.9: with Substitutes on, copies of an ingredient carrying other data stand in
+also asks); old saves' stacks are split on load (`UpgradeItem.spread`). Advanced Interface entries have a `InterfaceLogic.Mode` (Keep
+ready, Push, Pull) in their `Settings` (saved as "mode"; `cycleMode`, menu button `BUTTON_MODE + entry`); `move` /
+`moveWith` push into or pull from `machines()` (the host's `machineSides`, never a `NetworkBlock`) every
+`REFILL_INTERVAL`; `EntryView` carries the mode, and `held` is what the machines hold for Push/Pull (payload version 5). Before that it held 0.6.9: with Substitutes on, copies of an ingredient carrying other data stand in
 (`Substitutes.acceptsVariant`/`carriesOver`: the result may differ only in data carried over from the copy;
 `CraftingPlan.Variants`/`copies`, `CraftingJob.heldCopies`, `keep(..., isTarget)`), and a JEI crafting transfer into
 the Pattern Encoding Terminal that makes nothing tries the viewer's other items per slot, then held or stored copies
@@ -116,7 +119,7 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (113 tests; 117 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests, and MA, like
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (114 tests; 118 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests, and MA, like
 Curios, makes the 12 mock-server-player tests fail; `-PwithCurios` adds the Curios test, and with Curios the 12 tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,

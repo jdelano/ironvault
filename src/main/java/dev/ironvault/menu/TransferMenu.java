@@ -75,7 +75,8 @@ public class TransferMenu extends AbstractContainerMenu implements TextMenu {
 
     /** Where the player's inventory starts: the Exporter has one more row of settings. */
     public static int inventoryY(boolean importer) {
-        return importer ? 98 : 113;
+        // Room for a status message of two lines above the inventory
+        return importer ? 108 : 123;
     }
 
     public boolean isImporter() {
