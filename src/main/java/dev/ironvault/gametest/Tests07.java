@@ -55,6 +55,7 @@ final class Tests07 {
         tests.register("charging_card_charges_inventory", () -> Tests07::chargingCard);
         tests.register("standalone_autocrafter", () -> Tests07::standaloneAutocrafter);
         tests.register("pattern_tree_rules", () -> Tests07::patternTreeRules);
+        tests.register("standalone_reserved_slots_and_keep", () -> Tests07::standaloneReservedAndKeep);
         if (net.neoforged.fml.ModList.get() != null && net.neoforged.fml.ModList.get().isLoaded("mysticalagriculture")) {
             tests.register("standalone_autocrafter_keeps_crystals", () -> Tests07::standaloneKeepsCrystals);
         }
@@ -376,6 +377,46 @@ final class Tests07 {
     }
 
     /**
+     * Reserved input slots take only their item, on top of the free slot each item gets, so a flood of planks can't leave
+     * coal without room; the Keep slots are never used for an ingredient that doesn't come back, and pipes can't reach
+     * them.
+     */
+    private static void standaloneReservedAndKeep(GameTestHelper h) {
+        BlockPos at = new BlockPos(1, 1, 1);
+        h.setBlock(at, ModBlocks.AUTOCRAFTER.get());
+        h.setBlock(new BlockPos(1, 1, 2), ModBlocks.CREATIVE_POWER_CELL.get());
+        AutocrafterBlockEntity crafter = h.getBlockEntity(at, AutocrafterBlockEntity.class);
+        Item P = Items.OAK_PLANKS, A = Items.AIR;
+        crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(P, P, P, P, A, P, P, P, P), new ItemStack(Items.CHEST))));
+        crafter.getPatterns().setItem(1, encoded(new PatternData(stacks(Items.COAL, A, A, Items.STICK, A, A, A, A, A), new ItemStack(Items.TORCH, 4))));
+        var sc = crafter.standalone();
+        sc.reserve(0, new ItemStack(P));
+        sc.reserve(1, new ItemStack(P));
+        sc.reserve(2, new ItemStack(Items.COAL));
+        sc.keep().setItem(0, new ItemStack(P, 64));
+        var handler = pipes(h, at);
+        h.assertValueEqual(pipeIn(handler, P, 256), 192, "two reserved slots and one free slot of planks");
+        h.assertFalse(sc.input().getItem(2).is(P), "the slot reserved for coal took no planks");
+        h.assertFalse(sc.input().canPlaceItem(2, new ItemStack(Items.STICK)), "nor would it take sticks");
+        h.assertValueEqual(pipeIn(handler, Items.STICK, 64), 64, "sticks get a free slot");
+        h.assertValueEqual(pipeIn(handler, Items.COAL, 64), 64, "coal gets its reserved slot");
+        h.assertTrue(sc.input().getItem(2).is(Items.COAL), "in the reserved slot");
+        h.startSequence()
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(sc.count(P), 0, "all piped planks used");
+                    h.assertValueEqual(sc.count(Items.COAL), 0, "all coal used");
+                })
+                .thenExecute(() -> {
+                    h.assertValueEqual(sc.output().countItem(Items.CHEST), 24, "24 chests");
+                    h.assertValueEqual(sc.output().countItem(Items.TORCH), 256, "256 torches");
+                    h.assertValueEqual(sc.kept(P), 64, "the planks in Keep weren't used: they don't come back");
+                    h.assertValueEqual(pipeOut(handler, P, 64), 0, "pipes can't take from Keep");
+                    h.assertTrue(sc.reserved(0).is(P) && sc.reserved(2).is(Items.COAL), "the reservations stay when the slots empty");
+                })
+                .thenSucceed();
+    }
+
+    /**
      * Working on its own with Mystical Agriculture's recipes: the Master Infusion Crystal comes back unchanged and stays in
      * the input for every craft; a regular Infusion Crystal comes back worn and is used until it breaks.
      */
@@ -392,17 +433,21 @@ final class Tests07 {
         crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(A, I, A, I, master, I, A, I, A), new ItemStack(prudentium))));
         var handler = pipes(h, at);
         h.assertValueEqual(pipeIn(handler, master, 2), 1, "one Master Infusion Crystal: it doesn't stack, and a craft uses one");
+        // Taken back out of the input and put in Keep, where the player keeps it
+        crafter.standalone().input().clearContent();
+        crafter.standalone().keep().setItem(0, new ItemStack(master));
         h.assertValueEqual(pipeIn(handler, inferium, 32), 32, "essence in");
         h.startSequence()
                 .thenWaitUntil(() -> h.assertValueEqual(crafter.standalone().output().countItem(prudentium), 8, "eight crafts"))
                 .thenExecute(() -> {
-                    h.assertValueEqual(crafter.standalone().count(master), 1, "the crystal stays in the input");
+                    h.assertValueEqual(crafter.standalone().kept(master), 1, "the crystal stays in Keep");
                     h.assertValueEqual(crafter.standalone().output().countItem(master), 0, "and never reaches the output");
                     // Now a regular crystal, which wears
                     crafter.standalone().input().clearContent();
                     crafter.standalone().output().clearContent();
                     crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(A, I, A, I, crystal, I, A, I, A), new ItemStack(prudentium), true)));
-                    h.assertValueEqual(pipeIn(handler, crystal, 1), 1, "an Infusion Crystal");
+                    crafter.standalone().keep().clearContent();
+                    h.assertValueEqual(pipeIn(handler, crystal, 1), 1, "an Infusion Crystal, piped into the input this time");
                     h.assertValueEqual(pipeIn(handler, inferium, 16), 16, "essence for four crafts");
                 })
                 .thenWaitUntil(() -> h.assertValueEqual(crafter.standalone().output().countItem(prudentium), 4, "four crafts with one crystal"))

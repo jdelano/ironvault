@@ -85,7 +85,12 @@ public class AutocrafterMenu extends AbstractContainerMenu {
     public static final int UPGRADE_START = DISK_START + AutocrafterBlockEntity.DISK_SLOTS;
     public static final int INPUT_START = UPGRADE_START + AutocrafterBlockEntity.UPGRADE_SLOTS;
     public static final int OUTPUT_START = INPUT_START + StandaloneCrafter.INPUT_SLOTS;
-    private static final int PLAYER_START = OUTPUT_START + StandaloneCrafter.OUTPUT_SLOTS;
+    public static final int KEEP_START = OUTPUT_START + StandaloneCrafter.OUTPUT_SLOTS;
+    private static final int PLAYER_START = KEEP_START + StandaloneCrafter.KEEP_SLOTS;
+    /** The Keep slots stand in a column right of the output grid. */
+    public static final int KEEP_X = 246;
+    /** Reserve input slot {@code i} for the carried item (or what's in it), or clear its reservation: {@code RESERVE_BUTTONS + i}. */
+    public static final int RESERVE_BUTTONS = 20_000;
     /** Where the standalone input and output grids sit, in each tier's window. */
     public static final int REGULAR_INPUT_X = 72;
     public static final int REGULAR_OUTPUT_X = 180;
@@ -112,7 +117,7 @@ public class AutocrafterMenu extends AbstractContainerMenu {
     private int clientVersion;
 
     public AutocrafterMenu(int id, Inventory inventory, Container patterns, Container disks, Container upgrades, Container input,
-                           Container output, ContainerData data, @Nullable AutocrafterBlockEntity be, boolean advanced) {
+                           Container output, Container keep, ContainerData data, @Nullable AutocrafterBlockEntity be, boolean advanced) {
         super(ModMenus.AUTOCRAFTER.get(), id);
         this.advanced = advanced;
         this.layout = advanced ? ADVANCED : REGULAR;
@@ -148,7 +153,7 @@ public class AutocrafterMenu extends AbstractContainerMenu {
                 public boolean isActive() {
                     // The advanced window shows the disks as one stack in its upgrade column instead; working on its
                     // own, the memory isn't used, so empty slots hide
-                    return !advanced && (!standalone() || hasItem());
+                    return !advanced && !standalone();
                 }
 
                 @Override
@@ -210,6 +215,19 @@ public class AutocrafterMenu extends AbstractContainerMenu {
                 }
             });
         }
+        for (int i = 0; i < StandaloneCrafter.KEEP_SLOTS; i++) {
+            addSlot(new Slot(keep, i, KEEP_X, (advanced ? ADVANCED_OUTPUT_Y : GRID_Y) + i * 18) {
+                @Override
+                public boolean isActive() {
+                    return standalone();
+                }
+
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return standalone();
+                }
+            });
+        }
         addStandardInventorySlots(inventory, 8, layout.inventoryY());
         addDataSlots(data);
     }
@@ -221,6 +239,12 @@ public class AutocrafterMenu extends AbstractContainerMenu {
 
     public int standaloneCapacity() {
         return advanced ? AutocrafterBlockEntity.ADVANCED_STANDALONE_CAPACITY : AutocrafterBlockEntity.STANDALONE_CAPACITY;
+    }
+
+    /** Client side: the item an input slot is reserved for, or an empty stack. */
+    public ItemStack reserved(int slot) {
+        List<Resource> reserved = clientState.reserved();
+        return slot < reserved.size() && reserved.get(slot) instanceof ItemResource item && !item.isEmpty() ? item.toStack(1) : ItemStack.EMPTY;
     }
 
     /** Client side: what the Autocrafter made last while working on its own. */
@@ -244,7 +268,7 @@ public class AutocrafterMenu extends AbstractContainerMenu {
         return new AutocrafterMenu(id, inventory, new SimpleContainer(AutocrafterBlockEntity.MAX_PATTERN_SLOTS),
                 new SimpleContainer(AutocrafterBlockEntity.DISK_SLOTS), new SimpleContainer(AutocrafterBlockEntity.UPGRADE_SLOTS),
                 new SimpleContainer(StandaloneCrafter.INPUT_SLOTS), new SimpleContainer(StandaloneCrafter.OUTPUT_SLOTS),
-                new SimpleContainerData(11), null, advanced);
+                new SimpleContainer(StandaloneCrafter.KEEP_SLOTS), new SimpleContainerData(11), null, advanced);
     }
 
     public boolean isAdvanced() {
@@ -337,6 +361,17 @@ public class AutocrafterMenu extends AbstractContainerMenu {
         if (player != null) PacketDistributor.sendToPlayer(player, new AutocrafterMemoryPayload(containerId, state));
     }
 
+    /**
+     * A click on an input slot with Reserve on: reserves it for the carried item; with an empty hand, clears its
+     * reservation, or reserves it for what's in it.
+     */
+    private void reserve(StandaloneCrafter crafter, int slot) {
+        ItemStack carried = getCarried();
+        if (!carried.isEmpty()) crafter.reserve(slot, carried);
+        else if (!crafter.reserved(slot).isEmpty()) crafter.clearReservation(slot);
+        else crafter.reserve(slot, crafter.input().getItem(slot));
+    }
+
     private static AutocrafterMemoryPayload.State state(AutocrafterBlockEntity be) {
         CraftingMemory memory = be.memory();
         List<ResourceEntry> contents = new ArrayList<>();
@@ -353,7 +388,16 @@ public class AutocrafterMenu extends AbstractContainerMenu {
                 memory.types(), memory.maxTypes(), job == null ? 0 : job.memoryItems(), be.lockedDisks(),
                 memory.fluidUsed(), memory.fluidCapacity(), memory.fluidTypes(), memory.fluidMaxTypes(),
                 job == null ? 0 : job.memoryFluid(), contents, helpStep == null ? ItemResource.EMPTY : helpStep,
-                helpTarget == null ? 0 : be.helpAmount());
+                helpTarget == null ? 0 : be.helpAmount(), reservedList(be.standalone()));
+    }
+
+    private static List<Resource> reservedList(StandaloneCrafter crafter) {
+        List<Resource> list = new ArrayList<>();
+        for (int i = 0; i < StandaloneCrafter.INPUT_SLOTS; i++) {
+            ItemStack r = crafter.reserved(i);
+            list.add(r.isEmpty() ? ItemResource.EMPTY : ItemResource.of(r));
+        }
+        return list;
     }
 
     public void setClientState(AutocrafterMemoryPayload.State state) {
@@ -383,6 +427,11 @@ public class AutocrafterMenu extends AbstractContainerMenu {
         }
         if (id == BUTTON_DISK_PUT || id == BUTTON_DISK_TAKE || id == BUTTON_DISK_TO_INVENTORY) {
             return advanced && be != null && clickDiskStack(id);
+        }
+        if (id >= RESERVE_BUTTONS && id < RESERVE_BUTTONS + StandaloneCrafter.INPUT_SLOTS) {
+            if (be == null || !standalone()) return false;
+            reserve(be.standalone(), id - RESERVE_BUTTONS);
+            return true;
         }
         if (id < MEMORY_BUTTONS || be == null) return false;
         int entry = (id - MEMORY_BUTTONS) / 3;
@@ -457,8 +506,9 @@ public class AutocrafterMenu extends AbstractContainerMenu {
             moveItemStackTo(stack, PLAYER_START, PLAYER_START + 36, true);
         } else if (AutocrafterBlockEntity.accepts(stack)) {
             moveItemStackTo(stack, 0, DISK_START, false);
-        } else if (standalone() && java.util.stream.IntStream.range(INPUT_START, OUTPUT_START).anyMatch(i -> slots.get(i).mayPlace(stack))) {
-            moveItemStackTo(stack, INPUT_START, OUTPUT_START, false);
+        } else if (standalone()) {
+            // Into the input if it takes it, otherwise the Keep slots
+            if (!moveItemStackTo(stack, INPUT_START, OUTPUT_START, false)) moveItemStackTo(stack, KEEP_START, PLAYER_START, false);
         } else if (slots.get(DISK_START).mayPlace(stack)) {
             moveItemStackTo(stack, DISK_START, UPGRADE_START, false);
         } else if (advanced && stack.getItem() instanceof dev.ironvault.item.UpgradeItem card && AutocrafterBlockEntity.acceptsUpgrade(card.type())) {

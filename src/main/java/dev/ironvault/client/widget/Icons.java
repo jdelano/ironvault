@@ -176,6 +176,15 @@ public final class Icons {
             "...###...",
             "..#####..",
             ".#######."};
+    /** Reserve input slots: a padlock. */
+    public static final String[] RESERVE = {
+            "..###..",
+            ".#...#.",
+            ".#...#.",
+            "#######",
+            "###.###",
+            "###.###",
+            "#######"};
     /** Pattern tree: one box branching into three. */
     public static final String[] TREE = {
             "...###...",

@@ -32,8 +32,12 @@ import org.jspecify.annotations.Nullable;
  *     <li>Something a recipe gives back as itself (Mystical Agriculture's infusion crystals, worn a little more or
  *     not at all) goes back into the input and is used again; anything else it gives back (an empty bucket) goes to
  *     the output.</li>
- *     <li>So one ingredient can't crowd out the rest, an item takes one input slot (stackable items) or as many as
- *     the most any pattern puts in its grid at once (items that don't stack, like crystals or tools).</li>
+ *     <li>So one ingredient can't crowd out the rest, an item takes one free input slot (stackable items) or as many as
+ *     the most any pattern puts in its grid at once (items that don't stack, like crystals or tools). The player can
+ *     also <b>reserve</b> an input slot for an item: it takes only that item, and the item gets it on top of its free
+ *     slots.</li>
+ *     <li>The three <b>Keep</b> slots are the player's alone (pipes can't reach them): a craft takes an ingredient from
+ *     there only if its recipe gives it back, and it goes back there, so what's kept is never used up by accident.</li>
  *     <li>A worn copy of an ingredient that wears with each craft counts as the ingredient; the most worn goes first.
  *     A pattern with substitutes takes the other items its recipe accepts.</li>
  * </ul>
@@ -41,12 +45,17 @@ import org.jspecify.annotations.Nullable;
 public final class StandaloneCrafter {
     public static final int INPUT_SLOTS = 9;
     public static final int OUTPUT_SLOTS = 9;
+    public static final int KEEP_SLOTS = 3;
 
     private final Supplier<List<PatternData>> patterns;
     private final Supplier<@Nullable ServerLevel> level;
     private final BooleanSupplier standalone;
     private final SimpleContainer input;
     private final SimpleContainer output;
+    /** What the player keeps in for every craft (catalysts, crystals): used only when the recipe gives it back. */
+    private final SimpleContainer keep;
+    /** Per input slot, the item it's reserved for (one, count 1), or empty for a free slot. */
+    private final SimpleContainer reserved;
     private final ResourceHandler<ItemResource> pipes;
     /** What the last craft made, for the window. */
     private ItemStack lastMade = ItemStack.EMPTY;
@@ -73,6 +82,20 @@ public final class StandaloneCrafter {
                 return false;
             }
 
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                onChange.run();
+            }
+        };
+        this.keep = new SimpleContainer(KEEP_SLOTS) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                onChange.run();
+            }
+        };
+        this.reserved = new SimpleContainer(INPUT_SLOTS) {
             @Override
             public void setChanged() {
                 super.setChanged();
@@ -112,6 +135,28 @@ public final class StandaloneCrafter {
         return output;
     }
 
+    public SimpleContainer keep() {
+        return keep;
+    }
+
+    /** The item an input slot is reserved for, or an empty stack. */
+    public ItemStack reserved(int slot) {
+        return reserved.getItem(slot);
+    }
+
+    /** Reserves an input slot for an item (any copy of it, worn or not). What's in the slot already stays until used. */
+    public void reserve(int slot, ItemStack item) {
+        if (item.isEmpty()) {
+            clearReservation(slot);
+            return;
+        }
+        reserved.setItem(slot, new ItemStack(item.getItem()));
+    }
+
+    public void clearReservation(int slot) {
+        reserved.setItem(slot, ItemStack.EMPTY);
+    }
+
     /** What pipes see: they put ingredients in (while it works on its own) and take results out. */
     public ResourceHandler<ItemResource> pipes() {
         return pipes;
@@ -124,17 +169,21 @@ public final class StandaloneCrafter {
     // ------------------------------------------------------------------ what goes in
 
     /**
-     * Whether a slot takes an item: one already holding it does; an empty one does if a pattern uses the item and it
-     * doesn't already have all the slots it may take.
+     * Whether a slot takes an item: a slot reserved for another item never does; one holding the same item does; an empty
+     * reserved slot does for its item; an empty free slot does if a pattern uses the item and the item doesn't already
+     * have all the free slots it may take.
      */
     private boolean mayInsert(Container in, int slot, ItemStack stack) {
+        ItemStack only = reserved.getItem(slot);
+        if (!only.isEmpty() && !stack.is(only.getItem())) return false;
         ItemStack there = in.getItem(slot);
         if (!there.isEmpty()) return ItemStack.isSameItemSameComponents(there, stack);
+        if (!only.isEmpty()) return true;
         int allowed = slotsFor(stack);
         if (allowed <= 0) return false;
         int taken = 0;
         for (int i = 0; i < in.getContainerSize(); i++) {
-            if (i != slot && in.getItem(i).is(stack.getItem())) taken++;
+            if (i != slot && reserved.getItem(i).isEmpty() && in.getItem(i).is(stack.getItem())) taken++;
         }
         return taken < allowed;
     }
@@ -191,6 +240,11 @@ public final class StandaloneCrafter {
         return made;
     }
 
+    /** Where an ingredient is taken from: input slots first in index, then the Keep slots after them. */
+    private ItemStack source(int index) {
+        return index < INPUT_SLOTS ? input.getItem(index) : keep.getItem(index - INPUT_SLOTS);
+    }
+
     /** One craft of a pattern, if the input has what it takes and the output has room for what it makes. */
     private boolean craftOnce(PatternData pattern, ServerLevel level) {
         Map<Integer, Integer> take = new HashMap<>();
@@ -198,7 +252,12 @@ public final class StandaloneCrafter {
         if (grid == null) return false;
         PatternRecipes.Crafted crafted = PatternRecipes.craft(pattern, grid, level);
         if (crafted == null || crafted.result().isEmpty()) return false;
-        // What comes back as one of the ingredients goes back in; the result and anything else go out
+        // Items taken from the Keep slots go back there
+        Set<Item> fromKeep = new HashSet<>();
+        take.keySet().forEach(index -> {
+            if (index >= INPUT_SLOTS) fromKeep.add(source(index).getItem());
+        });
+        // What comes back as one of the ingredients goes back where it came from; the result and anything else go out
         List<ItemStack> back = new ArrayList<>();
         List<ItemStack> out = new ArrayList<>();
         out.add(crafted.result().copy());
@@ -215,16 +274,18 @@ public final class StandaloneCrafter {
         }
         // Try it on copies first: nothing changes unless everything fits
         SimpleContainer inCopy = copy(input);
+        SimpleContainer keepCopy = copy(keep);
         SimpleContainer outCopy = copy(output);
-        take.forEach((slot, count) -> inCopy.getItem(slot).shrink(count));
+        take.forEach((index, count) -> (index < INPUT_SLOTS ? inCopy.getItem(index) : keepCopy.getItem(index - INPUT_SLOTS)).shrink(count));
         for (ItemStack r : back) {
-            ItemStack left = addTo(inCopy, r);
+            ItemStack left = fromKeep.contains(r.getItem()) ? addTo(keepCopy, r) : addTo(inCopy, r);
             if (!left.isEmpty()) out.add(left);
         }
         for (ItemStack r : out) {
             if (!addTo(outCopy, r).isEmpty()) return false;
         }
         for (int i = 0; i < INPUT_SLOTS; i++) input.setItem(i, inCopy.getItem(i));
+        for (int i = 0; i < KEEP_SLOTS; i++) keep.setItem(i, keepCopy.getItem(i));
         for (int i = 0; i < OUTPUT_SLOTS; i++) output.setItem(i, outCopy.getItem(i));
         lastMade = crafted.result().copyWithCount(1);
         return true;
@@ -246,21 +307,35 @@ public final class StandaloneCrafter {
             }
             ItemResource wanted = ItemResource.of(encoded);
             Reusables.Wear wear = returned.wearing().get(wanted);
+            // Only something the recipe gives back may come from the Keep slots
+            boolean reusable = wear != null || returned.unchanged().contains(wanted);
             List<ItemResource> others = i < alternatives.size() ? alternatives.get(i) : List.of();
-            int slot = pick(wanted, wear, others, pattern, level, take);
+            int slot = pick(wanted, wear, reusable, others, pattern, level, take);
             if (slot < 0) return null;
             take.merge(slot, 1, Integer::sum);
-            grid.add(input.getItem(slot).copyWithCount(1));
+            grid.add(source(slot).copyWithCount(1));
         }
         return grid;
     }
 
-    /** The input slot to take one of an ingredient from: the item itself, a worn copy (most worn first), or a substitute. */
-    private int pick(ItemResource wanted, Reusables.@Nullable Wear wear, List<ItemResource> others, PatternData pattern, ServerLevel level,
-                     Map<Integer, Integer> take) {
+    /**
+     * Where to take one of an ingredient from (an input slot, or a Keep slot as {@code INPUT_SLOTS + i}): the item itself, a
+     * worn copy (most worn first), or a substitute. A {@code reusable} one comes from the Keep slots first.
+     */
+    private int pick(ItemResource wanted, Reusables.@Nullable Wear wear, boolean reusable, List<ItemResource> others, PatternData pattern,
+                     ServerLevel level, Map<Integer, Integer> take) {
+        if (reusable) {
+            int kept = pickFrom(INPUT_SLOTS, INPUT_SLOTS + KEEP_SLOTS, wanted, wear, others, pattern, level, take);
+            if (kept >= 0) return kept;
+        }
+        return pickFrom(0, INPUT_SLOTS, wanted, wear, others, pattern, level, take);
+    }
+
+    private int pickFrom(int from, int to, ItemResource wanted, Reusables.@Nullable Wear wear, List<ItemResource> others, PatternData pattern,
+                         ServerLevel level, Map<Integer, Integer> take) {
         List<Integer> candidates = new ArrayList<>();
-        for (int s = 0; s < INPUT_SLOTS; s++) {
-            ItemStack stack = input.getItem(s);
+        for (int s = from; s < to; s++) {
+            ItemStack stack = source(s);
             if (stack.getCount() - take.getOrDefault(s, 0) <= 0) continue;
             ItemResource have = ItemResource.of(stack);
             if (have.equals(wanted)
@@ -271,7 +346,7 @@ public final class StandaloneCrafter {
             }
         }
         if (candidates.isEmpty()) return -1;
-        if (wear != null) candidates.sort(Comparator.comparingInt((Integer s) -> input.getItem(s).getDamageValue()).reversed());
+        if (wear != null) candidates.sort(Comparator.comparingInt((Integer s) -> source(s).getDamageValue()).reversed());
         return candidates.getFirst();
     }
 
@@ -305,7 +380,7 @@ public final class StandaloneCrafter {
 
     /** Moves everything into the network's storage (it has joined one); what doesn't fit stays. */
     public void emptyInto(dev.ironvault.network.StorageNetwork network) {
-        for (SimpleContainer c : List.of(input, output)) {
+        for (SimpleContainer c : List.of(input, output, keep)) {
             for (int i = 0; i < c.getContainerSize(); i++) {
                 ItemStack s = c.getItem(i);
                 if (s.isEmpty()) continue;
@@ -316,12 +391,14 @@ public final class StandaloneCrafter {
     }
 
     public boolean isEmpty() {
-        return input.isEmpty() && output.isEmpty();
+        return input.isEmpty() && output.isEmpty() && keep.isEmpty();
     }
 
     public void save(ValueOutput out) {
         net.minecraft.world.ContainerHelper.saveAllItems(out.child("standalone_input"), input.getItems());
         net.minecraft.world.ContainerHelper.saveAllItems(out.child("standalone_output"), output.getItems());
+        net.minecraft.world.ContainerHelper.saveAllItems(out.child("standalone_keep"), keep.getItems());
+        net.minecraft.world.ContainerHelper.saveAllItems(out.child("standalone_reserved"), reserved.getItems());
     }
 
     public void load(ValueInput in) {
@@ -329,6 +406,17 @@ public final class StandaloneCrafter {
         output.getItems().clear();
         net.minecraft.world.ContainerHelper.loadAllItems(in.childOrEmpty("standalone_input"), input.getItems());
         net.minecraft.world.ContainerHelper.loadAllItems(in.childOrEmpty("standalone_output"), output.getItems());
+        keep.getItems().clear();
+        reserved.getItems().clear();
+        net.minecraft.world.ContainerHelper.loadAllItems(in.childOrEmpty("standalone_keep"), keep.getItems());
+        net.minecraft.world.ContainerHelper.loadAllItems(in.childOrEmpty("standalone_reserved"), reserved.getItems());
+    }
+
+    /** How many of an item the Keep slots hold (tests). */
+    public int kept(Item item) {
+        int n = 0;
+        for (int i = 0; i < KEEP_SLOTS; i++) if (keep.getItem(i).is(item)) n += keep.getItem(i).getCount();
+        return n;
     }
 
     /** For counting an item in the input (tests, tooltips). */

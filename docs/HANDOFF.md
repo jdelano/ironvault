@@ -18,7 +18,9 @@
 - Pattern trees: `crafting/PatternTree` (recipe index per RecipeManager, rows with `Status`, `Choice` overrides, raw tag
   `ironvault:tree_raw_materials`, `convertsBack` skips round trips), `PatternTerminalMenu.tree`, `PatternTreeRequestPayload`
   / `PatternTreePayload`, `client/PatternTreeScreen`. Payload registrar version is "6".
-- Standalone Autocrafters: an Autocrafter whose network has no storage device (`StorageNetwork.hasStorageDevice()`,
+- Standalone Autocrafters: 9 input, 9 output and 3 Keep slots (player-only, used only for ingredients the recipe gives
+  back, returned there); per-input-slot reservations (`reserve`, saved as "standalone_reserved", synced in
+  `AutocrafterMemoryPayload.State.reserved`; `RESERVE_BUTTONS` + slot from the screen's padlock mode). An Autocrafter whose network has no storage device (`StorageNetwork.hasStorageDevice()`,
   `StorageProvider.isStorageDevice()`, `Part.isStorageDevice()` for Chest Links and Storage Buses; rechecked once a
   second). `StandaloneCrafter` (9 input, 9 output; insert caps per item; reused items go back to the input). It crafts
   with its own FE (`standaloneEnergy`, Energy capability, 4,000/32,000 FE; Power Cells top it up via
@@ -148,7 +150,7 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (122 tests; 126 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (123 tests; 127 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
 Curios, makes the 16 mock-server-player tests fail (MA sends them a payload they can't receive); `-PwithCurios` adds the Curios test, and with Curios the tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,

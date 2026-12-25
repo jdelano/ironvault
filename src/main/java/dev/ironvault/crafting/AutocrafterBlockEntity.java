@@ -716,6 +716,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         Containers.dropContents(level, pos, upgrades);
         Containers.dropContents(level, pos, standalone.input());
         Containers.dropContents(level, pos, standalone.output());
+        Containers.dropContents(level, pos, standalone.keep());
     }
 
     public boolean stillValid(Player player) {
@@ -729,7 +730,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new AutocrafterMenu(id, inventory, patterns, disks, upgrades, standalone.input(), standalone.output(), data, this, isAdvanced());
+        return new AutocrafterMenu(id, inventory, patterns, disks, upgrades, standalone.input(), standalone.output(), standalone.keep(), data, this,
+                isAdvanced());
     }
 
     // ------------------------------------------------------------------ sneak-use insertion

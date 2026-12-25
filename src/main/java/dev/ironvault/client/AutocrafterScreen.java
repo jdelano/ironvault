@@ -3,6 +3,7 @@ package dev.ironvault.client;
 import dev.ironvault.client.widget.ThemedButton;
 import dev.ironvault.crafting.AutocrafterBlockEntity;
 import dev.ironvault.crafting.AutocrafterMenu;
+import dev.ironvault.crafting.StandaloneCrafter;
 import dev.ironvault.crafting.CraftingJob;
 import dev.ironvault.packet.AutocrafterMemoryPayload;
 import dev.ironvault.crafting.Resources;
@@ -42,6 +43,9 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
     private final int memoryY;
     private final int scrollX;
     private Button cancelButton;
+    private dev.ironvault.client.widget.@org.jspecify.annotations.Nullable IconButton reserveButton;
+    /** Working on its own: clicks on input slots reserve them instead of moving items. */
+    private boolean reserving;
 
     public AutocrafterScreen(AutocrafterMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, menu.layout().width(), menu.layout().height());
@@ -62,6 +66,14 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             }
         }).bounds(leftPos + statusX + statusW - 48, topPos + JOB_Y + 40, 48, 14).build());
         scroller.place(leftPos + scrollX, topPos + memoryY - 1);
+        // Over the input grid's right end: reserve input slots for items
+        int inputX = menu.isAdvanced() ? memoryX : AutocrafterMenu.REGULAR_INPUT_X;
+        reserveButton = addRenderableWidget(new dev.ironvault.client.widget.IconButton(leftPos + inputX + 54 - 12, topPos + AutocrafterMenu.GRID_Y - 13,
+                12, 12, () -> dev.ironvault.client.widget.Icons.RESERVE, null, () -> reserving,
+                () -> Component.translatable(reserving ? "gui.ironvault.autocrafter.reserve.on" : "gui.ironvault.autocrafter.reserve").append("\n")
+                        .append(Component.translatable("gui.ironvault.autocrafter.reserve.tooltip").withStyle(ChatFormatting.GRAY)),
+                b -> reserving = !reserving));
+        reserveButton.visible = menu.standalone();
     }
 
     @Override
@@ -69,6 +81,8 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         super.containerTick();
         cancelButton.active = menu.hasJob() && !menu.standalone();
         cancelButton.visible = cancelButton.active;
+        if (reserveButton != null) reserveButton.visible = menu.standalone();
+        if (!menu.standalone()) reserving = false;
         scroller.setRows(rows(), MEMORY_ROWS);
     }
 
@@ -118,6 +132,13 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         if (menu.standalone()) {
             extractStandalone(g);
             if (menu.isAdvanced()) extractColumn(g, mouseX, mouseY);
+            // A reserved slot that's empty shows its item faded; with Reserve on, the input slots are tinted
+            for (int i = 0; i < StandaloneCrafter.INPUT_SLOTS; i++) {
+                Slot slot = menu.slots.get(AutocrafterMenu.INPUT_START + i);
+                ItemStack only = menu.reserved(i);
+                if (!only.isEmpty() && !slot.hasItem()) GuiUtil.ghostItem(g, only, leftPos + slot.x, topPos + slot.y);
+                if (reserving) g.fill(leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, 0x304A7CFF);
+            }
             return;
         }
         // Divider between the crafter and its memory (and, on the Advanced Autocrafter, its upgrade column)
@@ -295,6 +316,14 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
                     AutocrafterMenu.GRID_Y - 10, GuiUtil.label(), false);
             g.text(font, Component.translatable("gui.ironvault.autocrafter.output"), (adv ? memoryX : AutocrafterMenu.REGULAR_OUTPUT_X) - 1,
                     outputY - 10, GuiUtil.label(), false);
+            g.text(font, Component.translatable("gui.ironvault.autocrafter.keep"), AutocrafterMenu.KEEP_X - 1, outputY - 10, GuiUtil.label(), false);
+            // A reserved slot holding something gets a blue corner
+            for (int i = 0; i < StandaloneCrafter.INPUT_SLOTS; i++) {
+                Slot slot = menu.slots.get(AutocrafterMenu.INPUT_START + i);
+                if (menu.reserved(i).isEmpty() || !slot.hasItem()) continue;
+                g.fill(slot.x, slot.y, slot.x + 4, slot.y + 1, 0xFF3A6FE8);
+                g.fill(slot.x, slot.y, slot.x + 1, slot.y + 4, 0xFF3A6FE8);
+            }
             // What it made last, faded, under the arrow (beside the input on the advanced one)
             ItemStack last = menu.lastMade();
             int x = infoX() + (infoW() - 16) / 2;
@@ -401,10 +430,13 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
                 if (!menu.lastMade().isEmpty()) {
                     lines.add(Component.translatable("gui.ironvault.autocrafter.last_made", menu.lastMade().getHoverName()).withStyle(ChatFormatting.DARK_GRAY));
                 }
-            } else if (slot != null && !slot.hasItem() && slot.index >= AutocrafterMenu.INPUT_START && slot.index < AutocrafterMenu.OUTPUT_START + 9) {
-                String key = slot.index < AutocrafterMenu.OUTPUT_START ? "gui.ironvault.autocrafter.input" : "gui.ironvault.autocrafter.output";
+            } else if (slot != null && !slot.hasItem() && slot.index >= AutocrafterMenu.INPUT_START
+                    && slot.index < AutocrafterMenu.KEEP_START + StandaloneCrafter.KEEP_SLOTS) {
+                String key = slot.index < AutocrafterMenu.OUTPUT_START ? "gui.ironvault.autocrafter.input"
+                        : slot.index < AutocrafterMenu.KEEP_START ? "gui.ironvault.autocrafter.output" : "gui.ironvault.autocrafter.keep";
                 lines.add(Component.translatable(key));
                 lines.add(Component.translatable(key + ".tooltip").withStyle(ChatFormatting.GRAY));
+                lines.addAll(reservationLines(slot));
             }
             if (!lines.isEmpty()) {
                 List<net.minecraft.util.FormattedCharSequence> split = new ArrayList<>();
@@ -490,6 +522,23 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             lines = new ArrayList<>(lines);
             lines.add(Component.translatable("gui.ironvault.autocrafter.pattern_locked").withStyle(ChatFormatting.GOLD));
         }
+        List<Component> reserved = reservationLines(hoveredSlot);
+        if (!reserved.isEmpty()) {
+            lines = new ArrayList<>(lines);
+            lines.addAll(reserved);
+        }
+        return lines;
+    }
+
+    /** For an input slot working on its own: what it's reserved for, and how to change it while Reserve is on. */
+    private List<Component> reservationLines(Slot slot) {
+        if (!menu.standalone() || slot.index < AutocrafterMenu.INPUT_START || slot.index >= AutocrafterMenu.OUTPUT_START) return List.of();
+        List<Component> lines = new ArrayList<>();
+        ItemStack only = menu.reserved(slot.index - AutocrafterMenu.INPUT_START);
+        if (!only.isEmpty()) {
+            lines.add(Component.translatable("gui.ironvault.autocrafter.reserved", only.getHoverName()).withStyle(ChatFormatting.BLUE));
+        }
+        if (reserving) lines.add(Component.translatable("gui.ironvault.autocrafter.reserve.hint").withStyle(ChatFormatting.DARK_GRAY));
         return lines;
     }
 
@@ -567,6 +616,15 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        // Reserve on: a click on an input slot reserves it (or clears it) instead of moving items
+        if (reserving && menu.standalone() && (event.button() == 0 || event.button() == 1)) {
+            for (int i = 0; i < StandaloneCrafter.INPUT_SLOTS; i++) {
+                Slot slot = menu.slots.get(AutocrafterMenu.INPUT_START + i);
+                if (!isHovering(slot.x, slot.y, 16, 16, event.x(), event.y())) continue;
+                minecraft.gameMode.handleInventoryButtonClick(menu.containerId, AutocrafterMenu.RESERVE_BUTTONS + i);
+                return true;
+            }
+        }
         if (event.button() == 0 && scroller.clicked(event.x(), event.y())) return true;
         if (onDiskStack(event.x(), event.y()) && (event.button() == 0 || event.button() == 1)) {
             int id = !menu.getCarried().isEmpty() ? BUTTON_DISK_PUT : event.hasShiftDown() ? BUTTON_DISK_TO_INVENTORY : BUTTON_DISK_TAKE;
