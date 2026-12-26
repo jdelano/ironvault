@@ -499,11 +499,11 @@ public class StorageNetwork {
      * Inserts what an Autocrafter working on its own made: jobs waiting for it first, then any storage but the
      * Autocrafter's own input ({@code except}). @return how many went in.
      */
-    public long insertExcept(ItemResource resource, long amount, ItemStorage except) {
+    public long insertExcept(ItemResource resource, long amount, Set<ItemStorage> except) {
         if (resource.isEmpty() || amount <= 0) return 0;
         long credited = creditJobs(resource, amount, false);
         List<ItemStorage> list = storages();
-        list.remove(except);
+        list.removeAll(except);
         return credited + insert(list, resource, amount - credited, false);
     }
 

@@ -335,7 +335,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         for (int i = 0; i < out.getContainerSize(); i++) {
             ItemStack stack = out.getItem(i);
             if (stack.isEmpty()) continue;
-            int n = (int) network.insertExcept(ItemResource.of(stack), stack.getCount(), standalone.storage());
+            int n = (int) network.insertExcept(ItemResource.of(stack), stack.getCount(), java.util.Set.of(standalone.storage(), passThrough));
             if (n <= 0) continue;
             stack.shrink(n);
             moved = true;
@@ -395,11 +395,57 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         if (moved) out.setChanged();
     }
 
-    /** Working on its own, it's storage on its network that only takes in what its patterns use. */
+    /**
+     * Working on its own, it's storage on its network: its input takes what its patterns use, first of every storage; and,
+     * last of every storage, what no pattern uses passes on through the Interfaces facing it to the network beyond (seeds
+     * from planters reach the main storage instead of clogging them). Ingredients never pass on: with the input full they
+     * wait where they are.
+     */
     @Override
     public void provideStorages(java.util.function.Consumer<dev.ironvault.network.ItemStorage> consumer) {
-        if (standaloneMode) consumer.accept(standalone.storage());
+        if (!standaloneMode) return;
+        consumer.accept(standalone.storage());
+        consumer.accept(passThrough);
     }
+
+    private final dev.ironvault.network.ItemStorage passThrough = new dev.ironvault.network.ItemStorage() {
+        @Override
+        public void collect(java.util.Map<ItemResource, Long> out) {
+        }
+
+        @Override
+        public long insert(ItemResource resource, long amount, boolean simulate) {
+            if (!standaloneMode || !(level instanceof ServerLevel serverLevel) || resource.isEmpty() || amount <= 0) return 0;
+            if (standalone.usedByPattern(resource.toStack(1))) return 0;
+            long done = 0;
+            for (Junction j : junctions(serverLevel)) {
+                if (done >= amount) break;
+                var handler = serverLevel.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, j.pos(), j.side().getOpposite());
+                if (handler == null) continue;
+                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                    int n = handler.insert(resource, (int) Math.min(Integer.MAX_VALUE, amount - done), tx);
+                    if (!simulate) tx.commit();
+                    done += n;
+                }
+            }
+            return done;
+        }
+
+        @Override
+        public long extract(ItemResource resource, long amount, boolean simulate) {
+            return 0;
+        }
+
+        @Override
+        public boolean contains(ItemResource resource) {
+            return false;
+        }
+
+        @Override
+        public int priority() {
+            return Integer.MIN_VALUE;
+        }
+    };
 
     /**
      * Gives up to {@code max} of the FE it holds working on its own, to keep its network up or to power another

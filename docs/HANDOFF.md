@@ -25,7 +25,7 @@
   ones out, so they get no jobs and their patterns aren't the network's. Standalone, `AutocrafterBlock.joinsOn` refuses a side
   with an Interface facing it (`interfaceFacing`: Interface block or `InterfacePart`), so the Interface ends its network.
   It's a `StorageProvider` (`StandaloneCrafter.storage()`: insert-only, `Integer.MAX_VALUE` priority, prefers what it
-  accepts). `standaloneTick` builds `Junction`s (facing Interfaces on a powered network that doesn't contain it), draws FE
+  accepts; plus `passThrough` at `Integer.MIN_VALUE`: what no pattern uses goes into the junction Interfaces). `standaloneTick` builds `Junction`s (facing Interfaces on a powered network that doesn't contain it), draws FE
   through those with an FE Card (`StorageNetwork.drawEnergyAcross`: disks, cells, then standalone crafters' spare), shares
   FE with standalone crafters on its own network (`shareEnergy`, half the difference), then pushes output into the
   junctions' item capability and into its own network (`insertExcept`, skipping its own storage). `updatePower` uses

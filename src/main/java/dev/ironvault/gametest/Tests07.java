@@ -490,7 +490,7 @@ final class Tests07 {
      * The layout from the request: an Importer on a cable feeds an Autocrafter working on its own; an Interface on its
      * other side is where its network ends. With no power the Importer's network is down; an FE Card in the Interface
      * powers the Autocrafter from the storage network, and the Autocrafter keeps its own network running. Planks go in,
-     * seeds stay (nothing takes them), and the chests go through the Interface into storage.
+     * the chests go through the Interface into storage, and so do the seeds (no pattern uses them, so they pass on).
      */
     private static void standaloneJunction(GameTestHelper h) {
         Item P = Items.OAK_PLANKS;
@@ -521,13 +521,20 @@ final class Tests07 {
                     h.getBlockEntity(ifaceAt, dev.ironvault.iface.InterfaceBlockEntity.class).logic().energy().card()
                             .setItem(0, new ItemStack(ModItems.ENERGY_CARD.get()));
                 })
-                .thenWaitUntil(() -> h.assertValueEqual(network(h, ifaceAt).count(ItemResource.of(Items.CHEST)), 2L,
-                        "both chests went through the Interface into storage"))
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(network(h, ifaceAt).count(ItemResource.of(Items.CHEST)), 2L, "both chests went through the Interface into storage");
+                    h.assertValueEqual(network(h, ifaceAt).count(ItemResource.of(Items.WHEAT_SEEDS)), 5L, "and the seeds, which no pattern uses, passed on too");
+                })
                 .thenExecute(() -> {
                     h.assertValueEqual(IronvaultGameTests.count(chest, P), 0, "the Importer took the planks");
-                    h.assertValueEqual(IronvaultGameTests.count(chest, Items.WHEAT_SEEDS), 5, "nothing on that network takes seeds");
+                    h.assertValueEqual(IronvaultGameTests.count(chest, Items.WHEAT_SEEDS), 0, "and the seeds");
                     h.assertTrue(crafter.standalone().output().isEmpty(), "nothing left in its output");
                     h.assertTrue(cell.getEnergy() < dev.ironvault.power.PowerCellBlockEntity.CAPACITY, "the power came from the storage network");
+                    // An ingredient never passes on: with the input full, it waits where it is
+                    for (int i = 0; i < 9; i++) crafter.standalone().input().setItem(i, new ItemStack(P, 64));
+                    StorageNetwork importers = network(h, new BlockPos(1, 1, 0));
+                    h.assertValueEqual(importers.insert(ItemResource.of(P), 10, true), 0L, "with the input full, planks aren't taken");
+                    h.assertValueEqual(importers.insert(ItemResource.of(Items.WHEAT_SEEDS), 3, true), 3L, "while seeds still pass on");
                 })
                 .thenSucceed();
     }

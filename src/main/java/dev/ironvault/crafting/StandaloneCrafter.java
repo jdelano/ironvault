@@ -249,7 +249,7 @@ public final class StandaloneCrafter {
     }
 
     /** Whether a pattern uses an item (itself, or as a substitute). */
-    private boolean usedByPattern(ItemStack stack) {
+    public boolean usedByPattern(ItemStack stack) {
         for (Set<Item> ingredient : ingredients()) if (ingredient.contains(stack.getItem())) return true;
         return false;
     }
