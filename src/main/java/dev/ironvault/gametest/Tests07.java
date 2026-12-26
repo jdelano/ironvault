@@ -61,6 +61,8 @@ final class Tests07 {
         tests.register("standalone_shared_interface", () -> Tests07::standaloneSharedInterface);
         tests.register("standalone_row", () -> Tests07::standaloneRow);
         tests.register("standalone_loop_pattern", () -> Tests07::standaloneLoopPattern);
+        tests.register("ferrite_bead_separates", () -> Tests07::ferriteBeadSeparates);
+        tests.register("ferrite_bead_shares_power", () -> Tests07::ferriteBeadSharesPower);
         if (net.neoforged.fml.ModList.get() != null && net.neoforged.fml.ModList.get().isLoaded("mysticalagriculture")) {
             tests.register("standalone_autocrafter_keeps_crystals", () -> Tests07::standaloneKeepsCrystals);
         }
@@ -321,6 +323,43 @@ final class Tests07 {
             tx.commit();
             return n;
         }
+    }
+
+    /**
+     * A Ferrite Bead on a cable's side keeps it off what's next to it: a Disk Drive beside the cable stays out of its
+     * network, and so does the next cable along. Without the bead they join.
+     */
+    private static void ferriteBeadSeparates(GameTestHelper h) {
+        var level = h.getLevel();
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.CABLE.get());
+        h.setBlock(new BlockPos(2, 1, 0), ModBlocks.CABLE.get());
+        h.assertTrue(network(h, new BlockPos(1, 1, 0)).contains(level, h.absolutePos(new BlockPos(0, 1, 0))), "without a bead the drive joins");
+        IronvaultGameTests.part(h, new BlockPos(1, 1, 0), Direction.WEST, dev.ironvault.bus.PartType.FERRITE_BEAD);
+        IronvaultGameTests.part(h, new BlockPos(2, 1, 0), Direction.WEST, dev.ironvault.bus.PartType.FERRITE_BEAD);
+        StorageNetwork middle = network(h, new BlockPos(1, 1, 0));
+        h.assertFalse(middle.contains(level, h.absolutePos(new BlockPos(0, 1, 0))), "with a bead facing it, the drive stays out");
+        h.assertFalse(middle.contains(level, h.absolutePos(new BlockPos(2, 1, 0))), "and a bead on the next cable keeps it out too");
+        h.assertValueEqual(middle.size(), 1, "the middle cable is a network of its own");
+        h.succeed();
+    }
+
+    /**
+     * Power crosses a Ferrite Bead: a cable with an Importer (2 FE/t) and no Power Cell runs on the cell across the bead,
+     * which stays on its own network.
+     */
+    private static void ferriteBeadSharesPower(GameTestHelper h) {
+        var cell = IronvaultGameTests.powerCell(h, new BlockPos(0, 1, 0), dev.ironvault.power.PowerCellBlockEntity.CAPACITY);
+        IronvaultGameTests.part(h, new BlockPos(1, 1, 0), Direction.WEST, dev.ironvault.bus.PartType.FERRITE_BEAD);
+        IronvaultGameTests.part(h, new BlockPos(1, 1, 0), Direction.NORTH, dev.ironvault.bus.PartType.IMPORTER);
+        var level = h.getLevel();
+        h.succeedWhen(() -> {
+            StorageNetwork bus = network(h, new BlockPos(1, 1, 0));
+            h.assertFalse(bus.contains(level, h.absolutePos(new BlockPos(0, 1, 0))), "the Power Cell isn't on the Importer's network");
+            h.assertTrue(bus.upkeep() > 0, "the Importer costs FE");
+            h.assertTrue(bus.isPowered(), "its network runs");
+            h.assertTrue(cell.getEnergy() < dev.ironvault.power.PowerCellBlockEntity.CAPACITY, "on the cell across the bead");
+        });
     }
 
     /** Items lying around a position (what an Autocrafter hands out with no player to give it to). */

@@ -346,6 +346,31 @@
             "x": 90
           }
         },
+        "ferrite_bead": {
+          "north": {
+            "model": "ironvault:block/part_ferrite_bead"
+          },
+          "south": {
+            "model": "ironvault:block/part_ferrite_bead",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_ferrite_bead",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_ferrite_bead",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_ferrite_bead",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_ferrite_bead",
+            "x": 90
+          }
+        },
         "terminal": {
           "north": {
             "model": "ironvault:block/part_terminal"

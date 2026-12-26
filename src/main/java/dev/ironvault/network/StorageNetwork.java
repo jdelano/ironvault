@@ -3,6 +3,7 @@ package dev.ironvault.network;
 import dev.ironvault.Config;
 import dev.ironvault.power.PowerCellBlockEntity;
 import dev.ironvault.storage.InventoryStorage;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -48,9 +49,40 @@ public class StorageNetwork {
     private dev.ironvault.storage.EnergyPool energyDisks = dev.ironvault.storage.EnergyPool.EMPTY;
     private long lastSupplyTick = Long.MIN_VALUE;
 
-    StorageNetwork(ServerLevel level, Map<ServerLevel, Set<BlockPos>> members) {
+    /** A network block across a Ferrite Bead from this network. */
+    public record Link(ServerLevel level, BlockPos pos) {
+    }
+
+    /** Network blocks across Ferrite Beads: their networks and this one share power. */
+    private final List<Link> beadLinks;
+
+    StorageNetwork(ServerLevel level, Map<ServerLevel, Set<BlockPos>> members, List<Link> beadLinks) {
         this.level = level;
         this.members = members;
+        this.beadLinks = List.copyOf(beadLinks);
+    }
+
+    /**
+     * The other networks this one shares power with: across its Ferrite Beads, and across theirs, and so on (the beads
+     * a network has are found when it's built, from both sides).
+     */
+    public List<StorageNetwork> powerPartners() {
+        if (beadLinks.isEmpty()) return List.of();
+        List<StorageNetwork> found = new ArrayList<>();
+        Set<StorageNetwork> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        seen.add(this);
+        ArrayDeque<StorageNetwork> queue = new ArrayDeque<>();
+        queue.add(this);
+        while (!queue.isEmpty() && found.size() < 64) {
+            for (Link link : queue.poll().beadLinks) {
+                if (!link.level().isLoaded(link.pos())) continue;
+                StorageNetwork other = NetworkManager.get(link.level(), link.pos());
+                if (other == null || !seen.add(other)) continue;
+                found.add(other);
+                queue.add(other);
+            }
+        }
+        return found;
     }
 
     /** The block entities of every loaded block in the network, whichever level they are in. */
@@ -117,6 +149,30 @@ public class StorageNetwork {
                 capacity += PowerCellBlockEntity.CAPACITY;
             }
         }
+        // Networks across Ferrite Beads lend what they hold: their cells, FE disks and standalone Autocrafters, after this
+        // network's own (a Creative Power Cell there runs this one free too)
+        List<PowerCellBlockEntity> sharedCells = new ArrayList<>();
+        List<dev.ironvault.storage.DiskEnergy> sharedDiskList = new ArrayList<>();
+        long sharedStored = 0;
+        for (StorageNetwork partner : powerPartners()) {
+            for (BlockEntity be : partner.blockEntities()) {
+                if (be instanceof dev.ironvault.crafting.AutocrafterBlockEntity a && a.isStandalone()) {
+                    crafters.add(a);
+                    crafterEnergy += a.standaloneEnergy().getAmountAsLong();
+                }
+                if (be instanceof dev.ironvault.block.entity.DiskDriveBlockEntity drive) drive.provideEnergyDisks(sharedDiskList::add);
+                if (be instanceof PowerCellBlockEntity cell) {
+                    if (cell.isCreative()) {
+                        creative = true;
+                    } else {
+                        sharedCells.add(cell);
+                        sharedStored += cell.getEnergy();
+                    }
+                }
+            }
+        }
+        dev.ironvault.storage.EnergyPool sharedDisks = sharedDiskList.isEmpty() ? dev.ironvault.storage.EnergyPool.EMPTY
+                : new dev.ironvault.storage.EnergyPool(sharedDiskList);
         upkeep = cost;
         energyCapacity = capacity;
         this.cells = cells;
@@ -129,13 +185,14 @@ public class StorageNetwork {
             // their network was running, so a rebuild neither stops a running network nor skips the restart wait.
             for (PowerCellBlockEntity cell : cells) powered |= cell.networkRunning();
         }
-        long available = stored + diskEnergy + crafterEnergy;
+        long available = stored + diskEnergy + crafterEnergy + sharedStored + sharedDisks.getAmountAsLong();
         if (!Config.requirePower() || cost == 0 || creative) {
             // Networks whose devices cost nothing (e.g. a lone Vault Chest) run without a Power Cell,
             // and a Creative Power Cell runs any network for free (and keeps its FE disks full).
             powered = true;
             if (creative) energyDisks.fill();
-        } else if ((cells.isEmpty() && disks.isEmpty() && crafters.isEmpty()) || available < cost || (!powered && available < (long) cost * RESTART_BUFFER_TICKS)) {
+        } else if ((cells.isEmpty() && disks.isEmpty() && crafters.isEmpty() && sharedCells.isEmpty() && sharedDiskList.isEmpty())
+                || available < cost || (!powered && available < (long) cost * RESTART_BUFFER_TICKS)) {
             // Once offline, wait for a second's worth of upkeep before restarting, so a network that
             // uses slightly more than it makes does not flicker on and off every tick.
             powered = false;
@@ -145,13 +202,20 @@ public class StorageNetwork {
                 if (remaining <= 0) break;
                 remaining -= cell.drain(remaining);
             }
-            // What the cells couldn't cover comes off the FE disks, then the Autocrafters
+            // What the cells couldn't cover comes off the FE disks, then the networks across Ferrite Beads, then the
+            // Autocrafters
             if (remaining > 0) remaining -= (int) Math.min(remaining, energyDisks.drain(remaining));
+            for (PowerCellBlockEntity cell : sharedCells) {
+                if (remaining <= 0) break;
+                remaining -= cell.drain(remaining);
+            }
+            if (remaining > 0) remaining -= (int) Math.min(remaining, sharedDisks.drain(remaining));
             for (dev.ironvault.crafting.AutocrafterBlockEntity a : crafters) {
                 if (remaining <= 0) break;
                 remaining -= a.drainStandaloneEnergy(remaining);
             }
-            stored = Math.max(0, stored - cost);
+            stored = 0;
+            for (PowerCellBlockEntity cell : cells) stored += cell.getEnergy();
             powered = true;
         }
         storedEnergy = stored;

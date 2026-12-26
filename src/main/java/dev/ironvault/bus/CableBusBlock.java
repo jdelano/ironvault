@@ -93,12 +93,22 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
     }
 
     /**
-     * A bus with a cable joins through every side. Without one, its parts only join the network through the blocks they
-     * are mounted on, as in AE2: a part on the side of an empty space isn't connected to whatever else is next to it.
+     * A bus with a cable joins through every side but one with a Ferrite Bead. Without one, its parts only join the network
+     * through the blocks they are mounted on, as in AE2: a part on the side of an empty space isn't connected to whatever
+     * else is next to it.
      */
     @Override
     public boolean joinsOn(BlockGetter level, BlockPos pos, Direction side) {
-        return !(level.getBlockEntity(pos) instanceof CableBusBlockEntity bus) || bus.hasCore() || bus.getPart(side) != null;
+        if (!(level.getBlockEntity(pos) instanceof CableBusBlockEntity bus)) return true;
+        Part part = bus.getPart(side);
+        if (part instanceof FerriteBeadPart) return false;
+        return bus.hasCore() || part != null;
+    }
+
+    /** Whether a Ferrite Bead sits between the block at {@code pos} and its neighbour in direction {@code dir}. */
+    public static boolean beadBetween(BlockGetter level, BlockPos pos, Direction dir) {
+        return level.getBlockEntity(pos) instanceof CableBusBlockEntity a && a.getPart(dir) instanceof FerriteBeadPart
+                || level.getBlockEntity(pos.relative(dir)) instanceof CableBusBlockEntity b && b.getPart(dir.getOpposite()) instanceof FerriteBeadPart;
     }
 
     public static boolean isConnected(BlockState state, Direction dir) {

@@ -49,8 +49,9 @@ import org.jspecify.annotations.Nullable;
  */
 public final class StandaloneCrafter {
     public static final int INPUT_SLOTS = 9;
-    public static final int OUTPUT_SLOTS = 9;
-    public static final int KEEP_SLOTS = 3;
+    /** The output and Keep grids are 2 wide and 3 tall. */
+    public static final int OUTPUT_SLOTS = 6;
+    public static final int KEEP_SLOTS = 6;
 
     /** A pattern and whether its result goes back into the input. */
     public record Entry(PatternData pattern, boolean loop) {
@@ -485,7 +486,10 @@ public final class StandaloneCrafter {
         input.getItems().clear();
         output.getItems().clear();
         net.minecraft.world.ContainerHelper.loadAllItems(in.childOrEmpty("standalone_input"), input.getItems());
-        net.minecraft.world.ContainerHelper.loadAllItems(in.childOrEmpty("standalone_output"), output.getItems());
+        // Test builds had 9 output slots: load into that many and pack them into the 6 there are now
+        net.minecraft.core.NonNullList<ItemStack> saved = net.minecraft.core.NonNullList.withSize(9, ItemStack.EMPTY);
+        net.minecraft.world.ContainerHelper.loadAllItems(in.childOrEmpty("standalone_output"), saved);
+        for (ItemStack stack : saved) if (!stack.isEmpty()) addTo(output, stack);
         keep.getItems().clear();
         reserved.getItems().clear();
         net.minecraft.world.ContainerHelper.loadAllItems(in.childOrEmpty("standalone_keep"), keep.getItems());

@@ -18,7 +18,7 @@
 - Pattern trees: `crafting/PatternTree` (recipe index per RecipeManager, rows with `Status`, `Choice` overrides, raw tag
   `ironvault:tree_raw_materials`, `convertsBack` skips round trips), `PatternTerminalMenu.tree`, `PatternTreeRequestPayload`
   / `PatternTreePayload`, `client/PatternTreeScreen`. Payload registrar version is "6".
-- Standalone Autocrafters: 9 input, 9 output and 3 Keep slots (player-only, used only for ingredients the recipe gives
+- Standalone Autocrafters: 9 input, 6 output and 6 Keep slots (both grids 2x3) (player-only, used only for ingredients the recipe gives
   back, returned there); per-input-slot reservations (`reserve`, saved as "standalone_reserved", synced in
   `AutocrafterMemoryPayload.State.reserved`; `RESERVE_BUTTONS` + slot from the screen's padlock mode). Switched by `AutocrafterBlockEntity.setStandalone` (saved "standalone_mode"; not while `busy()`; disks and built-in memory
   come out going Standalone, `StandaloneCrafter.takeAll` coming back); `StorageNetwork.autocrafters()` leaves standalone
@@ -33,11 +33,16 @@
   synced in `State.loops`, shown as checkboxes in the pattern slots' corners (`AutocrafterScreen.checkbox`/`onCheckbox`);
   `StandaloneCrafter.Entry(pattern, loop)` and `addToInput` (follows `mayInsert`; a result no pattern uses goes to the
   output anyway). Window: `PATTERN_Y` 28 under a "Patterns" label, heights 176/212; segmented FE bar
-  (`extractEnergyBar`). `StandaloneCrafter` (9 input, 9 output; insert caps per item; reused items go back to the input). It crafts
+  (`extractEnergyBar`). `StandaloneCrafter` (9 input, 6 output; insert caps per item; reused items go back to the input). It crafts
   with its own FE (`standaloneEnergy`, Energy capability, 4,000/32,000 FE; FE Disks then Power Cells top it up via
   `StorageNetwork.drawEnergy`, which leaves the cells a second of upkeep), `STANDALONE_CRAFT_FE` = 40 a craft, so speed follows power; no upkeep then.
   Data slots 8 (standalone, starved, busy) and 9-10 (FE in two halves).
   `isHelping` had a Long.MIN_VALUE overflow (every idle Autocrafter counted as helping, paying crafting upkeep); fixed.
+- Ferrite Bead (`FerriteBeadPart`, `PartType.FERRITE_BEAD`): `CableBusBlock.joinsOn` is false on its side;
+  `NetworkManager.get` records network blocks across a bead (`CableBusBlock.beadBetween`, either side's bus) as
+  `StorageNetwork.Link`s; `powerPartners()` follows them; `updatePower` pays its own upkeep from its own cells and FE disks,
+  then the partners' cells and disks, then standalone crafters (own and partners'). `PartItem.armTarget`: a bead clicked
+  on a cable arm goes on that arm's side.
 - Terminal search by tooltip text (`SearchQuery`: `~text` terms, quoted phrases, `tooltipText`; `GridScreen` caches
   each item's tooltip text while the screen is open, keyed by the advanced-tooltips setting).
 
@@ -162,7 +167,7 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (128 tests; 132 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (130 tests; 134 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
 Curios, makes the 16 mock-server-player tests fail (MA sends them a payload they can't receive); `-PwithCurios` adds the Curios test, and with Curios the tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,

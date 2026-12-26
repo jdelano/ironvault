@@ -440,6 +440,26 @@ def tex_block_placer_front():
     ], {"h": "#C8C4BE", "s": "#9C9892", "d": "#6E6A66"})
 
 
+def tex_ferrite_bead():
+    # Sintered ferrite: a dark blue-grey with a fine grain, lighter rims where the collar's faces meet
+    import random
+    rnd = random.Random(7)
+    base, lo, hi = rgb("#4A525E"), rgb("#363C45"), rgb("#6C7684")
+    img = new("#4A525E")
+    for x in range(16):
+        for y in range(16):
+            r = rnd.random()
+            if r < 0.18:
+                img.putpixel((x, y), lo)
+            elif r > 0.90:
+                img.putpixel((x, y), hi)
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, 15, 15], outline=rgb("#2A2F36"))
+    d.line([1, 1, 14, 1], fill=rgb("#7E8896"))
+    d.line([1, 1, 1, 14], fill=rgb("#7E8896"))
+    save(img, "block", "ferrite_bead")
+
+
 def tex_cable():
     # Smooth copper; darker rims where an arm's faces meet, a highlight just inside them
     img = new(COPPER)
@@ -1093,6 +1113,7 @@ def textures():
     tex_block_placer_front()
     tex_machine_back()
     tex_cable()
+    tex_ferrite_bead()
     tex_circuit()
     # Advanced: a blue board with gold traces and quartz crystals; Stellar: a violet board that glows, with echo shards
     tex_circuit("advanced_vault_circuit", board="#2A4D8F", edge="#16295A", trace="#F2C94C", chip="#1E1F24", led="#4FC9D9",
@@ -1407,6 +1428,19 @@ def level_emitter_model(lit):
     }
 
 
+def ferrite_bead_model():
+    """A ferrite collar clamped round the cable's end; the cable runs through it to the edge of the block."""
+    bead = {"texture": "#bead"}
+    collar = {"from": [3.5, 3.5, 0.5], "to": [12.5, 12.5, 4], "faces": {f: dict(bead) for f in ["north", "south", "east", "west", "up", "down"]}}
+    wire = {"texture": "#cable"}
+    stub = {"from": [5, 5, 0], "to": [11, 11, 5], "faces": {f: dict(wire) for f in ["north", "east", "west", "up", "down"]}}
+    return {
+        "parent": "minecraft:block/block",
+        "textures": {"particle": m("block/ferrite_bead"), "bead": m("block/ferrite_bead"), "cable": m("block/cable")},
+        "elements": [stub, collar],
+    }
+
+
 def auto_uv(face, frm, to):
     """The UV a face gets from its element's position when it has none (as vanilla works it out)."""
     x1, y1, z1 = frm
@@ -1465,6 +1499,12 @@ def cable():
         part_models[name] = {d: dict({"model": m(f"block/part_{name}")}, **r) for d, r in NORTH_ROT.items()}
     write_json(os.path.join(ASSETS, "items", "level_emitter.json"),
                {"model": {"type": "minecraft:model", "model": m("item/part_level_emitter")}})
+    write_json(os.path.join(base, "part_ferrite_bead.json"), ferrite_bead_model())
+    part_models["ferrite_bead"] = {d: dict({"model": m("block/part_ferrite_bead")}, **r) for d, r in NORTH_ROT.items()}
+    write_json(os.path.join(ASSETS, "items", "ferrite_bead.json"),
+               {"model": {"type": "minecraft:model", "model": m("item/part_ferrite_bead")}})
+    write_json(os.path.join(ASSETS, "models", "item", "part_ferrite_bead.json"),
+               centred_item_model(ferrite_bead_model(), PART_ITEM_DISPLAY))
     write_json(os.path.join(ASSETS, "models", "item", "part_level_emitter.json"),
                centred_item_model(level_emitter_model(True), PART_ITEM_DISPLAY))
     for part, front in TERMINAL_PARTS.items():
@@ -1973,6 +2013,7 @@ def recipes():
     shapeless("level_emitter", [m("cable"), C, "minecraft:comparator", "minecraft:redstone_torch"])
     shapeless("block_breaker", [m("cable"), C, "minecraft:iron_pickaxe"])
     shapeless("block_placer", [m("cable"), C, "minecraft:dispenser"])
+    shaped("ferrite_bead", [" N ", "N N", " N "], {"N": "#c:nuggets/ferrite"}, count=2)
     # Interfaces: where other mods' pipes meet the network. The advanced one costs diamonds, gold and an ender pearl.
     shaped("interface", ["IHI", "CXC", "IHI"], {"I": I, "H": "minecraft:hopper", "C": C, "X": "#c:chests"})
     shaped("advanced_interface", ["GDG", "AXA", "GEG"], {"D": "minecraft:diamond", "G": G, "A": A, "X": m("interface"),
@@ -2098,7 +2139,7 @@ def recipes():
     shaped("charging_card", ["GLG", "RCR", "GLG"], {"G": "minecraft:gold_ingot", "L": "minecraft:lightning_rod", "R": R, "C": C}, category="misc")
     RECIPES.extend(["magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card", "energy_card", "charging_card"])
     RECIPES.extend(["storage_bus", "level_emitter", "interface", "advanced_interface", "slim_interface", "interface_from_slim",
-                    "slim_advanced_interface", "advanced_interface_from_slim", "network_lock", "block_breaker", "block_placer"])
+                    "slim_advanced_interface", "advanced_interface_from_slim", "network_lock", "block_breaker", "block_placer", "ferrite_bead"])
     RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "advanced_disk_drive", "chest_link", "importer",
                     "exporter", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
                     "netherite_storage_disk", "wireless_terminal"])
@@ -2295,6 +2336,7 @@ def build_lang():
         "jade.ironvault.helping": "Helping: making %s",
         "item.ironvault.block_breaker": "Block Breaker",
         "item.ironvault.block_placer": "Block Placer",
+        "item.ironvault.ferrite_bead": "Ferrite Bead",
         "gui.ironvault.block_breaker.label": "Tool",
         "gui.ironvault.block_breaker.tool_hint": "Breaks what this tool is made for and wears it out.",
         "gui.ironvault.block_breaker.pattern_hint": "Out of tools: gets the pattern's tool.",
@@ -3088,6 +3130,11 @@ def build_lang():
                           "its tool from a pattern. Leaves containers",
                           "and network devices alone. Use it on the",
                           "side of a cable."],
+        "ferrite_bead": ["Use it on the side of a cable: that side no",
+                         "longer joins the cable or device next to it,",
+                         "so two networks can run side by side. Power",
+                         "still crosses it: each network's upkeep can",
+                         "come from the other's Power Cells and FE Disks."],
         "block_placer": ["Places blocks from the network in front of it,",
                          "as a player would. List up to 9 blocks; it",
                          "places the first one stored.",

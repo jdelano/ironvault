@@ -118,6 +118,7 @@
       "ironvault:network_lock",
       "ironvault:block_breaker",
       "ironvault:block_placer",
+      "ironvault:ferrite_bead",
       "ironvault:vault_circuit",
       "ironvault:cable",
       "ironvault:terminal",

@@ -90,8 +90,8 @@ public class AutocrafterMenu extends AbstractContainerMenu {
     public static final int OUTPUT_START = INPUT_START + StandaloneCrafter.INPUT_SLOTS;
     public static final int KEEP_START = OUTPUT_START + StandaloneCrafter.OUTPUT_SLOTS;
     private static final int PLAYER_START = KEEP_START + StandaloneCrafter.KEEP_SLOTS;
-    /** The Keep slots stand in a column right of the output grid. */
-    public static final int KEEP_X = 246;
+    /** The Keep slots stand in a grid 2 wide right of the output grid (also 2 wide). */
+    public static final int KEEP_X = 226;
     /** Reserve input slot {@code i} for the carried item (or what's in it), or clear its reservation: {@code RESERVE_BUTTONS + i}. */
     public static final int RESERVE_BUTTONS = 20_000;
     /** Send pattern slot {@code i}'s result back into the input, or to the output again: {@code LOOP_BUTTONS + i}. */
@@ -206,8 +206,8 @@ public class AutocrafterMenu extends AbstractContainerMenu {
             });
         }
         for (int i = 0; i < StandaloneCrafter.OUTPUT_SLOTS; i++) {
-            int x = (advanced ? layout.memoryX() : REGULAR_OUTPUT_X) + (i % 3) * 18;
-            int y = (advanced ? ADVANCED_OUTPUT_Y : GRID_Y) + (i / 3) * 18;
+            int x = (advanced ? layout.memoryX() : REGULAR_OUTPUT_X) + (i % 2) * 18;
+            int y = (advanced ? ADVANCED_OUTPUT_Y : GRID_Y) + (i / 2) * 18;
             addSlot(new Slot(output, i, x, y) {
                 @Override
                 public boolean isActive() {
@@ -221,7 +221,7 @@ public class AutocrafterMenu extends AbstractContainerMenu {
             });
         }
         for (int i = 0; i < StandaloneCrafter.KEEP_SLOTS; i++) {
-            addSlot(new Slot(keep, i, KEEP_X, (advanced ? ADVANCED_OUTPUT_Y : GRID_Y) + i * 18) {
+            addSlot(new Slot(keep, i, KEEP_X + (i % 2) * 18, (advanced ? ADVANCED_OUTPUT_Y : GRID_Y) + (i / 2) * 18) {
                 @Override
                 public boolean isActive() {
                     return standalone();

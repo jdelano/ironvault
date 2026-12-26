@@ -24,6 +24,25 @@ public class PartItem extends Item {
         return type;
     }
 
+    /**
+     * A Ferrite Bead clicked onto one of a cable's arms goes at that arm's end, between the cable and what it reaches (the
+     * face there is hidden by the block it joins), or null when the click wasn't on a free arm.
+     */
+    private static BusPlacement.@org.jspecify.annotations.Nullable Target armTarget(UseOnContext context) {
+        if (!(context.getLevel().getBlockEntity(context.getClickedPos()) instanceof CableBusBlockEntity bus) || !bus.hasCore()) return null;
+        net.minecraft.world.phys.Vec3 hit = context.getClickLocation().subtract(net.minecraft.world.phys.Vec3.atLowerCornerWithOffset(context.getClickedPos(), 0, 0, 0)).scale(16);
+        double eps = 0.01;
+        net.minecraft.core.Direction arm = null;
+        if (hit.x < 5 - eps) arm = net.minecraft.core.Direction.WEST;
+        else if (hit.x > 11 + eps) arm = net.minecraft.core.Direction.EAST;
+        else if (hit.y < 5 - eps) arm = net.minecraft.core.Direction.DOWN;
+        else if (hit.y > 11 + eps) arm = net.minecraft.core.Direction.UP;
+        else if (hit.z < 5 - eps) arm = net.minecraft.core.Direction.NORTH;
+        else if (hit.z > 11 + eps) arm = net.minecraft.core.Direction.SOUTH;
+        if (arm == null || !CableBusBlock.isConnected(bus.getBlockState(), arm) || !bus.canAddPart(arm)) return null;
+        return new BusPlacement.Target(bus, arm);
+    }
+
     public static Item itemFor(PartType type) {
         return BY_TYPE.get(type);
     }
@@ -36,7 +55,8 @@ public class PartItem extends Item {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         if (context.getLevel().isClientSide()) return InteractionResult.SUCCESS;
-        BusPlacement.Target target = BusPlacement.find(context, CableBusBlockEntity::canAddPart);
+        BusPlacement.Target target = type == PartType.FERRITE_BEAD ? armTarget(context) : null;
+        if (target == null) target = BusPlacement.find(context, CableBusBlockEntity::canAddPart);
         if (target == null) return InteractionResult.FAIL;
         target.bus().addPart(target.side(), type);
         context.getLevel().playSound(null, target.bus().getBlockPos(), SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 1f, 1.1f);

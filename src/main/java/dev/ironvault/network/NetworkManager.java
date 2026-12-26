@@ -1,6 +1,8 @@
 package dev.ironvault.network;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -34,6 +36,8 @@ public final class NetworkManager {
 
         // Members by level: a Wireless Hub and its Clients join blocks in other places, even other dimensions.
         Map<ServerLevel, Set<BlockPos>> members = new IdentityHashMap<>();
+        // Network blocks across a Ferrite Bead: not members, but the network shares power with theirs
+        List<StorageNetwork.Link> beadLinks = new ArrayList<>();
         ArrayDeque<Member> queue = new ArrayDeque<>();
         int[] size = {1};
         BlockPos start = pos.immutable();
@@ -50,6 +54,8 @@ public final class NetworkManager {
                     inLevel.add(next);
                     size[0]++;
                     queue.add(new Member(here, next));
+                } else if (here.getBlockState(next).getBlock() instanceof NetworkBlock && dev.ironvault.bus.CableBusBlock.beadBetween(here, current.pos(), dir)) {
+                    beadLinks.add(new StorageNetwork.Link(here, next.immutable()));
                 }
             }
             if (here.getBlockEntity(current.pos()) instanceof NetworkLink link) {
@@ -62,7 +68,7 @@ public final class NetworkManager {
                 });
             }
         }
-        StorageNetwork network = new StorageNetwork(serverLevel, members);
+        StorageNetwork network = new StorageNetwork(serverLevel, members, beadLinks);
         members.forEach((memberLevel, positions) -> {
             Map<BlockPos, StorageNetwork> cache = memberLevel == level ? byPos : CACHE.computeIfAbsent(memberLevel, l -> new HashMap<>());
             for (BlockPos member : positions) {
