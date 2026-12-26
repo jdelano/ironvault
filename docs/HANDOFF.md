@@ -30,7 +30,10 @@
   FE with standalone crafters on its own network (`shareEnergy`, half the difference), then pushes output into the
   junctions' item capability and into its own network (`insertExcept`, skipping its own storage). `updatePower` uses
   standalone crafters' FE last for upkeep. Per-pattern loop bits `loopPatterns` ("standalone_loops"), `LOOP_BUTTONS`,
-  synced in `State.loops`; `StandaloneCrafter.Entry(pattern, loop)` and `addToInput` (follows `mayInsert`). `StandaloneCrafter` (9 input, 9 output; insert caps per item; reused items go back to the input). It crafts
+  synced in `State.loops`, shown as checkboxes in the pattern slots' corners (`AutocrafterScreen.checkbox`/`onCheckbox`);
+  `StandaloneCrafter.Entry(pattern, loop)` and `addToInput` (follows `mayInsert`; a result no pattern uses goes to the
+  output anyway). Window: `PATTERN_Y` 28 under a "Patterns" label, heights 176/212; segmented FE bar
+  (`extractEnergyBar`). `StandaloneCrafter` (9 input, 9 output; insert caps per item; reused items go back to the input). It crafts
   with its own FE (`standaloneEnergy`, Energy capability, 4,000/32,000 FE; FE Disks then Power Cells top it up via
   `StorageNetwork.drawEnergy`, which leaves the cells a second of upkeep), `STANDALONE_CRAFT_FE` = 40 a craft, so speed follows power; no upkeep then.
   Data slots 8 (standalone, starved, busy) and 9-10 (FE in two halves).

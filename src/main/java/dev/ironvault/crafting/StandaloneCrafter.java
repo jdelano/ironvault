@@ -41,7 +41,8 @@ import org.jspecify.annotations.Nullable;
  *     <li>A worn copy of an ingredient that wears with each craft counts as the ingredient; the most worn goes first.
  *     A pattern with substitutes takes the other items its recipe accepts.</li>
  *     <li>A pattern can send its result back into the input instead of the output (for the next step of a chain, like
- *     Mystical Agriculture's essence tiers); it crafts only when the input takes the result.</li>
+ *     Mystical Agriculture's essence tiers); it then crafts only when the input has room for the result. If none of its
+ *     patterns uses the result, the result goes to the output after all (the input would never let it in).</li>
  *     <li>On a network (the one on its sides that aren't Interfaces), it's storage that only takes things in: what its
  *     patterns use, by the same rules as pipes, before any other storage.</li>
  * </ul>
@@ -315,6 +316,8 @@ public final class StandaloneCrafter {
         // What comes back as one of the ingredients goes back where it came from; the result and anything else go out
         List<ItemStack> back = new ArrayList<>();
         List<ItemStack> out = new ArrayList<>();
+        // Back into the input only if a pattern here uses it; otherwise it would never be let in
+        loop = loop && slotsFor(crafted.result()) > 0;
         if (!loop) out.add(crafted.result().copy());
         for (ItemStack r : crafted.remainders()) {
             if (r.isEmpty()) continue;

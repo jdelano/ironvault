@@ -39,16 +39,17 @@ import org.jspecify.annotations.Nullable;
  */
 public class AutocrafterMenu extends AbstractContainerMenu {
     public static final int WIDTH = 274;
-    public static final int HEIGHT = 166;
+    public static final int HEIGHT = 176;
     public static final int PATTERN_X = 8;
-    public static final int PATTERN_Y = 18;
+    /** The pattern grid sits a label's height down, with "Patterns" over it, level with the standalone grids. */
+    public static final int PATTERN_Y = 28;
     public static final int MEMORY_COLS = 4;
     public static final int MEMORY_ROWS = 5;
-    public static final int INVENTORY_Y = 84;
+    public static final int INVENTORY_Y = 94;
 
     public static final int ADVANCED_WIDTH = 300;
-    public static final int ADVANCED_HEIGHT = 202;
-    public static final int ADVANCED_INVENTORY_Y = 120;
+    public static final int ADVANCED_HEIGHT = 212;
+    public static final int ADVANCED_INVENTORY_Y = 130;
     /** The Advanced Autocrafter's column: its memory disks, as one stack (its cards are in the upgrade panel). */
     public static final int COLUMN_X = 276;
     public static final int COLUMN_Y = 18;

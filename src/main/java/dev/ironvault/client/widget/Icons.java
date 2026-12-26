@@ -195,15 +195,6 @@ public final class Icons {
             "#.#.#.#.#",
             "..#...#..",
             "..#####.."};
-    /** A pattern's result goes back into the input: a circling arrow. */
-    public static final String[] LOOP = {
-            ".###.#.",
-            "#...##.",
-            "#..###.",
-            "#.....#",
-            "#.....#",
-            ".#...#.",
-            "..###.."};
     /** Reserve input slots: a padlock. */
     public static final String[] RESERVE = {
             "..###..",

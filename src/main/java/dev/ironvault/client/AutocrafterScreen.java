@@ -44,9 +44,6 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
     private final int scrollX;
     private Button cancelButton;
     private dev.ironvault.client.widget.@org.jspecify.annotations.Nullable IconButton reserveButton;
-    /** Over the output grid: while on, a click on a pattern sends its result back into the input (or out again). */
-    private dev.ironvault.client.widget.@org.jspecify.annotations.Nullable IconButton loopButton;
-    private boolean looping;
     private dev.ironvault.client.widget.@org.jspecify.annotations.Nullable IconButton modeButton;
     /** The mode switch sits at the right end of the title bar, across from the close box, in both modes. */
     private static final int MODE_W = 12;
@@ -78,23 +75,8 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
                 12, 12, () -> dev.ironvault.client.widget.Icons.RESERVE, null, () -> reserving,
                 () -> Component.translatable(reserving ? "gui.ironvault.autocrafter.reserve.on" : "gui.ironvault.autocrafter.reserve").append("\n")
                         .append(Component.translatable("gui.ironvault.autocrafter.reserve.tooltip").withStyle(ChatFormatting.GRAY)),
-                b -> {
-                    reserving = !reserving;
-                    if (reserving) looping = false;
-                }));
+                b -> reserving = !reserving));
         reserveButton.visible = menu.standalone();
-        // Over the output grid's right end: choose patterns whose result goes back into the input
-        int outputX = menu.isAdvanced() ? memoryX : AutocrafterMenu.REGULAR_OUTPUT_X;
-        int outputY = menu.isAdvanced() ? AutocrafterMenu.ADVANCED_OUTPUT_Y : AutocrafterMenu.GRID_Y;
-        loopButton = addRenderableWidget(new dev.ironvault.client.widget.IconButton(leftPos + outputX + 54 - 12, topPos + outputY - 13,
-                12, 12, () -> dev.ironvault.client.widget.Icons.LOOP, null, () -> looping,
-                () -> Component.translatable(looping ? "gui.ironvault.autocrafter.loop.on" : "gui.ironvault.autocrafter.loop").append("\n")
-                        .append(Component.translatable("gui.ironvault.autocrafter.loop.tooltip").withStyle(ChatFormatting.GRAY)),
-                b -> {
-                    looping = !looping;
-                    if (looping) reserving = false;
-                }));
-        loopButton.visible = menu.standalone();
         modeButton = addRenderableWidget(new dev.ironvault.client.widget.IconButton(leftPos + imageWidth - GuiUtil.CLOSE_X - MODE_W, topPos + 2,
                 MODE_W, MODE_W, () -> menu.standalone() ? dev.ironvault.client.widget.Icons.MODE_STANDALONE : dev.ironvault.client.widget.Icons.MODE_NETWORK,
                 null, () -> false, () -> {
@@ -116,12 +98,8 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         cancelButton.active = menu.hasJob() && !menu.standalone();
         cancelButton.visible = cancelButton.active;
         if (reserveButton != null) reserveButton.visible = menu.standalone();
-        if (loopButton != null) loopButton.visible = menu.standalone();
         if (modeButton != null) modeButton.active = menu.standalone() || !menu.busy();
-        if (!menu.standalone()) {
-            reserving = false;
-            looping = false;
-        }
+        if (!menu.standalone()) reserving = false;
         scroller.setRows(rows(), MEMORY_ROWS);
     }
 
@@ -165,6 +143,8 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        lastMouseX = mouseX;
+        lastMouseY = mouseY;
         super.extractBackground(g, mouseX, mouseY, partialTick);
         extractWindow(g);
         GuiUtil.slots(g, menu, leftPos, topPos);
@@ -287,10 +267,76 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         }
     }
 
-    private static void loopMark(GuiGraphicsExtractor g, int x, int y) {
-        g.fill(x, y, x + 9, y + 9, 0xFFFFFFFF);
-        g.outline(x, y, 9, 9, 0xFF000000);
-        GuiUtil.icon(g, dev.ironvault.client.widget.Icons.LOOP, x + 1, y + 1, 7, 7, 0xFF000000);
+    /** The mouse as of this frame, for tooltips that depend on where in a slot it is. */
+    private int lastMouseX, lastMouseY;
+
+    /** FE segments 4 wide, 1 apart, in a well; the last lit segment lights as far as the FE reaches. */
+    private static final int SEGMENT = 4;
+
+    private void extractEnergyBar(GuiGraphicsExtractor g, int x, int y, int width) {
+        int segments = Math.max(1, (width + 1) / (SEGMENT + 1));
+        int bw = segments * (SEGMENT + 1) - 1;
+        int bx = x + (width - bw) / 2;
+        GuiUtil.inset(g, bx - 1, y - 1, bw + 2, 6);
+        g.fill(bx, y, bx + bw, y + 4, GuiUtil.system7() ? 0xFFDDDDDD : 0xFFC6C6C6);
+        int lit = (int) ((long) bw * Math.min(menu.standaloneEnergy(), menu.standaloneCapacity()) / Math.max(1, menu.standaloneCapacity()));
+        for (int i = 0; i < segments; i++) {
+            int sx = bx + i * (SEGMENT + 1);
+            g.fill(sx, y, sx + SEGMENT, y + 4, GuiUtil.well());
+            int on = Math.min(SEGMENT, lit - (sx - bx));
+            if (on > 0) g.fill(sx, y, sx + on, y + 4, 0xFFE6332A);
+        }
+    }
+
+    /**
+     * The checkbox in a pattern's top-right corner (working on its own): checked, its result goes back into the input.
+     * Small, and pushed a pixel up and right onto the slot's frame so it covers little of the item; unchecked it's
+     * drawn faintly.
+     */
+    private static final int BOX = 7;
+    private static final String[] BOX_X = {
+            "#...#",
+            ".#.#.",
+            "..#..",
+            ".#.#.",
+            "#...#"};
+    private static final String[] BOX_CHECK = {
+            "....#",
+            "...##",
+            "#.##.",
+            "###..",
+            ".#..."};
+
+    private static void checkbox(GuiGraphicsExtractor g, int x, int y, boolean checked) {
+        if (checked) {
+            g.fill(x, y, x + BOX, y + BOX, 0xFFFFFFFF);
+            g.outline(x, y, BOX, BOX, 0xFF000000);
+            GuiUtil.icon(g, GuiUtil.system7() ? BOX_X : BOX_CHECK, x + 1, y + 1, BOX - 2, BOX - 2, 0xFF000000);
+        } else {
+            g.fill(x + 1, y + 1, x + BOX - 1, y + BOX - 1, 0x99FFFFFF);
+            g.outline(x, y, BOX, BOX, 0xCC555555);
+        }
+    }
+
+    /** Client side: whether one of its patterns uses an item, so a result sent back into the input is let in. */
+    private boolean usedByPattern(ItemStack item) {
+        for (int i = 0; i < menu.unlockedPatterns(); i++) {
+            dev.ironvault.crafting.PatternData data = dev.ironvault.crafting.PatternItem.data(menu.slots.get(i).getItem());
+            if (data == null || data.processing()) continue;
+            for (ItemStack in : data.inputs()) if (!in.isEmpty() && in.is(item.getItem())) return true;
+        }
+        return false;
+    }
+
+    /** Whether a pattern slot shows its checkbox: working on its own, unlocked, holding a pattern. */
+    private boolean hasCheckbox(Slot slot) {
+        int pattern = patternSlot(slot);
+        return menu.standalone() && pattern >= 0 && pattern < menu.unlockedPatterns() && slot.hasItem();
+    }
+
+    /** Whether a point is on a pattern slot's checkbox (a pixel of slack around it). */
+    private boolean onCheckbox(Slot slot, double mx, double my) {
+        return hasCheckbox(slot) && isHovering(slot.x + 17 - BOX - 1, slot.y - 2, BOX + 2, BOX + 2, mx, my);
     }
 
     private static void padlock(GuiGraphicsExtractor g, int x, int y) {
@@ -353,6 +399,8 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         boxCut = null;
         AutocrafterMemoryPayload.State state = menu.clientState();
         extractLockedRows(g);
+        g.text(font, Component.translatable("gui.ironvault.autocrafter.patterns"), AutocrafterMenu.PATTERN_X - 1,
+                AutocrafterMenu.PATTERN_Y - 10, GuiUtil.label(), false);
         if (menu.standalone()) {
             boolean adv = menu.isAdvanced();
             int outputY = adv ? AutocrafterMenu.ADVANCED_OUTPUT_Y : AutocrafterMenu.GRID_Y;
@@ -376,14 +424,8 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
                 g.item(last, x, y);
                 g.fill(x, y, x + 16, y + 16, GuiUtil.system7() ? 0x88DDDDDD : 0x88C6C6C6);
             }
-            // Its FE, as a bar under the arrow (beside the input on the advanced one)
-            int bx = infoX() + 1;
-            int bw = infoW() - 2;
-            int by = AutocrafterMenu.GRID_Y + 50;
-            GuiUtil.inset(g, bx - 1, by - 1, bw + 2, 6);
-            g.fill(bx, by, bx + bw, by + 4, GuiUtil.well());
-            int fill = (int) ((long) bw * Math.min(menu.standaloneEnergy(), menu.standaloneCapacity()) / Math.max(1, menu.standaloneCapacity()));
-            if (fill > 0) g.fill(bx, by, bx + fill, by + 4, 0xFFE6332A);
+            // Its FE, as a segmented bar under the arrow (beside the input on the advanced one), clear of the grids around it
+            extractEnergyBar(g, infoX() + 3, AutocrafterMenu.GRID_Y + 52, infoW() - 6);
             // What it's doing, wrapped, under the output grid
             boolean starved = menu.starved();
             int ty = outputY + 58;
@@ -566,10 +608,20 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             lines = new ArrayList<>(lines);
             lines.add(Component.translatable("gui.ironvault.autocrafter.pattern_locked").withStyle(ChatFormatting.GOLD));
         } else if (pattern >= 0 && menu.standalone()) {
+            boolean back = menu.loops(pattern);
+            Component where = Component.translatable(back ? "gui.ironvault.autocrafter.loop.back" : "gui.ironvault.autocrafter.loop.out")
+                    .withStyle(back ? ChatFormatting.BLUE : ChatFormatting.GRAY);
+            // On the checkbox: what it does, not the pattern
+            dev.ironvault.crafting.PatternData data = dev.ironvault.crafting.PatternItem.data(stack);
+            // Checked, but nothing here uses the result: the input won't take it, so it goes to the output after all
+            boolean stuck = back && data != null && !usedByPattern(data.output());
+            if (stuck) where = Component.translatable("gui.ironvault.autocrafter.loop.unused", data.output().getHoverName()).withStyle(ChatFormatting.GOLD);
+            if (onCheckbox(hoveredSlot, lastMouseX, lastMouseY)) {
+                return List.of(where, Component.translatable(back ? "gui.ironvault.autocrafter.loop.uncheck" : "gui.ironvault.autocrafter.loop.check")
+                        .withStyle(ChatFormatting.DARK_GRAY));
+            }
             lines = new ArrayList<>(lines);
-            lines.add(Component.translatable(menu.loops(pattern) ? "gui.ironvault.autocrafter.loop.back" : "gui.ironvault.autocrafter.loop.out")
-                    .withStyle(menu.loops(pattern) ? ChatFormatting.BLUE : ChatFormatting.GRAY));
-            if (looping) lines.add(Component.translatable("gui.ironvault.autocrafter.loop.hint").withStyle(ChatFormatting.DARK_GRAY));
+            lines.add(where);
         }
         List<Component> reserved = reservationLines(hoveredSlot);
         if (!reserved.isEmpty()) {
@@ -644,9 +696,8 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
     protected void renderSlotContents(GuiGraphicsExtractor g, net.minecraft.world.item.ItemStack stack, Slot slot,
                                       @org.jspecify.annotations.Nullable String itemCount) {
         if (patternSlot(slot) < 0 || !GuiUtil.patternAsOutput(g, font, stack, slot.x, slot.y)) super.renderSlotContents(g, stack, slot, itemCount);
-        // A pattern whose result goes back into the input (working on its own): a circling arrow in its corner, over the item
-        int pattern = patternSlot(slot);
-        if (pattern >= 0 && pattern < menu.unlockedPatterns() && menu.standalone() && menu.loops(pattern)) loopMark(g, slot.x, slot.y);
+        // Working on its own: the box that sends the pattern's result back into the input, over the item's corner
+        if (hasCheckbox(slot)) checkbox(g, slot.x + 17 - BOX, slot.y - 1, menu.loops(patternSlot(slot)));
     }
 
     /** The pattern slot a menu slot is, or -1. */
@@ -677,11 +728,10 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
                 return true;
             }
         }
-        // Loop on: a click on a pattern switches where its result goes instead of moving it
-        if (looping && menu.standalone() && (event.button() == 0 || event.button() == 1)) {
+        // A click on a pattern's checkbox switches where its result goes, instead of picking the pattern up
+        if (menu.standalone() && event.button() == 0) {
             for (int i = 0; i < menu.unlockedPatterns(); i++) {
-                Slot slot = menu.slots.get(i);
-                if (!slot.hasItem() || !isHovering(slot.x, slot.y, 16, 16, event.x(), event.y())) continue;
+                if (!onCheckbox(menu.slots.get(i), event.x(), event.y())) continue;
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId, AutocrafterMenu.LOOP_BUTTONS + i);
                 return true;
             }

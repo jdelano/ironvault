@@ -524,7 +524,7 @@ final class Tests07 {
 
     /**
      * A pattern set to send its result back: the ingots go into the input, where the shears pattern uses them. Set back to
-     * the output, the next ingot goes there.
+     * the output, the next ingot goes there. A result no pattern uses (shears) goes to the output even when sent back.
      */
     private static void standaloneLoopPattern(GameTestHelper h) {
         Item N = Items.IRON_NUGGET, I = Items.IRON_INGOT, A = Items.AIR;
@@ -547,6 +547,14 @@ final class Tests07 {
                     h.assertValueEqual(pipeIn(pipes(h, at), N, 9), 9, "nuggets for one more");
                 })
                 .thenWaitUntil(() -> h.assertValueEqual(crafter.standalone().output().countItem(I), 1, "now the ingot goes to the output"))
+                .thenExecute(() -> {
+                    // Shears sent back too: no pattern here uses them, so they still go to the output
+                    crafter.toggleLoop(0);
+                    crafter.toggleLoop(1);
+                    h.assertValueEqual(pipeIn(pipes(h, at), N, 18), 18, "nuggets for two more ingots");
+                })
+                .thenWaitUntil(() -> h.assertValueEqual(crafter.standalone().output().countItem(Items.SHEARS), 2,
+                        "shears nothing uses still come out"))
                 .thenSucceed();
     }
 
