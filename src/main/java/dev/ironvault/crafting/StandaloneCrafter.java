@@ -105,6 +105,21 @@ public final class StandaloneCrafter {
     };
     /** What the last craft made, for the window. */
     private ItemStack lastMade = ItemStack.EMPTY;
+    /**
+     * The last recipe result per pattern and the grid it came from: the same grid gives the same result, so a run of
+     * crafts looks the recipe up once (a fast Advanced Autocrafter does hundreds an operation).
+     */
+    private final Map<PatternData, Cached> recipeCache = new HashMap<>();
+
+    private record Cached(List<ItemStack> grid, PatternRecipes.Crafted crafted) {
+        boolean matches(List<ItemStack> other) {
+            if (other.size() != grid.size()) return false;
+            for (int i = 0; i < grid.size(); i++) {
+                if (!ItemStack.isSameItemSameComponents(grid.get(i), other.get(i))) return false;
+            }
+            return true;
+        }
+    }
 
     public StandaloneCrafter(Runnable onChange, Supplier<List<Entry>> patterns, Supplier<@Nullable ServerLevel> level, BooleanSupplier standalone) {
         this.patterns = patterns;
@@ -296,8 +311,16 @@ public final class StandaloneCrafter {
         Map<Integer, Integer> take = new HashMap<>();
         List<ItemStack> grid = match(pattern, level, take);
         if (grid == null) return false;
-        PatternRecipes.Crafted crafted = PatternRecipes.craft(pattern, grid, level);
-        if (crafted == null || crafted.result().isEmpty()) return false;
+        Cached cached = recipeCache.get(pattern);
+        PatternRecipes.Crafted crafted;
+        if (cached != null && cached.matches(grid)) {
+            crafted = cached.crafted();
+        } else {
+            crafted = PatternRecipes.craft(pattern, grid, level);
+            if (crafted == null || crafted.result().isEmpty()) return false;
+            if (recipeCache.size() > 64) recipeCache.clear();
+            recipeCache.put(pattern, new Cached(grid, crafted));
+        }
         // Items taken from the Keep slots go back there
         Set<Item> fromKeep = new HashSet<>();
         take.keySet().forEach(index -> {

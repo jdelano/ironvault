@@ -61,8 +61,10 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     /** Card slots (Advanced only), one card each: up to four Stack Upgrades and four Speed Upgrades. */
     public static final int MAX_UPGRADES = 4;
     public static final int UPGRADE_SLOTS = 2 * MAX_UPGRADES;
-    /** FE/t each Speed Upgrade adds while crafting. */
+    /** FE/t each Speed Upgrade adds while crafting (an Advanced Autocrafter's; a regular one's adds a half). */
     public static final int SPEED_UPKEEP = 8;
+    /** A regular Autocrafter's upgrade panel: two slots, for Speed Upgrades only. */
+    public static final int REGULAR_UPGRADE_SLOTS = 2;
     public static final int MAX_QUEUE = 8;
     /** Built-in crafting memory: enough for everyday sub-crafts (a stack of pistons, a few chests). */
     public static final long BUILTIN_CAPACITY = 512;
@@ -128,8 +130,10 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private final SimpleContainer upgrades = new SimpleContainer(UPGRADE_SLOTS) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return isAdvanced() && stack.getItem() instanceof UpgradeItem card && acceptsUpgrade(card.type())
-                    && UpgradeItem.roomFor(this, slot, card.type(), MAX_UPGRADES);
+            if (!(stack.getItem() instanceof UpgradeItem card)) return false;
+            if (!isAdvanced()) return slot < REGULAR_UPGRADE_SLOTS && card.type() == UpgradeItem.Type.SPEED
+                    && UpgradeItem.roomFor(this, slot, card.type(), REGULAR_UPGRADE_SLOTS);
+            return acceptsUpgrade(card.type()) && UpgradeItem.roomFor(this, slot, card.type(), MAX_UPGRADES);
         }
 
         @Override
@@ -468,7 +472,17 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     public int speedUpgrades() {
-        return isAdvanced() ? upgradeCount(upgrades, UpgradeItem.Type.SPEED) : 0;
+        return speedUpgrades(isAdvanced(), upgrades);
+    }
+
+    /** Speed Upgrades that count: up to 4 in an Advanced Autocrafter, 2 in a regular one. */
+    public static int speedUpgrades(boolean advanced, net.minecraft.world.Container upgrades) {
+        return Math.min(advanced ? MAX_UPGRADES : REGULAR_UPGRADE_SLOTS, UpgradeItem.count(upgrades, UpgradeItem.Type.SPEED));
+    }
+
+    /** FE/t the Speed Upgrades add while crafting. */
+    public static int speedUpkeep(boolean advanced, int speed) {
+        return (advanced ? SPEED_UPKEEP : SPEED_UPKEEP / 2) * speed;
     }
 
     /** What is on a disk (null if it has never been used). */
@@ -536,7 +550,24 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     /** Crafts (or batches) per step each operation (every {@value #INTERVAL} ticks); each Speed Upgrade adds as many again. */
     public int craftsPerOperation() {
-        return isAdvanced() ? ADVANCED_CRAFTS * (1 + speedUpgrades()) : CRAFTS_PER_OPERATION;
+        return craftsPerOperation(isAdvanced(), speedUpgrades());
+    }
+
+    /**
+     * Crafts per operation (every {@link #INTERVAL} ticks). A regular Autocrafter's Speed Upgrades each add its base speed
+     * again (2, 4, 6); an Advanced Autocrafter's each make it 8 times as fast, so with all four (32,768 an operation,
+     * 8,192 a tick) a job is as good as instant.
+     */
+    public static int craftsPerOperation(boolean advanced, int speed) {
+        if (!advanced) return CRAFTS_PER_OPERATION * (1 + speed);
+        int crafts = ADVANCED_CRAFTS;
+        for (int i = 0; i < speed; i++) crafts *= 8;
+        return crafts;
+    }
+
+    /** How many times its speed without Speed Upgrades it works at, for the window. */
+    public static int speedMultiplier(boolean advanced, int speed) {
+        return craftsPerOperation(advanced, speed) / craftsPerOperation(advanced, 0);
     }
 
     /** How many steps of a job it works on at once. */
@@ -672,8 +703,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         // Working on its own it pays per craft from its own FE instead
         if (isStandalone()) return 0;
         boolean working = !jobs.isEmpty() || isHelping();
-        if (isAdvanced()) return working ? 32 + SPEED_UPKEEP * speedUpgrades() : 8;
-        return working ? 4 : 2;
+        if (isAdvanced()) return working ? 32 + speedUpkeep(true, speedUpgrades()) : 8;
+        return working ? 4 + speedUpkeep(false, speedUpgrades()) : 2;
     }
 
     /** Whether this idle Autocrafter is working on steps of a busy one's job. */
@@ -925,14 +956,14 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     // ------------------------------------------------------------------ sneak-use insertion
 
-    /** Empty disks go into the memory; Stack and Speed Upgrades into an Advanced Autocrafter's upgrade slots. */
+    /** Empty disks go into the memory; Speed Upgrades (and, in an Advanced Autocrafter, Stack Upgrades) into its upgrade slots. */
     @Override
     public Result quickInsert(ItemStack stack, Player player) {
         if (stack.getItem() instanceof StorageDiskItem) {
             return !standaloneMode && acceptsDisk(stack, level == null ? null : level.getServer()) ? QuickInsertTarget.insertOne(disks, stack) : Result.REFUSED;
         }
         if (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.SPEED)) {
-            return isAdvanced() ? QuickInsertTarget.insertOne(upgrades, stack) : Result.REFUSED;
+            return QuickInsertTarget.insertOne(upgrades, stack);
         }
         return Result.REFUSED;
     }
@@ -945,8 +976,11 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     @Override
     public @Nullable Component refusal(ItemStack stack) {
         if (stack.getItem() instanceof StorageDiskItem) return Component.translatable("message.ironvault.autocrafter.disk_not_empty");
-        if (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.SPEED)) {
+        if (UpgradeItem.is(stack, UpgradeItem.Type.STACK) && !isAdvanced()) {
             return Component.translatable("message.ironvault.autocrafter.upgrades_advanced");
+        }
+        if (UpgradeItem.is(stack, UpgradeItem.Type.SPEED)) {
+            return Component.translatable("message.ironvault.autocrafter.speed_full", isAdvanced() ? MAX_UPGRADES : REGULAR_UPGRADE_SLOTS);
         }
         return null;
     }

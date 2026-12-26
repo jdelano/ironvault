@@ -177,17 +177,21 @@ public class AutocrafterMenu extends AbstractContainerMenu {
                 }
             });
         }
+        // The Advanced Autocrafter's card panel takes Stack and Speed Upgrades; a regular one's, two Speed Upgrades
         for (int i = 0; i < AutocrafterBlockEntity.UPGRADE_SLOTS; i++) {
-            addSlot(new dev.ironvault.menu.UpgradeSlot(upgrades, i, dev.ironvault.menu.UpgradePanel.slotX(ADVANCED_WIDTH),
-                    dev.ironvault.menu.UpgradePanel.slotY(i), AutocrafterBlockEntity::acceptsUpgrade) {
+            boolean used = advanced || i < AutocrafterBlockEntity.REGULAR_UPGRADE_SLOTS;
+            java.util.function.Predicate<dev.ironvault.item.UpgradeItem.Type> takes = advanced ? AutocrafterBlockEntity::acceptsUpgrade
+                    : type -> type == dev.ironvault.item.UpgradeItem.Type.SPEED;
+            addSlot(new dev.ironvault.menu.UpgradeSlot(upgrades, i, dev.ironvault.menu.UpgradePanel.slotX(advanced ? ADVANCED_WIDTH : WIDTH),
+                    dev.ironvault.menu.UpgradePanel.slotY(i), takes) {
                 @Override
                 public boolean isActive() {
-                    return advanced;
+                    return used;
                 }
 
                 @Override
                 public boolean mayPlace(ItemStack stack) {
-                    return advanced && super.mayPlace(stack);
+                    return used && super.mayPlace(stack);
                 }
             });
         }
@@ -305,7 +309,7 @@ public class AutocrafterMenu extends AbstractContainerMenu {
     }
 
     public int speedUpgrades() {
-        return advanced ? AutocrafterBlockEntity.upgradeCount(upgrades, dev.ironvault.item.UpgradeItem.Type.SPEED) : 0;
+        return AutocrafterBlockEntity.speedUpgrades(advanced, upgrades);
     }
 
     /** The memory disks, in slot order (empty slots left out). */
@@ -536,7 +540,8 @@ public class AutocrafterMenu extends AbstractContainerMenu {
             if (!moveItemStackTo(stack, INPUT_START, OUTPUT_START, false)) moveItemStackTo(stack, KEEP_START, PLAYER_START, false);
         } else if (slots.get(DISK_START).mayPlace(stack)) {
             moveItemStackTo(stack, DISK_START, UPGRADE_START, false);
-        } else if (advanced && stack.getItem() instanceof dev.ironvault.item.UpgradeItem card && AutocrafterBlockEntity.acceptsUpgrade(card.type())) {
+        } else if (stack.getItem() instanceof dev.ironvault.item.UpgradeItem card
+                && (advanced ? AutocrafterBlockEntity.acceptsUpgrade(card.type()) : card.type() == dev.ironvault.item.UpgradeItem.Type.SPEED)) {
             dev.ironvault.menu.UpgradeSlot.distribute(stack, slots, UPGRADE_START, PLAYER_START);
             return ItemStack.EMPTY;
         } else {

@@ -645,11 +645,17 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
 
     /** What the cards in the upgrade panel do now: rows of patterns open, and the crafting speed. */
     private List<Component> upgradeStatus() {
+        Component speed = Component.translatable("gui.ironvault.autocrafter.speed_slot.now",
+                GuiUtil.formatCount(AutocrafterBlockEntity.speedMultiplier(menu.isAdvanced(), menu.speedUpgrades())),
+                AutocrafterBlockEntity.speedUpkeep(menu.isAdvanced(), menu.speedUpgrades())).withStyle(ChatFormatting.DARK_GRAY);
+        // Pattern rows only open on the Advanced Autocrafter
+        if (!menu.isAdvanced()) return List.of(speed);
         return List.of(
                 Component.translatable("gui.ironvault.autocrafter.stack_slot.now", menu.unlockedPatterns() / AutocrafterBlockEntity.PATTERN_SLOTS,
                         AutocrafterBlockEntity.PATTERN_ROWS).withStyle(ChatFormatting.DARK_GRAY),
-                Component.translatable("gui.ironvault.autocrafter.speed_slot.now", 1 + menu.speedUpgrades(),
-                        AutocrafterBlockEntity.SPEED_UPKEEP * menu.speedUpgrades()).withStyle(ChatFormatting.DARK_GRAY));
+                Component.translatable("gui.ironvault.autocrafter.speed_slot.now",
+                        GuiUtil.formatCount(AutocrafterBlockEntity.speedMultiplier(menu.isAdvanced(), menu.speedUpgrades())),
+                        AutocrafterBlockEntity.speedUpkeep(menu.isAdvanced(), menu.speedUpgrades())).withStyle(ChatFormatting.DARK_GRAY));
     }
 
     /** An empty card slot: what it takes, then what the cards do now. */

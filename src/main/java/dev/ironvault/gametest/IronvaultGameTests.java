@@ -2540,7 +2540,12 @@ public final class IronvaultGameTests {
         var patterns = adv.getPatterns();
         h.assertValueEqual(adv.unlockedPatterns(), 9, "one row without upgrades");
         h.assertTrue(patterns.canPlaceItem(8, planks) && !patterns.canPlaceItem(9, planks), "only the first row takes patterns");
-        h.assertTrue(!regular.getUpgrades().canPlaceItem(0, new ItemStack(ModItems.STACK_UPGRADE.get())), "a regular Autocrafter takes no upgrades");
+        h.assertTrue(!regular.getUpgrades().canPlaceItem(0, new ItemStack(ModItems.STACK_UPGRADE.get())), "a regular Autocrafter takes no Stack Upgrades");
+        h.assertTrue(regular.getUpgrades().canPlaceItem(1, new ItemStack(ModItems.SPEED_UPGRADE.get()))
+                && !regular.getUpgrades().canPlaceItem(2, new ItemStack(ModItems.SPEED_UPGRADE.get())), "but two Speed Upgrades");
+        regular.getUpgrades().setItem(0, new ItemStack(ModItems.SPEED_UPGRADE.get()));
+        regular.getUpgrades().setItem(1, new ItemStack(ModItems.SPEED_UPGRADE.get()));
+        h.assertValueEqual(regular.craftsPerOperation(), 6, "each adds its 2 crafts an operation again");
         h.assertTrue(adv.getUpgrades().canPlaceItem(0, new ItemStack(ModItems.SPEED_UPGRADE.get())), "any card slot takes either card");
         // Saves from before one card per slot kept up to four in one slot: they come apart into one card per slot
         net.minecraft.world.SimpleContainer old = new net.minecraft.world.SimpleContainer(dev.ironvault.crafting.AutocrafterBlockEntity.UPGRADE_SLOTS);
@@ -2583,7 +2588,9 @@ public final class IronvaultGameTests {
 
         h.assertValueEqual(adv.craftsPerOperation(), 8, "8 crafts per operation without Speed Upgrades");
         for (int i = 2; i < 5; i++) adv.getUpgrades().setItem(i, new ItemStack(ModItems.SPEED_UPGRADE.get()));
-        h.assertValueEqual(adv.craftsPerOperation(), 32, "8 more per Speed Upgrade");
+        h.assertValueEqual(adv.craftsPerOperation(), 4096, "each Speed Upgrade makes it 8 times as fast");
+        adv.getUpgrades().setItem(5, new ItemStack(ModItems.SPEED_UPGRADE.get()));
+        h.assertValueEqual(adv.craftsPerOperation(), 32768, "all four: 32,768 an operation");
 
         adv.getUpgrades().setItem(0, ItemStack.EMPTY);
         adv.getUpgrades().setItem(1, ItemStack.EMPTY);
@@ -2631,8 +2638,12 @@ public final class IronvaultGameTests {
         h.assertValueEqual(dev.ironvault.item.UpgradeItem.count(adv.getUpgrades(), dev.ironvault.item.UpgradeItem.Type.SPEED), 4, "four Speed Upgrades went in");
         h.assertValueEqual(cards.getCount(), 2, "the fifth was refused");
         ItemStack stackCard = new ItemStack(ModItems.STACK_UPGRADE.get());
-        h.assertValueEqual(sneakUse(h, player, stackCard, new BlockPos(1, 1, 1)), net.minecraft.world.InteractionResult.FAIL, "a regular Autocrafter refuses cards");
+        h.assertValueEqual(sneakUse(h, player, stackCard, new BlockPos(1, 1, 1)), net.minecraft.world.InteractionResult.FAIL, "a regular Autocrafter refuses Stack Upgrades");
         h.assertValueEqual(stackCard.getCount(), 1, "card kept");
+        for (int i = 0; i < 3; i++) sneakUse(h, player, cards, new BlockPos(1, 1, 1));
+        h.assertValueEqual(cards.getCount(), 0, "it takes two Speed Upgrades");
+        h.assertValueEqual(dev.ironvault.item.UpgradeItem.count(h.getBlockEntity(new BlockPos(1, 1, 1), dev.ironvault.crafting.AutocrafterBlockEntity.class).getUpgrades(),
+                dev.ironvault.item.UpgradeItem.Type.SPEED), 2, "both in");
 
         ItemStack second = new ItemStack(ModItems.IRON_DISK.get());
         h.assertValueEqual(sneakUse(h, player, second, new BlockPos(3, 1, 0)), net.minecraft.world.InteractionResult.FAIL, "aimed at stone: nothing happens");

@@ -43,6 +43,10 @@
   `StorageNetwork.Link`s; `powerPartners()` follows them; `updatePower` pays its own upkeep from its own cells and FE disks,
   then the partners' cells and disks, then standalone crafters (own and partners'). `PartItem.armTarget`: a bead clicked
   on a cable arm goes on that arm's side.
+- Speed: `craftsPerOperation(advanced, speed)`: regular 2 x (1 + speed), up to 2 cards in its own 2-slot panel
+  (`REGULAR_UPGRADE_SLOTS`, Speed only); Advanced 8 x 8^speed (32,768 an operation with 4). `CraftingJob.attemptMany`
+  does a plain pattern's crafts in bulk (one recipe lookup, `consume`/`keep` x n); processing and substitute patterns go
+  one at a time. `StandaloneCrafter.recipeCache` reuses a pattern's recipe result while the grid is the same.
 - Terminal search by tooltip text (`SearchQuery`: `~text` terms, quoted phrases, `tooltipText`; `GridScreen` caches
   each item's tooltip text while the screen is open, keyed by the advanced-tooltips setting).
 
@@ -167,7 +171,7 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (130 tests; 134 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (131 tests; 135 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
 Curios, makes the 16 mock-server-player tests fail (MA sends them a payload they can't receive); `-PwithCurios` adds the Curios test, and with Curios the tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,

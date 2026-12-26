@@ -63,6 +63,7 @@ final class Tests07 {
         tests.register("standalone_loop_pattern", () -> Tests07::standaloneLoopPattern);
         tests.register("ferrite_bead_separates", () -> Tests07::ferriteBeadSeparates);
         tests.register("ferrite_bead_shares_power", () -> Tests07::ferriteBeadSharesPower);
+        tests.register("instant_advanced_autocrafter", () -> Tests07::instantAdvancedAutocrafter);
         if (net.neoforged.fml.ModList.get() != null && net.neoforged.fml.ModList.get().isLoaded("mysticalagriculture")) {
             tests.register("standalone_autocrafter_keeps_crystals", () -> Tests07::standaloneKeepsCrystals);
         }
@@ -360,6 +361,32 @@ final class Tests07 {
             h.assertTrue(bus.isPowered(), "its network runs");
             h.assertTrue(cell.getEnergy() < dev.ironvault.power.PowerCellBlockEntity.CAPACITY, "on the cell across the bead");
         });
+    }
+
+    /**
+     * An Advanced Autocrafter with four Speed Upgrades does a 1,000-craft job (4,000 planks from logs) at once: crafts of a
+     * plain pattern are done in bulk, not one by one.
+     */
+    private static void instantAdvancedAutocrafter(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.ADVANCED_AUTOCRAFTER.get());
+        h.setBlock(new BlockPos(2, 1, 0), ModBlocks.CREATIVE_POWER_CELL.get());
+        h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.DIAMOND_DISK.get()));
+        AutocrafterBlockEntity crafter = h.getBlockEntity(new BlockPos(1, 1, 0), AutocrafterBlockEntity.class);
+        for (int i = 0; i < 4; i++) crafter.getUpgrades().setItem(i, new ItemStack(ModItems.SPEED_UPGRADE.get()));
+        Item A = Items.AIR;
+        crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(Items.OAK_LOG, A, A, A, A, A, A, A, A), new ItemStack(Items.OAK_PLANKS, 4))));
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        h.assertValueEqual(net.insert(ItemResource.of(Items.OAK_LOG), 1000, false), 1000L, "1,000 logs stored");
+        request(h, crafter, Items.OAK_PLANKS, 4000);
+        h.startSequence()
+                .thenExecuteAfter(9, () -> {
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(n.count(ItemResource.of(Items.OAK_PLANKS)), 4000L, "4,000 planks within two operations");
+                    h.assertValueEqual(n.count(ItemResource.of(Items.OAK_LOG)), 0L, "every log used");
+                    h.assertValueEqual(crafter.queueSize(), 0, "the job is done");
+                })
+                .thenSucceed();
     }
 
     /** Items lying around a position (what an Autocrafter hands out with no player to give it to). */

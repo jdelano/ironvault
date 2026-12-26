@@ -408,14 +408,16 @@ public class CraftingJob {
         java.util.Set<Integer> blocked = new java.util.HashSet<>();
         Worker owner = workers.getFirst();
         int first = stepIndex;
-        for (int n = 0; n < owner.crafts() && !stepsDone(); n++) {
+        int budget = owner.crafts();
+        while (budget > 0 && !stepsDone()) {
             int at = stepIndex;
-            Attempt result = attempt(level, network, at, memory, true);
-            if (result != Attempt.DONE) {
-                status = result == Attempt.NO_MACHINE ? STATUS_NO_MACHINE : STATUS_WAITING_INPUT;
+            int done = attemptMany(level, network, at, memory, true, budget);
+            if (done == 0) {
+                status = lastFailure == Attempt.NO_MACHINE ? STATUS_NO_MACHINE : STATUS_WAITING_INPUT;
                 blocked.add(at);
                 break;
             }
+            budget -= done;
             status = STATUS_RUNNING;
             if (worked[0] < 0) worked[0] = first;
             advance();
@@ -433,9 +435,16 @@ public class CraftingJob {
                 if (finished(i) || blocked.contains(i) || mine.contains(i)) continue;
                 boolean current = i == stepIndex;
                 int done = 0;
-                Attempt result = Attempt.DONE;
-                while (done < worker.crafts() && !finished(i) && (result = attempt(level, network, i, memory, current)) == Attempt.DONE) done++;
-                if (result != Attempt.DONE) blocked.add(i);
+                boolean stuck = false;
+                while (done < worker.crafts() && !finished(i)) {
+                    int got = attemptMany(level, network, i, memory, current, worker.crafts() - done);
+                    if (got == 0) {
+                        stuck = true;
+                        break;
+                    }
+                    done += got;
+                }
+                if (stuck) blocked.add(i);
                 if (done == 0) continue;
                 mine.add(i);
                 lanes--;
@@ -454,6 +463,63 @@ public class CraftingJob {
     /** Moves past steps that are finished (later ones may have finished early, in another lane). */
     private void advance() {
         while (stepIndex < steps.size() && finished(stepIndex)) stepIndex++;
+    }
+
+    /** Why the last {@link #attemptMany} did nothing. */
+    private Attempt lastFailure = Attempt.NO_INPUT;
+
+    /**
+     * Up to {@code max} crafts of step {@code index}. A plain crafting, stonecutting or smithing pattern does them all at
+     * once: one recipe lookup, its ingredients and results moved in bulk, so a fast Autocrafter can do thousands a tick.
+     * Processing patterns (one batch to a machine at a time) and patterns with substitutes (each craft may use other
+     * items) go one at a time. @return how many were done; when none, {@link #lastFailure} says why.
+     */
+    private int attemptMany(ServerLevel level, StorageNetwork network, int index, CraftingMemory memory, boolean topUp, int max) {
+        StepState step = steps.get(index);
+        PatternData pattern = step.pattern();
+        if (pattern.processing() || pattern.substitutes()) {
+            int done = 0;
+            while (done < max && !finished(index)) {
+                Attempt result = attempt(level, network, index, memory, topUp);
+                if (result != Attempt.DONE) {
+                    lastFailure = result;
+                    break;
+                }
+                done++;
+            }
+            return done;
+        }
+        int n = Math.min(max, step.crafts() - step.done());
+        if (n <= 0) return 0;
+        Map<Resource, Long> need = pattern.ingredients();
+        for (Map.Entry<Resource, Long> e : need.entrySet()) {
+            long per = e.getValue();
+            long have = buffer.getOrDefault(e.getKey(), 0L) + memory.amount(e.getKey());
+            if (topUp && have < per * n) {
+                long got = network.extractAny(e.getKey(), per * n - have, false);
+                if (got > 0) buffer.merge(e.getKey(), got, Long::sum);
+                have += got;
+            }
+            n = (int) Math.min(n, have / per);
+            if (n <= 0) {
+                lastFailure = Attempt.NO_INPUT;
+                return 0;
+            }
+        }
+        PatternRecipes.Crafted crafted = PatternRecipes.craft(pattern, pattern.inputs(), level);
+        if (crafted == null) {
+            lastFailure = Attempt.NO_INPUT;
+            return 0;
+        }
+        final long times = n;
+        need.forEach((res, count) -> consume(res, count * times, memory));
+        ItemStack result = crafted.result();
+        if (!result.isEmpty()) keep(ItemResource.of(result), result.getCount() * times, memory, network);
+        for (ItemStack r : crafted.remainders()) {
+            if (!r.isEmpty()) buffer.merge(ItemResource.of(r), r.getCount() * times, Long::sum);
+        }
+        steps.set(index, new StepState(pattern, step.crafts(), step.done() + n));
+        return n;
     }
 
     /**
