@@ -393,7 +393,7 @@ final class Tests07 {
         h.assertTrue(crafter.getDisks().isEmpty(), "its memory disk came out");
         h.assertValueEqual(dropped(h, at, ModItems.IRON_DISK.get()), 1, "(onto the ground, with no player to give it to)");
         h.assertValueEqual(pipeIn(handler, Items.DIRT, 10), 0, "no pattern uses dirt");
-        h.assertValueEqual(pipeIn(handler, P, 128), 64, "planks take one slot");
+        h.assertValueEqual(pipeIn(handler, P, 64), 64, "planks go in");
         h.startSequence()
                 .thenExecuteAfter(30, () -> {
                     h.assertValueEqual(crafter.standalone().output().countItem(Items.CHEST), 0, "no power, no crafts");
@@ -615,12 +615,14 @@ final class Tests07 {
         sc.reserve(0, new ItemStack(P));
         sc.reserve(1, new ItemStack(P));
         sc.reserve(2, new ItemStack(Items.COAL));
+        sc.reserve(3, new ItemStack(Items.STICK));
         sc.keep().setItem(0, new ItemStack(P, 64));
         var handler = pipes(h, at);
-        h.assertValueEqual(pipeIn(handler, P, 256), 192, "two reserved slots and one free slot of planks");
-        h.assertFalse(sc.input().getItem(2).is(P), "the slot reserved for coal took no planks");
-        h.assertFalse(sc.input().canPlaceItem(2, new ItemStack(Items.STICK)), "nor would it take sticks");
-        h.assertValueEqual(pipeIn(handler, Items.STICK, 64), 64, "sticks get a free slot");
+        h.assertValueEqual(pipeIn(handler, P, 1000), 448, "planks fill their two reserved slots and every free one");
+        h.assertFalse(sc.input().getItem(2).is(P) || sc.input().getItem(3).is(P), "the slots reserved for coal and sticks took no planks");
+        h.assertFalse(sc.input().canPlaceItem(2, new ItemStack(Items.STICK)), "nor would coal's take sticks");
+        h.assertFalse(sc.input().canPlaceItem(8, new ItemStack(Items.DIRT)), "and nothing no pattern uses goes in");
+        h.assertValueEqual(pipeIn(handler, Items.STICK, 64), 64, "sticks get their reserved slot");
         h.assertValueEqual(pipeIn(handler, Items.COAL, 64), 64, "coal gets its reserved slot");
         h.assertTrue(sc.input().getItem(2).is(Items.COAL), "in the reserved slot");
         h.startSequence()
@@ -629,7 +631,7 @@ final class Tests07 {
                     h.assertValueEqual(sc.count(Items.COAL), 0, "all coal used");
                 })
                 .thenExecute(() -> {
-                    h.assertValueEqual(sc.output().countItem(Items.CHEST), 24, "24 chests");
+                    h.assertValueEqual(sc.output().countItem(Items.CHEST), 56, "56 chests");
                     h.assertValueEqual(sc.output().countItem(Items.TORCH), 256, "256 torches");
                     h.assertValueEqual(sc.kept(P), 64, "the planks in Keep weren't used: they don't come back");
                     h.assertValueEqual(pipeOut(handler, P, 64), 0, "pipes can't take from Keep");
@@ -655,7 +657,7 @@ final class Tests07 {
         crafter.setStandalone(true, null);
         crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(A, I, A, I, master, I, A, I, A), new ItemStack(prudentium))));
         var handler = pipes(h, at);
-        h.assertValueEqual(pipeIn(handler, master, 2), 1, "one Master Infusion Crystal: it doesn't stack, and a craft uses one");
+        h.assertValueEqual(pipeIn(handler, master, 20), 9, "Master Infusion Crystals (they don't stack) fill every free slot");
         // Taken back out of the input and put in Keep, where the player keeps it
         crafter.standalone().input().clearContent();
         crafter.standalone().keep().setItem(0, new ItemStack(master));

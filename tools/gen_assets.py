@@ -2910,7 +2910,7 @@ def build_lang():
         "gui.ironvault.autocrafter.no_machine": "No free machine",
         "gui.ironvault.autocrafter.waiting_results": "Waiting for machines",
         "gui.ironvault.autocrafter.input": "Input",
-        "gui.ironvault.autocrafter.input.tooltip": "Ingredients for its patterns, put in by pipes or by hand. An item takes one free slot (items that don't stack, as many as a pattern uses at once), plus any slots reserved for it, so no ingredient crowds out the rest.",
+        "gui.ironvault.autocrafter.input.tooltip": "Ingredients for its patterns, put in by hand, by pipes or by its network, into any free slot; nothing its patterns don't use goes in. Reserve slots (the padlock) so a flood of one ingredient can't leave another without room.",
         "gui.ironvault.autocrafter.mode.network": "Works for the network's jobs",
         "gui.ironvault.autocrafter.mode.standalone": "Works on its own",
         "gui.ironvault.autocrafter.mode.to_standalone": "Click to have it work on its own: pipes or its network feed it, it crafts the first pattern it can, with FE, and its results go out through an Interface facing it. Its memory disks come out into your inventory.",

@@ -32,10 +32,8 @@ import org.jspecify.annotations.Nullable;
  *     <li>Something a recipe gives back as itself (Mystical Agriculture's infusion crystals, worn a little more or
  *     not at all) goes back into the input and is used again; anything else it gives back (an empty bucket) goes to
  *     the output.</li>
- *     <li>So one ingredient can't crowd out the rest, an item takes one free input slot (stackable items) or as many as
- *     the most any pattern puts in its grid at once (items that don't stack, like crystals or tools). The player can
- *     also <b>reserve</b> an input slot for an item: it takes only that item, and the item gets it on top of its free
- *     slots.</li>
+ *     <li>Only what its patterns use goes in, into any free slot. So a flood of one ingredient can't crowd out the rest,
+ *     the player can <b>reserve</b> an input slot for an item: it takes only that item.</li>
  *     <li>The three <b>Keep</b> slots are the player's alone (pipes can't reach them): a craft takes an ingredient from
  *     there only if its recipe gives it back, and it goes back there, so what's kept is never used up by accident.</li>
  *     <li>A worn copy of an ingredient that wears with each craft counts as the ingredient; the most worn goes first.
@@ -222,9 +220,9 @@ public final class StandaloneCrafter {
     // ------------------------------------------------------------------ what goes in
 
     /**
-     * Whether a slot takes an item: a slot reserved for another item never does; one holding the same item does; an empty
-     * reserved slot does for its item; an empty free slot does if a pattern uses the item and the item doesn't already
-     * have all the free slots it may take.
+     * Whether a slot takes an item (from pipes, the network or by hand): a slot reserved for another item never does; one
+     * holding the same item does; an empty reserved slot does for its item; an empty free slot does for anything a pattern
+     * uses. Nothing else limits it: reserve slots to keep room for an ingredient.
      */
     private boolean mayInsert(Container in, int slot, ItemStack stack) {
         ItemStack only = reserved.getItem(slot);
@@ -232,46 +230,37 @@ public final class StandaloneCrafter {
         ItemStack there = in.getItem(slot);
         if (!there.isEmpty()) return ItemStack.isSameItemSameComponents(there, stack);
         if (!only.isEmpty()) return true;
-        int allowed = slotsFor(stack);
-        if (allowed <= 0) return false;
-        int taken = 0;
-        for (int i = 0; i < in.getContainerSize(); i++) {
-            if (i != slot && reserved.getItem(i).isEmpty() && in.getItem(i).is(stack.getItem())) taken++;
-        }
-        return taken < allowed;
+        return usedByPattern(stack);
     }
 
-    /** How many input slots an item may take: 0 if no pattern uses it. */
-    private int slotsFor(ItemStack stack) {
+    /** Whether a pattern uses an item (itself, or as a substitute). */
+    private boolean usedByPattern(ItemStack stack) {
+        for (Set<Item> ingredient : ingredients()) if (ingredient.contains(stack.getItem())) return true;
+        return false;
+    }
+
+    /**
+     * The ingredients its patterns use, one set per encoded item: the item and whatever substitutes for it. Patterns using
+     * the same item share one.
+     */
+    private List<Set<Item>> ingredients() {
         ServerLevel lvl = level.get();
-        int most = 0;
-        Set<ItemResource> variants = new HashSet<>();
+        Map<Item, Set<Item>> byItem = new java.util.LinkedHashMap<>();
         for (Entry entry : patterns.get()) {
             PatternData pattern = entry.pattern();
             if (pattern.processing()) continue;
             List<List<ItemResource>> alternatives = pattern.substitutes() && lvl != null ? Substitutes.slots(pattern, lvl) : List.of();
-            int inGrid = 0;
             for (int i = 0; i < PatternData.INPUTS; i++) {
                 ItemStack encoded = pattern.inputs().get(i);
                 if (encoded.isEmpty()) continue;
-                boolean fits = encoded.is(stack.getItem());
-                if (!fits && i < alternatives.size()) {
-                    for (ItemResource alt : alternatives.get(i)) {
-                        if (alt.getItem() == stack.getItem()) {
-                            fits = true;
-                            break;
-                        }
-                    }
-                }
-                if (fits) {
-                    inGrid++;
-                    variants.add(ItemResource.of(encoded));
-                }
+                Set<Item> set = byItem.computeIfAbsent(encoded.getItem(), k -> new HashSet<>());
+                set.add(encoded.getItem());
+                if (i < alternatives.size()) for (ItemResource alt : alternatives.get(i)) set.add(alt.getItem());
             }
-            most = Math.max(most, inGrid);
         }
-        if (most == 0) return 0;
-        return stack.isStackable() ? Math.max(1, variants.size()) : most;
+        // An item never stands for air (empty slots and reservations hold air)
+        byItem.values().forEach(set -> set.remove(net.minecraft.world.item.Items.AIR));
+        return new ArrayList<>(byItem.values());
     }
 
     // ------------------------------------------------------------------ crafting
@@ -318,7 +307,7 @@ public final class StandaloneCrafter {
         List<ItemStack> back = new ArrayList<>();
         List<ItemStack> out = new ArrayList<>();
         // Back into the input only if a pattern here uses it; otherwise it would never be let in
-        loop = loop && slotsFor(crafted.result()) > 0;
+        loop = loop && usedByPattern(crafted.result());
         if (!loop) out.add(crafted.result().copy());
         for (ItemStack r : crafted.remainders()) {
             if (r.isEmpty()) continue;

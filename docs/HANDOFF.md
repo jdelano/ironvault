@@ -33,7 +33,7 @@
   synced in `State.loops`, shown as checkboxes in the pattern slots' corners (`AutocrafterScreen.checkbox`/`onCheckbox`);
   `StandaloneCrafter.Entry(pattern, loop)` and `addToInput` (follows `mayInsert`; a result no pattern uses goes to the
   output anyway). Window: `PATTERN_Y` 28 under a "Patterns" label, heights 176/212; segmented FE bar
-  (`extractEnergyBar`). `StandaloneCrafter` (9 input, 6 output; insert caps per item; reused items go back to the input). It crafts
+  (`extractEnergyBar`). `StandaloneCrafter` (9 input, 6 output; any free slot takes what a pattern uses, by hand, pipes or network alike (`mayInsert`, `ingredients()`); reservations are the only guard against crowding; reused items go back to the input). It crafts
   with its own FE (`standaloneEnergy`, Energy capability, 4,000/32,000 FE; FE Disks then Power Cells top it up via
   `StorageNetwork.drawEnergy`, which leaves the cells a second of upkeep), `STANDALONE_CRAFT_FE` = 40 a craft, so speed follows power; no upkeep then.
   Data slots 8 (standalone, starved, busy) and 9-10 (FE in two halves).
