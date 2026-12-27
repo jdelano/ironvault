@@ -215,6 +215,10 @@ public class PatternTerminalMenu extends GridMenu {
      */
     private static ItemStack ghostValue(ItemStack stack, boolean processing) {
         if (stack.isEmpty()) return ItemStack.EMPTY;
+        if (dev.ironvault.crafting.GhostChemical.isChemical(stack)) {
+            return processing ? dev.ironvault.crafting.GhostChemical.stack(dev.ironvault.crafting.GhostChemical.resource(stack),
+                    dev.ironvault.crafting.GhostChemical.amount(stack)) : ItemStack.EMPTY;
+        }
         if (GhostFluid.isFluid(stack)) {
             FluidStack fluid = GhostFluid.fluid(stack);
             return processing && !fluid.isEmpty() ? GhostFluid.stack(FluidResource.of(fluid), fluid.getAmount()) : ItemStack.EMPTY;
@@ -507,9 +511,19 @@ public class PatternTerminalMenu extends GridMenu {
         if (input == ContainerInput.QUICK_MOVE || input == ContainerInput.THROW) {
             next = ItemStack.EMPTY;
         } else if (input == ContainerInput.PICKUP) {
-            FluidStack held = proc && button == 0 ? FluidUtil.getFirstStackContained(carried) : FluidStack.EMPTY;
+            // Mekanism chemicals as fluids are: a held tank lists its chemical, a bucket (1,000 mB) a click
+            var heldChemical = proc && button == 0 ? dev.ironvault.storage.Chemicals.contained(carried) : dev.ironvault.storage.ChemicalResource.EMPTY;
+            var ghostChemical = dev.ironvault.crafting.GhostChemical.resource(current);
+            int chemicalAmount = dev.ironvault.crafting.GhostChemical.amount(current);
+            FluidStack held = proc && button == 0 && heldChemical.isEmpty() ? FluidUtil.getFirstStackContained(carried) : FluidStack.EMPTY;
             FluidStack ghost = GhostFluid.fluid(current);
-            if (carried.isEmpty() && !ghost.isEmpty()) {
+            if (carried.isEmpty() && !ghostChemical.isEmpty()) {
+                next = button == 1 && chemicalAmount > FluidType.BUCKET_VOLUME
+                        ? dev.ironvault.crafting.GhostChemical.stack(ghostChemical, chemicalAmount - FluidType.BUCKET_VOLUME) : ItemStack.EMPTY;
+            } else if (!heldChemical.isEmpty()) {
+                next = dev.ironvault.crafting.GhostChemical.stack(heldChemical,
+                        heldChemical.equals(ghostChemical) ? chemicalAmount + FluidType.BUCKET_VOLUME : FluidType.BUCKET_VOLUME);
+            } else if (carried.isEmpty() && !ghost.isEmpty()) {
                 // A bucket less, or clear
                 next = button == 1 && ghost.getAmount() > FluidType.BUCKET_VOLUME
                         ? GhostFluid.stack(FluidResource.of(ghost), ghost.getAmount() - FluidType.BUCKET_VOLUME) : ItemStack.EMPTY;

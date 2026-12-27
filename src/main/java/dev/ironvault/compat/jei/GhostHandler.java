@@ -15,7 +15,8 @@ import net.neoforged.neoforge.fluids.FluidStack;
 public class GhostHandler<S extends Screen> implements IGhostIngredientHandler<S> {
     @Override
     public <I> List<Target<I>> getTargetsTyped(S screen, ITypedIngredient<I> ingredient, boolean doStart) {
-        ItemStack item = ingredient.getItemStack().orElse(ItemStack.EMPTY);
+        // A Mekanism chemical arrives as its marker, set like an item
+        ItemStack item = ingredient.getItemStack().orElseGet(() -> dev.ironvault.storage.Chemicals.markerFor(ingredient.getIngredient()));
         FluidStack fluid = ingredient.getIngredient(NeoForgeTypes.FLUID_STACK).orElse(FluidStack.EMPTY);
         List<Target<I>> targets = new ArrayList<>();
         for (GhostTargets.Target t : GhostTargets.of(screen, item, fluid)) {

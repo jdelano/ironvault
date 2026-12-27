@@ -229,8 +229,8 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             int ix = gx + (i % MEMORY_COLS) * 18;
             int iy = gy + (i / MEMORY_COLS) * 18;
             ResourceEntry e = contents.get(index);
-            if (e.resource() instanceof FluidResource fluid) {
-                FluidRender.icon(g, fluid, ix, iy);
+            if (Resources.bucketed(e.resource())) {
+                GuiUtil.resourceIcon(g, e.resource(), ix, iy);
                 GuiUtil.smallCount(g, font, FluidRender.shortAmount(e.amount()), ix, iy);
             } else {
                 g.item(Resources.icon(e.resource()), ix, iy);
@@ -453,8 +453,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
             var target = state.target();
             if (!target.isEmpty()) {
                 // A picture of what's being made, faded so it doesn't read as items sitting in a slot
-                if (target instanceof FluidResource fluid) FluidRender.icon(g, fluid, statusX, JOB_Y);
-                else g.item(Resources.icon(target), statusX, JOB_Y);
+                GuiUtil.resourceIcon(g, target, statusX, JOB_Y);
                 g.fill(statusX, JOB_Y, statusX + 16, JOB_Y + 16, GuiUtil.system7() ? 0x88DDDDDD : 0x88C6C6C6);
                 textX = statusX + 20;
             }
@@ -474,8 +473,7 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         } else if (menu.helping() && !state.helpStep().isEmpty()) {
             // Working on a step of another Autocrafter's job: what the step makes, and for which job
             var step = state.helpStep();
-            if (step instanceof FluidResource fluid) FluidRender.icon(g, fluid, statusX, JOB_Y);
-            else g.item(Resources.icon(step), statusX, JOB_Y);
+            GuiUtil.resourceIcon(g, step, statusX, JOB_Y);
             g.fill(statusX, JOB_Y, statusX + 16, JOB_Y + 16, GuiUtil.system7() ? 0x88DDDDDD : 0x88C6C6C6);
             int textX = statusX + 20;
             g.text(font, Component.translatable("gui.ironvault.autocrafter.helping"), textX, JOB_Y, GuiUtil.label(), false);
@@ -539,8 +537,8 @@ public class AutocrafterScreen extends IronvaultScreen<AutocrafterMenu> {
         int entry = entryAt(mouseX, mouseY);
         if (entry >= 0) {
             ResourceEntry e = contents().get(entry);
-            if (e.resource() instanceof FluidResource fluid) {
-                g.setComponentTooltipForNextFrame(font, List.of(fluid.getHoverName(),
+            if (Resources.bucketed(e.resource())) {
+                g.setComponentTooltipForNextFrame(font, List.of(Resources.name(e.resource()),
                         Component.translatable("gui.ironvault.stored", FluidRender.longAmount(e.amount())).withStyle(ChatFormatting.GRAY),
                         Component.translatable("gui.ironvault.autocrafter.memory.fluid_hint").withStyle(ChatFormatting.DARK_GRAY)), mouseX, mouseY);
                 return;

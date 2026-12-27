@@ -1743,7 +1743,7 @@ def models():
                  "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "link_upgrade", "redstone_card", "wireless_crafting_terminal",
                  "wireless_pattern_terminal", "wireless_pattern_access_terminal", "wireless_crafting_status_terminal", "wireless_universal_terminal",
                  "magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card", "charging_card",
-                 "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "autocrafter_upgrade_kit",
+                 "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "chemical_disk_housing", "autocrafter_upgrade_kit",
                  "energy_disk_housing", "energy_card"]:
         flat_item(item)
     facade_item()

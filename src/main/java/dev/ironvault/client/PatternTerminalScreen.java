@@ -173,7 +173,7 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
 
     /** Whether the network has a pattern for this item already. */
     private boolean craftable(ItemStack stack) {
-        return !stack.isEmpty() && !GhostFluid.isFluid(stack)
+        return !stack.isEmpty() && !GuiUtil.bucketed(stack)
                 && menu.getClientCraftables().contains(net.neoforged.neoforge.transfer.item.ItemResource.of(stack));
     }
 
@@ -198,7 +198,7 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
         } else if (slot != null && PatternTerminalMenu.isGhost(slot.index)) {
             if (menu.isEditableGhost(slot.index)) {
                 if (menu.isProcessing()) {
-                    lines.add(Component.translatable(GhostFluid.isFluid(stack) ? "gui.ironvault.pattern.fluid_amount_hint"
+                    lines.add(Component.translatable(GuiUtil.bucketed(stack) ? "gui.ironvault.pattern.fluid_amount_hint"
                             : "gui.ironvault.pattern.amount_hint").withStyle(ChatFormatting.GRAY));
                 }
                 lines.add(Component.translatable("gui.ironvault.pattern.clear_hint").withStyle(ChatFormatting.GRAY));
@@ -243,7 +243,11 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
     @Override
     protected void renderSlotContents(GuiGraphicsExtractor g, ItemStack stack, Slot slot, @Nullable String itemCount) {
         FluidStack fluid = GhostFluid.fluid(stack);
-        if (fluid.isEmpty()) {
+        var chemical = dev.ironvault.crafting.GhostChemical.resource(stack);
+        if (!chemical.isEmpty()) {
+            ChemicalRender.icon(g, chemical, slot.x, slot.y);
+            GuiUtil.smallCount(g, font, FluidRender.shortAmount(dev.ironvault.crafting.GhostChemical.amount(stack)), slot.x, slot.y);
+        } else if (fluid.isEmpty()) {
             super.renderSlotContents(g, stack, slot, itemCount);
             if (PatternTerminalMenu.isGhost(slot.index) && craftable(stack)) g.fill(slot.x, slot.y, slot.x + 2, slot.y + 2, CRAFTABLE_MARK);
         } else {
@@ -287,6 +291,16 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
             int sign = (int) Math.signum(scrollY);
             ItemStack stack = slot.getItem();
             FluidStack fluid = GhostFluid.fluid(stack);
+            var chemical = dev.ironvault.crafting.GhostChemical.resource(stack);
+            if (!chemical.isEmpty()) {
+                // A chemical by buckets (100 mB with Shift), as a fluid
+                int step = minecraft.hasShiftDown() ? 100 : FluidType.BUCKET_VOLUME;
+                int amount = dev.ironvault.crafting.GhostChemical.amount(stack);
+                int next = sign > 0 ? (amount / step + 1) * step : ((amount + step - 1) / step - 1) * step;
+                next = Math.clamp(next, step, GhostFluid.MAX_AMOUNT);
+                if (next != amount) setGhost(slot.index, dev.ironvault.crafting.GhostChemical.stack(chemical, next));
+                return true;
+            }
             if (!fluid.isEmpty()) {
                 int step = minecraft.hasShiftDown() ? 100 : FluidType.BUCKET_VOLUME;
                 // Snap to whole steps first, so 250 mB scrolls to 1,000 rather than 1,250

@@ -24,6 +24,11 @@ final class JeiSlots {
         FluidStack fluid = view.getDisplayedIngredient(NeoForgeTypes.FLUID_STACK)
                 .or(() -> view.getIngredients(NeoForgeTypes.FLUID_STACK).findFirst())
                 .orElse(FluidStack.EMPTY);
-        return new SlotOptions(items, fluid);
+        // A Mekanism chemical (JEI shows Mekanism's chemical stacks as their own ingredient type)
+        ItemStack chemical = items.isEmpty() && fluid.isEmpty()
+                ? view.getAllIngredients().map(t -> dev.ironvault.storage.Chemicals.markerFor(t.getIngredient()))
+                        .filter(s -> !s.isEmpty()).findFirst().orElse(ItemStack.EMPTY)
+                : ItemStack.EMPTY;
+        return new SlotOptions(items, fluid, chemical);
     }
 }

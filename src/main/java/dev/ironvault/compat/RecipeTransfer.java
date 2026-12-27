@@ -36,8 +36,12 @@ public final class RecipeTransfer {
      * One recipe slot: the items it accepts, the one the viewer shows first, and, for a slot that holds
      * no item, its fluid (or {@link FluidStack#EMPTY}).
      */
-    public record SlotOptions(List<ItemStack> items, FluidStack fluid) {
+    public record SlotOptions(List<ItemStack> items, FluidStack fluid, ItemStack chemical) {
         public static final SlotOptions EMPTY = new SlotOptions(List.of(), FluidStack.EMPTY);
+
+        public SlotOptions(List<ItemStack> items, FluidStack fluid) {
+            this(items, fluid, ItemStack.EMPTY);
+        }
 
         public SlotOptions {
             items = items.stream().filter(s -> !s.isEmpty()).limit(MAX_OPTIONS).map(ItemStack::copy).toList();
@@ -219,7 +223,7 @@ public final class RecipeTransfer {
         List<List<ItemStack>> alternatives = new ArrayList<>();
         for (SlotOptions slot : grid) {
             ItemStack s = choose(slot, stored);
-            inputs.add(GhostFluid.isFluid(s) ? ItemStack.EMPTY : s.copyWithCount(1));
+            inputs.add(GhostFluid.isFluid(s) || dev.ironvault.crafting.GhostChemical.isChemical(s) ? ItemStack.EMPTY : s.copyWithCount(1));
             List<ItemStack> others = new ArrayList<>();
             for (ItemStack o : slot.items()) {
                 if (others.size() >= PatternTransferPayload.MAX_ALTERNATIVES) break;
@@ -286,7 +290,7 @@ public final class RecipeTransfer {
      * holds fluid gives its fluid as a {@link GhostFluid} marker stack.
      */
     private static ItemStack choose(SlotOptions slot, Set<ItemResource> stored) {
-        if (slot.items().isEmpty()) return GhostFluid.stack(slot.fluid());
+        if (slot.items().isEmpty()) return slot.chemical().isEmpty() ? GhostFluid.stack(slot.fluid()) : slot.chemical().copy();
         ItemStack shown = slot.items().getFirst();
         if (stored.contains(ItemResource.of(shown))) return shown.copy();
         for (ItemStack s : slot.items()) {
@@ -322,7 +326,12 @@ public final class RecipeTransfer {
             for (int i = 0; i < list.size() && !added; i++) {
                 ItemStack existing = list.get(i);
                 FluidStack had = GhostFluid.fluid(existing);
-                if (!fluid.isEmpty() && FluidStack.isSameFluidSameComponents(had, fluid)) {
+                var chemical = dev.ironvault.crafting.GhostChemical.resource(s);
+                if (!chemical.isEmpty() && chemical.equals(dev.ironvault.crafting.GhostChemical.resource(existing))) {
+                    list.set(i, dev.ironvault.crafting.GhostChemical.stack(chemical,
+                            dev.ironvault.crafting.GhostChemical.amount(existing) + dev.ironvault.crafting.GhostChemical.amount(s)));
+                    added = true;
+                } else if (!fluid.isEmpty() && FluidStack.isSameFluidSameComponents(had, fluid)) {
                     list.set(i, GhostFluid.stack(FluidResource.of(had), had.getAmount() + fluid.getAmount()));
                     added = true;
                 } else if (fluid.isEmpty() && had.isEmpty() && ItemStack.isSameItemSameComponents(existing, s)) {

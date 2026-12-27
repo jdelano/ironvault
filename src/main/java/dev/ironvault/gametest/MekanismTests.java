@@ -25,6 +25,7 @@ final class MekanismTests {
         tests.register("mekanism_storage_bus_on_chemical_tank", () -> MekanismTests::storageBus);
         tests.register("mekanism_chemical_import_export", () -> MekanismTests::importExport);
         tests.register("mekanism_interface_chemicals", () -> MekanismTests::interfaceChemicals);
+        tests.register("mekanism_chemical_processing", () -> MekanismTests::chemicalProcessing);
     }
 
     static ChemicalResource chemical(String path) {
@@ -139,6 +140,54 @@ final class MekanismTests {
             var taken = pipes.extractChemical(1_000, mekanism.api.Action.SIMULATE);
             h.assertValueEqual(taken.getAmount(), 1_000L, "pipes can take it");
         });
+    }
+
+    /**
+     * A processing pattern with chemicals: 2 B of hydrogen in, 1 B of oxygen out. The job puts the hydrogen into the
+     * "machine" (a tank standing in for one), the machine's oxygen is pulled back out by the provider, and the job ends
+     * with the oxygen in storage.
+     */
+    private static void chemicalProcessing(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        IronvaultGameTests.powered(h, new BlockPos(2, 1, 0));
+        h.setBlock(new BlockPos(0, 1, 1), ModBlocks.PATTERN_PROVIDER.get());
+        BlockPos machine = new BlockPos(0, 1, 2);
+        chemicalTank(h, machine);
+        var disks = h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks();
+        disks.setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        disks.setItem(1, new ItemStack(ModItems.IRON_CHEMICAL_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), dev.ironvault.crafting.AutocrafterBlockEntity.class);
+        var provider = h.getBlockEntity(new BlockPos(0, 1, 1), dev.ironvault.crafting.PatternProviderBlockEntity.class);
+        ChemicalResource hydrogen = chemical("hydrogen");
+        ChemicalResource oxygen = chemical("oxygen");
+        var pattern = dev.ironvault.crafting.PatternData.processing(java.util.List.of(dev.ironvault.crafting.GhostChemical.stack(hydrogen, 2000)),
+                java.util.List.of(dev.ironvault.crafting.GhostChemical.stack(oxygen, 1000)));
+        h.assertValueEqual(pattern.mainOutput(), (net.neoforged.neoforge.transfer.resource.Resource) oxygen, "the pattern makes oxygen");
+        h.assertValueEqual(pattern.ingredients().get(hydrogen), 2000L, "from 2 B of hydrogen");
+        provider.logic().patterns().setItem(0, IronvaultGameTests.encoded(pattern));
+        StorageNetwork storage = IronvaultGameTests.network(h, new BlockPos(0, 1, 0));
+        h.assertValueEqual(storage.insertChemical(hydrogen, 4000, false), 4000L, "4 B of hydrogen stored");
+        h.assertTrue(storage.patterns().containsKey(oxygen), "oxygen is craftable");
+        var plan = dev.ironvault.crafting.CraftingPlan.plan(oxygen, 1000, storage.resourceSnapshot(), storage.patterns());
+        h.assertTrue(plan.isPossible(), "plan: hydrogen -> oxygen");
+        h.assertValueEqual(plan.reserve.get(hydrogen), 2000L, "2 B of hydrogen reserved");
+        crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, storage, null));
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(amountIn(tanksAt(h, machine), hydrogen), 2000L, "the hydrogen went into the machine"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(IronvaultGameTests.network(h, new BlockPos(0, 1, 0)).countChemical(hydrogen), 2000L, "2 B left in storage");
+                    // The "machine" works: hydrogen in, oxygen out
+                    ChemicalHandler tank = tanksAt(h, machine);
+                    tank.extract(hydrogen, 2000, false);
+                    h.assertValueEqual(tank.insert(oxygen, 1000, false), 1000L, "the machine made oxygen");
+                })
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(IronvaultGameTests.network(h, new BlockPos(0, 1, 0)).countChemical(oxygen), 1000L, "the oxygen reached storage");
+                    h.assertTrue(crafter.jobs().isEmpty(), "and the job is done");
+                })
+                .thenExecute(() -> h.assertValueEqual(amountIn(tanksAt(h, machine), oxygen), 0L, "pulled out of the machine"))
+                .thenSucceed();
     }
 
     /** The terminal's fill and empty with a Mekanism Basic Chemical Tank: hydrogen out of the network and back. */

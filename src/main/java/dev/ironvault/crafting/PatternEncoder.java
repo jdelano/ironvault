@@ -209,11 +209,11 @@ public class PatternEncoder {
         if (mode != Mode.PROCESSING) {
             for (int i = 0; i < inputs.getContainerSize(); i++) {
                 ItemStack s = inputs.getItem(i);
-                if (GhostFluid.isFluid(s)) inputs.setItem(i, ItemStack.EMPTY);
+                if (GhostFluid.isFluid(s) || GhostChemical.isChemical(s)) inputs.setItem(i, ItemStack.EMPTY);
                 else if (s.getCount() > 1) inputs.setItem(i, s.copyWithCount(1));
             }
             for (int i = 0; i < outputs.getContainerSize(); i++) {
-                if (GhostFluid.isFluid(outputs.getItem(i))) outputs.setItem(i, ItemStack.EMPTY);
+                if (GhostFluid.isFluid(outputs.getItem(i)) || GhostChemical.isChemical(outputs.getItem(i))) outputs.setItem(i, ItemStack.EMPTY);
             }
         }
         onChange.run();
@@ -253,7 +253,7 @@ public class PatternEncoder {
         List<ItemStack> grid = new ArrayList<>();
         for (int i = 0; i < inputs.getContainerSize(); i++) {
             ItemStack s = inputs.getItem(i);
-            grid.add(GhostFluid.isFluid(s) ? ItemStack.EMPTY : s.copyWithCount(Math.min(1, s.getCount())));
+            grid.add(GhostFluid.isFluid(s) || GhostChemical.isChemical(s) ? ItemStack.EMPTY : s.copyWithCount(Math.min(1, s.getCount())));
         }
         CraftingInput input = CraftingInput.of(3, 3, grid);
         Optional<RecipeHolder<CraftingRecipe>> recipe = level.getServer().getRecipeManager()
@@ -264,7 +264,7 @@ public class PatternEncoder {
 
     /** An input as a recipe sees it: one item, nothing for a fluid. */
     private static ItemStack plain(ItemStack s) {
-        return s.isEmpty() || GhostFluid.isFluid(s) ? ItemStack.EMPTY : s.copyWithCount(1);
+        return s.isEmpty() || GhostFluid.isFluid(s) || GhostChemical.isChemical(s) ? ItemStack.EMPTY : s.copyWithCount(1);
     }
 
     /** The pattern the grid describes, or null if it is not a complete pattern. */
@@ -288,14 +288,16 @@ public class PatternEncoder {
             ItemStack s = inputs.getItem(i);
             FluidStack fluid = GhostFluid.fluid(s);
             if (!fluid.isEmpty() && !processing) fluid = FluidStack.EMPTY;
-            in.add(fluid.isEmpty() && !GhostFluid.isFluid(s) ? s.copy() : ItemStack.EMPTY);
+            // A chemical marker stays in its slot as it is (only processing patterns keep one)
+            boolean chemical = GhostChemical.isChemical(s);
+            in.add(fluid.isEmpty() && !GhostFluid.isFluid(s) && (processing || !chemical) ? s.copy() : ItemStack.EMPTY);
             fluidIn.add(fluid);
             any |= !in.getLast().isEmpty() || !fluid.isEmpty();
         }
         if (!any) return null;
         if (!processing) {
             ItemStack result = outputs.getItem(0);
-            return result.isEmpty() || GhostFluid.isFluid(result) ? null : new PatternData(in, result, substitutes);
+            return result.isEmpty() || GhostFluid.isFluid(result) || GhostChemical.isChemical(result) ? null : new PatternData(in, result, substitutes);
         }
         List<ItemStack> out = new ArrayList<>();
         List<FluidStack> fluidOut = new ArrayList<>();

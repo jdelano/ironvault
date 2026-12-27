@@ -39,7 +39,12 @@ public final class MekanismChemicals implements Chemicals.Bridge {
     public static void registerCapabilities(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(BLOCK, dev.ironvault.setup.ModBlockEntities.INTERFACE.get(), (be, side) -> new Exposed(be.logic().chemicalHandler()));
         event.registerBlockEntity(BLOCK, dev.ironvault.setup.ModBlockEntities.CABLE_BUS.get(), (be, side) -> side == null ? null
-                : be.getPart(side) instanceof dev.ironvault.bus.InterfacePart i ? new Exposed(i.logic().chemicalHandler()) : null);
+                : switch (be.getPart(side)) {
+                    case dev.ironvault.bus.InterfacePart i -> new Exposed(i.logic().chemicalHandler());
+                    case dev.ironvault.bus.PatternProviderPart p -> new Exposed(p.logic().chemicalHandler());
+                    case null, default -> null;
+                });
+        event.registerBlockEntity(BLOCK, dev.ironvault.setup.ModBlockEntities.PATTERN_PROVIDER.get(), (be, side) -> new Exposed(be.logic().chemicalHandler()));
     }
 
     /** One of Iron Vault's chemical faces as Mekanism's handler. Tank indexes only matter for taking out. */
@@ -121,6 +126,12 @@ public final class MekanismChemicals implements Chemicals.Bridge {
     public @Nullable ChemicalHandler item(ItemStack stack) {
         IChemicalHandler handler = stack.getCapability(ITEM);
         return handler == null ? null : new Wrapped(handler);
+    }
+
+    @Override
+    public ItemStack marker(Object ingredient) {
+        if (!(ingredient instanceof ChemicalStack stack) || stack.isEmpty()) return ItemStack.EMPTY;
+        return dev.ironvault.crafting.GhostChemical.stack(resource(stack), (int) Math.min(stack.getAmount(), dev.ironvault.crafting.GhostFluid.MAX_AMOUNT));
     }
 
     /** A Mekanism chemical handler seen as Iron Vault's. */

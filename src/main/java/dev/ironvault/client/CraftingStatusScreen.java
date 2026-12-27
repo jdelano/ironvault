@@ -94,7 +94,7 @@ public class CraftingStatusScreen extends IronvaultScreen<CraftingStatusMenu> {
             JobView job = jobs.get(index);
             int ry = y + 1 + r * ROW_H;
             if (r > 0) g.fill(x + 1, ry - 1, x + listW - 1, ry, line);
-            if (job.target() instanceof net.neoforged.neoforge.transfer.fluid.FluidResource fluid) FluidRender.icon(g, fluid, x + 4, ry + 4);
+            if (dev.ironvault.crafting.Resources.bucketed(job.target())) GuiUtil.resourceIcon(g, job.target(), x + 4, ry + 4);
             else g.item(job.icon(), x + 4, ry + 4);
             int cx = x + listW - CANCEL - 4;
             // The machine it's waiting on, next to the cancel button

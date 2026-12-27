@@ -31,7 +31,8 @@ item_ids:
 
 **Storage Disks** hold items: Copper 1,024 items of 32 types, Iron 4,096, Gold 16,384, Diamond 65,536,
 Netherite 262,144, Stellar 1,048,576, Galactic 4,194,304 and Cosmic 16,777,216 (up to 2,048 types). **Fluid Disks** hold a
-bucket for each item the same chip would, and **FE Disks** store power ([Power](power.md)).
+bucket for each item the same chip would, **FE Disks** store power ([Power](power.md)), and with Mekanism installed
+**Chemical Disks** hold its chemicals ([Mekanism chemicals](chemicals.md)).
 
 A disk is a Disk Housing plus a Storage Chip. Sneak-use a disk on a drive, Vault Chest or Autocrafter to put it in;
 sneak-use an empty disk in the air to get both parts back. What a disk holds stays on it, wherever it goes.

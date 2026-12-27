@@ -228,6 +228,78 @@ public class PatternProviderLogic {
         return insertOnly;
     }
 
+    /** Chemicals for the batch being delivered: checked to fit, put in once the batch's items and fluids are in. */
+    private final List<Runnable> pendingChemicals = new ArrayList<>();
+
+    /**
+     * What Mekanism machines hand chemical results back through (with Mekanism installed): straight to the network,
+     * where the job waiting for them takes them first.
+     */
+    public dev.ironvault.storage.ChemicalHandler chemicalHandler() {
+        return new dev.ironvault.storage.ChemicalHandler() {
+            @Override
+            public int tanks() {
+                return 1;
+            }
+
+            @Override
+            public dev.ironvault.storage.ChemicalResource resource(int tank) {
+                return dev.ironvault.storage.ChemicalResource.EMPTY;
+            }
+
+            @Override
+            public long amount(int tank) {
+                return 0;
+            }
+
+            @Override
+            public long insert(dev.ironvault.storage.ChemicalResource chemical, long amount, boolean simulate) {
+                StorageNetwork network = network();
+                return network == null ? 0 : network.insertChemical(chemical, amount, simulate);
+            }
+
+            @Override
+            public long extract(dev.ironvault.storage.ChemicalResource chemical, long amount, boolean simulate) {
+                return 0;
+            }
+        };
+    }
+
+    private @Nullable StorageNetwork network() {
+        Level level = host.level();
+        if (level == null || level.isClientSide()) return null;
+        StorageNetwork network = dev.ironvault.network.NetworkManager.get(level, host.pos());
+        return network != null && network.isPowered() ? network : null;
+    }
+
+    /**
+     * Checks a chemical fits into the machine on one side (through {@code onlyFace}, or touching face first) and queues it
+     * to go in with the rest of the batch. False if it doesn't all fit.
+     */
+    private boolean queueChemical(Direction dir, @Nullable Direction onlyFace, dev.ironvault.storage.ChemicalResource chemical, long amount) {
+        Level level = host.level();
+        if (level == null) return false;
+        net.minecraft.core.BlockPos pos = host.pos().relative(dir);
+        long left = amount;
+        for (Direction face : onlyFace != null ? new Direction[]{onlyFace} : touchingFirst(dir.getOpposite())) {
+            dev.ironvault.storage.ChemicalHandler handler = dev.ironvault.storage.Chemicals.block(level, pos, face);
+            if (handler == null) continue;
+            long fits = handler.insert(chemical, left, true);
+            if (fits <= 0) continue;
+            long n = fits;
+            pendingChemicals.add(() -> {
+                dev.ironvault.storage.ChemicalHandler h = dev.ironvault.storage.Chemicals.block(level, pos, face);
+                long in = h == null ? 0 : h.insert(chemical, n, false);
+                // Should the machine take less than it said, the rest goes back to the network
+                StorageNetwork network = network();
+                if (in < n && network != null) network.store(chemical, n - in, false);
+            });
+            left -= fits;
+            if (left <= 0) break;
+        }
+        return left <= 0;
+    }
+
     /** The insert-only handler machines hand fluid results back through. */
     public ResourceHandler<FluidResource> fluidHandler() {
         return fluidInsertOnly;
@@ -453,13 +525,22 @@ public class PatternProviderLogic {
                 if (fluids.getAmountAsLong(i) > 0 && inputs.contains(fluids.getResource(i))) return true;
             }
         }
+        Level level = host.level();
+        dev.ironvault.storage.ChemicalHandler chemicals = level == null ? null : dev.ironvault.storage.Chemicals.block(level, host.pos().relative(dir), face);
+        if (chemicals != null) {
+            for (int i = 0; i < chemicals.tanks(); i++) {
+                if (chemicals.amount(i) > 0 && inputs.contains(chemicals.resource(i))) return true;
+            }
+        }
         return false;
     }
 
     /** Whether there is something on that side to feed: an inventory, a tank or a furnace. */
     private boolean isMachine(Direction dir) {
         Direction face = dir.getOpposite();
-        return machine(dir, face) != null || tank(dir, face) != null || furnace(dir) != null;
+        if (machine(dir, face) != null || tank(dir, face) != null || furnace(dir) != null) return true;
+        Level level = host.level();
+        return level != null && dev.ironvault.storage.Chemicals.block(level, host.pos().relative(dir), face) != null;
     }
 
     /**
@@ -472,12 +553,16 @@ public class PatternProviderLogic {
             int index = (nextSide + i) % sides.length;
             Direction dir = sides[index];
             if (!isMachine(dir) || blocking && busy(dir)) continue;
+            pendingChemicals.clear();
             try (Transaction tx = Transaction.openRoot()) {
                 boolean all = keepsLayout(dir) ? insertInPlace(dir, pattern, tx)
                         : followsFaces && pattern.hasFaces() ? insertByFace(dir, pattern, tx) : insertAll(dir, pattern, tx);
                 if (!all) continue;
                 tx.commit();
             }
+            // Chemicals don't take part in the transaction: they go in once the rest has
+            for (Runnable put : pendingChemicals) put.run();
+            pendingChemicals.clear();
             if (pulse) {
                 pulsesWaiting[dir.ordinal()]++;
                 host.markChanged();
@@ -503,6 +588,10 @@ public class PatternProviderLogic {
     /** Puts all of a batch's items and fluids into the machine on one side, each where it fits; false if any didn't fit. */
     private boolean insertAll(Direction dir, PatternData pattern, TransactionContext tx) {
         for (Map.Entry<Resource, Long> in : pattern.ingredients().entrySet()) {
+            if (in.getKey() instanceof dev.ironvault.storage.ChemicalResource chemical) {
+                if (!queueChemical(dir, null, chemical, in.getValue())) return false;
+                continue;
+            }
             int amount = (int) Math.min(Integer.MAX_VALUE, in.getValue());
             int done = in.getKey() instanceof FluidResource fluid ? insertFluid(dir, fluid, amount, tx)
                     : insert(dir, (ItemResource) in.getKey(), amount, tx);
@@ -521,6 +610,10 @@ public class PatternProviderLogic {
             FluidStack fluid = pattern.fluidInputs().get(i);
             if (item.isEmpty() && fluid.isEmpty()) continue;
             Direction face = pattern.face(i);
+            if (GhostChemical.isChemical(item)) {
+                if (!queueChemical(dir, face, GhostChemical.resource(item), GhostChemical.amount(item))) return false;
+                continue;
+            }
             int amount = item.isEmpty() ? fluid.getAmount() : item.getCount();
             int done;
             if (face == null) {
@@ -547,6 +640,10 @@ public class PatternProviderLogic {
         for (int i = 0; i < PatternData.INPUTS; i++) {
             ItemStack in = pattern.inputs().get(i);
             if (in.isEmpty()) continue;
+            if (GhostChemical.isChemical(in)) {
+                if (!queueChemical(dir, null, GhostChemical.resource(in), GhostChemical.amount(in))) return false;
+                continue;
+            }
             if (handler == null || i >= handler.size() || handler.insert(i, ItemResource.of(in), in.getCount(), tx) != in.getCount()) {
                 return false;
             }
@@ -616,7 +713,25 @@ public class PatternProviderLogic {
                 if (handler != null) pullFrom(handler, network, awaited);
                 ResourceHandler<FluidResource> tank = tank(dir, face);
                 if (tank != null) drainFrom(tank, network, awaited);
+                dev.ironvault.storage.ChemicalHandler chemicals = dev.ironvault.storage.Chemicals.block(host.level(), host.pos().relative(dir), face);
+                if (chemicals != null) drainChemicals(chemicals, network, awaited);
             }
+        }
+    }
+
+    /** Takes awaited chemicals out of a Mekanism machine into the network (only what the network has room for). */
+    private void drainChemicals(dev.ironvault.storage.ChemicalHandler handler, StorageNetwork network, Map<Resource, Long> awaited) {
+        for (int tank = 0; tank < handler.tanks(); tank++) {
+            dev.ironvault.storage.ChemicalResource res = handler.resource(tank);
+            long want = awaited.getOrDefault(res, 0L);
+            if (res.isEmpty() || want <= 0) continue;
+            long room = network.insertChemical(res, Math.min(want, handler.amount(tank)), true);
+            if (room <= 0) continue;
+            long got = handler.extract(res, room, false);
+            if (got <= 0) continue;
+            long stored = network.insertChemical(res, got, false);
+            if (stored < got) handler.insert(res, got - stored, false);
+            awaited.merge(res, -got, Long::sum);
         }
     }
 

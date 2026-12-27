@@ -99,8 +99,8 @@ public final class PatternTooltip implements ClientTooltipComponent {
     private static void cell(GuiGraphicsExtractor g, Font font, Entry e, int x, int y) {
         g.fill(x, y, x + CELL - 1, y + CELL - 1, CELL_COLOR);
         if (e.resource() == null) return;
-        if (e.resource() instanceof FluidResource fluid) {
-            FluidRender.icon(g, fluid, x, y);
+        if (Resources.bucketed(e.resource())) {
+            GuiUtil.resourceIcon(g, e.resource(), x, y);
             GuiUtil.smallCount(g, font, FluidRender.shortAmount(e.amount()), x, y);
             return;
         }

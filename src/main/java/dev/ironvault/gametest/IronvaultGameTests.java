@@ -155,7 +155,8 @@ public final class IronvaultGameTests {
                 case "autocraft_chests_from_logs", "autocraft_job_survives_reload", "processing_pattern_via_provider",
                      "slim_pattern_provider_part", "crafting_status_lists_and_cancels" -> 200;
                 case "crafting_memory_disks" -> 1000;
-                case "fluid_pattern_chain", "results_reach_storage_as_made", "advanced_autocrafter_runs_steps_side_by_side" -> 300;
+                case "fluid_pattern_chain", "results_reach_storage_as_made", "advanced_autocrafter_runs_steps_side_by_side",
+                        "mekanism_chemical_processing" -> 300;
                 case "advanced_wireless_loads_chunks" -> 1200;
                 case "interface_pipes_in_and_out", "advanced_interface_filters", "pattern_substitutes", "autocrafters_share_a_job",
                      "slim_interfaces", "block_breaker_and_placer", "queued_job_moves_to_spare_autocrafter" -> 200;

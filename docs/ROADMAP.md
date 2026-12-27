@@ -51,8 +51,7 @@ pages, so add-ons may have gained features since.
 
 ## Other mods
 
-- **Mekanism chemicals and native EMI:** waiting on official 26.1 builds of those mods. EMI loads Iron Vault's JEI
-  plugin in the meantime.
+- **Native EMI:** waiting on an official 26.1 build. EMI loads Iron Vault's JEI plugin in the meantime.
 - **Botania mana, Ars Nouveau source, ProjectE EMC, XP storage:** M–L each, depending on which of those mods have
   26.1 builds.
 

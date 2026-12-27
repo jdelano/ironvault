@@ -262,8 +262,7 @@ public class CraftPreviewScreen extends Screen {
             int ry = listY + 1 + r * ROW_H;
             if (r > 0) g.fill(listX + 1, ry - 1, listX + listW - 1, ry, line);
             if (row.missing() > 0) g.fill(listX + 1, ry, listX + listW - 1, ry + ROW_H - 1, s7 ? 0xFFFBE3E3 : 0xFF4A2020);
-            if (row.resource() instanceof FluidResource fluid) FluidRender.icon(g, fluid, listX + 3, ry + 1);
-            else g.item(Resources.icon(row.resource()), listX + 3, ry + 1);
+            GuiUtil.resourceIcon(g, row.resource(), listX + 3, ry + 1);
             GuiUtil.fittedText(g, font, Resources.name(row.resource()), listX + 22, ry + 5, nameW, text);
             amount(g, row.resource(), row.storage(), 0, ry + 5, text);
             amount(g, row.resource(), row.crafted(), 1, ry + 5, green);
@@ -293,14 +292,14 @@ public class CraftPreviewScreen extends Screen {
             GuiUtil.fittedText(g, font, status, x + (w - Math.min(font.width(status), w - 16)) / 2, y + h - 39, w - 16, ok ? green : red);
         }
         if (hoveredNode != null) {
-            if (hoveredNode instanceof FluidResource fluid) {
-                g.setTooltipForNextFrame(font, Component.literal(fluid.getHoverName().getString()), mouseX, mouseY);
+            if (Resources.bucketed(hoveredNode)) {
+                g.setTooltipForNextFrame(font, Component.literal(Resources.name(hoveredNode).getString()), mouseX, mouseY);
             } else {
                 g.setTooltipForNextFrame(font, Resources.icon(hoveredNode), mouseX, mouseY);
             }
         } else if (hovered != null) {
-            if (hovered.resource() instanceof FluidResource fluid) {
-                g.setTooltipForNextFrame(font, Component.literal(fluid.getHoverName().getString()), mouseX, mouseY);
+            if (Resources.bucketed(hovered.resource())) {
+                g.setTooltipForNextFrame(font, Component.literal(Resources.name(hovered.resource()).getString()), mouseX, mouseY);
             } else {
                 g.setTooltipForNextFrame(font, Resources.icon(hovered.resource()), mouseX, mouseY);
             }
@@ -333,8 +332,7 @@ public class CraftPreviewScreen extends Screen {
                 GuiUtil.icon(g, isOpen ? OPEN : SHUT, x, ry + (isOpen ? 7 : 6), isOpen ? 5 : 3, isOpen ? 3 : 5, text);
             }
             x += 7;
-            if (node.resource() instanceof FluidResource fluid) FluidRender.icon(g, fluid, x, ry + 1);
-            else g.item(Resources.icon(node.resource()), x, ry + 1);
+            GuiUtil.resourceIcon(g, node.resource(), x, ry + 1);
             int nameX = x + 19;
             GuiUtil.fittedText(g, font, Resources.name(node.resource()), nameX, ry + 5, colRight(1) - COL_W + 4 - nameX, text);
             amount(g, node.resource(), node.amount(), 1, ry + 5, text);

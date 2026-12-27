@@ -230,9 +230,23 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
         return new PatternData(inputs, main, items, true, fluidInputs, fluids);
     }
 
-    /** The item the pattern makes; empty when its main output is a fluid. */
+    /**
+     * What a slot's stack stands for: a Mekanism chemical marker ({@link GhostChemical}) in a processing pattern stands for
+     * its chemical, any other stack for its item.
+     */
+    public static Resource resourceOf(ItemStack stack) {
+        dev.ironvault.storage.ChemicalResource chemical = GhostChemical.resource(stack);
+        return chemical.isEmpty() ? ItemResource.of(stack) : chemical;
+    }
+
+    /** How much a slot's stack stands for: a chemical marker's millibuckets, or the stack's count. */
+    public static long amountOf(ItemStack stack) {
+        return GhostChemical.isChemical(stack) ? GhostChemical.amount(stack) : stack.getCount();
+    }
+
+    /** The item the pattern makes; empty when its main output is a fluid or a chemical. */
     public ItemResource outputResource() {
-        return ItemResource.of(output);
+        return GhostChemical.isChemical(output) ? ItemResource.EMPTY : ItemResource.of(output);
     }
 
     /** How many of {@link #outputResource()} one craft makes (0 when the main output is a fluid). */
@@ -242,12 +256,12 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
 
     /** What the pattern makes: an item, or a fluid. */
     public Resource mainOutput() {
-        return !output.isEmpty() || fluidOutputs.isEmpty() ? ItemResource.of(output) : FluidResource.of(fluidOutputs.getFirst());
+        return !output.isEmpty() || fluidOutputs.isEmpty() ? resourceOf(output) : FluidResource.of(fluidOutputs.getFirst());
     }
 
     /** How much of {@link #mainOutput()} one craft or batch makes (millibuckets for a fluid). */
     public long mainAmount() {
-        return !output.isEmpty() || fluidOutputs.isEmpty() ? output.getCount() : fluidOutputs.getFirst().getAmount();
+        return !output.isEmpty() || fluidOutputs.isEmpty() ? amountOf(output) : fluidOutputs.getFirst().getAmount();
     }
 
     /** The main output (if an item) followed by the item byproducts. */
@@ -262,7 +276,7 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
     public Map<Resource, Long> results() {
         Map<Resource, Long> map = new LinkedHashMap<>();
         map.put(mainOutput(), mainAmount());
-        for (ItemStack s : byproducts) map.merge(ItemResource.of(s), (long) s.getCount(), Long::sum);
+        for (ItemStack s : byproducts) map.merge(resourceOf(s), amountOf(s), Long::sum);
         for (int i = output.isEmpty() ? 1 : 0; i < fluidOutputs.size(); i++) {
             FluidStack f = fluidOutputs.get(i);
             map.merge(FluidResource.of(f), (long) f.getAmount(), Long::sum);
@@ -280,7 +294,7 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
     public Map<ItemResource, Integer> inputCounts() {
         Map<ItemResource, Integer> counts = new LinkedHashMap<>();
         for (ItemStack s : inputs) {
-            if (!s.isEmpty()) counts.merge(ItemResource.of(s), s.getCount(), Integer::sum);
+            if (!s.isEmpty() && !GhostChemical.isChemical(s)) counts.merge(ItemResource.of(s), s.getCount(), Integer::sum);
         }
         return counts;
     }
@@ -289,7 +303,7 @@ public record PatternData(List<ItemStack> inputs, ItemStack output, List<ItemSta
     public Map<Resource, Long> ingredients() {
         Map<Resource, Long> map = new LinkedHashMap<>();
         for (ItemStack s : inputs) {
-            if (!s.isEmpty()) map.merge(ItemResource.of(s), (long) s.getCount(), Long::sum);
+            if (!s.isEmpty()) map.merge(resourceOf(s), amountOf(s), Long::sum);
         }
         for (FluidStack f : fluidInputs) {
             if (!f.isEmpty()) map.merge(FluidResource.of(f), (long) f.getAmount(), Long::sum);

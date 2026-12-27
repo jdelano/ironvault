@@ -23,6 +23,7 @@ Iron Vault is a full storage, management and retrieval system in the spirit of A
 - **JEI or REI (optional).** Use the "+" button to fill the Crafting Terminal from storage or to encode any recipe (crafting, smelting, or another mod's machine) in the Pattern Encoding Terminal, look up recipes for items in a Terminal, drag items and fluids into filters and pattern slots, and sync the search boxes.
 - **Jade (optional).** Look at a device to see whether its network has power or is locked, a Disk Drive's disks and settings, an Autocrafter's job, or what a part is doing.
 - **Applied Energistics 2 cells (optional).** With AE2 installed, a Disk Drive takes AE2 storage cells, and other mods' cells built on them (infinite cells for cobblestone or water, for one), next to its own disks. What's on a cell joins the network and stays on the cell when you take it out, so moving a base over is a matter of moving its cells.
+- **Mekanism chemicals (optional).** With Mekanism installed, Chemical Disks store gases, infusion types, pigments and slurries; terminals show them, Storage Buses, Importers, Exporters and Interfaces move them (Interfaces connect to Mekanism's tubes), and processing patterns use them. See [Mekanism chemicals](#mekanism-chemicals).
 - **Curios (optional).** With Curios installed, players get a **Terminal** slot that takes any wireless terminal. A terminal there works as it does in the inventory: the Open Wireless Terminal key opens it and its expansion cards keep working.
 - **Ready for translation.** Every word on screen comes from the language file; see [Translating](docs/TRANSLATING.md).
 
@@ -139,6 +140,7 @@ A filter slot matches any version of its item: a damaged or enchanted sword matc
 | **Storage Disks** | Copper 1,024 items / 32 types · Iron 4,096 / 64 · Gold 16,384 / 64 · Diamond 65,536 / 128 · Netherite 262,144 / 256 · Stellar 1,048,576 / 512 · Galactic 4,194,304 / 1,024 · Cosmic 16,777,216 / 2,048. Made from a Disk Housing plus a Storage Chip. Sneak-use a disk on a Disk Drive, Vault Chest or Autocrafter to put it in; sneak-use an empty disk in the air to get both parts back. |
 | **FE Disks** | Store FE for machines: Copper 1M · Iron 4M · Gold 16M · Diamond 64M · Netherite 256M · Stellar 1G · Galactic 4G · Cosmic 16G. Made from an FE Disk Housing plus a Storage Chip. They go in a Disk Drive. See [Powering machines](#powering-machines). |
 | **Fluid Disks** | Store fluids: one bucket per item the same chip holds, so Copper 1,024 buckets / 8 fluids · Iron 4,096 / 16 · Gold 16,384 / 16 · Diamond 65,536 / 32 · Netherite 262,144 / 64 · Stellar 1,048,576 / 128 · Galactic 4,194,304 / 256 · Cosmic 16,777,216 / 512. Made from a Fluid Disk Housing plus a Storage Chip. They go in the same Disk Drive and Vault Chest slots as item disks. |
+| **Chemical Disks** | With Mekanism installed: store Mekanism's chemicals (gases, infusion types, pigments, slurries), as many buckets as a Fluid Disk of the same tier. Made from a Chemical Disk Housing (copper and Mekanism's HDPE Sheets) plus a Storage Chip. Same Disk Drive and Vault Chest slots as other disks; see [Mekanism chemicals](#mekanism-chemicals). |
 | **Interface** | Where other mods' pipes meet the network. Anything a pipe, hopper or other block next to it puts in goes into storage. Each of its 9 entries keeps a stack of one item (or 16 buckets of a fluid) ready for them to take out, topped up from storage. Pick an entry's item by clicking with it, shift-clicking it in your inventory or dragging it from JEI or REI; a bucket picks its fluid. With an **Autocrafting Card**, when the network runs out of an entry's item, it asks the Autocrafters to craft the stack. |
 | **Advanced Interface** | An Interface with more control, and a combined Importer and Exporter for the machine beside it. Each entry has a **mode** (the button under its name in the editor; a small arrow on the entry shows Push in orange, Pull in blue): **Keep ready** holds some for pipes and machines to take out, **Push into machine** sends it from the network into the blocks it's attached to, and **Pull from machine** takes it out of them into the network (a stack, or 4 buckets, per entry every quarter second). The editor shows only the amounts the mode uses: *Hold up to* / *Leave in network* / *Take in below* for Keep ready; *Keep in machine* (0: as many as fit) / *Leave in network* for Push; *Leave in machine* (0: pull everything) / *Stop at* (stop once the network has this many) for Pull. The block works on all six sides, the slim one on the side it faces; the network's own blocks are never pushed into or pulled from. With an Autocrafting Card, Push entries with a *Keep in machine* amount also get crafted when the network runs out. An **Accepts** button picks what pipes may put in: anything, only listed things, all but listed, or only what the network already holds; listed means the entries plus a tag and mod field, with Exact matching if you want it. Stack Upgrades add a row of 9 entries each (up to 45). With an **Autocrafting Card**, when the network runs out of what an entry keeps ready, it asks the Autocrafters for enough to top the entry up. |
 | **Slim Interface** / **Slim Advanced Interface** | The Interfaces as cable parts: a thin plate on a cable that pipes reach only through its face, so a cable and an Interface share one block. Same window, entries, filter and Stack Upgrades as the block. Craft the block on its own for the slim one, and the slim one on its own to get the block back. |
@@ -326,6 +328,8 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Storage Disk (any tier) | Disk Housing + Storage Chip (shapeless) |
 | Fluid Disk Housing | `CPC` / `CBC` / `CCC`: copper ingot, glass pane, bucket |
 | Fluid Disk (any tier) | Fluid Disk Housing + Storage Chip (shapeless) |
+| Chemical Disk Housing (Mekanism) | `CHC` / `HPH` / `CCC`: copper ingot, HDPE Sheet, glass pane |
+| Chemical Disk (any tier, Mekanism) | Chemical Disk Housing + Storage Chip (shapeless) |
 | FE Disk Housing | `CPC` / `CRC` / `CCC`: copper ingot, glass pane, block of redstone |
 | FE Disk (any tier) | FE Disk Housing + Storage Chip (shapeless) |
 | Wireless Antenna | ` E ` / `ICI` / `IGI`: ender pearl, iron, circuit, gold |
@@ -392,6 +396,18 @@ With Applied Energistics 2 installed (optional; 26.1 or later), Disk Drives and 
 - A **Disk Workbench** sets an AE2 cell's partition (AE2's own list, so it works in an ME Drive too) and moves contents between AE2 cells and Iron Vault disks in either direction, so a base can move off AE2 cell by cell. AE2's partition is an allow list; its Inverter and Fuzzy Cards, set in AE2's Cell Workbench, still change how it matches.
 - Iron Vault disks don't work in AE2's drives; move their contents onto an AE2 cell in a Disk Workbench instead.
 
+## Mekanism chemicals
+
+With Mekanism installed (optional; 10.8 for 26.1 or later), the network stores and moves Mekanism's chemicals alongside items and fluids. Amounts are in buckets and millibuckets, as Mekanism counts them.
+
+- **Chemical Disks** hold them (see the table above). A Disk Drive's filter, priority and Void excess, the Disk Workbench (moving contents, partitions, the IO Port) and an Autocrafter's crafting memory all take chemical disks; an Autocrafter also has a built-in chemical memory as big as its fluid one.
+- **Terminals** list chemicals with Mekanism's own icons and colours. Left-click a chemical with a Mekanism tank (any tank item) on the cursor to fill it; right-click anywhere in the grid to empty a tank into the network.
+- **Storage Bus, Importer, Exporter:** a Storage Bus on a Mekanism chemical tank makes it network storage; an Importer pulls chemicals out of what it faces and an Exporter pushes listed ones in (Keep works too). Mekanism machines and tanks choose per face what they take and give: set the face your part touches with Mekanism's Configurator.
+- **Interfaces** (block and slim) connect to Mekanism's pressurized tubes: what the tubes put in goes to the network, and an entry set to a chemical (click it with a tank holding that chemical, or drag the chemical from JEI) keeps it ready for tubes to take. An Advanced Interface pushes and pulls chemicals for the machine beside it.
+- **Filters** list a chemical with a marker (click a filter slot with a tank, or drag it from JEI), a tank holding it, `@mekanism`, or a chemical tag.
+- **Processing patterns** take chemicals as inputs and outputs: in processing mode, click a grid slot with a tank (each click adds a bucket; scroll or right-click to change it), or use JEI's "+" on a Mekanism recipe. A Pattern Provider puts the chemicals into the machine with the rest of the batch and collects the chemical results (or takes them when the machine pushes them out). Jobs, the crafting preview, Crafting Status, the Job Requester and Level Emitters all count chemicals.
+- Without Mekanism there's no recipe for chemical disks and they're left out of the creative tab; a disk that already holds chemicals keeps them until Mekanism is back.
+
 ## Upgrading from 0.7
 
 Worlds load as they are, and patterns encoded before keep working (as crafting or processing patterns, with no faces chosen). Autocrafters keep working for the network's jobs; the new button in their title bar switches one to work on its own.
@@ -442,7 +458,7 @@ The mod jar is written to `build/libs/`. Useful tasks:
 
 ## Not in this version
 
-EMI integration (EMI has no official build for this Minecraft version; EMI loads JEI plugins, so Iron Vault's JEI support should work there), and Mekanism chemicals (no official Mekanism build for this version either).
+EMI integration (EMI has no official build for this Minecraft version; EMI loads JEI plugins, so Iron Vault's JEI support should work there).
 
 ## License
 

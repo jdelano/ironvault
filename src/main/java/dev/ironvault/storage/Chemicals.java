@@ -28,6 +28,9 @@ public final class Chemicals {
 
         /** The chemical tanks of an item (a Mekanism tank, a jetpack...), or null. Changes go into the stack. */
         @Nullable ChemicalHandler item(ItemStack stack);
+
+        /** A chemical marker for a recipe viewer's ingredient (Mekanism's chemical stack), or empty for anything else. */
+        ItemStack marker(Object ingredient);
     }
 
     private static @Nullable Bridge bridge;
@@ -56,6 +59,11 @@ public final class Chemicals {
 
     public static @Nullable ChemicalHandler item(ItemStack stack) {
         return bridge == null || stack.isEmpty() ? null : bridge.item(stack);
+    }
+
+    /** A chemical marker ({@link dev.ironvault.crafting.GhostChemical}) for JEI's or REI's chemical ingredient, or empty. */
+    public static ItemStack markerFor(@Nullable Object ingredient) {
+        return bridge == null || ingredient == null ? ItemStack.EMPTY : bridge.marker(ingredient);
     }
 
     /** The chemical inside a tank item, or empty. */

@@ -55,6 +55,16 @@
   ingredients per usage = pattern ingredients x crafts needed there; kinds CRAFTED/STORAGE/MISSING/SHOWN_ABOVE/CUT,
   pruned at 24 levels / 1,000 nodes, a crafted item shown once. Sent flattened with depths in `CraftPlanPayload.tree`;
   `CraftPreviewScreen` folds branches (`open`, `refreshShown`), List/Tree toggle remembered in a static.
+- Mekanism chemicals: `storage/ChemicalResource` (a chemical by registry id, a NeoForge `Resource`) stores and plans
+  without Mekanism; `storage/Chemicals.Bridge` (names, tags, block/item tanks, JEI markers) and `client/ChemicalRender.Look`
+  (icon, tint) are installed by `compat/mekanism` only when Mekanism is loaded (Ironvault constructor, first thing).
+  The capability is looked up by name (`mekanism:chemical_handler`), so only Mekanism's API package is used. Chemical
+  disks are `DiskKind.CHEMICAL` (`ChemicalDiskSavedData`, folder `chemical_disks`). In patterns, slots, filters and
+  Interface entries a chemical is a `GhostChemical` marker stack; `PatternData.resourceOf/amountOf` read it. The provider
+  checks chemicals fit (simulate) inside the batch transaction and puts them in after commit. Mekanism tank items cap each
+  transfer, so terminal fill/empty loop. Tests: `MekanismTests` (only with `-PwithMekanism`); Mekanism's tanks placed with
+  setBlock have every face off, so the tests configure faces. With Mekanism the mock-player tests fail (15, its
+  player_data payload), like Mystical Agriculture's.
 - Guide (GuideME, data-driven, no code): `assets/ironvault/guideme_guides/guide.json` defines `ironvault:guide`; pages in
   `assets/ironvault/guides/ironvault/guide/*.md` (front matter `navigation` and `item_ids`; links need the page name, even
   for anchors on the same page). GuideME is a required dependency (neoforge.mods.toml) and always on
@@ -183,7 +193,7 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (134 tests; 138 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (135 tests; 139 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
 Curios, makes the 16 mock-server-player tests fail (MA sends them a payload they can't receive); `-PwithCurios` adds the Curios test, and with Curios the tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,
