@@ -525,11 +525,23 @@ public final class GuiUtil {
      * the screens that hold patterns (an Autocrafter's grid, Pattern Access). Returns false, drawing nothing, for a
      * stack that isn't an encoded pattern. Its tooltip is still the pattern's.
      */
+    /** Draws an item, a fluid or a chemical as a 16x16 icon. */
+    public static void resourceIcon(GuiGraphicsExtractor g, net.neoforged.neoforge.transfer.resource.Resource resource, int x, int y) {
+        if (resource instanceof net.neoforged.neoforge.transfer.fluid.FluidResource fluid) FluidRender.icon(g, fluid, x, y);
+        else if (resource instanceof dev.ironvault.storage.ChemicalResource chemical) ChemicalRender.icon(g, chemical, x, y);
+        else if (resource instanceof net.neoforged.neoforge.transfer.item.ItemResource item) g.item(item.toStack(), x, y);
+    }
+
     public static boolean patternAsOutput(GuiGraphicsExtractor g, Font font, net.minecraft.world.item.ItemStack stack, int x, int y) {
         dev.ironvault.crafting.PatternData data = dev.ironvault.crafting.PatternItem.data(stack);
         if (data == null) return false;
         if (data.mainOutput() instanceof net.neoforged.neoforge.transfer.fluid.FluidResource fluid && !fluid.isEmpty()) {
             FluidRender.icon(g, fluid, x, y);
+            smallCount(g, font, FluidRender.shortAmount(data.mainAmount()), x, y);
+            return true;
+        }
+        if (data.mainOutput() instanceof dev.ironvault.storage.ChemicalResource chemical && !chemical.isEmpty()) {
+            ChemicalRender.icon(g, chemical, x, y);
             smallCount(g, font, FluidRender.shortAmount(data.mainAmount()), x, y);
             return true;
         }

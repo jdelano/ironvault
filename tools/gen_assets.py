@@ -798,6 +798,8 @@ DRIVE_BAYS = len(DRIVE_COLS) * len(DRIVE_ROWS)
 # "cell": another mod's storage cell (Applied Energistics 2), drawn as a grey cell with a teal label.
 DRIVE_KINDS = [f"{t}{f}" for t in ["copper", "iron", "gold", "diamond", "netherite", "stellar", "galactic", "cosmic"]
                for f in ("", "_fluid", "_energy")] + ["cell"]
+# Chemical disks have their own palette, drive_disks_chemical.png, laid out the same way
+DRIVE_CHEMICAL_KINDS = [f"{t}_chemical" for t in ["copper", "iron", "gold", "diamond", "netherite", "stellar", "galactic", "cosmic"]]
 DRIVE_LIGHT_ROW = 14
 DRIVE_LIGHTS = {"green": "#3FD14A", "amber": "#F0B030", "red": "#E8402F"}
 
@@ -833,6 +835,17 @@ def tex_drive_disks():
         img.putpixel((i, DRIVE_LIGHT_ROW), rgb(color))
     img.putpixel((15, 15), rgb(BEZEL))
     save(img, "block", "drive_disks")
+    img = new(BEZEL)
+    for k, kind in enumerate(DRIVE_CHEMICAL_KINDS):
+        x0, y0 = (k % 4) * 4, (k // 4) * 2
+        body, dark, light = DISK_COLORS[kind.split("_")[0]]
+        for x in range(4):
+            img.putpixel((x0 + x, y0), rgb(light))
+            img.putpixel((x0 + x, y0 + 1), rgb(body))
+        img.putpixel((x0 + 1, y0 + 1), rgb(CHEMICAL_LABEL))
+        img.putpixel((x0 + 2, y0 + 1), rgb(CHEMICAL_BUBBLE))
+    img.putpixel((15, 15), rgb(BEZEL))
+    save(img, "block", "drive_disks_chemical")
 
 
 def tex_circuit(name="vault_circuit", board="#2F7D3A", edge="#1C4D24", trace="#E8C04A", chip="#26282C", led="#E04040",
@@ -862,6 +875,17 @@ FLUID_LABEL = "#2E62C9"
 FLUID_DROP = "#A8DCFF"
 
 
+CHEMICAL_LABEL = "#2F8F4E"
+CHEMICAL_BUBBLE = "#C4F5B0"
+
+
+def chemical_bubbles(img, x, y):
+    """Three gas bubbles in a 5x5 box whose top-left is (x, y): Mekanism's chemicals."""
+    for px, py in ((x + 1, y), (x + 3, y + 2), (x, y + 3), (x + 1, y + 4), (x + 4, y + 4)):
+        img.putpixel((px, py), rgb(CHEMICAL_BUBBLE))
+    img.putpixel((x + 3, y + 1), rgb("#FFFFFF"))
+
+
 def fluid_drop(img, x, y):
     """A 4x5 droplet whose top-left column is x, with its tip on row y."""
     rows = [(1, 2), (1, 2), (0, 3), (0, 3), (1, 2)]
@@ -881,14 +905,18 @@ def energy_bolt(img, x, y):
         img.putpixel((x + dx, y + dy), rgb(ENERGY_BOLT))
 
 
-def tex_disk(name, body, dark, light, fluid=False, energy=False):
+def tex_disk(name, body, dark, light, fluid=False, energy=False, chemical=False):
     img = new()
     d = ImageDraw.Draw(img)
     d.rectangle([2, 2, 13, 13], fill=rgb(body), outline=rgb(dark))
     d.line([3, 3, 12, 3], fill=rgb(light))
     d.rectangle([5, 2, 10, 6], fill=rgb("#B9BCC2"), outline=rgb("#6A6D73"))
     d.rectangle([8, 3, 9, 5], fill=rgb("#3B3D43"))
-    if fluid:
+    if chemical:
+        # Chemical disks: a green label with gas bubbles
+        d.rectangle([4, 7, 11, 13], fill=rgb(CHEMICAL_LABEL), outline=rgb(dark))
+        chemical_bubbles(img, 5, 8)
+    elif fluid:
         # Fluid disks: a blue label with a droplet
         d.rectangle([4, 7, 11, 13], fill=rgb(FLUID_LABEL), outline=rgb(dark))
         fluid_drop(img, 6, 8)
@@ -910,6 +938,17 @@ def tex_housing():
     d.rectangle([5, 2, 10, 6], fill=rgb("#B9BCC2"), outline=rgb("#6A6D73"))
     d.rectangle([5, 8, 10, 12], outline=rgb("#6A6D73"))
     save(img, "item", "disk_housing")
+
+
+def tex_chemical_housing():
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.rectangle([2, 2, 13, 13], outline=rgb("#5C5E64"), fill=rgb("#3B3D43"))
+    d.line([3, 3, 12, 3], fill=rgb("#A3A6AD"))
+    d.rectangle([5, 2, 10, 6], fill=rgb("#B9BCC2"), outline=rgb("#6A6D73"))
+    d.rectangle([4, 7, 11, 13], outline=rgb(CHEMICAL_LABEL))
+    chemical_bubbles(img, 5, 8)
+    save(img, "item", "chemical_disk_housing")
 
 
 def tex_fluid_housing():
@@ -1142,6 +1181,9 @@ def textures():
     tex_fluid_housing()
     for tier, colors in DISK_COLORS.items():
         tex_disk(f"{tier}_fluid_disk", *colors, fluid=True)
+    tex_chemical_housing()
+    for tier, colors in DISK_COLORS.items():
+        tex_disk(f"{tier}_chemical_disk", *colors, chemical=True)
     tex_energy_housing()
     for tier, colors in DISK_COLORS.items():
         tex_disk(f"{tier}_energy_disk", *colors, energy=True)
@@ -1230,6 +1272,13 @@ def disk_drive():
                 "textures": {"t": tex, "particle": tex},
                 "elements": [box(x0, x0 + 4, y0, [ux, uy, ux + 4, uy + 2])],
             })
+        for k, kind in enumerate(DRIVE_CHEMICAL_KINDS):
+            ux, uy = (k % 4) * 4, (k // 4) * 2
+            ctex = m("block/drive_disks_chemical")
+            write_json(os.path.join(ASSETS, "models", "block", "drive", f"disk_{kind}_{slot}.json"), {
+                "textures": {"t": ctex, "particle": ctex},
+                "elements": [box(x0, x0 + 4, y0, [ux, uy, ux + 4, uy + 2])],
+            })
         for i, light in enumerate(DRIVE_LIGHTS):
             write_json(os.path.join(ASSETS, "models", "block", "drive", f"light_{light}_{slot}.json"), {
                 "textures": {"t": tex, "particle": tex},
@@ -1244,7 +1293,7 @@ def disk_drive():
             f"facing={f}": {
                 "type": m("disk_drive"),
                 "base": variant(m(f"block/{name}"), y),
-                "disks": {kind: [variant(m(f"block/drive/disk_{kind}_{slot}"), y) for slot in range(DRIVE_BAYS)] for kind in DRIVE_KINDS},
+                "disks": {kind: [variant(m(f"block/drive/disk_{kind}_{slot}"), y) for slot in range(DRIVE_BAYS)] for kind in DRIVE_KINDS + DRIVE_CHEMICAL_KINDS},
                 "lights": {light: [variant(m(f"block/drive/light_{light}_{slot}"), y) for slot in range(DRIVE_BAYS)] for light in DRIVE_LIGHTS},
             } for f, y in HORIZONTAL.items()
         }})
@@ -1702,8 +1751,10 @@ def models():
     write_json(os.path.join(ASSETS, "items", "encoded_pattern.json"),
                {"model": {"type": m("encoded_pattern"), "sheet": {"type": "minecraft:model", "model": m("item/encoded_pattern")}}})
     block_item("fluid_ghost", "minecraft:item/bucket")
+    block_item("chemical_ghost", m("item/chemical_disk_housing"))
     for tier in TIERS:
         flat_item(f"{tier}_fluid_disk")
+        flat_item(f"{tier}_chemical_disk")
         flat_item(f"{tier}_energy_disk")
 
 
@@ -1959,24 +2010,24 @@ def tags():
     write_json(path, {"replace": False, "values": [m(b) for b in MINEABLE + FERRITE_BLOCKS]})
 
 
-def shaped(name, pattern, key, count=1, category="redstone"):
+def shaped(name, pattern, key, count=1, category="redstone", conditions=None):
     result = {"id": m(name)}
     if count > 1:
         result["count"] = count
-    write_json(os.path.join(DATA, "recipe", name + ".json"), {
-        "type": "minecraft:crafting_shaped", "category": category,
-        "key": key, "pattern": pattern, "result": result,
-    })
+    recipe = {"type": "minecraft:crafting_shaped", "category": category, "key": key, "pattern": pattern, "result": result}
+    if conditions:
+        recipe = {"neoforge:conditions": conditions, **recipe}
+    write_json(os.path.join(DATA, "recipe", name + ".json"), recipe)
 
 
-def shapeless(name, ingredients, count=1, category="redstone", result_id=None):
+def shapeless(name, ingredients, count=1, category="redstone", result_id=None, conditions=None):
     result = {"id": m(result_id or name)}
     if count > 1:
         result["count"] = count
-    write_json(os.path.join(DATA, "recipe", name + ".json"), {
-        "type": "minecraft:crafting_shapeless", "category": category,
-        "ingredients": ingredients, "result": result,
-    })
+    recipe = {"type": "minecraft:crafting_shapeless", "category": category, "ingredients": ingredients, "result": result}
+    if conditions:
+        recipe = {"neoforge:conditions": conditions, **recipe}
+    write_json(os.path.join(DATA, "recipe", name + ".json"), recipe)
 
 
 RECIPES = []
@@ -2060,6 +2111,13 @@ def recipes():
     for tier in TIERS:
         shapeless(f"{tier}_fluid_disk", [m("fluid_disk_housing"), m(f"{tier}_storage_chip")], category="misc")
     RECIPES.extend(["fluid_disk_housing"] + [f"{tier}_fluid_disk" for tier in TIERS])
+    # Chemical disks (Mekanism): a housing of copper and Mekanism's HDPE Sheets round a glass pane; the same chips.
+    # Their recipes only load with Mekanism installed.
+    mek = [{"type": "neoforge:mod_loaded", "modid": "mekanism"}]
+    shaped("chemical_disk_housing", ["CHC", "HPH", "CCC"], {"C": Cu, "H": "mekanism:hdpe_sheet", "P": "#c:glass_panes"},
+           category="misc", conditions=mek)
+    for tier in TIERS:
+        shapeless(f"{tier}_chemical_disk", [m("chemical_disk_housing"), m(f"{tier}_storage_chip")], category="misc", conditions=mek)
     # FE disks: an FE Disk Housing (a block of redstone where the fluid housing has a bucket) and the same chips
     shaped("energy_disk_housing", ["CPC", "CRC", "CCC"], {"C": Cu, "P": "#c:glass_panes", "R": "minecraft:redstone_block"}, category="misc")
     for tier in TIERS:
@@ -2719,6 +2777,16 @@ def build_lang():
         "gui.ironvault.wireless_cards.hint": "Range and expansion cards",
         "item.ironvault.disk_housing": "Disk Housing",
         "item.ironvault.fluid_disk_housing": "Fluid Disk Housing",
+        "item.ironvault.chemical_disk_housing": "Chemical Disk Housing",
+        "item.ironvault.chemical_ghost": "Chemical",
+        "item.ironvault.copper_chemical_disk": "Copper Chemical Disk",
+        "item.ironvault.iron_chemical_disk": "Iron Chemical Disk",
+        "item.ironvault.gold_chemical_disk": "Gold Chemical Disk",
+        "item.ironvault.diamond_chemical_disk": "Diamond Chemical Disk",
+        "item.ironvault.netherite_chemical_disk": "Netherite Chemical Disk",
+        "item.ironvault.stellar_chemical_disk": "Stellar Chemical Disk",
+        "item.ironvault.galactic_chemical_disk": "Galactic Chemical Disk",
+        "item.ironvault.cosmic_chemical_disk": "Cosmic Chemical Disk",
         "item.ironvault.copper_fluid_disk": "Copper Fluid Disk",
         "item.ironvault.iron_fluid_disk": "Iron Fluid Disk",
         "item.ironvault.gold_fluid_disk": "Gold Fluid Disk",
@@ -2787,6 +2855,8 @@ def build_lang():
         "tooltip.ironvault.disk.types": "Types: %s / %s",
         "tooltip.ironvault.disk.buckets": "Buckets: %s / %s",
         "tooltip.ironvault.disk.fluid_types": "Fluids: %s / %s",
+        "tooltip.ironvault.disk.chemical_types": "Chemicals: %s / %s",
+        "tooltip.ironvault.disk.needs_mekanism": "Needs Mekanism",
         "tooltip.ironvault.disk.energy": "Energy: %s / %s FE",
         "gui.ironvault.drive.energy": "FE: %s / %s",
         "gui.ironvault.drive.total_short": "%s / %s (%s%%)",
@@ -3282,6 +3352,25 @@ def build_lang():
         "galactic_fluid_disk": ["Stores 4,194,304 buckets of up to 256 fluids.", "Put it in a Disk Drive (or sneak-use it on one).",
                                 "Sneak-use in the air while empty to take it apart."],
         "cosmic_fluid_disk": ["Stores 16,777,216 buckets of up to 512 fluids.", "Put it in a Disk Drive (or sneak-use it on one).",
+                              "Sneak-use in the air while empty to take it apart."],
+        "chemical_disk_housing": ["Combine with a Storage Chip to make a Chemical",
+                                  "Disk for Mekanism's gases, infusions, pigments",
+                                  "and slurries. Sneak-use an empty disk to get both back."],
+        "copper_chemical_disk": ["Stores 1,024 buckets of up to 8 Mekanism chemicals.", "Put it in a Vault Chest or Disk Drive (or sneak-use it on one).",
+                              "Sneak-use in the air while empty to take it apart."],
+        "iron_chemical_disk": ["Stores 4,096 buckets of up to 16 Mekanism chemicals.", "Put it in a Disk Drive (or sneak-use it on one).",
+                              "Sneak-use in the air while empty to take it apart."],
+        "gold_chemical_disk": ["Stores 16,384 buckets of up to 16 Mekanism chemicals.", "Put it in a Disk Drive (or sneak-use it on one).",
+                              "Sneak-use in the air while empty to take it apart."],
+        "diamond_chemical_disk": ["Stores 65,536 buckets of up to 32 Mekanism chemicals.", "Put it in a Disk Drive (or sneak-use it on one).",
+                              "Sneak-use in the air while empty to take it apart."],
+        "netherite_chemical_disk": ["Stores 262,144 buckets of up to 64 Mekanism chemicals.", "Put it in a Disk Drive (or sneak-use it on one).",
+                              "Sneak-use in the air while empty to take it apart."],
+        "stellar_chemical_disk": ["Stores 1,048,576 buckets of up to 128 Mekanism chemicals.", "Put it in a Disk Drive (or sneak-use it on one).",
+                              "Sneak-use in the air while empty to take it apart."],
+        "galactic_chemical_disk": ["Stores 4,194,304 buckets of up to 256 Mekanism chemicals.", "Put it in a Disk Drive (or sneak-use it on one).",
+                              "Sneak-use in the air while empty to take it apart."],
+        "cosmic_chemical_disk": ["Stores 16,777,216 buckets of up to 512 Mekanism chemicals.", "Put it in a Disk Drive (or sneak-use it on one).",
                               "Sneak-use in the air while empty to take it apart."],
         "copper_storage_chip": ["Combine with a Disk Housing: 1,024 items,", "or a Fluid Disk Housing: 1,024 buckets."],
         "copper_storage_disk": ["Stores 1,024 items of up to 32 types.", "Put it in a Vault Chest or Disk Drive, or sneak-",

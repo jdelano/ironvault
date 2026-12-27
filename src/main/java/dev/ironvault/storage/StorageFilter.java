@@ -107,7 +107,7 @@ public final class StorageFilter {
         if (resource.isEmpty()) return false;
         if (tags.matches(resource)) return true;
         for (ItemStack f : items) {
-            if (f.isEmpty() || GhostFluid.isFluid(f)) continue;
+            if (f.isEmpty() || GhostFluid.isFluid(f) || dev.ironvault.crafting.GhostChemical.isChemical(f)) continue;
             if (exact ? resource.equals(ItemResource.of(f)) : resource.is(f.getItem())) return true;
         }
         return false;
@@ -132,6 +132,26 @@ public final class StorageFilter {
 
     public boolean accepts(FluidResource resource) {
         return isEmpty() || whitelist == listed(resource);
+    }
+
+    public boolean accepts(ChemicalResource resource) {
+        return isEmpty() || whitelist == listed(resource);
+    }
+
+    public boolean listed(ChemicalResource resource) {
+        return listed(items.getItems(), exact, tags, resource);
+    }
+
+    /** Whether a chemical marker, the chemical in a listed Mekanism tank, or {@code tags} list a chemical. */
+    public static boolean listed(java.util.List<ItemStack> items, boolean exact, TagFilter tags, ChemicalResource resource) {
+        if (resource.isEmpty()) return false;
+        if (tags.matches(resource)) return true;
+        for (ItemStack f : items) {
+            if (f.isEmpty()) continue;
+            ChemicalResource listed = dev.ironvault.crafting.GhostChemical.isChemical(f) ? dev.ironvault.crafting.GhostChemical.resource(f) : Chemicals.contained(f);
+            if (resource.equals(listed)) return true;
+        }
+        return false;
     }
 
     public void save(ValueOutput output) {

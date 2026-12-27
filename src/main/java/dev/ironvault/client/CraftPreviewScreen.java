@@ -203,7 +203,7 @@ public class CraftPreviewScreen extends Screen {
         Totals itemTotals = Totals.ZERO;
         Totals fluidTotals = Totals.ZERO;
         for (Row row : built) {
-            if (Resources.isFluid(row.resource())) fluidTotals = fluidTotals.plus(row);
+            if (Resources.bucketed(row.resource())) fluidTotals = fluidTotals.plus(row);
             else itemTotals = itemTotals.plus(row);
         }
         items = itemTotals;

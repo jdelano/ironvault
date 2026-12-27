@@ -175,7 +175,8 @@ dependencies {
         localRuntime "curse.maven:iron-jetpacks-284497:${iron_jetpacks_file}"
         localRuntime "curse.maven:cucumber-272335:${cucumber_file}"
     }
-    // Mekanism: not a dependency; add -PwithMekanism to run it alongside Iron Vault (its cables meeting Iron Vault's)
+    // Mekanism (optional): compile against its API for chemical disks and chemicals on the network; add -PwithMekanism to run it
+    compileOnly "curse.maven:mekanism-1850483:${mekanism_file}"
     if (project.hasProperty("withMekanism")) {
         localRuntime "curse.maven:mekanism-1850483:${mekanism_file}"
     }

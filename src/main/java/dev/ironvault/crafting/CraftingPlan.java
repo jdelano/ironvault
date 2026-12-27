@@ -540,11 +540,11 @@ public final class CraftingPlan {
             int itemTypes = 0;
             int fluidTypes = 0;
             for (Resource r : held.keySet()) {
-                if (Resources.isFluid(r)) fluidTypes++;
+                if (Resources.bucketed(r)) fluidTypes++;
                 else itemTypes++;
             }
             if (intermediate && !held.containsKey(out)) {
-                if (Resources.isFluid(out)) fluidTypes++;
+                if (Resources.bucketed(out)) fluidTypes++;
                 else itemTypes++;
             }
             memoryTypes = Math.max(memoryTypes, itemTypes);
@@ -562,7 +562,7 @@ public final class CraftingPlan {
                     long used = Math.min(want, have);
                     if (used == 0) continue;
                     want -= used;
-                    if (Resources.isFluid(r)) fluid -= used;
+                    if (Resources.bucketed(r)) fluid -= used;
                     else items -= used;
                     if (used == have) held.remove(r);
                     else held.put(r, have - used);
@@ -570,7 +570,7 @@ public final class CraftingPlan {
             }
             if (intermediate) {
                 held.merge(out, made, CraftingPlan::saturatedAdd);
-                if (Resources.isFluid(out)) fluid = saturatedAdd(fluid, made);
+                if (Resources.bucketed(out)) fluid = saturatedAdd(fluid, made);
                 else items = saturatedAdd(items, made);
             }
             for (Map.Entry<Resource, Long> extra : byproducts(step.pattern()).entrySet()) {
@@ -578,7 +578,7 @@ public final class CraftingPlan {
                 if (keep <= 0) continue;
                 byproductsLeft.merge(extra.getKey(), -keep, Long::sum);
                 held.merge(extra.getKey(), keep, CraftingPlan::saturatedAdd);
-                if (Resources.isFluid(extra.getKey())) fluid = saturatedAdd(fluid, keep);
+                if (Resources.bucketed(extra.getKey())) fluid = saturatedAdd(fluid, keep);
                 else items = saturatedAdd(items, keep);
             }
             memoryItems = Math.max(memoryItems, items);

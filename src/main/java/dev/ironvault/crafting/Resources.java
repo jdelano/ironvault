@@ -1,5 +1,6 @@
 package dev.ironvault.crafting;
 
+import dev.ironvault.storage.ChemicalResource;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import java.util.Comparator;
@@ -23,44 +24,73 @@ public final class Resources {
     }
 
     private static final Codec<FluidResource> FLUID_CODEC = FluidResource.CODEC.fieldOf("fluid").codec();
+    private static final Codec<ChemicalResource> CHEMICAL_CODEC = ChemicalResource.CODEC.fieldOf("chemical").codec();
+    private static final Codec<Resource> NON_ITEM_CODEC = Codec.either(FLUID_CODEC, CHEMICAL_CODEC).xmap(
+            either -> either.map(fluid -> (Resource) fluid, chemical -> chemical),
+            resource -> resource instanceof FluidResource fluid ? Either.left(fluid) : Either.right((ChemicalResource) resource));
 
-    /** Items save as themselves and fluids as {@code {"fluid": ...}}, so jobs saved before fluids existed still load. */
-    public static final Codec<Resource> CODEC = Codec.either(ItemResource.CODEC, FLUID_CODEC).xmap(
-            either -> either.map(item -> (Resource) item, fluid -> fluid),
-            resource -> resource instanceof FluidResource fluid ? Either.right(fluid) : Either.left((ItemResource) resource));
+    /**
+     * Items save as themselves, fluids as {@code {"fluid": ...}} and Mekanism chemicals as {@code {"chemical": id}}, so
+     * jobs saved before fluids existed still load.
+     */
+    public static final Codec<Resource> CODEC = Codec.either(ItemResource.CODEC, NON_ITEM_CODEC).xmap(
+            either -> either.map(item -> (Resource) item, other -> other),
+            resource -> resource instanceof ItemResource item ? Either.left(item) : Either.right(resource));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, Resource> STREAM_CODEC = new StreamCodec<>() {
         @Override
         public Resource decode(RegistryFriendlyByteBuf buf) {
-            return buf.readBoolean() ? FluidResource.STREAM_CODEC.decode(buf) : ItemResource.STREAM_CODEC.decode(buf);
+            return switch (buf.readByte()) {
+                case 1 -> FluidResource.STREAM_CODEC.decode(buf);
+                case 2 -> ChemicalResource.STREAM_CODEC.decode(buf);
+                default -> ItemResource.STREAM_CODEC.decode(buf);
+            };
         }
 
         @Override
         public void encode(RegistryFriendlyByteBuf buf, Resource resource) {
-            boolean fluid = resource instanceof FluidResource;
-            buf.writeBoolean(fluid);
-            if (fluid) FluidResource.STREAM_CODEC.encode(buf, (FluidResource) resource);
-            else ItemResource.STREAM_CODEC.encode(buf, (ItemResource) resource);
+            if (resource instanceof FluidResource fluid) {
+                buf.writeByte(1);
+                FluidResource.STREAM_CODEC.encode(buf, fluid);
+            } else if (resource instanceof ChemicalResource chemical) {
+                buf.writeByte(2);
+                ChemicalResource.STREAM_CODEC.encode(buf, chemical);
+            } else {
+                buf.writeByte(0);
+                ItemResource.STREAM_CODEC.encode(buf, (ItemResource) resource);
+            }
         }
     };
 
     /** Items first, each kind by registry name. */
-    public static final Comparator<Resource> ORDER = Comparator.comparing(Resources::isFluid)
+    public static final Comparator<Resource> ORDER = Comparator.comparingInt(Resources::kind)
             .thenComparing(Resources::id).thenComparingInt(Object::hashCode);
 
-    public static boolean isFluid(Resource resource) {
-        return resource instanceof FluidResource;
+    /** 0 for items, 1 for fluids, 2 for chemicals. */
+    public static int kind(Resource resource) {
+        return resource instanceof FluidResource ? 1 : resource instanceof ChemicalResource ? 2 : 0;
+    }
+
+    /** Measured in millibuckets: a fluid or a Mekanism chemical. */
+    public static boolean bucketed(Resource resource) {
+        return resource instanceof FluidResource || resource instanceof ChemicalResource;
+    }
+
+    public static boolean isChemical(Resource resource) {
+        return resource instanceof ChemicalResource;
     }
 
     public static String id(Resource resource) {
         if (resource instanceof FluidResource fluid) return BuiltInRegistries.FLUID.getKey(fluid.getFluid()).toString();
         if (resource instanceof ItemResource item) return BuiltInRegistries.ITEM.getKey(item.getItem()).toString();
+        if (resource instanceof ChemicalResource chemical) return chemical.id().toString();
         return "";
     }
 
     public static Component name(Resource resource) {
         if (resource instanceof FluidResource fluid) return fluid.getHoverName();
         if (resource instanceof ItemResource item) return item.toStack().getHoverName();
+        if (resource instanceof ChemicalResource chemical) return chemical.name();
         return Component.empty();
     }
 
@@ -71,12 +101,13 @@ public final class Resources {
             ItemStack bucket = fluid.getFluid().getBucket().getDefaultInstance();
             return bucket.isEmpty() ? new ItemStack(Items.BUCKET) : bucket;
         }
+        if (resource instanceof ChemicalResource chemical) return GhostChemical.stack(chemical, 1000);
         return ItemStack.EMPTY;
     }
 
     /** "1,234" for items; "250 mB", "1.5 B", "64 B" for fluids. */
     public static String amount(Resource resource, long amount) {
-        if (!isFluid(resource)) return String.format(Locale.ROOT, "%,d", amount);
+        if (!bucketed(resource)) return String.format(Locale.ROOT, "%,d", amount);
         return fluidAmount(amount);
     }
 
@@ -89,7 +120,7 @@ public final class Resources {
     /** "64 × Iron Ingot" or "1.5 B Water". */
     public static Component line(Resource resource, long amount) {
         String count = amount(resource, amount);
-        return isFluid(resource) ? Component.literal(count + " ").append(name(resource))
+        return bucketed(resource) ? Component.literal(count + " ").append(name(resource))
                 : Component.literal(count + " × ").append(name(resource));
     }
 }

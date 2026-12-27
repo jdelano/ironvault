@@ -161,6 +161,7 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
         Map<Resource, Long> contents = new LinkedHashMap<>();
         if (media.items != null) media.items.collect(cast(contents));
         if (media.fluids != null) media.fluids.collect(cast(contents));
+        if (media.chemicals != null) media.chemicals.collect(cast(contents));
         return contents.isEmpty();
     }
 
@@ -195,6 +196,20 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
                 moved += stored;
             }
         }
+        if (media.chemicals != null) {
+            long budget = IO_FLUID;
+            Map<dev.ironvault.storage.ChemicalResource, Long> contents = new LinkedHashMap<>();
+            media.chemicals.collect(contents);
+            for (var e : contents.entrySet()) {
+                if (budget <= 0) break;
+                long fits = network.insertChemical(e.getKey(), Math.min(budget, e.getValue()), true);
+                long taken = fits > 0 ? media.chemicals.extract(e.getKey(), fits, false) : 0;
+                long stored = taken > 0 ? network.insertChemical(e.getKey(), taken, false) : 0;
+                if (stored < taken) media.chemicals.insert(e.getKey(), taken - stored, false);
+                budget -= stored;
+                moved += stored;
+            }
+        }
         return moved;
     }
 
@@ -221,6 +236,18 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
                 long got = fits > 0 ? network.extractFluid(e.getKey(), fits, false) : 0;
                 long put = got > 0 ? media.fluids.insert(e.getKey(), got, false) : 0;
                 if (put < got) network.insertFluid(e.getKey(), got - put, false);
+                budget -= put;
+                moved += put;
+            }
+        }
+        if (media.chemicals != null) {
+            long budget = IO_FLUID;
+            for (var e : network.chemicalSnapshot().entrySet()) {
+                if (budget <= 0) break;
+                long fits = media.chemicals.insert(e.getKey(), Math.min(budget, e.getValue()), true);
+                long got = fits > 0 ? network.extractChemical(e.getKey(), fits, false) : 0;
+                long put = got > 0 ? media.chemicals.insert(e.getKey(), got, false) : 0;
+                if (put < got) network.insertChemical(e.getKey(), got - put, false);
                 budget -= put;
                 moved += put;
             }
@@ -330,6 +357,7 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
         Map<Resource, Long> contents = new LinkedHashMap<>();
         if (media.items != null) media.items.collect(cast(contents));
         if (media.fluids != null) media.fluids.collect(cast(contents));
+        if (media.chemicals != null) media.chemicals.collect(cast(contents));
         if (stack.getItem() instanceof StorageDiskItem) {
             update(f -> f.fromContents(DiskFilter.ghosts(contents)));
             return;
@@ -366,9 +394,16 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
         if (from.identity == to.identity) return MoveResult.of(Outcome.SAME_DISK);
         boolean items = from.items != null && to.items != null;
         boolean fluids = from.fluids != null && to.fluids != null;
-        if (!items && !fluids) return MoveResult.of(Outcome.KINDS_DIFFER);
+        boolean chemicals = from.chemicals != null && to.chemicals != null;
+        if (!items && !fluids && !chemicals) return MoveResult.of(Outcome.KINDS_DIFFER);
         long[] itemCounts = items ? move(from.items, to.items) : new long[2];
         long[] fluidCounts = fluids ? move(from.fluids, to.fluids) : new long[2];
+        if (chemicals) {
+            // Chemicals count with fluids: both in millibuckets
+            long[] chemicalCounts = move(from.chemicals, to.chemicals);
+            fluidCounts[0] += chemicalCounts[0];
+            fluidCounts[1] += chemicalCounts[1];
+        }
         from.finish();
         to.finish();
         slots.setChanged();

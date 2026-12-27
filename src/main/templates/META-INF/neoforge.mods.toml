@@ -135,6 +135,14 @@ file="META-INF/accesstransformer.cfg"
     ordering="NONE"
     side="BOTH"
 
+# Optional: Mekanism chemicals in chemical disks, terminals, buses, Interfaces and patterns.
+[[dependencies.${mod_id}]]
+    modId="mekanism"
+    type="optional"
+    versionRange="[10.8,)"
+    ordering="NONE"
+    side="BOTH"
+
 # Optional: Applied Energistics 2 storage cells (and other mods' cells built on its API) work in Disk Drives.
 [[dependencies.${mod_id}]]
     modId="ae2"

@@ -69,6 +69,14 @@ public final class TagFilter {
         return false;
     }
 
+    /** A chemical matches a mod term ({@code @mekanism}) or a chemical tag of the same name. */
+    public boolean matches(ChemicalResource resource) {
+        if (resource.isEmpty() || isEmpty()) return false;
+        if (!mods.isEmpty() && mods.contains(resource.id().getNamespace())) return true;
+        for (TagKey<Item> tag : itemTags) if (Chemicals.inTag(resource, tag.location())) return true;
+        return false;
+    }
+
     public boolean matches(FluidResource resource) {
         if (resource.isEmpty() || isEmpty()) return false;
         if (!mods.isEmpty() && mods.contains(BuiltInRegistries.FLUID.getKey(resource.getFluid()).getNamespace())) return true;

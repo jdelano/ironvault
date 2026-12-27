@@ -489,7 +489,7 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
 
     /** "64x Raw Iron", or "2 B Lava" for a fluid. */
     private static Component shortItem(dev.ironvault.packet.ResourceEntry e) {
-        String amount = dev.ironvault.crafting.Resources.isFluid(e.resource())
+        String amount = dev.ironvault.crafting.Resources.bucketed(e.resource())
                 ? dev.ironvault.crafting.Resources.fluidAmount(e.amount()) : String.format("%,dx", e.amount());
         return Component.literal(amount + " ").append(dev.ironvault.crafting.Resources.name(e.resource()));
     }

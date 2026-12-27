@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "H": "mekanism:hdpe_sheet",
+    "P": "#c:glass_panes"
+  },
+  "pattern": [
+    "CHC",
+    "HPH",
+    "CCC"
+  ],
+  "result": {
+    "id": "ironvault:chemical_disk_housing"
+  }
+}

@@ -24,8 +24,8 @@ public class FluidDiskItem extends StorageDiskItem {
     }
 
     @Override
-    public boolean isFluid() {
-        return true;
+    public dev.ironvault.storage.DiskKind kind() {
+        return dev.ironvault.storage.DiskKind.FLUID;
     }
 
     @Override

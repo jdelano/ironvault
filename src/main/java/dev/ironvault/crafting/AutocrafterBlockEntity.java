@@ -149,6 +149,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     };
     private DiskInventory builtin = new DiskInventory();
     private FluidDiskInventory builtinFluid = new FluidDiskInventory();
+    /** Built-in memory for Mekanism chemicals, as large as the one for fluids. */
+    private dev.ironvault.storage.ChemicalDiskInventory builtinChemical = new dev.ironvault.storage.ChemicalDiskInventory();
     private final Deque<CraftingJob> jobs = new ArrayDeque<>();
     /** The disks' tooltips (items stored) need refreshing. */
     private boolean usageDirty = true;
@@ -476,6 +478,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         };
         builtin.setOnChange(this::setChanged);
         builtinFluid.setOnChange(this::setChanged);
+        builtinChemical.setOnChange(this::setChanged);
     }
 
     /** Only crafting patterns: processing patterns belong in a Pattern Provider. */
@@ -535,7 +538,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private static @Nullable ResourceInventory<?> diskContents(ItemStack stack, MinecraftServer server) {
         UUID id = stack.get(ModComponents.DISK_ID.get());
         if (id == null || !(stack.getItem() instanceof StorageDiskItem disk)) return null;
-        return disk.isFluid() ? FluidDiskSavedData.get(server).find(id) : DiskSavedData.get(server).find(id);
+        return disk.kind().files(server).find(id);
     }
 
     public SimpleContainer getPatterns() {
@@ -629,17 +632,20 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         List<CraftingMemory.Part> parts = new ArrayList<>(2 + DISK_SLOTS);
         boolean advanced = isAdvanced();
         parts.add(new CraftingMemory.Part(builtin, advanced ? ADVANCED_CAPACITY : BUILTIN_CAPACITY,
-                advanced ? ADVANCED_TYPES : BUILTIN_TYPES, false));
+                advanced ? ADVANCED_TYPES : BUILTIN_TYPES, 0));
         parts.add(new CraftingMemory.Part(builtinFluid, advanced ? ADVANCED_FLUID : BUILTIN_FLUID,
-                advanced ? ADVANCED_FLUID_TYPES : BUILTIN_FLUID_TYPES, true));
+                advanced ? ADVANCED_FLUID_TYPES : BUILTIN_FLUID_TYPES, 1));
+        // The chemical part only counts with Mekanism there, so the memory shown without it is as before
+        if (dev.ironvault.storage.Chemicals.available()) {
+            parts.add(new CraftingMemory.Part(builtinChemical, advanced ? ADVANCED_FLUID : BUILTIN_FLUID,
+                    advanced ? ADVANCED_FLUID_TYPES : BUILTIN_FLUID_TYPES, 2));
+        }
         if (level instanceof ServerLevel serverLevel) {
-            DiskSavedData items = DiskSavedData.get(serverLevel.getServer());
-            FluidDiskSavedData fluids = FluidDiskSavedData.get(serverLevel.getServer());
             for (int i = 0; i < DISK_SLOTS; i++) {
                 ItemStack stack = disks.getItem(i);
                 if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
-                ResourceInventory<?> inv = disk.isFluid() ? fluids.getOrCreate(ensureId(stack)) : items.getOrCreate(ensureId(stack));
-                parts.add(new CraftingMemory.Part(inv, disk.capacity(), disk.maxTypes(), disk.isFluid()));
+                ResourceInventory<?> inv = disk.kind().files(serverLevel.getServer()).getOrCreate(ensureId(stack));
+                parts.add(new CraftingMemory.Part(inv, disk.capacity(), disk.maxTypes(), disk.kind().ordinal()));
             }
         }
         return new CraftingMemory(parts);
@@ -666,12 +672,12 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         long need = 0;
         int types = 0;
         for (CraftingJob job : jobs) {
-            need = Math.max(need, disk.isFluid() ? job.memoryFluid() : job.memoryItems());
-            types = Math.max(types, disk.isFluid() ? job.memoryFluidTypes() : job.memoryTypes());
+            need = Math.max(need, disk.kind().bucketed() ? job.memoryFluid() : job.memoryItems());
+            types = Math.max(types, disk.kind().bucketed() ? job.memoryFluidTypes() : job.memoryTypes());
         }
         CraftingMemory memory = memory();
-        long room = disk.isFluid() ? memory.fluidCapacity() : memory.capacity();
-        int kinds = disk.isFluid() ? memory.fluidMaxTypes() : memory.maxTypes();
+        long room = disk.kind().bucketed() ? memory.fluidCapacity() : memory.capacity();
+        int kinds = disk.kind().bucketed() ? memory.fluidMaxTypes() : memory.maxTypes();
         return room - disk.capacity() >= need && kinds - disk.maxTypes() >= types;
     }
 
@@ -700,8 +706,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         for (int i = 0; i < DISK_SLOTS; i++) {
             ItemStack stack = disks.getItem(i);
             if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
-            ResourceInventory<?> inv = disk.isFluid() ? FluidDiskSavedData.get(level.getServer()).getOrCreate(ensureId(stack))
-                    : DiskSavedData.get(level.getServer()).getOrCreate(ensureId(stack));
+            ResourceInventory<?> inv = disk.kind().files(level.getServer()).getOrCreate(ensureId(stack));
             ModComponents.DiskUsage usage = new ModComponents.DiskUsage(inv.total(), inv.types());
             if (!usage.equals(stack.get(ModComponents.DISK_USAGE.get()))) {
                 stack.set(ModComponents.DISK_USAGE.get(), usage);
@@ -917,6 +922,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         ContainerHelper.saveAllItems(output.child("upgrades"), upgrades.getItems());
         output.store("memory", DiskInventory.CODEC, builtin);
         output.store("fluid_memory", FluidDiskInventory.CODEC, builtinFluid);
+        if (builtinChemical.total() > 0) output.store("chemical_memory", dev.ironvault.storage.ChemicalDiskInventory.CODEC, builtinChemical);
         output.store("jobs", CraftingJob.CODEC.listOf(), List.copyOf(jobs));
         standalone.save(output);
         output.putInt("standalone_energy", standaloneEnergy.getAmountAsInt());
@@ -938,6 +944,9 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         builtin.setOnChange(this::setChanged);
         builtinFluid = input.read("fluid_memory", FluidDiskInventory.CODEC).orElseGet(FluidDiskInventory::new);
         builtinFluid.setOnChange(this::setChanged);
+        builtinChemical = input.read("chemical_memory", dev.ironvault.storage.ChemicalDiskInventory.CODEC)
+                .orElseGet(dev.ironvault.storage.ChemicalDiskInventory::new);
+        builtinChemical.setOnChange(this::setChanged);
         jobs.clear();
         input.read("jobs", CraftingJob.CODEC.listOf()).ifPresent(jobs::addAll);
         standalone.load(input);
@@ -976,6 +985,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         });
         builtin = new DiskInventory();
         builtinFluid = new FluidDiskInventory();
+        builtinChemical = new dev.ironvault.storage.ChemicalDiskInventory();
         if (level instanceof ServerLevel serverLevel) refreshDiskUsage(serverLevel);
         Containers.dropContents(level, pos, patterns);
         Containers.dropContents(level, pos, disks);

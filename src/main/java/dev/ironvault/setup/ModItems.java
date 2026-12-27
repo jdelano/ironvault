@@ -99,6 +99,9 @@ public final class ModItems {
     /** Stands for a fluid in the pattern encoder's ghost grid; never a real item. */
     public static final DeferredItem<dev.ironvault.crafting.GhostFluid.Marker> FLUID_GHOST = ITEMS.registerItem("fluid_ghost",
             dev.ironvault.crafting.GhostFluid.Marker::new);
+    /** Stands for a Mekanism chemical in a ghost slot; never a real item. */
+    public static final DeferredItem<dev.ironvault.crafting.GhostChemical.Marker> CHEMICAL_GHOST = ITEMS.registerItem("chemical_ghost",
+            dev.ironvault.crafting.GhostChemical.Marker::new);
     public static final DeferredItem<dev.ironvault.crafting.PatternItem> ENCODED_PATTERN = ITEMS.registerItem("encoded_pattern",
             dev.ironvault.crafting.PatternItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<Item> DISK_HOUSING = ITEMS.registerSimpleItem("disk_housing");
@@ -146,6 +149,25 @@ public final class ModItems {
             p -> new FluidDiskItem(p, DiskTier.GALACTIC, GALACTIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
     public static final DeferredItem<FluidDiskItem> COSMIC_FLUID_DISK = ITEMS.registerItem("cosmic_fluid_disk",
             p -> new FluidDiskItem(p, DiskTier.COSMIC, COSMIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+
+    // Chemical disks: Mekanism's gases, infusion types, pigments and slurries (useful with Mekanism installed)
+    public static final DeferredItem<Item> CHEMICAL_DISK_HOUSING = ITEMS.registerSimpleItem("chemical_disk_housing");
+    public static final DeferredItem<dev.ironvault.item.ChemicalDiskItem> COPPER_CHEMICAL_DISK = ITEMS.registerItem("copper_chemical_disk",
+            p -> new dev.ironvault.item.ChemicalDiskItem(p, DiskTier.COPPER, COPPER_CHIP), p -> p.stacksTo(1));
+    public static final DeferredItem<dev.ironvault.item.ChemicalDiskItem> IRON_CHEMICAL_DISK = ITEMS.registerItem("iron_chemical_disk",
+            p -> new dev.ironvault.item.ChemicalDiskItem(p, DiskTier.IRON, IRON_CHIP), p -> p.stacksTo(1));
+    public static final DeferredItem<dev.ironvault.item.ChemicalDiskItem> GOLD_CHEMICAL_DISK = ITEMS.registerItem("gold_chemical_disk",
+            p -> new dev.ironvault.item.ChemicalDiskItem(p, DiskTier.GOLD, GOLD_CHIP), p -> p.stacksTo(1));
+    public static final DeferredItem<dev.ironvault.item.ChemicalDiskItem> DIAMOND_CHEMICAL_DISK = ITEMS.registerItem("diamond_chemical_disk",
+            p -> new dev.ironvault.item.ChemicalDiskItem(p, DiskTier.DIAMOND, DIAMOND_CHIP), p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
+    public static final DeferredItem<dev.ironvault.item.ChemicalDiskItem> NETHERITE_CHEMICAL_DISK = ITEMS.registerItem("netherite_chemical_disk",
+            p -> new dev.ironvault.item.ChemicalDiskItem(p, DiskTier.NETHERITE, NETHERITE_CHIP), p -> p.stacksTo(1).rarity(Rarity.RARE).fireResistant());
+    public static final DeferredItem<dev.ironvault.item.ChemicalDiskItem> STELLAR_CHEMICAL_DISK = ITEMS.registerItem("stellar_chemical_disk",
+            p -> new dev.ironvault.item.ChemicalDiskItem(p, DiskTier.STELLAR, STELLAR_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<dev.ironvault.item.ChemicalDiskItem> GALACTIC_CHEMICAL_DISK = ITEMS.registerItem("galactic_chemical_disk",
+            p -> new dev.ironvault.item.ChemicalDiskItem(p, DiskTier.GALACTIC, GALACTIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<dev.ironvault.item.ChemicalDiskItem> COSMIC_CHEMICAL_DISK = ITEMS.registerItem("cosmic_chemical_disk",
+            p -> new dev.ironvault.item.ChemicalDiskItem(p, DiskTier.COSMIC, COSMIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
 
     // FE disks: an FE Disk Housing (made with a block of redstone) and the same storage chips
     public static final DeferredItem<Item> ENERGY_DISK_HOUSING = ITEMS.registerSimpleItem("energy_disk_housing");

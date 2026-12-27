@@ -26,11 +26,18 @@ import org.jspecify.annotations.Nullable;
 final class DiskMedia {
     final @Nullable ItemStorage items;
     final @Nullable FluidStorage fluids;
+    final dev.ironvault.network.@Nullable ChemicalStorage chemicals;
     /** Two views with the same identity are the same disk (a creative copy shares its contents with the original). */
     final Object identity;
     private final Runnable finish;
 
     private DiskMedia(@Nullable ItemStorage items, @Nullable FluidStorage fluids, Object identity, Runnable finish) {
+        this(items, fluids, null, identity, finish);
+    }
+
+    private DiskMedia(@Nullable ItemStorage items, @Nullable FluidStorage fluids, dev.ironvault.network.@Nullable ChemicalStorage chemicals,
+                      Object identity, Runnable finish) {
+        this.chemicals = chemicals;
         this.items = items;
         this.fluids = fluids;
         this.identity = identity;
@@ -45,6 +52,12 @@ final class DiskMedia {
         if (stack.getItem() instanceof StorageDiskItem disk) {
             UUID id = ensureId(stack);
             DiskFilter filter = filtered ? DiskFilter.of(stack) : DiskFilter.NONE;
+            if (disk.kind() == dev.ironvault.storage.DiskKind.CHEMICAL) {
+                var inv = dev.ironvault.storage.ChemicalDiskSavedData.get(server).getOrCreate(id);
+                var storage = new dev.ironvault.storage.ChemicalDiskStorage(inv, disk.tier(), () -> {});
+                storage.withDiskFilter(filter);
+                return new DiskMedia(null, null, storage, inv, () -> refreshUsage(stack, inv));
+            }
             if (disk.isFluid()) {
                 var inv = FluidDiskSavedData.get(server).getOrCreate(id);
                 FluidDiskStorage storage = new FluidDiskStorage(inv, disk.tier(), () -> {});

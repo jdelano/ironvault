@@ -180,7 +180,7 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
 
     /** How much of an item, or how many mB of a fluid, the network holds. */
     static long stock(StorageNetwork network, Resource resource) {
-        return resource instanceof FluidResource fluid ? network.countFluid(fluid) : network.count((ItemResource) resource);
+        return network.countAny(resource);
     }
 
     /** Picks the item (or fluid) a job keeps in stock; a new one starts with fresh settings (switched off). */
@@ -360,7 +360,7 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
     static Map<Resource, Long> spare(Map<Resource, Long> snapshot, int keep) {
         Map<Resource, Long> spare = new HashMap<>(snapshot.size());
         snapshot.forEach((r, n) -> {
-            long k = Resources.isFluid(r) ? keep * 1000L : keep;
+            long k = Resources.bucketed(r) ? keep * 1000L : keep;
             if (n > k) spare.put(r, n - k);
         });
         return spare;

@@ -267,7 +267,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
                         advanced ? priority : InventoryStorage.DEFAULT_PRIORITY);
                 continue;
             }
-            if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.isFluid()) continue;
+            if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.kind() != dev.ironvault.storage.DiskKind.ITEM) continue;
             DiskStorage storage = new DiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true);
             storage.withDiskFilter(DiskFilter.of(stack));
             if (advanced) storage.configure(filter::accepts, priority);
@@ -301,6 +301,24 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         if (advanced && filter.voids() && !list.isEmpty()) consumer.accept(new VoidStorage.ForFluids(list, filter::listed, priority));
     }
 
+    @Override
+    public void provideChemicalStorages(Consumer<dev.ironvault.network.ChemicalStorage> consumer) {
+        if (!(level instanceof ServerLevel serverLevel)) return;
+        boolean advanced = isAdvanced();
+        var data = dev.ironvault.storage.ChemicalDiskSavedData.get(serverLevel.getServer());
+        List<dev.ironvault.network.ChemicalStorage> list = new ArrayList<>();
+        for (int i = 0; i < slots(); i++) {
+            ItemStack stack = disks.getItem(i);
+            if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.kind() != dev.ironvault.storage.DiskKind.CHEMICAL) continue;
+            var storage = new dev.ironvault.storage.ChemicalDiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true);
+            storage.withDiskFilter(DiskFilter.of(stack));
+            if (advanced) storage.configure(filter::accepts, priority);
+            list.add(storage);
+        }
+        list.forEach(consumer);
+        if (advanced && filter.voids() && !list.isEmpty()) consumer.accept(new VoidStorage.ForChemicals(list, filter::listed, priority));
+    }
+
     private UUID ensureId(ItemStack stack) {
         UUID id = stack.get(ModComponents.DISK_ID.get());
         if (id == null) {
@@ -329,8 +347,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         for (int i = 0; i < slots(); i++) {
             ItemStack stack = disks.getItem(i);
             if (!(stack.getItem() instanceof StorageDiskItem disk)) continue;
-            ResourceInventory<?> inv = disk.isFluid() ? FluidDiskSavedData.get(serverLevel.getServer()).getOrCreate(ensureId(stack))
-                    : DiskSavedData.get(serverLevel.getServer()).getOrCreate(ensureId(stack));
+            ResourceInventory<?> inv = disk.kind().files(serverLevel.getServer()).getOrCreate(ensureId(stack));
             ModComponents.DiskUsage usage = new ModComponents.DiskUsage(inv.total(), inv.types());
             if (!usage.equals(stack.get(ModComponents.DISK_USAGE.get()))) {
                 String light = light(stack);
@@ -436,7 +453,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         boolean advanced = isAdvanced();
         for (int i = 0; i < slots(); i++) {
             ItemStack stack = disks.getItem(i);
-            String kind = stack.getItem() instanceof StorageDiskItem disk ? disk.tier().getSerializedName() + (disk.isFluid() ? "_fluid" : "")
+            String kind = stack.getItem() instanceof StorageDiskItem disk ? disk.tier().getSerializedName() + (disk.isFluid() ? "_fluid" : disk.kind() == dev.ironvault.storage.DiskKind.CHEMICAL ? "_chemical" : "")
                     : stack.getItem() instanceof EnergyDiskItem energy ? energy.tier().getSerializedName() + "_energy"
                     : ForeignCells.isCell(stack) ? "cell" : null;
             if (kind == null) continue;

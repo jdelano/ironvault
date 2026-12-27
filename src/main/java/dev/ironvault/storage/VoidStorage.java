@@ -67,4 +67,10 @@ public abstract class VoidStorage<R extends Resource> implements ResourceStorage
             super(disks, listed, priority);
         }
     }
+
+    public static final class ForChemicals extends VoidStorage<ChemicalResource> implements dev.ironvault.network.ChemicalStorage {
+        public ForChemicals(List<? extends ResourceStorage<ChemicalResource>> disks, Predicate<ChemicalResource> listed, int priority) {
+            super(disks, listed, priority);
+        }
+    }
 }

@@ -48,6 +48,7 @@ final class Tests07 {
 
     static void register(DeferredRegister<Consumer<GameTestHelper>> tests) {
         tests.register("stonecutting_and_smithing_patterns", () -> Tests07::stonecuttingAndSmithing);
+        tests.register("chemical_disk_storage", () -> Tests07::chemicalDisks);
         tests.register("encoder_stonecutting_smithing_faces", () -> Tests07::encoderModes);
         tests.register("self_copying_pattern_planned_with_a_seed", () -> Tests07::selfCopyingPlan);
         tests.register("self_copying_pattern_job", () -> Tests07::selfCopyingJob);
@@ -389,6 +390,58 @@ final class Tests07 {
                     h.assertValueEqual(crafter.queueSize(), 0, "the job is done");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Chemical disks store Mekanism chemicals by id (no Mekanism needed for that): a disk's capacity in millibuckets,
+     * no items or fluids, contents kept when the disk moves, a Vault Chest takes one, and the Disk Workbench moves
+     * chemicals from one chemical disk to another.
+     */
+    private static void chemicalDisks(GameTestHelper h) {
+        BlockPos drivePos = new BlockPos(0, 1, 0);
+        h.setBlock(drivePos, ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.CABLE.get());
+        IronvaultGameTests.powered(h, new BlockPos(1, 1, 1));
+        var drive = h.getBlockEntity(drivePos, DiskDriveBlockEntity.class);
+        drive.getDisks().setItem(0, new ItemStack(ModItems.IRON_CHEMICAL_DISK.get()));
+        var hydrogen = dev.ironvault.storage.ChemicalResource.of(net.minecraft.resources.Identifier.fromNamespaceAndPath("mekanism", "hydrogen"));
+        var oxygen = dev.ironvault.storage.ChemicalResource.of(net.minecraft.resources.Identifier.fromNamespaceAndPath("mekanism", "oxygen"));
+        StorageNetwork storage = network(h, new BlockPos(1, 1, 0));
+        h.assertValueEqual(storage.insert(ItemResource.of(Items.COBBLESTONE), 10, false), 0L, "a chemical disk takes no items");
+        h.assertValueEqual(storage.insertFluid(net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.WATER),
+                1000, false), 0L, "nor fluids");
+        h.assertValueEqual(storage.insertChemical(hydrogen, 5_000_000, false), 4_096_000L, "an iron chemical disk holds 4,096 buckets");
+        h.assertValueEqual(storage.extractChemical(hydrogen, 96_000, false), 96_000L, "taken out");
+        h.assertValueEqual(storage.countChemical(hydrogen), 4_000_000L, "what's left");
+        h.assertValueEqual(storage.countAny(hydrogen), 4_000_000L, "counted as any resource too");
+        h.assertTrue(storage.resourceSnapshot().containsKey(hydrogen), "in the snapshot crafting plans from");
+        ItemStack disk = drive.getDisks().removeItemNoUpdate(0);
+        h.assertValueEqual(storage.countChemical(hydrogen), 0L, "a removed disk is offline");
+        drive.getDisks().setItem(3, disk);
+        h.assertValueEqual(storage.countChemical(hydrogen), 4_000_000L, "contents survive moving the disk");
+        // The codec keeps chemicals apart from items and fluids
+        var json = dev.ironvault.crafting.Resources.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, hydrogen).getOrThrow();
+        h.assertValueEqual(dev.ironvault.crafting.Resources.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json).getOrThrow(),
+                (net.neoforged.neoforge.transfer.resource.Resource) hydrogen, "a chemical saves and loads as itself");
+        // A Vault Chest with a chemical disk
+        h.setBlock(new BlockPos(2, 1, 0), ModBlocks.VAULT_CHEST.get());
+        var chest = h.getBlockEntity(new BlockPos(2, 1, 0), dev.ironvault.block.entity.VaultChestBlockEntity.class);
+        chest.getDisk().setItem(0, new ItemStack(ModItems.COPPER_CHEMICAL_DISK.get()));
+        dev.ironvault.network.NetworkManager.invalidate(h.getLevel());
+        storage = network(h, new BlockPos(1, 1, 0));
+        h.assertValueEqual(storage.chemicalStorages().size(), 2, "the chest's chemical disk joins the drive's");
+        h.assertValueEqual(storage.insertChemical(oxygen, 1000, false), 1000L, "oxygen goes in");
+        // Disk Workbench: chemicals move from one chemical disk to another, not onto a fluid disk
+        var bench = Tests06.workbench(h, new BlockPos(0, 1, 3));
+        ItemStack from = drive.getDisks().removeItemNoUpdate(3);
+        bench.slots().setItem(dev.ironvault.workbench.DiskWorkbenchBlockEntity.DISK, from);
+        bench.slots().setItem(dev.ironvault.workbench.DiskWorkbenchBlockEntity.TARGET, new ItemStack(ModItems.IRON_FLUID_DISK.get()));
+        h.assertValueEqual(bench.moveContents().outcome(), dev.ironvault.workbench.DiskWorkbenchBlockEntity.Outcome.KINDS_DIFFER, "not onto a fluid disk");
+        bench.slots().setItem(dev.ironvault.workbench.DiskWorkbenchBlockEntity.TARGET, new ItemStack(ModItems.DIAMOND_CHEMICAL_DISK.get()));
+        var moved = bench.moveContents();
+        h.assertValueEqual(moved.outcome(), dev.ironvault.workbench.DiskWorkbenchBlockEntity.Outcome.MOVED, "moved to the other chemical disk");
+        h.assertValueEqual(moved.fluid(), 4_000_000L, "all 4,000 buckets (chemicals count with fluids)");
+        h.succeed();
     }
 
     /**

@@ -39,9 +39,14 @@ public class StorageDiskItem extends Item {
         return tier;
     }
 
+    /** What the disk stores: items, fluids or chemicals. */
+    public dev.ironvault.storage.DiskKind kind() {
+        return dev.ironvault.storage.DiskKind.ITEM;
+    }
+
     /** Whether this disk stores fluids instead of items. */
-    public boolean isFluid() {
-        return false;
+    public final boolean isFluid() {
+        return kind() == dev.ironvault.storage.DiskKind.FLUID;
     }
 
     /** Capacity in items (millibuckets for fluid disks). */

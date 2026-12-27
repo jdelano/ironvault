@@ -115,7 +115,12 @@ public final class DiskFilter {
         return StorageFilter.listed(items, exact, tags, resource);
     }
 
+    public boolean listed(ChemicalResource resource) {
+        return StorageFilter.listed(items, exact, tags, resource);
+    }
+
     public boolean listed(Resource resource) {
+        if (resource instanceof ChemicalResource chemical) return listed(chemical);
         return resource instanceof FluidResource fluid ? listed(fluid) : resource instanceof ItemResource item && listed(item);
     }
 
@@ -164,6 +169,7 @@ public final class DiskFilter {
             if (out.size() >= SLOTS) break;
             if (r instanceof ItemResource item) out.add(item.toStack(1));
             else if (r instanceof FluidResource fluid) out.add(dev.ironvault.crafting.GhostFluid.stack(fluid, 1000));
+            else if (r instanceof ChemicalResource chemical) out.add(dev.ironvault.crafting.GhostChemical.stack(chemical, 1000));
         }
         return out;
     }

@@ -17,8 +17,11 @@ public final class ModCreativeTab {
             .icon(() -> ModItems.TERMINAL.get().getDefaultInstance())
             .displayItems((params, out) -> {
                 ModItems.ITEMS.getEntries().forEach(e -> {
-                    if (e.get() != ModItems.FACADE.get() && e.get() != ModItems.ENCODED_PATTERN.get()
-                            && e.get() != ModItems.FLUID_GHOST.get()) out.accept(e.get());
+                    if (e.get() == ModItems.FACADE.get() || e.get() == ModItems.ENCODED_PATTERN.get()
+                            || e.get() == ModItems.FLUID_GHOST.get() || e.get() == ModItems.CHEMICAL_GHOST.get()) return;
+                    // Chemical disks are only listed with Mekanism there to fill them
+                    boolean chemical = e.get() instanceof dev.ironvault.item.ChemicalDiskItem || e.get() == ModItems.CHEMICAL_DISK_HOUSING.get();
+                    if (!chemical || dev.ironvault.storage.Chemicals.available()) out.accept(e.get());
                 });
                 for (net.minecraft.world.level.block.Block b : new net.minecraft.world.level.block.Block[]{
                         net.minecraft.world.level.block.Blocks.STONE, net.minecraft.world.level.block.Blocks.STONE_BRICKS,

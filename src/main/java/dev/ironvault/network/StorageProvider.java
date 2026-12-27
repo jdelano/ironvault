@@ -10,4 +10,8 @@ public interface StorageProvider {
 
     default void provideFluidStorages(Consumer<FluidStorage> consumer) {
     }
+
+    /** Mekanism chemical storage (chemical disks, chemical tanks behind a Storage Bus). */
+    default void provideChemicalStorages(Consumer<ChemicalStorage> consumer) {
+    }
 }

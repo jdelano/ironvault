@@ -73,7 +73,7 @@ public class VaultChestBlockEntity extends BlockEntity implements MenuProvider, 
     public void provideStorages(Consumer<ItemStorage> consumer) {
         if (!(level instanceof ServerLevel serverLevel)) return;
         ItemStack stack = disk.getItem(0);
-        if (!(stack.getItem() instanceof StorageDiskItem item) || item.isFluid()) return;
+        if (!(stack.getItem() instanceof StorageDiskItem item) || item.kind() != dev.ironvault.storage.DiskKind.ITEM) return;
         DiskStorage storage = new DiskStorage(DiskSavedData.get(serverLevel.getServer()).getOrCreate(ensureId(stack)), item.tier(), () -> usageDirty = true);
         storage.withDiskFilter(dev.ironvault.storage.DiskFilter.of(stack));
         consumer.accept(storage);
@@ -86,6 +86,18 @@ public class VaultChestBlockEntity extends BlockEntity implements MenuProvider, 
         ItemStack stack = disk.getItem(0);
         if (!(stack.getItem() instanceof StorageDiskItem item) || !item.isFluid()) return;
         FluidDiskStorage storage = new FluidDiskStorage(FluidDiskSavedData.get(serverLevel.getServer()).getOrCreate(ensureId(stack)), item.tier(), () -> usageDirty = true);
+        storage.withDiskFilter(dev.ironvault.storage.DiskFilter.of(stack));
+        consumer.accept(storage);
+    }
+
+    /** And one holding a chemical disk stores Mekanism chemicals. */
+    @Override
+    public void provideChemicalStorages(Consumer<dev.ironvault.network.ChemicalStorage> consumer) {
+        if (!(level instanceof ServerLevel serverLevel)) return;
+        ItemStack stack = disk.getItem(0);
+        if (!(stack.getItem() instanceof StorageDiskItem item) || item.kind() != dev.ironvault.storage.DiskKind.CHEMICAL) return;
+        var storage = new dev.ironvault.storage.ChemicalDiskStorage(dev.ironvault.storage.ChemicalDiskSavedData.get(serverLevel.getServer())
+                .getOrCreate(ensureId(stack)), item.tier(), () -> usageDirty = true);
         storage.withDiskFilter(dev.ironvault.storage.DiskFilter.of(stack));
         consumer.accept(storage);
     }
@@ -106,8 +118,7 @@ public class VaultChestBlockEntity extends BlockEntity implements MenuProvider, 
         ItemStack stack = disk.getItem(0);
         UUID id = stack.get(ModComponents.DISK_ID.get());
         if (!(stack.getItem() instanceof StorageDiskItem item) || id == null) return;
-        ResourceInventory<?> inv = item.isFluid() ? FluidDiskSavedData.get(serverLevel.getServer()).getOrCreate(id)
-                : DiskSavedData.get(serverLevel.getServer()).getOrCreate(id);
+        ResourceInventory<?> inv = item.kind().files(serverLevel.getServer()).getOrCreate(id);
         ModComponents.DiskUsage usage = new ModComponents.DiskUsage(inv.total(), inv.types());
         if (!usage.equals(stack.get(ModComponents.DISK_USAGE.get()))) {
             stack.set(ModComponents.DISK_USAGE.get(), usage);

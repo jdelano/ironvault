@@ -367,7 +367,7 @@ public class InterfaceLogic {
     }
 
     private static long stored(StorageNetwork network, Resource resource) {
-        return resource instanceof FluidResource fluid ? network.countFluid(fluid) : network.count((ItemResource) resource);
+        return network.countAny(resource);
     }
 
     private long staged(Resource resource) {

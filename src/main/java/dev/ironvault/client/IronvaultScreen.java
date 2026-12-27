@@ -37,6 +37,11 @@ public abstract class IronvaultScreen<T extends AbstractContainerMenu> extends A
     @Override
     protected void renderSlotContents(GuiGraphicsExtractor g, net.minecraft.world.item.ItemStack stack, net.minecraft.world.inventory.Slot slot,
                                       @org.jspecify.annotations.Nullable String itemCount) {
+        dev.ironvault.storage.ChemicalResource chemical = dev.ironvault.crafting.GhostChemical.resource(stack);
+        if (!chemical.isEmpty()) {
+            ChemicalRender.icon(g, chemical, slot.x, slot.y);
+            return;
+        }
         net.neoforged.neoforge.transfer.fluid.FluidResource fluid = dev.ironvault.crafting.GhostFluid.resource(stack);
         if (fluid.isEmpty()) {
             super.renderSlotContents(g, stack, slot, itemCount);

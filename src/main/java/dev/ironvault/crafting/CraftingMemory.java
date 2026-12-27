@@ -16,8 +16,15 @@ import net.neoforged.neoforge.transfer.resource.Resource;
  * is enough. Nothing but the job puts anything in.
  */
 public final class CraftingMemory {
-    /** One place things can go: a built-in part or a disk. Fluid parts hold fluids (millibuckets), the rest items. */
-    public record Part(ResourceInventory<? extends Resource> inventory, long capacity, int maxTypes, boolean fluid) {
+    /**
+     * One place things can go: a built-in part or a disk. {@code kind} is {@link Resources#kind}: 0 holds items, 1 fluids
+     * and 2 Mekanism chemicals (both in millibuckets, counted together as the memory's fluid side).
+     */
+    public record Part(ResourceInventory<? extends Resource> inventory, long capacity, int maxTypes, int kind) {
+        public boolean fluid() {
+            return kind != 0;
+        }
+
         @SuppressWarnings("unchecked")
         ResourceInventory<Resource> store() {
             return (ResourceInventory<Resource>) inventory;
@@ -99,12 +106,12 @@ public final class CraftingMemory {
 
     /** Stores what fits, topping up parts that already hold it first. Returns how much went in. */
     public long insert(Resource resource, long amount, boolean simulate) {
-        boolean fluid = Resources.isFluid(resource);
+        int kind = Resources.kind(resource);
         long left = amount;
         for (int pass = 0; pass < 2 && left > 0; pass++) {
             for (Part p : parts) {
                 if (left <= 0) break;
-                if (p.fluid() != fluid) continue;
+                if (p.kind() != kind) continue;
                 boolean holds = p.inventory().contents().containsKey(resource);
                 if (holds != (pass == 0)) continue;
                 left -= p.store().insert(resource, left, p.capacity(), p.maxTypes(), simulate);
@@ -115,11 +122,11 @@ public final class CraftingMemory {
 
     /** Takes up to {@code amount}, from the last disk back to the built-in memory. Returns how much came out. */
     public long extract(Resource resource, long amount, boolean simulate) {
-        boolean fluid = Resources.isFluid(resource);
+        int kind = Resources.kind(resource);
         long left = amount;
         for (int i = parts.size() - 1; i >= 0 && left > 0; i--) {
             Part p = parts.get(i);
-            if (p.fluid() == fluid) left -= p.store().extract(resource, left, simulate);
+            if (p.kind() == kind) left -= p.store().extract(resource, left, simulate);
         }
         return amount - left;
     }

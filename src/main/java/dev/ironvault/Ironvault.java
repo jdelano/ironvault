@@ -39,6 +39,9 @@ public class Ironvault {
         ModCreativeTab.TABS.register(modBus);
         IronvaultGameTests.TEST_FUNCTIONS.register(modBus);
 
+        // Mekanism chemicals: tanks, pipes and names come from Mekanism when it's there
+        if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) dev.ironvault.compat.mekanism.MekanismChemicals.install();
+
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         modBus.addListener(ModPayloads::register);
         modBus.addListener(ModCapabilities::register);

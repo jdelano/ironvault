@@ -377,6 +377,11 @@ public class StorageNetwork {
         return gather(StorageProvider::provideFluidStorages);
     }
 
+    /** All chemical storages in the network, highest priority first. Empty while the network is unpowered. */
+    public List<ChemicalStorage> chemicalStorages() {
+        return gather(StorageProvider::provideChemicalStorages);
+    }
+
     private <S extends ResourceStorage<?>> List<S> gather(BiConsumer<StorageProvider, Consumer<S>> provide) {
         List<S> list = new ArrayList<>();
         if (!isPowered()) return list;
@@ -484,6 +489,33 @@ public class StorageNetwork {
         return count(fluidStorages(), resource);
     }
 
+    /** Totals of every chemical in the network, in millibuckets. */
+    public Map<dev.ironvault.storage.ChemicalResource, Long> chemicalSnapshot() {
+        return snapshot(chemicalStorages());
+    }
+
+    public long countChemical(dev.ironvault.storage.ChemicalResource resource) {
+        return count(chemicalStorages(), resource);
+    }
+
+    /** Inserts chemicals (millibuckets), like {@link #insert}: jobs waiting for them take them first. */
+    public long insertChemical(dev.ironvault.storage.ChemicalResource resource, long amount, boolean simulate) {
+        if (resource.isEmpty() || amount <= 0) return 0;
+        long credited = creditJobs(resource, amount, simulate);
+        return credited + insert(chemicalStorages(), resource, amount - credited, simulate);
+    }
+
+    public long extractChemical(dev.ironvault.storage.ChemicalResource resource, long amount, boolean simulate) {
+        return extract(chemicalStorages(), resource, amount, simulate);
+    }
+
+    /** How much of an item, fluid or chemical the network holds. */
+    public long countAny(Resource resource) {
+        if (resource instanceof FluidResource fluid) return countFluid(fluid);
+        if (resource instanceof dev.ironvault.storage.ChemicalResource chemical) return countChemical(chemical);
+        return resource instanceof ItemResource item ? count(item) : 0;
+    }
+
     /**
      * Inserts items, preferring storages that already hold the same item so like items stay together.
      * Crafting jobs waiting for a processing output take it before storage does.
@@ -524,17 +556,20 @@ public class StorageNetwork {
     /** Inserts an item or a fluid; jobs waiting for it take it first. */
     public long insertAny(Resource resource, long amount, boolean simulate) {
         if (resource instanceof FluidResource fluid) return insertFluid(fluid, amount, simulate);
+        if (resource instanceof dev.ironvault.storage.ChemicalResource chemical) return insertChemical(chemical, amount, simulate);
         return insert((ItemResource) resource, amount, simulate);
     }
 
     /** Puts an item or a fluid straight into storage, past any job waiting for it (a job's own results). */
     public long store(Resource resource, long amount, boolean simulate) {
         if (resource instanceof FluidResource fluid) return insert(fluidStorages(), fluid, amount, simulate);
+        if (resource instanceof dev.ironvault.storage.ChemicalResource chemical) return insert(chemicalStorages(), chemical, amount, simulate);
         return insert(storages(), (ItemResource) resource, amount, simulate);
     }
 
     public long extractAny(Resource resource, long amount, boolean simulate) {
         if (resource instanceof FluidResource fluid) return extractFluid(fluid, amount, simulate);
+        if (resource instanceof dev.ironvault.storage.ChemicalResource chemical) return extractChemical(chemical, amount, simulate);
         return extract((ItemResource) resource, amount, simulate);
     }
 
@@ -542,6 +577,7 @@ public class StorageNetwork {
     public Map<Resource, Long> resourceSnapshot() {
         Map<Resource, Long> map = new HashMap<>(snapshot());
         map.putAll(fluidSnapshot());
+        map.putAll(chemicalSnapshot());
         return map;
     }
 

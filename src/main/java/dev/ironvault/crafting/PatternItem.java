@@ -72,7 +72,7 @@ public class PatternItem extends Item {
         if (data.substitutes()) builder.accept(Component.translatable("tooltip.ironvault.pattern.substitutes").withStyle(ChatFormatting.DARK_AQUA));
         boolean first = true;
         for (Map.Entry<Resource, Long> e : data.results().entrySet()) {
-            boolean fluid = Resources.isFluid(e.getKey());
+            boolean fluid = Resources.bucketed(e.getKey());
             String key = first ? fluid ? "tooltip.ironvault.pattern.output_fluid" : "tooltip.ironvault.pattern.output"
                     : fluid ? "tooltip.ironvault.pattern.byproduct_fluid" : "tooltip.ironvault.pattern.byproduct";
             Object amount = fluid ? Resources.fluidAmount(e.getValue()) : e.getValue();
@@ -82,7 +82,7 @@ public class PatternItem extends Item {
         }
         builder.accept(Component.translatable("tooltip.ironvault.pattern.inputs").withStyle(ChatFormatting.GRAY));
         for (Map.Entry<Resource, Long> e : data.ingredients().entrySet()) {
-            net.minecraft.network.chat.MutableComponent line = Resources.isFluid(e.getKey())
+            net.minecraft.network.chat.MutableComponent line = Resources.bucketed(e.getKey())
                     ? Component.literal("  " + Resources.fluidAmount(e.getValue()) + " ").append(Resources.name(e.getKey()))
                     : Component.literal("  " + e.getValue() + "x ").append(Resources.name(e.getKey()));
             builder.accept(line.withStyle(ChatFormatting.DARK_GRAY));
