@@ -42,6 +42,8 @@ public class DiskWorkbenchMenu extends AbstractContainerMenu implements TextMenu
     public static final int BUTTON_FROM_CONTENTS = 2;
     public static final int BUTTON_CLEAR = 3;
     public static final int BUTTON_MOVE = 4;
+    /** Cycle what it does with the top disk: move it to the disk beside it, empty it into the network, fill it from there. */
+    public static final int BUTTON_IO = 5;
 
     /** The disk slot and the target slot come first; the filter slots start after the player's inventory. */
     public static final int FIRST_FILTER_SLOT = 2 + 36;
@@ -50,11 +52,29 @@ public class DiskWorkbenchMenu extends AbstractContainerMenu implements TextMenu
     private final SimpleContainer view = new SimpleContainer(DiskFilter.SLOTS);
     private final @Nullable DiskWorkbenchBlockEntity workbench;
     private Component message = Component.empty();
+    /** The IO mode (0 move, 1 empty, 2 fill) and status, from the workbench. */
+    private final net.minecraft.world.inventory.ContainerData data;
 
     public DiskWorkbenchMenu(int id, Inventory inventory, Container slots, @Nullable DiskWorkbenchBlockEntity workbench) {
         super(ModMenus.DISK_WORKBENCH.get(), id);
         this.media = slots;
         this.workbench = workbench;
+        this.data = workbench == null ? new net.minecraft.world.inventory.SimpleContainerData(2) : new net.minecraft.world.inventory.ContainerData() {
+            @Override
+            public int get(int id) {
+                return id == 0 ? workbench.ioMode().ordinal() : workbench.ioStatus();
+            }
+
+            @Override
+            public void set(int id, int value) {
+            }
+
+            @Override
+            public int getCount() {
+                return 2;
+            }
+        };
+        addDataSlots(data);
         addSlot(media(DiskWorkbenchBlockEntity.DISK, DISK_X));
         addSlot(media(DiskWorkbenchBlockEntity.TARGET, TARGET_X));
         addStandardInventorySlots(inventory, 8, INVENTORY_Y);
@@ -103,6 +123,15 @@ public class DiskWorkbenchMenu extends AbstractContainerMenu implements TextMenu
 
     public ItemStack target() {
         return media.getItem(DiskWorkbenchBlockEntity.TARGET);
+    }
+
+    public DiskWorkbenchBlockEntity.IoMode ioMode() {
+        DiskWorkbenchBlockEntity.IoMode[] modes = DiskWorkbenchBlockEntity.IoMode.values();
+        return modes[Math.floorMod(data.get(0), modes.length)];
+    }
+
+    public int ioStatus() {
+        return data.get(1);
     }
 
     /** Whether the disk in the top slot has a filter to set. */
@@ -171,6 +200,10 @@ public class DiskWorkbenchMenu extends AbstractContainerMenu implements TextMenu
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (id == BUTTON_IO) {
+            if (workbench != null) workbench.cycleIoMode();
+            return true;
+        }
         if (id < BUTTON_MODE || id > BUTTON_MOVE) return false;
         if (workbench == null) return true; // client: the server does the work
         switch (id) {

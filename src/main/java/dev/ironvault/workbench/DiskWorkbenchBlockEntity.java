@@ -32,8 +32,25 @@ import org.jspecify.annotations.Nullable;
  * The Disk Workbench, after AE2's Cell Workbench. Its top slot holds the disk being set up: an Iron Vault disk gets its
  * own filter (a {@link DiskFilter} on the item), an AE2 cell its partition list. The slot beside it holds a second
  * disk or cell that the first one's contents can be moved into, as much as fits there.
+ * <p>
+ * On a network it also works as an IO Port ({@link IoMode}): it empties the disk in the top slot into the network, or
+ * fills it from the network (as its filter allows), then moves it to the second slot. Pipes put disks in the top slot
+ * and take finished ones from the second.
  */
-public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvider {
+public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvider, dev.ironvault.network.PowerConsumer {
+    /** What it does with the disk in the top slot. */
+    public enum IoMode { MOVE, EMPTY, FILL }
+
+    /** Each operation (every {@link #IO_INTERVAL} ticks) moves up to this many items, and buckets of fluid. */
+    public static final int IO_ITEMS = 16_384;
+    public static final long IO_FLUID = 256_000;
+    private static final int IO_INTERVAL = 4;
+
+    /** What the IO Port is doing, for the window. */
+    public static final int STATUS_IDLE = 0, STATUS_WORKING = 1, STATUS_NO_NETWORK = 2, STATUS_NO_ROOM = 3, STATUS_DONE_WAITING = 4;
+
+    private IoMode ioMode = IoMode.MOVE;
+    private int ioStatus = STATUS_IDLE;
     public static final int DISK = 0;
     public static final int TARGET = 1;
 
@@ -78,6 +95,172 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
 
     public SimpleContainer slots() {
         return slots;
+    }
+
+    public IoMode ioMode() {
+        return ioMode;
+    }
+
+    public int ioStatus() {
+        return ioStatus;
+    }
+
+    /** Moves on to the next mode: move between disks, empty into the network, fill from the network. */
+    public void cycleIoMode() {
+        ioMode = IoMode.values()[(ioMode.ordinal() + 1) % IoMode.values().length];
+        ioStatus = STATUS_IDLE;
+        setChanged();
+    }
+
+    public void setIoMode(IoMode mode) {
+        ioMode = mode;
+        ioStatus = STATUS_IDLE;
+        setChanged();
+    }
+
+    @Override
+    public int energyUpkeep() {
+        return ioMode == IoMode.MOVE ? 0 : 2;
+    }
+
+    // ------------------------------------------------------------------ IO Port
+
+    public void serverTick() {
+        if (ioMode == IoMode.MOVE || !(level instanceof ServerLevel serverLevel) || serverLevel.getGameTime() % IO_INTERVAL != 0) return;
+        ItemStack disk = slots.getItem(DISK);
+        if (disk.isEmpty()) {
+            ioStatus = STATUS_IDLE;
+            return;
+        }
+        var network = dev.ironvault.network.NetworkManager.get(serverLevel, worldPosition);
+        if (network == null || !network.isPowered()) {
+            ioStatus = STATUS_NO_NETWORK;
+            return;
+        }
+        DiskMedia media = DiskMedia.of(disk, serverLevel.getServer(), ioMode == IoMode.FILL);
+        if (media == null) return;
+        long moved = ioMode == IoMode.EMPTY ? emptyInto(network, media) : fillFrom(network, media);
+        media.finish();
+        if (moved > 0) slots.setChanged();
+        // Emptied, or nothing more to fill it with: on to the second slot when it's free
+        boolean done = ioMode == IoMode.EMPTY ? isEmpty(media) : moved == 0;
+        if (!done) {
+            ioStatus = moved > 0 ? STATUS_WORKING : STATUS_NO_ROOM;
+            return;
+        }
+        if (slots.getItem(TARGET).isEmpty()) {
+            slots.setItem(TARGET, disk);
+            slots.setItem(DISK, ItemStack.EMPTY);
+            ioStatus = STATUS_IDLE;
+        } else {
+            ioStatus = STATUS_DONE_WAITING;
+        }
+    }
+
+    private static boolean isEmpty(DiskMedia media) {
+        Map<Resource, Long> contents = new LinkedHashMap<>();
+        if (media.items != null) media.items.collect(cast(contents));
+        if (media.fluids != null) media.fluids.collect(cast(contents));
+        return contents.isEmpty();
+    }
+
+    /** Moves what's on the disk into the network, as much as it takes. @return how much moved. */
+    private static long emptyInto(dev.ironvault.network.StorageNetwork network, DiskMedia media) {
+        long moved = 0;
+        if (media.items != null) {
+            long budget = IO_ITEMS;
+            Map<net.neoforged.neoforge.transfer.item.ItemResource, Long> contents = new LinkedHashMap<>();
+            media.items.collect(contents);
+            for (var e : contents.entrySet()) {
+                if (budget <= 0) break;
+                long fits = network.insert(e.getKey(), Math.min(budget, e.getValue()), true);
+                long taken = fits > 0 ? media.items.extract(e.getKey(), fits, false) : 0;
+                long stored = taken > 0 ? network.insert(e.getKey(), taken, false) : 0;
+                if (stored < taken) media.items.insert(e.getKey(), taken - stored, false);
+                budget -= stored;
+                moved += stored;
+            }
+        }
+        if (media.fluids != null) {
+            long budget = IO_FLUID;
+            Map<net.neoforged.neoforge.transfer.fluid.FluidResource, Long> contents = new LinkedHashMap<>();
+            media.fluids.collect(contents);
+            for (var e : contents.entrySet()) {
+                if (budget <= 0) break;
+                long fits = network.insertFluid(e.getKey(), Math.min(budget, e.getValue()), true);
+                long taken = fits > 0 ? media.fluids.extract(e.getKey(), fits, false) : 0;
+                long stored = taken > 0 ? network.insertFluid(e.getKey(), taken, false) : 0;
+                if (stored < taken) media.fluids.insert(e.getKey(), taken - stored, false);
+                budget -= stored;
+                moved += stored;
+            }
+        }
+        return moved;
+    }
+
+    /** Fills the disk from the network with what it takes (its own filter applies). @return how much moved. */
+    private static long fillFrom(dev.ironvault.network.StorageNetwork network, DiskMedia media) {
+        long moved = 0;
+        if (media.items != null) {
+            long budget = IO_ITEMS;
+            for (var e : network.snapshot().entrySet()) {
+                if (budget <= 0) break;
+                long fits = media.items.insert(e.getKey(), Math.min(budget, e.getValue()), true);
+                long got = fits > 0 ? network.extract(e.getKey(), fits, false) : 0;
+                long put = got > 0 ? media.items.insert(e.getKey(), got, false) : 0;
+                if (put < got) network.insert(e.getKey(), got - put, false);
+                budget -= put;
+                moved += put;
+            }
+        }
+        if (media.fluids != null) {
+            long budget = IO_FLUID;
+            for (var e : network.fluidSnapshot().entrySet()) {
+                if (budget <= 0) break;
+                long fits = media.fluids.insert(e.getKey(), Math.min(budget, e.getValue()), true);
+                long got = fits > 0 ? network.extractFluid(e.getKey(), fits, false) : 0;
+                long put = got > 0 ? media.fluids.insert(e.getKey(), got, false) : 0;
+                if (put < got) network.insertFluid(e.getKey(), got - put, false);
+                budget -= put;
+                moved += put;
+            }
+        }
+        return moved;
+    }
+
+    /**
+     * What pipes see while it works as an IO Port: disks go into the top slot, finished ones come out of the second.
+     * Nothing in or out while it moves disk to disk.
+     */
+    private final net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.item.ItemResource> pipes =
+            new net.neoforged.neoforge.transfer.DelegatingResourceHandler<>(net.neoforged.neoforge.transfer.item.VanillaContainerWrapper.of(slots)) {
+                @Override
+                public int insert(int index, net.neoforged.neoforge.transfer.item.ItemResource resource, int amount,
+                                  net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+                    return ioMode != IoMode.MOVE && index == DISK ? super.insert(index, resource, amount, transaction) : 0;
+                }
+
+                @Override
+                public int insert(net.neoforged.neoforge.transfer.item.ItemResource resource, int amount,
+                                  net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+                    return insert(DISK, resource, amount, transaction);
+                }
+
+                @Override
+                public int extract(int index, net.neoforged.neoforge.transfer.item.ItemResource resource, int amount,
+                                   net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+                    return ioMode != IoMode.MOVE && index == TARGET ? super.extract(index, resource, amount, transaction) : 0;
+                }
+
+                @Override
+                public int extract(net.neoforged.neoforge.transfer.item.ItemResource resource, int amount,
+                                   net.neoforged.neoforge.transfer.transaction.TransactionContext transaction) {
+                    return extract(TARGET, resource, amount, transaction);
+                }
+            };
+
+    public net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.item.ItemResource> pipes() {
+        return pipes;
     }
 
     public ItemStack disk() {
@@ -221,6 +404,7 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         ContainerHelper.saveAllItems(output.child("slots"), slots.getItems());
+        if (ioMode != IoMode.MOVE) output.putString("io_mode", ioMode.name());
     }
 
     @Override
@@ -228,6 +412,11 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
         super.loadAdditional(input);
         slots.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("slots"), slots.getItems());
+        try {
+            ioMode = IoMode.valueOf(input.getStringOr("io_mode", "MOVE"));
+        } catch (IllegalArgumentException e) {
+            ioMode = IoMode.MOVE;
+        }
     }
 
     @Override

@@ -20,7 +20,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
 /** Sets a disk's own filter and moves contents from one disk (or AE2 cell) to another. See {@link DiskWorkbenchBlockEntity}. */
-public class DiskWorkbenchBlock extends BaseEntityBlock {
+public class DiskWorkbenchBlock extends dev.ironvault.block.NetworkEntityBlock {
     public static final MapCodec<DiskWorkbenchBlock> CODEC = simpleCodec(DiskWorkbenchBlock::new);
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
@@ -57,6 +57,16 @@ public class DiskWorkbenchBlock extends BaseEntityBlock {
     @Override
     public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new DiskWorkbenchBlockEntity(pos, state);
+    }
+
+    /** Works as an IO Port while on a network (see {@link DiskWorkbenchBlockEntity#serverTick()}). */
+    @Override
+    public <T extends BlockEntity> net.minecraft.world.level.block.entity.@Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state,
+            net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
+        if (level.isClientSide()) return null;
+        return (lvl, pos, st, be) -> {
+            if (be instanceof DiskWorkbenchBlockEntity workbench) workbench.serverTick();
+        };
     }
 
     @Override

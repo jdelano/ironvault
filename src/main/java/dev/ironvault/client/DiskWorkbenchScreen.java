@@ -38,6 +38,8 @@ public class DiskWorkbenchScreen extends IronvaultScreen<DiskWorkbenchMenu> {
     private Button fromContentsButton;
     private Button clearButton;
     private EditBox tags;
+    /** At the right end of the title bar: move disk to disk, or work as an IO Port (empty into the network, fill from it). */
+    private dev.ironvault.client.widget.IconButton ioButton;
     /** The disks last seen in the two slots: a move's message goes once either changes. */
     private ItemStack seenDisk = ItemStack.EMPTY;
     private ItemStack seenTarget = ItemStack.EMPTY;
@@ -69,6 +71,21 @@ public class DiskWorkbenchScreen extends IronvaultScreen<DiskWorkbenchMenu> {
                 .tooltip(Tooltip.create(Component.translatable("gui.ironvault.workbench.from_contents.tooltip"))).build());
         clearButton = addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.clear_filter"),
                 b -> press(DiskWorkbenchMenu.BUTTON_CLEAR)).bounds(x + 135, y + DiskWorkbenchMenu.BUTTONS_Y, 34, 14).build());
+        ioButton = addRenderableWidget(new dev.ironvault.client.widget.IconButton(x + imageWidth - GuiUtil.CLOSE_X - 12, y + 2, 12, 12,
+                () -> switch (menu.ioMode()) {
+                    case MOVE -> dev.ironvault.client.widget.Icons.IO_MOVE;
+                    case EMPTY -> dev.ironvault.client.widget.Icons.IO_EMPTY;
+                    case FILL -> dev.ironvault.client.widget.Icons.IO_FILL;
+                }, null, () -> false, () -> {
+                    String key = switch (menu.ioMode()) {
+                        case MOVE -> "move";
+                        case EMPTY -> "empty";
+                        case FILL -> "fill";
+                    };
+                    return Component.translatable("gui.ironvault.workbench.io." + key).append("\n")
+                            .append(Component.translatable("gui.ironvault.workbench.io." + key + ".tooltip").withStyle(ChatFormatting.GRAY)).append("\n")
+                            .append(Component.translatable("gui.ironvault.workbench.io.next").withStyle(ChatFormatting.DARK_GRAY));
+                }, b -> press(DiskWorkbenchMenu.BUTTON_IO)));
         updateWidgets();
     }
 
@@ -99,6 +116,8 @@ public class DiskWorkbenchScreen extends IronvaultScreen<DiskWorkbenchMenu> {
         fromContentsButton.visible = editable;
         clearButton.visible = editable;
         moveButton.active = !menu.disk().isEmpty() && !menu.target().isEmpty();
+        // As an IO Port the second slot is where finished disks go, so there's nothing to move by hand
+        moveButton.visible = menu.ioMode() == dev.ironvault.workbench.DiskWorkbenchBlockEntity.IoMode.MOVE;
         fields.show(0, currentTags());
     }
 
@@ -159,17 +178,36 @@ public class DiskWorkbenchScreen extends IronvaultScreen<DiskWorkbenchMenu> {
         int areaY = DiskWorkbenchMenu.MODE_Y;
         int areaH = DiskWorkbenchMenu.MESSAGE_Y - areaY;
         if (!menu.editable()) {
-            Component hint = Component.translatable(disk.isEmpty() ? "gui.ironvault.workbench.hint" : "gui.ironvault.workbench.no_filter");
+            String empty = switch (menu.ioMode()) {
+                case MOVE -> "gui.ironvault.workbench.hint";
+                case EMPTY -> "gui.ironvault.workbench.hint.empty";
+                case FILL -> "gui.ironvault.workbench.hint.fill";
+            };
+            Component hint = Component.translatable(disk.isEmpty() ? empty : "gui.ironvault.workbench.no_filter");
             GuiUtil.centeredWrapped(g, font, hint, imageWidth / 2, areaY + areaH / 2, imageWidth - 24, GuiUtil.hint());
         } else if (!menu.ironvaultDisk()) {
             GuiUtil.fittedText(g, font, Component.translatable("gui.ironvault.workbench.ae2_note"), 8, DiskWorkbenchMenu.TAGS_Y + 3,
                     imageWidth - 16, GuiUtil.hint());
         }
         Component message = menu.message();
+        if (menu.ioMode() != dev.ironvault.workbench.DiskWorkbenchBlockEntity.IoMode.MOVE) message = ioStatus();
         if (message.getString().isEmpty() && menu.hiddenEntries() > 0) {
             message = Component.translatable("gui.ironvault.workbench.hidden", menu.hiddenEntries());
         }
         GuiUtil.fittedText(g, font, message, 8, DiskWorkbenchMenu.MESSAGE_Y, imageWidth - 16, GuiUtil.hint());
+    }
+
+    /** What the IO Port is doing, for the message line. */
+    private Component ioStatus() {
+        boolean empty = menu.ioMode() == dev.ironvault.workbench.DiskWorkbenchBlockEntity.IoMode.EMPTY;
+        String key = switch (menu.ioStatus()) {
+            case dev.ironvault.workbench.DiskWorkbenchBlockEntity.STATUS_WORKING -> empty ? "emptying" : "filling";
+            case dev.ironvault.workbench.DiskWorkbenchBlockEntity.STATUS_NO_NETWORK -> "no_network";
+            case dev.ironvault.workbench.DiskWorkbenchBlockEntity.STATUS_NO_ROOM -> "no_room";
+            case dev.ironvault.workbench.DiskWorkbenchBlockEntity.STATUS_DONE_WAITING -> "done_waiting";
+            default -> menu.disk().isEmpty() ? "waiting" : (empty ? "emptying" : "filling");
+        };
+        return Component.translatable("gui.ironvault.workbench.io.status." + key);
     }
 
     /** The same disk still in a slot (its contents may have changed). */

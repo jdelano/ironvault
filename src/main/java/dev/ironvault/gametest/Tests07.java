@@ -64,6 +64,7 @@ final class Tests07 {
         tests.register("ferrite_bead_separates", () -> Tests07::ferriteBeadSeparates);
         tests.register("ferrite_bead_shares_power", () -> Tests07::ferriteBeadSharesPower);
         tests.register("instant_advanced_autocrafter", () -> Tests07::instantAdvancedAutocrafter);
+        tests.register("workbench_io_port", () -> Tests07::workbenchIoPort);
         if (net.neoforged.fml.ModList.get() != null && net.neoforged.fml.ModList.get().isLoaded("mysticalagriculture")) {
             tests.register("standalone_autocrafter_keeps_crystals", () -> Tests07::standaloneKeepsCrystals);
         }
@@ -385,6 +386,63 @@ final class Tests07 {
                     h.assertValueEqual(n.count(ItemResource.of(Items.OAK_PLANKS)), 4000L, "4,000 planks within two operations");
                     h.assertValueEqual(n.count(ItemResource.of(Items.OAK_LOG)), 0L, "every log used");
                     h.assertValueEqual(crafter.queueSize(), 0, "the job is done");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The Disk Workbench as an IO Port, on a cable beside a disk network: emptying a disk into the network, then moving it
+     * to the second slot; filling a disk from the network as its filter allows. Pipes put disks in and take them out only
+     * in an IO mode.
+     */
+    private static void workbenchIoPort(GameTestHelper h) {
+        StorageNetwork storage = IronvaultGameTests.diskNetwork(h);
+        h.setBlock(new BlockPos(0, 1, 1), ModBlocks.CABLE.get());
+        BlockPos at = new BlockPos(0, 1, 2);
+        var bench = Tests06.workbench(h, at);
+        int DISK = dev.ironvault.workbench.DiskWorkbenchBlockEntity.DISK, TARGET = dev.ironvault.workbench.DiskWorkbenchBlockEntity.TARGET;
+        // A disk holding 2,000 cobblestone, made by moving it off the network's own disk
+        storage.insert(ItemResource.of(Items.COBBLESTONE), 2000, false);
+        var drive = h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class);
+        ItemStack full = drive.getDisks().removeItemNoUpdate(0);
+        drive.getDisks().setItem(0, new ItemStack(ModItems.GOLD_DISK.get()));
+        var pipes = h.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, h.absolutePos(at), Direction.UP);
+        h.assertValueEqual(pipeIn(pipes, ModItems.IRON_DISK.get(), 1), 0, "moving disk to disk, pipes can't put disks in");
+        bench.setIoMode(dev.ironvault.workbench.DiskWorkbenchBlockEntity.IoMode.EMPTY);
+        h.assertTrue(network(h, new BlockPos(0, 1, 0)).contains(h.getLevel(), h.absolutePos(at)), "the workbench is on the network");
+        bench.slots().setItem(DISK, full);
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertTrue(bench.slots().getItem(DISK).isEmpty() && !bench.slots().getItem(TARGET).isEmpty(), "emptied and moved on"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.COBBLESTONE)), 2000L, "all 2,000 are in the network");
+                    h.assertTrue(Tests06.onDisk(h, bench.slots().getItem(TARGET)).isEmpty(), "the disk is empty");
+                    // (pipes ask for the disk as it is, its id and all)
+                    ItemResource finished = pipes.getResource(TARGET);
+                    int took;
+                    try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                        took = pipes.extract(finished, 1, tx);
+                        tx.commit();
+                    }
+                    h.assertValueEqual(took, 1, "pipes take the finished disk");
+                    h.assertTrue(bench.slots().getItem(TARGET).isEmpty(), "out of the second slot");
+                    // Fill a disk that only takes dirt: the cobblestone stays
+                    network(h, new BlockPos(0, 1, 0)).insert(ItemResource.of(Items.DIRT), 300, false);
+                    bench.setIoMode(dev.ironvault.workbench.DiskWorkbenchBlockEntity.IoMode.FILL);
+                    ItemStack picky = new ItemStack(ModItems.IRON_DISK.get());
+                    dev.ironvault.storage.DiskFilter.set(picky, dev.ironvault.storage.DiskFilter.NONE.withSlot(0, new ItemStack(Items.DIRT)));
+                    try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                        h.assertValueEqual(pipes.insert(ItemResource.of(picky), 1, tx), 1, "pipes put a disk in the top slot");
+                        tx.commit();
+                    }
+                })
+                .thenWaitUntil(() -> h.assertTrue(!bench.slots().getItem(TARGET).isEmpty(), "filled and moved on"))
+                .thenExecute(() -> {
+                    var onPicky = Tests06.onDisk(h, bench.slots().getItem(TARGET));
+                    h.assertValueEqual(onPicky.getOrDefault(ItemResource.of(Items.DIRT), 0L), 300L,
+                            "it took all the dirt (disk " + bench.slots().getItem(TARGET) + " holds " + onPicky + ", status " + bench.ioStatus() + ")");
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(n.count(ItemResource.of(Items.DIRT)), 0L, "none left in the network");
+                    h.assertValueEqual(n.count(ItemResource.of(Items.COBBLESTONE)), 2000L, "and no cobblestone taken");
                 })
                 .thenSucceed();
     }

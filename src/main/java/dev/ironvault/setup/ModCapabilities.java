@@ -17,6 +17,8 @@ public final class ModCapabilities {
         event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlockEntities.POTATO_BATTERY.get(), (be, side) -> be.getEnergyHandler());
         // Interfaces: pipes put anything into the network, and take out what each keeps ready.
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.INTERFACE.get(), (be, side) -> be.logic().itemHandler());
+        // The Disk Workbench as an IO Port: disks into the top slot, finished ones out of the second
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.DISK_WORKBENCH.get(), (be, side) -> be.pipes());
         event.registerBlockEntity(Capabilities.Fluid.BLOCK, ModBlockEntities.INTERFACE.get(), (be, side) -> be.logic().fluidHandler());
         // Generators beside a cable (on a side with no part) charge the network's Power Cells through it.
         event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlockEntities.CABLE_BUS.get(),

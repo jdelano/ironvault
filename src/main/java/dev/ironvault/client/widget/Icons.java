@@ -195,6 +195,25 @@ public final class Icons {
             "#.#.#.#.#",
             "..#...#..",
             "..#####.."};
+    /** Disk Workbench modes: one disk into another; a disk emptied into the network; a disk filled from it. */
+    public static final String[] IO_MOVE = {
+            "##.....##",
+            "##..#..##",
+            "##.###.##",
+            "##..#..##",
+            "##.....##"};
+    public static final String[] IO_EMPTY = {
+            "##.......",
+            "##..#....",
+            "##.####.#",
+            "##..#...#",
+            "##.....##"};
+    public static final String[] IO_FILL = {
+            ".......##",
+            "....#..##",
+            "#.####.##",
+            "#...#..##",
+            "##.....##"};
     /** Reserve input slots: a padlock. */
     public static final String[] RESERVE = {
             "..###..",
