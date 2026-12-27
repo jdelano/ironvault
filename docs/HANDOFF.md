@@ -55,6 +55,10 @@
   ingredients per usage = pattern ingredients x crafts needed there; kinds CRAFTED/STORAGE/MISSING/SHOWN_ABOVE/CUT,
   pruned at 24 levels / 1,000 nodes, a crafted item shown once. Sent flattened with depths in `CraftPlanPayload.tree`;
   `CraftPreviewScreen` folds branches (`open`, `refreshShown`), List/Tree toggle remembered in a static.
+- Guide (GuideME, data-driven, no code): `assets/ironvault/guideme_guides/guide.json` defines `ironvault:guide`; pages in
+  `assets/ironvault/guides/ironvault/guide/*.md` (front matter `navigation` and `item_ids`; links need the page name, even
+  for anchors on the same page). Book recipe `data/ironvault/recipe/guide.json` only loads with GuideME
+  (`neoforge:mod_loaded`). `-PwithGuideme` runs GuideME in the dev client. Not in gen_assets: edit the files directly.
 - Terminal search by tooltip text (`SearchQuery`: `~text` terms, quoted phrases, `tooltipText`; `GridScreen` caches
   each item's tooltip text while the screen is open, keyed by the advanced-tooltips setting).
 

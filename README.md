@@ -29,6 +29,8 @@ Iron Vault is a full storage, management and retrieval system in the spirit of A
 
 ## Getting started
 
+**In-game guide:** with [GuideME](https://www.curseforge.com/minecraft/mc-mods/guideme) installed (AE2 already brings it), a Book and a Cable make the **Iron Vault Guide**, a book covering everything below with pictures and live recipes. Hold the guide key over an Iron Vault item's tooltip to open its page.
+
 **Day one:** craft a **Vault Chest**: planks with a glass pane on top, a **Copper Storage Chip** (copper and glass) in the middle and a **Cable** on each side of it. It comes with a Copper Storage Disk installed. Right-click it for a searchable terminal. Swap in a bigger disk any time. Link several Vault Chests with **Cable** (a Ferrite Ingot between two copper ingots, no redstone) and each one's screen shows them all. That needs no power, so it works before you've found any redstone, and the same cables join a full network later.
 
 **A real network:**
@@ -204,7 +206,7 @@ The button at the right end of an Autocrafter's title bar switches it between wo
 - Only what its patterns use goes in, into any free input slot, whether by hand, by pipes or by its network. To keep a flood of one ingredient from leaving another without room, reserve slots (below).
 - **Reserved slots:** press the padlock above the input grid, then click an input slot with an item to keep that slot for it (click with an empty hand to reserve it for what's in it, or to clear it), and press the padlock again when done. A reserved slot takes only its item (any copy, worn or not), and shows the item faded while it's empty; a reserved slot that holds something has a blue corner. Reserve a slot for each ingredient of a recipe and a flood of one ingredient can never leave another without room.
 - **Keep slots** hold what every craft uses and gets back, such as an infusion crystal or a tool a recipe returns. They're yours alone: pipes can't put anything in or take anything out. A craft takes an ingredient from Keep only if its recipe gives it back, and it goes back to Keep, so nothing kept is ever used up by accident (a crystal that wears out on its last use is the exception).
-- **It runs on FE: 40 FE a craft.** An Interface facing it with an FE Card, a generator beside it (a Solar Panel, Potato Battery or Coal Generator), another mod's cable or generator, or Power Cells on its network power it. It holds 4,000 FE (an Advanced Autocrafter 32,000), and the more FE comes in, the faster it crafts, up to its full speed: about 10 crafts a second for 20 FE/t (an Advanced Autocrafter 40 a second for 80 FE/t, and up to five times that with Speed Upgrades). A Potato Battery's 2 FE/t is a craft a second. Its FE shows as a red bar under the arrow, and it says *Needs power* when it has none.
+- **It runs on FE: 40 FE a craft.** An Interface facing it with an FE Card, a generator beside it (a Solar Panel, Potato Battery or Coal Generator), another mod's cable or generator, or Power Cells on its network power it. It holds 4,000 FE (an Advanced Autocrafter 32,000), and the more FE comes in, the faster it crafts, up to its full speed: about 10 crafts a second for 20 FE/t (an Advanced Autocrafter 40 a second for 80 FE/t; Speed Upgrades raise the top speed, so then only the FE coming in and what's in its input limit it). A Potato Battery's 2 FE/t is a craft a second. Its FE shows as a red bar under the arrow, and it says *Needs power* when it has none.
 - On a network it also draws FE from the network's FE Disks, then its Power Cells (leaving the cells enough to keep the network running).
 
 ### Machines with a crafting grid
@@ -263,8 +265,8 @@ Every device keeps its cards the same way: in an **upgrade panel** hanging off t
 | | Advanced Interface (block or slim) | Another row of 9 entries each: 9 → 18 → 27 → 36 → 45 |
 | **Redstone Card** | Importer, Exporter, Block Breaker, Block Placer | Redstone control, with a mode button under the cards |
 | **Autocrafting Card** | Block Breaker | A pattern slot for its tool: a worn-out tool is replaced from storage or crafted |
-| **FE Card** | Pattern Provider, Interface (block or slim, Advanced too) | Powers the machines it's attached to from the network's FE Disks, with a priority (see [Powering machines](#powering-machines)) |
 | | Advanced Interface (block or slim) | Crafts what an entry keeps ready when the network runs out |
+| **FE Card** | Pattern Provider, Interface (block or slim, Advanced too) | Powers the machines it's attached to from the network's FE Disks, with a priority (see [Powering machines](#powering-machines)) |
 | **Magnet Card** | Wireless terminal | See below |
 | **Restock Card** | Wireless terminal | See below |
 | **Pick Block Card** | Wireless terminal | See below |

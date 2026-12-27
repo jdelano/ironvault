@@ -87,6 +87,8 @@
   "item.ironvault.block_breaker": "Block Breaker",
   "item.ironvault.block_placer": "Block Placer",
   "item.ironvault.ferrite_bead": "Ferrite Bead",
+  "item.ironvault.guide": "Iron Vault Guide",
+  "item.ironvault.guide.tooltip": "Everything about Iron Vault, in a book (needs GuideME)",
   "gui.ironvault.block_breaker.label": "Tool",
   "gui.ironvault.block_breaker.tool_hint": "Breaks what this tool is made for and wears it out.",
   "gui.ironvault.block_breaker.pattern_hint": "Out of tools: gets the pattern's tool.",

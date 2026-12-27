@@ -1,0 +1,6 @@
+{
+  "item_settings": {
+    "display_name": {"translate": "item.ironvault.guide"},
+    "tooltip_lines": [{"translate": "item.ironvault.guide.tooltip", "color": "gray"}]
+  }
+}

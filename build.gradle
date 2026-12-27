@@ -179,6 +179,10 @@ dependencies {
     if (project.hasProperty("withMekanism")) {
         localRuntime "curse.maven:mekanism-1850483:${mekanism_file}"
     }
+    // GuideME (optional): add -PwithGuideme to read Iron Vault's guidebook in the dev client
+    if (project.hasProperty("withGuideme") && !project.hasProperty("withAe2")) {
+        localRuntime "curse.maven:guideme-1173950:${guideme_file}"
+    }
     if (project.hasProperty("withAe2")) {
         localRuntime "curse.maven:applied-energistics-2-223794:${ae2_file}"
         localRuntime "curse.maven:guideme-1173950:${guideme_file}"

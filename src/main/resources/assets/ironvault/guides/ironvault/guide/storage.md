@@ -1,0 +1,57 @@
+---
+navigation:
+  title: Storage
+  icon: ironvault:disk_drive
+  parent: index.md
+  position: 40
+item_ids:
+  - ironvault:disk_drive
+  - ironvault:advanced_disk_drive
+  - ironvault:disk_workbench
+  - ironvault:iron_storage_disk
+  - ironvault:gold_storage_disk
+  - ironvault:diamond_storage_disk
+  - ironvault:netherite_storage_disk
+  - ironvault:stellar_storage_disk
+  - ironvault:galactic_storage_disk
+  - ironvault:cosmic_storage_disk
+  - ironvault:copper_fluid_disk
+  - ironvault:copper_energy_disk
+---
+
+# Storage
+
+<Row>
+  <ItemImage id="ironvault:disk_drive" scale="2" />
+  <ItemImage id="ironvault:advanced_disk_drive" scale="2" />
+  <ItemImage id="ironvault:disk_workbench" scale="2" />
+</Row>
+
+## Disks
+
+**Storage Disks** hold items: Copper 1,024 items of 32 types, Iron 4,096, Gold 16,384, Diamond 65,536,
+Netherite 262,144, Stellar 1,048,576, Galactic 4,194,304 and Cosmic 16,777,216 (up to 2,048 types). **Fluid Disks** hold a
+bucket for each item the same chip would, and **FE Disks** store power ([Power](power.md)).
+
+A disk is a Disk Housing plus a Storage Chip. Sneak-use a disk on a drive, Vault Chest or Autocrafter to put it in;
+sneak-use an empty disk in the air to get both parts back. What a disk holds stays on it, wherever it goes.
+
+## Disk Drives
+
+A **Disk Drive** holds 10 disks and shows each one's fill on its front. The **Advanced Disk Drive** holds 20 and has
+settings: a [filter](network.md#filters), a **priority** (higher fills first) and **Void excess** for farms that
+overflow. With Applied Energistics 2 installed, drives take AE2 storage cells too.
+
+## Disk Workbench
+
+The **Disk Workbench** sets up one disk at a time:
+
+- **A disk's own filter** (18 items or fluids plus tags and mods, allow or block) goes with the disk into any drive.
+  **From contents** lists what it holds.
+- **Moving contents:** put a second disk in the slot beside it and press the arrow to move everything that fits.
+- **IO Port:** joined to a network by a cable, the switch in its title bar makes it an IO Port. *Empty into network*
+  empties the disk in its top slot into the network; *Fill from network* fills it with whatever its filter lets in.
+  A finished disk moves to the second slot. Pipes can put disks in the top slot and take finished ones out of the
+  second.
+
+<RecipeFor id="ironvault:disk_workbench" />
