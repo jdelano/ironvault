@@ -11,8 +11,6 @@ pages, so add-ons may have gained features since.
 - **Bulk Disk:** one item type, a practically unlimited count, and nugget↔ingot↔block compression. (M–L)
 - **Infinity disk** for water, cobblestone and the like. Today this only works through an AE2 add-on cell with AE2
   installed. (S)
-- **IO Port:** empties a disk or AE2 cell into the network, or fills one from it, automatically. The Disk Workbench
-  already moves contents from one disk or cell to another by hand. (S–M)
 - **A disk with no type limit, and a disk that holds items and fluids together.** (S–M)
 - **Tiers past Cosmic** (16.7M items), to match MEGA Cells' largest (256M). (S)
 - **Portable disk** with its own terminal. (S)
@@ -24,7 +22,6 @@ pages, so add-ons may have gained features since.
 - **Pattern tools:** multiply or divide amounts, and replace an ingredient. (S)
 - **Pattern Access Terminal:** search by output or ingredient, and highlight a provider in the world. (S)
 - **"Encode and upload":** a new pattern goes straight into a provider. (S)
-- **A tree view in the crafting preview.** (M)
 - **Level Emitter extras:** a crafting mode (a signal while a craft is running, or a craft started by redstone) and a
   latched threshold. (S)
 
@@ -72,7 +69,10 @@ the Advanced Pattern Provider (up to 45 slots) with faces chosen per ingredient 
 smithing patterns; encoding a whole pattern tree; standalone Autocrafters (Network/Standalone switch, Keep and reserved
 slots, per-pattern result destination, Interfaces as junctions between networks, power through an FE Card); the
 Ferrite Bead (keeps neighbouring networks apart, power still crosses); Speed Upgrades on the regular Autocrafter and
-near-instant Advanced Autocrafters (bulk crafting); terminal search by tooltip text.
+near-instant Advanced Autocrafters (bulk crafting); terminal search by tooltip text; the IO Port mode on the Disk
+Workbench; the crafting preview's tree view; Mekanism chemicals (Applied Mekanistics' ground: chemical disks,
+terminals, buses, Interfaces with tubes, processing patterns); the in-game guide (GuideME); the Autocrafting Card in
+regular Interfaces; cheaper advanced recipes.
 
 ## Done since the 0.5 add-on survey
 
