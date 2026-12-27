@@ -3,7 +3,7 @@
 Compared against Applied Energistics 2 and its popular add-ons (ExtendedAE, Advanced AE, MEGA Cells, AE2 Things,
 AE2WTLib, Applied Flux, Applied Mekanistics, Merequester and others). Effort: S small, M medium, L large.
 
-Last checked against the code in December 2026 (0.6.0). The add-on survey behind it came from GitHub and CurseForge
+Last checked against the code in December 2026 (0.8.0). The add-on survey behind it came from GitHub and CurseForge
 pages, so add-ons may have gained features since.
 
 ## Storage
@@ -21,9 +21,6 @@ pages, so add-ons may have gained features since.
 
 ## Autocrafting
 
-- **Stonecutting and smithing patterns.** AE2's encoder has both. (S–M)
-- **Pattern Provider upgrade to 36 slots.** It holds 9 now. (S)
-- **Choosing which face of a machine each ingredient goes to.** Today the provider picks faces itself. (M)
 - **Pattern tools:** multiply or divide amounts, and replace an ingredient. (S)
 - **Pattern Access Terminal:** search by output or ingredient, and highlight a provider in the world. (S)
 - **"Encode and upload":** a new pattern goes straight into a provider. (S)
@@ -42,19 +39,15 @@ pages, so add-ons may have gained features since.
 
 - **Auto-stock:** keeps set amounts in your whole inventory. Restock only refills the hotbar. (S)
 - **View cells:** preset terminal filters. (S)
-- **A Curios slot for the wireless terminal**, if Curios has a 26.1 build. (S)
 
 ## Power
 
 - **Bigger Power Cell.** The current one holds 100,000 FE. (S)
-- **Charging FE items from the network.** (S)
-- **Energy disks** with a power-output part, as Applied Flux does. (M)
 
 ## Quality of life
 
 - **Network analyser tool.** Jade covers part of this. (M)
 - **Storage and Conversion Monitor parts.** (M)
-- **Keeping neighbouring networks apart**, with coloured cables or an anchor. (S)
 
 ## Other mods
 
@@ -72,6 +65,16 @@ pages, so add-ons may have gained features since.
 
 Channels, P2P tunnels, Spatial IO, the Matter Cannon, quartz growth and inscribers. They add complexity that Iron
 Vault's channel-free design avoids, or have little use without AE2's own materials.
+
+## Done in 0.6.1 to 0.8.0
+
+Curios slot for wireless terminals; wireless Pattern Encoding, Pattern Access, Crafting Status and Universal Terminals;
+the itemized crafting preview; FE Disks, the FE Card and power through providers and interfaces; the Charging Card;
+the Advanced Pattern Provider (up to 45 slots) with faces chosen per ingredient in the pattern; stonecutting and
+smithing patterns; encoding a whole pattern tree; standalone Autocrafters (Network/Standalone switch, Keep and reserved
+slots, per-pattern result destination, Interfaces as junctions between networks, power through an FE Card); the
+Ferrite Bead (keeps neighbouring networks apart, power still crosses); Speed Upgrades on the regular Autocrafter and
+near-instant Advanced Autocrafters (bulk crafting); terminal search by tooltip text.
 
 ## Done since the 0.5 add-on survey
 
