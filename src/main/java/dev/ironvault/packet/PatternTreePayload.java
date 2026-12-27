@@ -14,8 +14,14 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * {@link dev.ironvault.crafting.PatternTree}), how many Blank Patterns encoding it takes and how many the player can get
  * at (carried, in the terminal and in storage). {@code done}: it was just encoded.
  */
-public record PatternTreePayload(int containerId, List<Row> rows, int blanksNeeded, int blanksHave, boolean truncated, boolean done)
+public record PatternTreePayload(int containerId, List<Row> rows, int blanksNeeded, int blanksHave, boolean truncated, boolean done,
+                                 boolean upload, int uploadFits, int craftingShort, int processingShort)
         implements CustomPacketPayload {
+    /** Without upload (the counts all 0). */
+    public PatternTreePayload(int containerId, List<Row> rows, int blanksNeeded, int blanksHave, boolean truncated, boolean done) {
+        this(containerId, rows, blanksNeeded, blanksHave, truncated, done, false, 0, 0, 0);
+    }
+
     /** Pattern kinds, for the row's icon. */
     public static final int CRAFTING = 0, PROCESSING = 1, STONECUTTING = 2, SMITHING = 3;
 
@@ -45,6 +51,10 @@ public record PatternTreePayload(int containerId, List<Row> rows, int blanksNeed
             ByteBufCodecs.VAR_INT, PatternTreePayload::blanksHave,
             ByteBufCodecs.BOOL, PatternTreePayload::truncated,
             ByteBufCodecs.BOOL, PatternTreePayload::done,
+            ByteBufCodecs.BOOL, PatternTreePayload::upload,
+            ByteBufCodecs.VAR_INT, PatternTreePayload::uploadFits,
+            ByteBufCodecs.VAR_INT, PatternTreePayload::craftingShort,
+            ByteBufCodecs.VAR_INT, PatternTreePayload::processingShort,
             PatternTreePayload::new);
 
     /** Set by the client: shows the tree in its screen. */

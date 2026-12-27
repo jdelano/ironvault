@@ -40,6 +40,9 @@ item_ids:
 - **Pattern trees:** the tree button encodes the pattern in the grid *and* every part it needs that has no pattern
   yet, after a list where you pick what to include. Raw materials (ingots, logs, ores) are left out unless you tick
   them.
+- **Encode and upload:** with the upload switch on, a new pattern goes straight into an Autocrafter (crafting) or a
+  Pattern Provider beside its machine (processing; JEI's "+" says which machine, or you pick from a list). The tree
+  uploads its patterns too, and what doesn't fit goes to your inventory.
 - **Faces:** in Processing mode, pick which face of the machine each input goes into; an **Advanced Pattern Provider**
   follows it.
 - **Substitutes:** lets a crafting pattern use other items its recipe accepts (birch planks for oak).

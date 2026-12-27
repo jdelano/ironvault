@@ -21,7 +21,6 @@ pages, so add-ons may have gained features since.
 
 - **Pattern tools:** multiply or divide amounts, and replace an ingredient. (S)
 - **Pattern Access Terminal:** search by output or ingredient, and highlight a provider in the world. (S)
-- **"Encode and upload":** a new pattern goes straight into a provider. (S)
 - **Level Emitter extras:** a crafting mode (a signal while a craft is running, or a craft started by redstone) and a
   latched threshold. (S)
 
@@ -72,7 +71,7 @@ Ferrite Bead (keeps neighbouring networks apart, power still crosses); Speed Upg
 near-instant Advanced Autocrafters (bulk crafting); terminal search by tooltip text; the IO Port mode on the Disk
 Workbench; the crafting preview's tree view; Mekanism chemicals (Applied Mekanistics' ground: chemical disks,
 terminals, buses, Interfaces with tubes, processing patterns); the in-game guide (GuideME); the Autocrafting Card in
-regular Interfaces; cheaper advanced recipes.
+regular Interfaces; cheaper advanced recipes; encode and upload (pattern trees included).
 
 ## Done since the 0.5 add-on survey
 

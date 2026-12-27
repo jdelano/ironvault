@@ -55,6 +55,11 @@
   ingredients per usage = pattern ingredients x crafts needed there; kinds CRAFTED/STORAGE/MISSING/SHOWN_ABOVE/CUT,
   pruned at 24 levels / 1,000 nodes, a crafted item shown once. Sent flattened with depths in `CraftPlanPayload.tree`;
   `CraftPreviewScreen` folds branches (`open`, `refreshShown`), List/Tree toggle remembered in a static.
+- Encode and upload: `crafting/PatternUpload` finds targets (Autocrafters working for the network; providers,
+  matched by the block items beside them against the encoder's `machines`, which JEI's "+" fills from the recipe's
+  crafting stations). The menu uploads after BUTTON_ENCODE when `encoder.upload()`; with no match it sends
+  `UploadChoicesPayload` and the client's `UploadTargetScreen` answers with `UploadPickPayload`. The tree uploads in
+  `PatternTerminalMenu.tree` (furnace patterns use `PatternUpload.FURNACE`); the rest go to the inventory.
 - Mekanism chemicals: `storage/ChemicalResource` (a chemical by registry id, a NeoForge `Resource`) stores and plans
   without Mekanism; `storage/Chemicals.Bridge` (names, tags, block/item tanks, JEI markers) and `client/ChemicalRender.Look`
   (icon, tint) are installed by `compat/mekanism` only when Mekanism is loaded (Ironvault constructor, first thing).
@@ -193,7 +198,7 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (135 tests; 139 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (136 tests; 140 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
 Curios, makes the 16 mock-server-player tests fail (MA sends them a payload they can't receive); `-PwithCurios` adds the Curios test, and with Curios the tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,

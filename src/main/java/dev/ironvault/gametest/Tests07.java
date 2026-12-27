@@ -49,6 +49,7 @@ final class Tests07 {
     static void register(DeferredRegister<Consumer<GameTestHelper>> tests) {
         tests.register("stonecutting_and_smithing_patterns", () -> Tests07::stonecuttingAndSmithing);
         tests.register("chemical_disk_storage", () -> Tests07::chemicalDisks);
+        tests.register("encode_and_upload", () -> Tests07::encodeAndUpload);
         tests.register("encoder_stonecutting_smithing_faces", () -> Tests07::encoderModes);
         tests.register("self_copying_pattern_planned_with_a_seed", () -> Tests07::selfCopyingPlan);
         tests.register("self_copying_pattern_job", () -> Tests07::selfCopyingJob);
@@ -390,6 +391,98 @@ final class Tests07 {
                     h.assertValueEqual(crafter.queueSize(), 0, "the job is done");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Encode and upload. A crafting pattern goes into the Autocrafter; a processing pattern whose recipe names the furnace
+     * goes into the provider beside the furnace, not the one beside a chest; one naming no machine is put where the player
+     * picks. The tree uploads what fits and sends the rest to the inventory, saying beforehand how many won't fit; a single
+     * pattern with nowhere to go stays in the terminal.
+     */
+    @SuppressWarnings("removal")
+    private static void encodeAndUpload(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        powered(h, new BlockPos(2, 1, 0));
+        h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        h.setBlock(new BlockPos(0, 1, 1), ModBlocks.PATTERN_TERMINAL.get());
+        // Two providers: one beside a furnace, one beside a chest
+        h.setBlock(new BlockPos(1, 1, 1), ModBlocks.PATTERN_PROVIDER.get());
+        h.setBlock(new BlockPos(1, 1, 2), net.minecraft.world.level.block.Blocks.FURNACE);
+        h.setBlock(new BlockPos(2, 1, 1), ModBlocks.PATTERN_PROVIDER.get());
+        h.setBlock(new BlockPos(3, 1, 1), net.minecraft.world.level.block.Blocks.CHEST);
+        dev.ironvault.network.NetworkManager.invalidate(h.getLevel());
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), AutocrafterBlockEntity.class);
+        var byFurnace = h.getBlockEntity(new BlockPos(1, 1, 1), PatternProviderBlockEntity.class).logic();
+        var byChest = h.getBlockEntity(new BlockPos(2, 1, 1), PatternProviderBlockEntity.class).logic();
+        var terminal = h.getBlockEntity(new BlockPos(0, 1, 1), dev.ironvault.block.entity.TerminalBlockEntity.class);
+        PatternEncoder encoder = terminal.encoder();
+        var player = h.makeMockServerPlayerInLevel();
+        var menu = new dev.ironvault.menu.PatternTerminalMenu(1, player.getInventory(), terminal, encoder);
+        encoder.patterns.setItem(PatternEncoder.BLANK, new ItemStack(ModItems.BLANK_PATTERN.get(), 16));
+        int ENCODE = dev.ironvault.menu.PatternTerminalMenu.BUTTON_ENCODE;
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_UPLOAD);
+        h.assertTrue(encoder.upload(), "upload is on");
+
+        // A crafting pattern (sticks) into the Autocrafter
+        encoder.inputs.setItem(0, new ItemStack(Items.OAK_PLANKS));
+        encoder.inputs.setItem(3, new ItemStack(Items.OAK_PLANKS));
+        menu.clickMenuButton(player, ENCODE);
+        h.assertTrue(encoder.patterns.getItem(PatternEncoder.ENCODED).isEmpty(), "the stick pattern left the terminal");
+        var sticks = dev.ironvault.crafting.PatternItem.data(crafter.getPatterns().getItem(0));
+        h.assertTrue(sticks != null && sticks.output().is(Items.STICK), "it's in the Autocrafter");
+
+        // Smelting, named for the furnace (as JEI's "+" does): into the provider by the furnace
+        encoder.setMode(PatternEncoder.Mode.PROCESSING);
+        encoder.clear();
+        encoder.inputs.setItem(0, new ItemStack(Items.RAW_IRON));
+        encoder.outputs.setItem(0, new ItemStack(Items.IRON_INGOT));
+        encoder.setMachines(java.util.Set.of(Items.FURNACE));
+        menu.clickMenuButton(player, ENCODE);
+        h.assertTrue(encoder.patterns.getItem(PatternEncoder.ENCODED).isEmpty(), "the smelting pattern left the terminal");
+        h.assertTrue(!byFurnace.patterns().getItem(0).isEmpty(), "into the provider by the furnace");
+        h.assertTrue(byChest.patterns().getItem(0).isEmpty(), "not the one by the chest");
+
+        // No machine named: encoded with upload off, then put where the player picks
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_UPLOAD);
+        encoder.clear();
+        encoder.inputs.setItem(0, new ItemStack(Items.COBBLESTONE));
+        encoder.outputs.setItem(0, new ItemStack(Items.STONE));
+        menu.clickMenuButton(player, ENCODE);
+        h.assertTrue(!encoder.patterns.getItem(PatternEncoder.ENCODED).isEmpty(), "with upload off it stays in the terminal");
+        var targets = dev.ironvault.crafting.PatternUpload.targets(network(h, new BlockPos(0, 1, 0)), true, java.util.Set.of());
+        h.assertTrue(dev.ironvault.crafting.PatternUpload.auto(targets, true) == null, "no machine named: no provider chosen by itself");
+        h.assertValueEqual(targets.size(), 2, "both providers are choices");
+        menu.uploadTo(player, h.absolutePos(new BlockPos(2, 1, 1)), -1);
+        h.assertTrue(encoder.patterns.getItem(PatternEncoder.ENCODED).isEmpty() && !byChest.patterns().getItem(0).isEmpty(), "uploaded where picked");
+
+        // The tree, with one Autocrafter slot left: the piston and its planks need two
+        for (int i = 1; i < 8; i++) crafter.getPatterns().setItem(i, IronvaultGameTests.pattern(Items.STICK, 4, Items.OAK_PLANKS, Items.AIR,
+                Items.AIR, Items.OAK_PLANKS, Items.AIR, Items.AIR, Items.AIR, Items.AIR, Items.AIR));
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternTerminalMenu.BUTTON_UPLOAD);
+        encoder.setMode(PatternEncoder.Mode.CRAFTING);
+        encoder.clear();
+        Item P = Items.OAK_PLANKS, C = Items.COBBLESTONE;
+        Item[] piston = {P, P, P, C, Items.IRON_INGOT, C, C, Items.REDSTONE, C};
+        for (int i = 0; i < 9; i++) encoder.inputs.setItem(i, new ItemStack(piston[i]));
+        var preview = menu.tree((net.minecraft.server.level.ServerPlayer) player, Map.of(), false);
+        h.assertValueEqual(preview.blanksNeeded(), 2, "the piston and the planks");
+        h.assertTrue(preview.upload(), "the tree knows upload is on");
+        h.assertValueEqual(preview.uploadFits(), 1, "one fits");
+        h.assertValueEqual(preview.craftingShort(), 1, "one Autocrafter slot short");
+        var done = menu.tree((net.minecraft.server.level.ServerPlayer) player, Map.of(), true);
+        h.assertTrue(done.done(), "encoded");
+        h.assertTrue(!crafter.getPatterns().getItem(8).isEmpty(), "the last Autocrafter slot took one");
+        int inInventory = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) if (player.getInventory().getItem(i).is(ModItems.ENCODED_PATTERN.get())) inInventory++;
+        h.assertValueEqual(inInventory, 1, "the other went to the inventory");
+
+        // A single pattern with no free Autocrafter slot stays in the terminal
+        encoder.clear();
+        encoder.inputs.setItem(0, new ItemStack(Items.OAK_LOG));
+        menu.clickMenuButton(player, ENCODE);
+        h.assertTrue(!encoder.patterns.getItem(PatternEncoder.ENCODED).isEmpty(), "no room: it stays in the terminal");
+        h.succeed();
     }
 
     /**

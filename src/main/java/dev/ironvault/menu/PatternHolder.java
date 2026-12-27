@@ -113,7 +113,7 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
      * The name of the machine at a position: a block with an item handler on some face that isn't part of the
      * network. Null if there is none (so a provider on the ground isn't named after the dirt under it).
      */
-    private static @Nullable Component machineName(ServerLevel level, BlockPos pos) {
+    public static @Nullable Component machineName(ServerLevel level, BlockPos pos) {
         if (!level.isLoaded(pos)) return null;
         BlockState state = level.getBlockState(pos);
         if (state.isAir() || state.getBlock() instanceof NetworkBlock) return null;

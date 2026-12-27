@@ -69,7 +69,12 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
                     .append(Component.translatable(key + ".tooltip").withStyle(ChatFormatting.GRAY)),
                     b -> button(modeButton(mode))));
         }
-        // Under them: Faces (processing) or the pattern tree, and Clear
+        // Under them: encode and upload, on or off
+        addRenderableWidget(new IconButton(mx, y + 25, MODE_SIZE, MODE_SIZE, () -> Icons.UPLOAD, null, menu::upload,
+                () -> Component.translatable(menu.upload() ? "gui.ironvault.pattern.upload.on" : "gui.ironvault.pattern.upload.off").append("\n")
+                        .append(Component.translatable("gui.ironvault.pattern.upload.tooltip").withStyle(ChatFormatting.GRAY)),
+                b -> button(PatternTerminalMenu.BUTTON_UPLOAD)));
+        // Under that: Faces (processing) or the pattern tree, and Clear
         int toolsY = y + 38;
         facesButton = addRenderableWidget(new IconButton(mx, toolsY, MODE_SIZE, MODE_SIZE, () -> Icons.FACES, null, menu::editingFaces,
                 () -> Component.translatable(menu.editingFaces() ? "gui.ironvault.pattern.faces.on" : "gui.ironvault.pattern.faces.off").append("\n")

@@ -176,6 +176,14 @@ An Autocrafter runs **stonecutting** and **smithing** patterns as well as crafti
 
 A pattern that makes more of something it takes in, such as the recipe that copies a **smithing template** (one template, seven diamonds and netherrack make two), is planned with the template as a **seed**: the job takes one from storage to start, gets it back with each copy, and makes only as many copies as it needs. With none in storage the preview shows one template missing. So a netherite sword's job can copy the template it uses, as long as you keep one.
 
+### Encode and upload
+
+The upload switch in the Pattern Encoding Terminal (under the mode buttons) makes **Encode** put the new pattern straight into the network instead of the encoded slot:
+
+- **Crafting, stonecutting and smithing patterns** go into the first Autocrafter (working for the network) with a free pattern slot.
+- **Processing patterns** go into a Pattern Provider beside the recipe's machine. JEI's "+" tells the terminal which machine a recipe is for (a Furnace for smelting, a Crusher for Mekanism's crushing), so a pattern filled that way finds its provider by itself. When it can't tell (a pattern filled by hand, or no provider beside that machine has room), a list of the providers with free slots opens, each named after the machine it feeds; pick one, or keep the pattern in the terminal.
+- With no free slot anywhere, the pattern stays in the encoded slot and the terminal says so.
+
 ### Pattern trees
 
 The tree button in the Pattern Encoding Terminal (under the mode buttons, outside Processing mode) encodes the pattern in the grid **and** a pattern for every part it needs that has none yet, and their parts, in one go. First a list shows the whole tree, one row per part, indented under what needs it:
@@ -186,7 +194,7 @@ The tree button in the Pattern Encoding Terminal (under the mode buttons, outsid
 - **Furnace recipe**: something only a furnace makes (glass) waits for a tick; ticked, it becomes a processing pattern for a furnace beside a Pattern Provider.
 - A recipe that only turns something back into what it was made from (cobblestone from stone, which only comes from cobblestone) is never picked on its own, and one that needs something higher up the tree is skipped.
 
-Tick or untick any row to put it (and its parts) in or leave it out, then press **Encode**: the patterns are written on Blank Patterns from the terminal, your inventory or storage, and go into your inventory. Hover a row to see what its recipe takes and how much of it is stored.
+Tick or untick any row to put it (and its parts) in or leave it out, then press **Encode**: the patterns are written on Blank Patterns from the terminal, your inventory or storage, and go into your inventory. With **upload** on (the same switch, also at the bottom left of the tree's list), they go into the network instead: crafting patterns into Autocrafters, the tree's furnace patterns into providers beside a furnace. The list says beforehand how many fit and how many free slots are short; whatever doesn't fit goes into your inventory. Hover a row to see what its recipe takes and how much of it is stored.
 
 ### Choosing faces
 

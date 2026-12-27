@@ -25,6 +25,7 @@ import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 public class IronvaultClient {
     public IronvaultClient(IEventBus modBus, net.neoforged.fml.ModContainer container) {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, ClientConfig.SPEC);
+        dev.ironvault.packet.UploadChoicesPayload.clientHandler = UploadTargetScreen::open;
         if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) dev.ironvault.compat.mekanism.MekanismChemicalsClient.install();
         // "Config" button in the Mods list: theme, terminal size, JEI sync.
         container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,

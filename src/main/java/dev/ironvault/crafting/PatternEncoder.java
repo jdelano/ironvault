@@ -80,6 +80,10 @@ public class PatternEncoder {
     private Mode mode = Mode.CRAFTING;
     /** Whether crafting patterns encoded here may use substitutes. */
     private boolean substitutes;
+    /** Encode and upload: a pattern goes straight into an Autocrafter or Pattern Provider once encoded. */
+    private boolean upload;
+    /** The machines the grid's recipe is for, as a recipe viewer named them (which providers it belongs in). */
+    private final java.util.List<net.minecraft.world.item.Item> machines = new java.util.ArrayList<>();
     /** Processing mode: the face of the machine each input goes into ({@link PatternData#AUTO} for any). */
     private final int[] faces = new int[PatternData.INPUTS];
     /** Processing mode: clicking an input picks its face instead of changing the item. */
@@ -219,7 +223,26 @@ public class PatternEncoder {
         onChange.run();
     }
 
+    public boolean upload() {
+        return upload;
+    }
+
+    public void setUpload(boolean upload) {
+        this.upload = upload;
+    }
+
+    /** The machines the grid's recipe is for (empty when it was filled by hand). */
+    public java.util.List<net.minecraft.world.item.Item> machines() {
+        return machines;
+    }
+
+    public void setMachines(java.util.Collection<net.minecraft.world.item.Item> items) {
+        machines.clear();
+        machines.addAll(items);
+    }
+
     public void clear() {
+        machines.clear();
         inputs.clearContent();
         outputs.clearContent();
         java.util.Arrays.fill(faces, PatternData.AUTO);
@@ -394,6 +417,8 @@ public class PatternEncoder {
     public void save(ValueOutput output) {
         output.putString("mode", mode.name().toLowerCase(java.util.Locale.ROOT));
         output.putBoolean("substitutes", substitutes);
+        if (upload) output.putBoolean("upload", true);
+        if (!machines.isEmpty()) output.store("machines", net.minecraft.core.registries.BuiltInRegistries.ITEM.byNameCodec().listOf(), List.copyOf(machines));
         output.putIntArray("faces", faces.clone());
         output.putInt("stone_choice", stoneChoice);
         ContainerHelper.saveAllItems(output.child("inputs"), inputs.getItems());
@@ -406,6 +431,9 @@ public class PatternEncoder {
         mode = Mode.CRAFTING;
         for (Mode m : Mode.values()) if (m.name().equalsIgnoreCase(saved)) mode = m;
         substitutes = input.getBooleanOr("substitutes", false);
+        upload = input.getBooleanOr("upload", false);
+        machines.clear();
+        machines.addAll(input.read("machines", net.minecraft.core.registries.BuiltInRegistries.ITEM.byNameCodec().listOf()).orElse(List.of()));
         java.util.Arrays.fill(faces, PatternData.AUTO);
         input.getIntArray("faces").ifPresent(a -> {
             for (int i = 0; i < Math.min(a.length, faces.length); i++) faces[i] = a[i] >= 0 && a[i] < 6 ? a[i] : PatternData.AUTO;

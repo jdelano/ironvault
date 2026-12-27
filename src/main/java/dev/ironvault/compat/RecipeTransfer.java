@@ -247,6 +247,12 @@ public final class RecipeTransfer {
      * @return why it can't be encoded, or null when it can (and was sent, if {@code send})
      */
     public static @Nullable Component patternProcessing(PatternTerminalMenu menu, List<SlotOptions> in, List<SlotOptions> out, boolean send) {
+        return patternProcessing(menu, in, out, List.of(), send);
+    }
+
+    /** As above, with the machines the recipe is for (the viewer's crafting stations), so encode and upload finds its provider. */
+    public static @Nullable Component patternProcessing(PatternTerminalMenu menu, List<SlotOptions> in, List<SlotOptions> out,
+                                                        List<ItemStack> machines, boolean send) {
         Set<ItemResource> stored = stored(menu);
         List<ItemStack> inputs = in.size() == PatternData.INPUTS ? inPlace(in, stored) : merge(in, stored);
         List<ItemStack> outputs = merge(out, stored);
@@ -255,8 +261,10 @@ public final class RecipeTransfer {
             return Component.translatable("jei.ironvault.pattern.too_many_inputs", PatternData.INPUTS);
         }
         if (send) {
-            ClientPacketDistributor.sendToServer(new PatternTransferPayload(menu.containerId, true, inputs,
-                    outputs.subList(0, Math.min(outputs.size(), PatternData.OUTPUTS))));
+            ClientPacketDistributor.sendToServer(new PatternTransferPayload(menu.containerId,
+                    dev.ironvault.crafting.PatternEncoder.Mode.PROCESSING.ordinal(), inputs,
+                    outputs.subList(0, Math.min(outputs.size(), PatternData.OUTPUTS)), List.of(),
+                    machines.subList(0, Math.min(machines.size(), PatternTransferPayload.MAX_MACHINES))));
         }
         return null;
     }

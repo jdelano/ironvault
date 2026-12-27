@@ -19,9 +19,15 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * no recipe (a viewer can show an item the recipe doesn't take first, like a jetpack with no tier).
  */
 public record PatternTransferPayload(int containerId, int mode, List<ItemStack> inputs, List<ItemStack> outputs,
-                                     List<List<ItemStack>> alternatives) implements CustomPacketPayload {
+                                     List<List<ItemStack>> alternatives, List<ItemStack> machines) implements CustomPacketPayload {
     /** Alternatives sent per slot, at most. */
     public static final int MAX_ALTERNATIVES = 16;
+    /** Machines (a recipe viewer's crafting stations) sent at most. */
+    public static final int MAX_MACHINES = 16;
+
+    public PatternTransferPayload(int containerId, int mode, List<ItemStack> inputs, List<ItemStack> outputs, List<List<ItemStack>> alternatives) {
+        this(containerId, mode, inputs, outputs, alternatives, List.of());
+    }
 
     public PatternTransferPayload(int containerId, boolean processing, List<ItemStack> inputs, List<ItemStack> outputs,
                                   List<List<ItemStack>> alternatives) {
@@ -45,6 +51,7 @@ public record PatternTransferPayload(int containerId, int mode, List<ItemStack> 
             ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(PatternData.OUTPUTS)), PatternTransferPayload::outputs,
             ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(MAX_ALTERNATIVES)).apply(ByteBufCodecs.list(PatternData.INPUTS)),
             PatternTransferPayload::alternatives,
+            ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(MAX_MACHINES)), PatternTransferPayload::machines,
             PatternTransferPayload::new);
 
     @Override
@@ -57,6 +64,8 @@ public record PatternTransferPayload(int containerId, int mode, List<ItemStack> 
         if (player.containerMenu instanceof PatternTerminalMenu menu && menu.stillValid(player)) {
             PatternEncoder.Mode[] modes = PatternEncoder.Mode.values();
             menu.setRecipe(modes[Math.clamp(payload.mode(), 0, modes.length - 1)], payload.inputs(), payload.outputs(), payload.alternatives());
+            // Which machines the recipe is for: a processing pattern is uploaded to a provider beside one of them
+            menu.encoder().setMachines(dev.ironvault.crafting.PatternUpload.machines(payload.machines()));
         }
     }
 }

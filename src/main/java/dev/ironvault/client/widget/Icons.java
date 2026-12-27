@@ -234,6 +234,16 @@ public final class Icons {
             "###...###",
             "#.#...#.#",
             "###...###"};
+    /** Encode and upload: an arrow up out of a tray. */
+    public static final String[] UPLOAD = {
+            "....#....",
+            "...###...",
+            "..#.#.#..",
+            "....#....",
+            "....#....",
+            "#.......#",
+            "#.......#",
+            "#########"};
     /** Faces: a block with an arrow into one of its sides. */
     public static final String[] FACES = {
             "...######",

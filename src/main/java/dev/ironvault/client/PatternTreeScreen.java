@@ -36,7 +36,7 @@ public class PatternTreeScreen extends Screen {
     /** Above the list: the title bar and the line about the root. */
     private static final int ABOVE = TOP + 24;
     /** Below the list: two status lines and the buttons. */
-    private static final int BELOW = 4 + 20 + 30;
+    private static final int BELOW = 4 + 40 + 30;
     private static final int MIN_ROWS = 4;
 
     private final Screen parent;
@@ -116,6 +116,16 @@ public class PatternTreeScreen extends Screen {
                 .bounds(left() + w / 2 - 78, by, 74, 18).build());
         encodeButton = addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.tree.encode", 0), b -> send(true))
                 .bounds(left() + w / 2 + 4, by, 74, 18).build());
+        // Encode and upload, as in the terminal: the switch is the terminal's
+        addRenderableWidget(new dev.ironvault.client.widget.IconButton(left() + 8, by + 2, 14, 14, () -> dev.ironvault.client.widget.Icons.UPLOAD,
+                null, menu::upload, () -> Component.translatable(menu.upload() ? "gui.ironvault.pattern.upload.on" : "gui.ironvault.pattern.upload.off")
+                .append("\n").append(Component.translatable("gui.ironvault.tree.upload.tooltip").withStyle(net.minecraft.ChatFormatting.GRAY)),
+                b -> {
+                    if (minecraft != null && menu.clickMenuButton(minecraft.player, PatternTerminalMenu.BUTTON_UPLOAD)) {
+                        minecraft.gameMode.handleInventoryButtonClick(menu.containerId, PatternTerminalMenu.BUTTON_UPLOAD);
+                    }
+                    send(false);
+                }));
         updateButton();
     }
 
@@ -240,9 +250,24 @@ public class PatternTreeScreen extends Screen {
             Component blanks = tree.blanksNeeded() == 0 ? Component.translatable("gui.ironvault.tree.nothing")
                     : Component.translatable(enough ? "gui.ironvault.tree.blanks" : "gui.ironvault.tree.blanks_short", tree.blanksNeeded(), tree.blanksHave());
             GuiUtil.fittedText(g, font, blanks, x + 8, sy, w - 16, enough ? GuiUtil.hint() : red);
-            Component second = tree.truncated() ? Component.translatable("gui.ironvault.tree.truncated")
-                    : Component.translatable("gui.ironvault.tree.into_inventory");
-            GuiUtil.fittedText(g, font, second, x + 8, sy + 10, w - 16, tree.truncated() ? red : GuiUtil.hint());
+            // Where they go: the inventory, or with upload on, Autocrafters and providers (and the inventory for what
+            // doesn't fit, with how many slots are short)
+            int shortBy = tree.craftingShort() + tree.processingShort();
+            int footY = sy + 10;
+            if (!tree.upload()) {
+                GuiUtil.fittedText(g, font, Component.translatable("gui.ironvault.tree.into_inventory"), x + 8, footY, w - 16, GuiUtil.hint());
+            } else if (shortBy == 0) {
+                GuiUtil.fittedText(g, font, Component.translatable("gui.ironvault.tree.upload_all"), x + 8, footY, w - 16, GuiUtil.hint());
+            } else {
+                GuiUtil.fittedText(g, font, Component.translatable("gui.ironvault.tree.upload_short", tree.uploadFits(), tree.uploadFits() + shortBy), x + 8, footY, w - 16, red);
+                footY += 10;
+                Component why = tree.craftingShort() > 0 && tree.processingShort() > 0
+                        ? Component.translatable("gui.ironvault.tree.short_both", tree.craftingShort(), tree.processingShort())
+                        : tree.craftingShort() > 0 ? Component.translatable("gui.ironvault.tree.short_crafting", tree.craftingShort())
+                        : Component.translatable("gui.ironvault.tree.short_furnace", tree.processingShort());
+                GuiUtil.fittedText(g, font, why, x + 8, footY, w - 16, red);
+            }
+            if (tree.truncated()) GuiUtil.fittedText(g, font, Component.translatable("gui.ironvault.tree.truncated"), x + 8, footY + 10, w - 16, red);
         }
         if (hovered != null) tooltip(g, hovered, mouseX, mouseY);
     }

@@ -52,8 +52,12 @@ public class IronvaultJeiPlugin implements IModPlugin {
         registration.addUniversalRecipeTransferHandler(new PatternTransferHandlers.Processing(registration.getTransferHelper()));
     }
 
+    /** JEI once it is running (for looking up a recipe's machines), or null. */
+    static mezz.jei.api.runtime.@org.jspecify.annotations.Nullable IJeiRuntime runtime;
+
     @Override
     public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {
+        IronvaultJeiPlugin.runtime = runtime;
         // The fluid marker only lives in the pattern encoder's grid
         runtime.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK,
                 java.util.List.of(new net.minecraft.world.item.ItemStack(ModItems.FLUID_GHOST.get())));
@@ -73,6 +77,7 @@ public class IronvaultJeiPlugin implements IModPlugin {
 
     @Override
     public void onRuntimeUnavailable() {
+        IronvaultJeiPlugin.runtime = null;
         dev.ironvault.client.SearchSync.setBridge(null);
     }
 

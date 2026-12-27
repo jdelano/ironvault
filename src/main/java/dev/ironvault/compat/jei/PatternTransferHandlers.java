@@ -121,8 +121,32 @@ public final class PatternTransferHandlers {
                                                              Player player, boolean maxTransfer, boolean doTransfer) {
             Component problem = RecipeTransfer.patternProcessing(menu,
                     JeiSlots.options(slots.getSlotViews(RecipeIngredientRole.INPUT)),
-                    JeiSlots.options(slots.getSlotViews(RecipeIngredientRole.OUTPUT)), doTransfer);
+                    JeiSlots.options(slots.getSlotViews(RecipeIngredientRole.OUTPUT)),
+                    doTransfer ? machines(recipe, slots) : java.util.List.of(), doTransfer);
             return problem == null ? null : helper.createUserErrorWithTooltip(problem);
+        }
+
+        /**
+         * The machines a recipe is for: its crafting-station slots if the category shows them, otherwise the crafting
+         * stations of the category the recipe belongs to (a furnace for smelting, a Crusher for crushing...).
+         */
+        private static java.util.List<net.minecraft.world.item.ItemStack> machines(Object recipe, IRecipeSlotsView slots) {
+            java.util.List<net.minecraft.world.item.ItemStack> stations = slots.getSlotViews(RecipeIngredientRole.CRAFTING_STATION).stream()
+                    .flatMap(v -> v.getItemStacks()).filter(s -> !s.isEmpty()).limit(16).toList();
+            if (!stations.isEmpty()) return stations;
+            var runtime = IronvaultJeiPlugin.runtime;
+            if (runtime == null) return java.util.List.of();
+            var recipes = runtime.getRecipeManager();
+            for (var category : recipes.createRecipeCategoryLookup().get().toList()) {
+                var type = category.getRecipeType();
+                if (!type.getRecipeClass().isInstance(recipe) || !contains(recipes, type, recipe)) continue;
+                return recipes.createCraftingStationLookup(type).getItemStack().limit(16).toList();
+            }
+            return java.util.List.of();
+        }
+
+        private static <T> boolean contains(mezz.jei.api.recipe.IRecipeManager recipes, mezz.jei.api.recipe.types.IRecipeType<T> type, Object recipe) {
+            return recipes.createRecipeLookup(type).includeHidden().get().anyMatch(r -> r == recipe || r.equals(recipe));
         }
     }
 }

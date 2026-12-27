@@ -313,6 +313,11 @@ public class PatternProviderLogic {
         return upgrades;
     }
 
+    /** The sides it feeds machines on (every side for the block, the faced side for a slim provider). */
+    public Direction[] machineSides() {
+        return host.machineSides();
+    }
+
     /** Pattern slots in use: nine, plus nine per Stack Upgrade on an Advanced Pattern Provider. */
     public int unlockedPatterns() {
         return unlockedPatterns(patterns.getContainerSize(), upgrades);

@@ -57,6 +57,8 @@ public class PatternTerminalMenu extends GridMenu {
     public static final int BUTTON_FACES = 7;
     public static final int BUTTON_STONE_NEXT = 8;
     public static final int BUTTON_STONE_PREV = 9;
+    /** Encode and upload on or off. */
+    public static final int BUTTON_UPLOAD = 10;
 
     public static final int INPUT_START = 0;
     public static final int OUTPUT_START = INPUT_START + PatternData.INPUTS;
@@ -96,7 +98,7 @@ public class PatternTerminalMenu extends GridMenu {
         addDataSlot(new DataSlot() {
             @Override
             public int get() {
-                return encoder.mode().ordinal() | (encoder.substitutes() ? 4 : 0) | (encoder.editingFaces() ? 8 : 0);
+                return encoder.mode().ordinal() | (encoder.substitutes() ? 4 : 0) | (encoder.editingFaces() ? 8 : 0) | (encoder.upload() ? 16 : 0);
             }
 
             @Override
@@ -104,6 +106,7 @@ public class PatternTerminalMenu extends GridMenu {
                 encoder.setMode(PatternEncoder.Mode.values()[Math.min(value & 3, PatternEncoder.Mode.values().length - 1)]);
                 encoder.setSubstitutes((value & 4) != 0);
                 encoder.setEditingFaces((value & 8) != 0);
+                encoder.setUpload((value & 16) != 0);
             }
         });
         // Each input's face (sent as 0 for any, 1 to 6 for the directions)
@@ -353,6 +356,62 @@ public class PatternTerminalMenu extends GridMenu {
         }
     }
 
+    // ------------------------------------------------------------------ encode and upload
+
+    public boolean upload() {
+        return encoder.upload();
+    }
+
+    /** The places the pattern in the encoded slot could go, worked out on the server. */
+    private List<dev.ironvault.crafting.PatternUpload.Target> uploadTargets(PatternData data) {
+        return dev.ironvault.crafting.PatternUpload.targets(network(), data.processing(), encoder.machines());
+    }
+
+    /**
+     * Uploads the pattern just encoded: into the first Autocrafter with room (crafting kinds), or the first provider beside
+     * one of the recipe's machines (processing). A processing pattern with no such provider asks the player to pick one
+     * of the providers with room; with no room anywhere the pattern stays in the encoded slot, and the player is told why.
+     */
+    private void uploadEncoded(ServerPlayer player) {
+        ItemStack encoded = encoder.patterns.getItem(PatternEncoder.ENCODED);
+        PatternData data = dev.ironvault.crafting.PatternItem.data(encoded);
+        if (data == null) return;
+        var targets = uploadTargets(data);
+        var target = dev.ironvault.crafting.PatternUpload.auto(targets, data.processing());
+        if (target != null) {
+            moveEncodedTo(player, target);
+        } else if (data.processing() && dev.ironvault.crafting.PatternUpload.anyRoom(targets)) {
+            List<dev.ironvault.crafting.PatternUpload.View> views = new java.util.ArrayList<>();
+            for (var t : targets) if (t.free() > 0 && views.size() < dev.ironvault.packet.UploadChoicesPayload.MAX) views.add(dev.ironvault.crafting.PatternUpload.View.of(t));
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new dev.ironvault.packet.UploadChoicesPayload(containerId, views));
+        } else {
+            player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable(data.processing()
+                    ? "message.ironvault.upload.no_provider" : "message.ironvault.upload.no_autocrafter").withStyle(net.minecraft.ChatFormatting.YELLOW));
+        }
+    }
+
+    /** The player picked where the pattern in the encoded slot goes (see {@link dev.ironvault.packet.UploadPickPayload}). */
+    public void uploadTo(ServerPlayer player, net.minecraft.core.BlockPos pos, int side) {
+        PatternData data = dev.ironvault.crafting.PatternItem.data(encoder.patterns.getItem(PatternEncoder.ENCODED));
+        if (data == null) return;
+        var target = dev.ironvault.crafting.PatternUpload.find(uploadTargets(data), pos, side);
+        if (target == null || target.free() <= 0) {
+            player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.ironvault.upload.gone")
+                    .withStyle(net.minecraft.ChatFormatting.YELLOW));
+            return;
+        }
+        moveEncodedTo(player, target);
+    }
+
+    private void moveEncodedTo(ServerPlayer player, dev.ironvault.crafting.PatternUpload.Target target) {
+        ItemStack encoded = encoder.patterns.getItem(PatternEncoder.ENCODED);
+        if (encoded.isEmpty() || !dev.ironvault.crafting.PatternUpload.put(target, encoded)) return;
+        encoder.patterns.setItem(PatternEncoder.ENCODED, ItemStack.EMPTY);
+        encoder.patterns.setChanged();
+        // (the slots sync on the next tick, as any change does)
+        player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.ironvault.upload.done", target.name()));
+    }
+
     // ------------------------------------------------------------------ the pattern tree
 
     /**
@@ -375,17 +434,32 @@ public class PatternTerminalMenu extends GridMenu {
         int needed = result.patterns().size();
         int have = blanks(player);
         boolean done = false;
+        // With upload on: where each pattern would go (crafting kinds into Autocrafters, the tree's furnace patterns into
+        // providers by a furnace), counting slots down as they fill; what has nowhere to go goes to the inventory
+        boolean upload = encoder.upload();
+        var crafters = upload ? dev.ironvault.crafting.PatternUpload.targets(network, false, java.util.Set.of()) : List.<dev.ironvault.crafting.PatternUpload.Target>of();
+        var providers = upload ? dev.ironvault.crafting.PatternUpload.targets(network, true, dev.ironvault.crafting.PatternUpload.FURNACE)
+                : List.<dev.ironvault.crafting.PatternUpload.Target>of();
+        int[] room = upload ? uploadRoom(result.patterns(), crafters, providers) : new int[3];
         if (encode && needed > 0 && have >= needed) {
             takeBlanks(player, needed);
+            int uploaded = 0;
             for (PatternData data : result.patterns()) {
                 ItemStack pattern = new ItemStack(ModItems.ENCODED_PATTERN.get());
                 pattern.set(dev.ironvault.setup.ModComponents.PATTERN.get(), data);
-                player.getInventory().placeItemBackInInventory(pattern);
+                if (upload && uploadOne(pattern, data.processing() ? providers : crafters, data.processing())) {
+                    uploaded++;
+                } else {
+                    player.getInventory().placeItemBackInInventory(pattern);
+                }
             }
             level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN, net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.0f);
-            player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.ironvault.tree.encoded", needed));
+            player.sendOverlayMessage(!upload ? net.minecraft.network.chat.Component.translatable("message.ironvault.tree.encoded", needed)
+                    : uploaded == needed ? net.minecraft.network.chat.Component.translatable("message.ironvault.tree.uploaded", needed)
+                    : net.minecraft.network.chat.Component.translatable("message.ironvault.tree.uploaded_some", needed, uploaded, needed - uploaded));
             done = true;
             have -= needed;
+            if (upload) room = uploadRoom(List.of(), crafters, providers);
         }
         List<dev.ironvault.packet.PatternTreePayload.Row> rows = new java.util.ArrayList<>();
         for (var row : result.rows()) {
@@ -407,7 +481,40 @@ public class PatternTerminalMenu extends GridMenu {
             rows.add(new dev.ironvault.packet.PatternTreePayload.Row(row.item().toStack(1), row.depth(), row.status().ordinal(), row.recipe(),
                     row.recipes(), kind, inputs, row.stored()));
         }
-        return new dev.ironvault.packet.PatternTreePayload(containerId, rows, needed, have, result.truncated(), done);
+        return new dev.ironvault.packet.PatternTreePayload(containerId, rows, needed, have, result.truncated(), done, upload, room[0], room[1], room[2]);
+    }
+
+    /**
+     * For the tree's patterns with upload on: how many would be uploaded, and how many crafting and processing patterns
+     * would find no free slot (and go to the inventory instead). Doesn't change the targets.
+     */
+    private static int[] uploadRoom(List<PatternData> patterns, List<dev.ironvault.crafting.PatternUpload.Target> crafters,
+                                    List<dev.ironvault.crafting.PatternUpload.Target> providers) {
+        int craftingRoom = 0;
+        int processingRoom = 0;
+        for (var t : crafters) craftingRoom += Math.max(0, t.free());
+        for (var t : providers) if (t.matches()) processingRoom += Math.max(0, t.free());
+        int crafting = 0;
+        int processing = 0;
+        for (PatternData p : patterns) {
+            if (p.processing()) processing++;
+            else crafting++;
+        }
+        int craftingShort = Math.max(0, crafting - craftingRoom);
+        int processingShort = Math.max(0, processing - processingRoom);
+        return new int[] {crafting + processing - craftingShort - processingShort, craftingShort, processingShort};
+    }
+
+    /** Puts one of the tree's patterns into the first target with room (a provider by a furnace, for processing). */
+    private static boolean uploadOne(ItemStack pattern, List<dev.ironvault.crafting.PatternUpload.Target> targets, boolean processing) {
+        for (int i = 0; i < targets.size(); i++) {
+            var t = targets.get(i);
+            if (t.free() <= 0 || processing && !t.matches()) continue;
+            if (!dev.ironvault.crafting.PatternUpload.put(t, pattern)) continue;
+            targets.set(i, dev.ironvault.crafting.PatternUpload.free(t, t.free() - 1));
+            return true;
+        }
+        return false;
     }
 
     /** Blank Patterns the player can use: in the terminal's blank slot, carried, and in storage. */
@@ -451,8 +558,10 @@ public class PatternTerminalMenu extends GridMenu {
                 if (player.level() instanceof ServerLevel level && encoder.encode(level)) {
                     level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN,
                             net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.2f);
+                    if (encoder.upload() && player instanceof ServerPlayer serverPlayer) uploadEncoded(serverPlayer);
                 }
             }
+            case BUTTON_UPLOAD -> encoder.setUpload(!encoder.upload());
             case BUTTON_CRAFTING, BUTTON_PROCESSING, BUTTON_STONECUTTING, BUTTON_SMITHING -> {
                 encoder.setMode(switch (id) {
                     case BUTTON_PROCESSING -> PatternEncoder.Mode.PROCESSING;
