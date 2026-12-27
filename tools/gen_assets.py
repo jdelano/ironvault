@@ -2139,14 +2139,17 @@ def recipes():
     E, EYE = "minecraft:ender_pearl", "minecraft:ender_eye"
     shaped("wireless_hub", ["EAE", "CRC", "III"], {"E": E, "A": m("wireless_antenna"), "C": C, "R": "minecraft:redstone_block", "I": I})
     shaped("wireless_client", ["IEI", "CRC", "III"], {"E": E, "C": C, "R": R, "I": I})
-    shaped("advanced_wireless_hub", ["NXN", "YHY", "NXN"], {"N": N, "X": m("dimensional_upgrade"), "Y": EYE, "H": m("wireless_hub")})
-    shaped("advanced_wireless_client", [" X ", "NWN", " Y "], {"N": N, "X": m("dimensional_upgrade"), "Y": EYE, "W": m("wireless_client")})
+    # The Dimensional Upgrades (and Ender Eyes) are what earn the advanced tier its reach; gold rounds it out
+    GI = "minecraft:gold_ingot"
+    shaped("advanced_wireless_hub", ["GXG", "YHY", "GXG"], {"G": GI, "X": m("dimensional_upgrade"), "Y": EYE, "H": m("wireless_hub")})
+    shaped("advanced_wireless_client", [" X ", "GWG", " Y "], {"G": GI, "X": m("dimensional_upgrade"), "Y": EYE, "W": m("wireless_client")})
     shaped("link_upgrade", ["IEI", "CRC", "IEI"], {"I": I, "E": E, "C": C, "R": R}, category="misc")
     RECIPES.extend(["wireless_hub", "wireless_client", "advanced_wireless_hub", "advanced_wireless_client", "link_upgrade"])
     shaped("autocrafter", ["ICI", "RTR", "ICI"], {"I": I, "C": C, "R": R, "T": "minecraft:crafting_table"})
     # The kit turns an Autocrafter into an Advanced one: crafted together, or sneak-used on one already placed
-    shaped("autocrafter_upgrade_kit", ["NEN", "VSV", "NAN"], {"N": N, "E": "minecraft:end_crystal", "A": m("autocrafter"),
-                                                            "S": "minecraft:nether_star", "V": m("advanced_vault_circuit")})
+    # Within reach once diamonds and Advanced Vault Circuits are: no Nether Star, End Crystals or netherite
+    shaped("autocrafter_upgrade_kit", ["DGD", "VAV", "DGD"], {"D": "#c:gems/diamond", "G": "#c:storage_blocks/gold",
+                                                            "A": m("autocrafter"), "V": m("advanced_vault_circuit")})
     shapeless("advanced_autocrafter", [m("autocrafter"), m("autocrafter_upgrade_kit")])
     shaped("blank_pattern", [" P ", "PCP", " P "], {"P": "minecraft:paper", "C": C}, count=4, category="misc")
     shapeless("pattern_terminal", [m("terminal"), m("blank_pattern"), C])

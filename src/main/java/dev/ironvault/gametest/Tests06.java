@@ -988,9 +988,20 @@ final class Tests06 {
         var recipes = h.getLevel().getServer().getRecipeManager();
         for (String id : java.util.List.of("advanced_vault_circuit", "stellar_vault_circuit", "gold_storage_chip", "diamond_storage_chip",
                 "netherite_storage_chip", "stellar_storage_chip", "galactic_storage_chip", "cosmic_storage_chip", "galactic_storage_disk",
-                "cosmic_fluid_disk", "advanced_disk_drive", "advanced_interface", "autocrafter_upgrade_kit", "dimensional_upgrade")) {
+                "cosmic_fluid_disk", "advanced_disk_drive", "advanced_interface", "autocrafter_upgrade_kit", "dimensional_upgrade",
+                "advanced_wireless_hub", "advanced_wireless_client")) {
             var key = net.minecraft.resources.ResourceKey.create(Registries.RECIPE, dev.ironvault.Ironvault.id(id));
             h.assertTrue(recipes.byKey(key).isPresent(), "the " + id + " recipe loads");
+        }
+        // The advanced tier takes no end-game materials (0.8)
+        for (String id : java.util.List.of("autocrafter_upgrade_kit", "advanced_wireless_hub", "advanced_wireless_client")) {
+            var key = net.minecraft.resources.ResourceKey.create(Registries.RECIPE, dev.ironvault.Ironvault.id(id));
+            var recipe = recipes.byKey(key).orElseThrow().value();
+            for (var ingredient : recipe.placementInfo().ingredients()) {
+                for (var item : new net.minecraft.world.item.Item[]{Items.NETHER_STAR, Items.END_CRYSTAL, Items.NETHERITE_INGOT}) {
+                    h.assertFalse(ingredient.test(new ItemStack(item)), "the " + id + " recipe takes no " + item);
+                }
+            }
         }
         h.succeed();
     }

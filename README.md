@@ -338,10 +338,10 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Wireless Pattern Encoding, Pattern Access, Crafting Status and Universal Terminals | Wireless Terminal + the matching block terminal (shapeless) |
 | Wireless Hub | `EAE` / `CRC` / `III`: ender pearl, Wireless Antenna, circuit, block of redstone, iron |
 | Wireless Client | `IEI` / `CRC` / `III`: iron, ender pearl, circuit, redstone |
-| Advanced Wireless Hub | `NXN` / `YHY` / `NXN`: netherite ingot, Dimensional Upgrade, eye of ender, Wireless Hub |
-| Advanced Wireless Client | ` X ` / `NWN` / ` Y `: Dimensional Upgrade, netherite ingot, Wireless Client, eye of ender |
+| Advanced Wireless Hub | `GXG` / `YHY` / `GXG`: gold ingot, Dimensional Upgrade, eye of ender, Wireless Hub |
+| Advanced Wireless Client | ` X ` / `GWG` / ` Y `: Dimensional Upgrade, gold ingot, Wireless Client, eye of ender |
 | Autocrafter | `ICI` / `RTR` / `ICI`: iron, circuit, redstone, crafting table |
-| Autocrafter Upgrade Kit | `NEN` / `VSV` / `NAN`: netherite ingot, end crystal, Advanced Vault Circuit, Nether Star, Autocrafter |
+| Autocrafter Upgrade Kit | `DGD` / `VAV` / `DGD`: diamond, block of gold, Advanced Vault Circuit, Autocrafter |
 | Advanced Autocrafter | Autocrafter + Autocrafter Upgrade Kit (shapeless), or sneak-use the kit on a placed Autocrafter |
 | Pattern Encoding Terminal | Terminal + Blank Pattern + circuit (shapeless) |
 | Crafting Status Terminal | Terminal + circuit + clock (shapeless) |
