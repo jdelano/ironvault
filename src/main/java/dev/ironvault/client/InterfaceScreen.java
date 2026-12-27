@@ -123,7 +123,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
     }
 
     private boolean isFluid(int entry) {
-        return GhostFluid.isFluid(menu.target(entry));
+        return GuiUtil.bucketed(menu.target(entry));
     }
 
     private void pressPriority(int id) {
@@ -325,7 +325,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             if (!stack.isEmpty()) g.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, GuiUtil.system7() ? 0x88DDDDDD : 0x888B8B8B);
             return;
         }
-        String text = GhostFluid.isFluid(stack)
+        String text = GuiUtil.bucketed(stack)
                 ? (held >= 1000 ? GuiUtil.formatCount(held / 1000) + "B" : held + "mB")
                 : GuiUtil.formatCount(held);
         GuiUtil.smallCount(g, font, text, slot.x, slot.y);
@@ -381,11 +381,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
             int x = leftPos + s.x;
             int y = topPos + s.y;
             ItemStack target = menu.target(i);
-            if (!target.isEmpty()) {
-                var fluid = GhostFluid.resource(target);
-                if (fluid.isEmpty()) g.item(target, x, y);
-                else FluidRender.icon(g, fluid, x, y);
-            }
+            if (!target.isEmpty()) GuiUtil.ghostIcon(g, target, x, y);
             g.fill(x, y, x + 16, y + 16, shade);
             for (int r = 1; r < 16; r += 2) g.fill(x, y + r, x + 16, y + r + 1, stripe);
         }
@@ -416,9 +412,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
         } else {
             ItemStack target = menu.target(selected);
             InterfaceMenu.EntryView entry = menu.entry(selected);
-            var fluid = GhostFluid.resource(target);
-            if (fluid.isEmpty()) g.item(target, x, 18);
-            else FluidRender.icon(g, fluid, x, 18);
+            GuiUtil.ghostIcon(g, target, x, 18);
             GuiUtil.fittedText(g, font, target.getHoverName(), x + 20, 22, EDITOR_W - 20, GuiUtil.label());
             InterfaceLogic.Mode mode = entry.modeValue();
             for (int i = 0; i < FIELD_KEYS.length; i++) {

@@ -218,6 +218,59 @@ public class StorageBusPart extends Part implements MenuProvider {
         });
     }
 
+    /** Chemicals go by a chemical marker or the chemical in a Mekanism tank in the filter, or a tag or mod. */
+    private boolean accepts(dev.ironvault.storage.ChemicalResource resource) {
+        if (filter.isEmpty() && tags.isEmpty()) return true;
+        return whitelist == dev.ironvault.storage.StorageFilter.listed(filter.getItems(), false, tags, resource);
+    }
+
+    /** A Mekanism chemical tank (or any block with chemical tanks) behind the bus is network chemical storage too. */
+    @Override
+    public void provideChemicalStorages(Consumer<dev.ironvault.network.ChemicalStorage> consumer) {
+        if (chemicalTarget() == null) return;
+        consumer.accept(new dev.ironvault.network.ChemicalStorage() {
+            @Override
+            public void collect(Map<dev.ironvault.storage.ChemicalResource, Long> out) {
+                if (access == Access.INSERT_ONLY) return;
+                dev.ironvault.storage.ChemicalHandler tanks = chemicalTarget();
+                if (tanks == null) return;
+                for (int i = 0; i < tanks.tanks(); i++) {
+                    dev.ironvault.storage.ChemicalResource c = tanks.resource(i);
+                    long amount = tanks.amount(i);
+                    if (!c.isEmpty() && amount > 0) out.merge(c, amount, Long::sum);
+                }
+            }
+
+            @Override
+            public long insert(dev.ironvault.storage.ChemicalResource resource, long amount, boolean simulate) {
+                if (access == Access.EXTRACT_ONLY || !accepts(resource)) return 0;
+                dev.ironvault.storage.ChemicalHandler tanks = chemicalTarget();
+                return tanks == null ? 0 : tanks.insert(resource, amount, simulate);
+            }
+
+            @Override
+            public long extract(dev.ironvault.storage.ChemicalResource resource, long amount, boolean simulate) {
+                if (access == Access.INSERT_ONLY) return 0;
+                dev.ironvault.storage.ChemicalHandler tanks = chemicalTarget();
+                return tanks == null ? 0 : tanks.extract(resource, amount, simulate);
+            }
+
+            @Override
+            public boolean contains(dev.ironvault.storage.ChemicalResource resource) {
+                if (access == Access.INSERT_ONLY) return false;
+                dev.ironvault.storage.ChemicalHandler tanks = chemicalTarget();
+                if (tanks == null) return false;
+                for (int i = 0; i < tanks.tanks(); i++) if (resource.equals(tanks.resource(i)) && tanks.amount(i) > 0) return true;
+                return false;
+            }
+
+            @Override
+            public int priority() {
+                return priority;
+            }
+        });
+    }
+
     @Override
     public boolean onUse(Player player) {
         if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> buf.writeUtf(tags.text(), TagFilter.MAX_LENGTH));

@@ -68,6 +68,8 @@ final class Tests06 {
         tests.register("disk_drive_settings", () -> Tests06::diskDriveSettings);
         // Applied Energistics 2 cells in drives: only with AE2 installed (./gradlew runGameTestServer -PwithAe2)
         if (dev.ironvault.compat.ForeignCells.ae2()) Ae2Tests.register(tests);
+        // Mekanism chemicals: only with Mekanism installed (./gradlew runGameTestServer -PwithMekanism)
+        if (dev.ironvault.storage.Chemicals.available()) MekanismTests.register(tests);
         // Wireless terminals in a Curios slot: only with Curios installed (./gradlew runGameTestServer -PwithCurios)
         if (dev.ironvault.compat.curios.CuriosTerminals.loaded()) CuriosTests.register(tests);
         tests.register("block_breaker_and_placer", () -> Tests06::blockBreakerAndPlacer);

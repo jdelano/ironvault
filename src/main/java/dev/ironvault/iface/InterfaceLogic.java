@@ -105,7 +105,7 @@ public class InterfaceLogic {
         /** A newly picked entry keeps a stack ready, or 16 buckets of a fluid. */
         public static Settings forTarget(ItemStack target) {
             if (target.isEmpty()) return DEFAULT;
-            if (GhostFluid.isFluid(target)) return new Settings(BASIC_FLUID_KEEP, 0, 0);
+            if (GhostFluid.isFluid(target) || dev.ironvault.crafting.GhostChemical.isChemical(target)) return new Settings(BASIC_FLUID_KEEP, 0, 0);
             return new Settings(Math.max(1, target.getMaxStackSize()), 0, 0);
         }
 
@@ -189,6 +189,9 @@ public class InterfaceLogic {
 
     private final Slots<ItemResource> stock;
     private final Slots<FluidResource> fluidStock;
+    /** Mekanism chemicals each entry keeps ready (what pipes put in goes straight to the network: no buffer). */
+    private final Slots<dev.ironvault.storage.ChemicalResource> chemicalStock;
+    private final dev.ironvault.storage.ChemicalHandler chemicalFace = new ChemicalFace();
     private final Slots<ItemResource> input;
     private final Slots<FluidResource> fluidInput;
     private final ResourceHandler<ItemResource> itemFace = new ItemFace();
@@ -202,6 +205,7 @@ public class InterfaceLogic {
         Arrays.fill(settings, Settings.DEFAULT);
         stock = new Slots<>(MAX_ENTRIES, ItemResource.EMPTY, host::markChanged);
         fluidStock = new Slots<>(MAX_ENTRIES, FluidResource.EMPTY, host::markChanged);
+        chemicalStock = new Slots<>(MAX_ENTRIES, dev.ironvault.storage.ChemicalResource.EMPTY, host::markChanged);
         input = new Slots<>(INPUT_SLOTS, ItemResource.EMPTY, host::markChanged);
         fluidInput = new Slots<>(FLUID_INPUTS, FluidResource.EMPTY, host::markChanged);
     }
@@ -289,8 +293,15 @@ public class InterfaceLogic {
     /** What an entry stands for: its item, the fluid of a fluid marker, or an empty item. */
     public Resource target(int entry) {
         ItemStack stack = config.getItem(entry);
+        dev.ironvault.storage.ChemicalResource chemical = dev.ironvault.crafting.GhostChemical.resource(stack);
+        if (!chemical.isEmpty()) return chemical;
         FluidResource fluid = GhostFluid.resource(stack);
         return fluid.isEmpty() ? ItemResource.of(stack) : fluid;
+    }
+
+    /** Whether an entry's target is counted in millibuckets (a fluid or a chemical marker). */
+    private static boolean bucketed(ItemStack target) {
+        return GhostFluid.isFluid(target) || dev.ironvault.crafting.GhostChemical.isChemical(target);
     }
 
     /** Picks an entry's item (or fluid); a new one starts by keeping a stack (or 16 buckets) ready. */
@@ -305,7 +316,7 @@ public class InterfaceLogic {
 
     public void edit(int entry, int keep, int min, int limit) {
         if (!host.advanced() || entry < 0 || entry >= MAX_ENTRIES || config.getItem(entry).isEmpty()) return;
-        settings[entry] = new Settings(keep, min, limit, settings[entry].mode()).clamped(GhostFluid.isFluid(config.getItem(entry)));
+        settings[entry] = new Settings(keep, min, limit, settings[entry].mode()).clamped(bucketed(config.getItem(entry)));
         host.markChanged();
     }
 
@@ -332,7 +343,7 @@ public class InterfaceLogic {
         if (host.advanced()) return settings[entry].keep();
         ItemStack target = config.getItem(entry);
         if (target.isEmpty()) return 0;
-        return GhostFluid.isFluid(target) ? BASIC_FLUID_KEEP : Math.max(1, target.getMaxStackSize());
+        return bucketed(target) ? BASIC_FLUID_KEEP : Math.max(1, target.getMaxStackSize());
     }
 
     private int min(int entry) {
@@ -345,7 +356,9 @@ public class InterfaceLogic {
 
     /** How much of an entry's item or fluid it holds ready right now. */
     public int held(int entry) {
-        return target(entry) instanceof FluidResource ? fluidStock.amount(entry) : stock.amount(entry);
+        Resource target = target(entry);
+        if (target instanceof dev.ironvault.storage.ChemicalResource) return chemicalStock.amount(entry);
+        return target instanceof FluidResource ? fluidStock.amount(entry) : stock.amount(entry);
     }
 
     // ------------------------------------------------------------------ what pipes may put in
@@ -354,7 +367,7 @@ public class InterfaceLogic {
         if (exact) return a.equals(b);
         if (a instanceof ItemResource ia && b instanceof ItemResource ib) return ia.getItem() == ib.getItem();
         if (a instanceof FluidResource fa && b instanceof FluidResource fb) return fa.getFluid() == fb.getFluid();
-        return false;
+        return a instanceof dev.ironvault.storage.ChemicalResource && a.equals(b);
     }
 
     private boolean listed(Resource resource) {
@@ -363,6 +376,7 @@ public class InterfaceLogic {
             if (!t.isEmpty() && sameKind(t, resource)) return true;
         }
         if (resource instanceof ItemResource item) return tags.matches(item);
+        if (resource instanceof dev.ironvault.storage.ChemicalResource chemical) return tags.matches(chemical);
         return resource instanceof FluidResource fluid && tags.matches(fluid);
     }
 
@@ -372,7 +386,8 @@ public class InterfaceLogic {
 
     private long staged(Resource resource) {
         if (resource instanceof FluidResource fluid) return fluidInput.total(fluid);
-        return input.total((ItemResource) resource);
+        if (resource instanceof ItemResource item) return input.total(item);
+        return 0;
     }
 
     /** How much of a resource pipes may put in right now (0 if the filter refuses it). */
@@ -443,6 +458,53 @@ public class InterfaceLogic {
     /** What pipes see for items: one slot per entry to take from, then the input slots to put into. */
     public ResourceHandler<ItemResource> itemHandler() {
         return itemFace;
+    }
+
+    /**
+     * What Mekanism's pipes see for chemicals: one tank per entry to drain, then one more to fill, which hands what goes in
+     * straight to the network (Mekanism simulates, so no buffer is needed).
+     */
+    public dev.ironvault.storage.ChemicalHandler chemicalHandler() {
+        return chemicalFace;
+    }
+
+    private final class ChemicalFace implements dev.ironvault.storage.ChemicalHandler {
+        @Override
+        public int tanks() {
+            return entries() + 1;
+        }
+
+        @Override
+        public dev.ironvault.storage.ChemicalResource resource(int tank) {
+            return tank < entries() ? chemicalStock.resource(tank) : dev.ironvault.storage.ChemicalResource.EMPTY;
+        }
+
+        @Override
+        public long amount(int tank) {
+            return tank < entries() ? chemicalStock.amount(tank) : 0;
+        }
+
+        @Override
+        public long insert(dev.ironvault.storage.ChemicalResource chemical, long amount, boolean simulate) {
+            StorageNetwork network = network();
+            if (network == null || chemical.isEmpty() || amount <= 0) return 0;
+            long allowed = Math.min(amount, allowance(network, chemical));
+            return allowed <= 0 ? 0 : network.insertChemical(chemical, allowed, simulate);
+        }
+
+        @Override
+        public long extract(dev.ironvault.storage.ChemicalResource chemical, long amount, boolean simulate) {
+            long done = 0;
+            for (int i = 0; i < entries() && done < amount; i++) {
+                if (!chemical.equals(chemicalStock.resource(i))) continue;
+                int have = chemicalStock.amount(i);
+                int take = (int) Math.min(have, amount - done);
+                if (take <= 0) continue;
+                if (!simulate) chemicalStock.set(i, chemical, have - take);
+                done += take;
+            }
+            return done;
+        }
     }
 
     /** What pipes see for fluids: one tank per entry to drain, then the input tanks to fill. */
@@ -558,6 +620,8 @@ public class InterfaceLogic {
             Resource held = mode(i) == Mode.KEEP ? target : ItemResource.EMPTY;
             refill(network, i, stock, held instanceof ItemResource item ? item : ItemResource.EMPTY);
             refill(network, i, fluidStock, held instanceof FluidResource fluid ? fluid : FluidResource.EMPTY);
+            refill(network, i, chemicalStock, held instanceof dev.ironvault.storage.ChemicalResource chemical ? chemical
+                    : dev.ironvault.storage.ChemicalResource.EMPTY);
             if (i < n && mode(i) != Mode.KEEP && !target.isEmpty()) move(network, i, target);
         }
         if (crafts()) craftShortages(network);
@@ -670,6 +734,8 @@ public class InterfaceLogic {
             for (ResourceHandler<ItemResource> h : machines(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK)) n += amountIn(h, item);
         } else if (target instanceof FluidResource fluid) {
             for (ResourceHandler<FluidResource> h : machines(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK)) n += amountIn(h, fluid);
+        } else if (target instanceof dev.ironvault.storage.ChemicalResource chemical) {
+            for (dev.ironvault.storage.ChemicalHandler h : chemicalMachines()) n += amountIn(h, chemical);
         }
         return n;
     }
@@ -688,7 +754,62 @@ public class InterfaceLogic {
                 if (budget <= 0) break;
                 budget -= moveWith(network, entry, h, fluid, budget);
             }
+        } else if (target instanceof dev.ironvault.storage.ChemicalResource chemical) {
+            long budget = MOVE_FLUID;
+            for (dev.ironvault.storage.ChemicalHandler h : chemicalMachines()) {
+                if (budget <= 0) break;
+                budget -= moveChemical(network, entry, h, chemical, budget);
+            }
         }
+    }
+
+    /** The Mekanism chemical tanks of the blocks it's attached to (never the network's own blocks). */
+    private List<dev.ironvault.storage.ChemicalHandler> chemicalMachines() {
+        Level level = host.level();
+        if (level == null || !dev.ironvault.storage.Chemicals.available()) return List.of();
+        List<dev.ironvault.storage.ChemicalHandler> list = new ArrayList<>();
+        for (net.minecraft.core.Direction side : host.machineSides()) {
+            net.minecraft.core.BlockPos pos = host.pos().relative(side);
+            if (level.getBlockState(pos).getBlock() instanceof dev.ironvault.network.NetworkBlock) continue;
+            dev.ironvault.storage.ChemicalHandler h = dev.ironvault.storage.Chemicals.block(level, pos, side.getOpposite());
+            if (h != null) list.add(h);
+        }
+        return list;
+    }
+
+    private static long amountIn(dev.ironvault.storage.ChemicalHandler handler, dev.ironvault.storage.ChemicalResource chemical) {
+        long n = 0;
+        for (int i = 0; i < handler.tanks(); i++) if (chemical.equals(handler.resource(i))) n += handler.amount(i);
+        return n;
+    }
+
+    /** Pushes chemicals into or pulls them out of one block, like {@link #moveWith}. @return how much moved. */
+    private long moveChemical(StorageNetwork network, int entry, dev.ironvault.storage.ChemicalHandler machine,
+                              dev.ironvault.storage.ChemicalResource chemical, long budget) {
+        Settings s = settings[entry];
+        long there = amountIn(machine, chemical);
+        if (s.mode() == Mode.PUSH) {
+            long room = s.keep() <= 0 ? budget : Math.min(budget, s.keep() - there);
+            room = Math.min(room, stored(network, chemical) - s.min());
+            if (room <= 0) return 0;
+            long accepted = machine.insert(chemical, room, true);
+            if (accepted <= 0) return 0;
+            long taken = network.extractChemical(chemical, accepted, false);
+            if (taken <= 0) return 0;
+            long inserted = machine.insert(chemical, taken, false);
+            if (inserted < taken) network.store(chemical, taken - inserted, false);
+            return inserted;
+        }
+        long want = Math.min(budget, there - s.keep());
+        if (s.limit() > 0) want = Math.min(want, s.limit() - stored(network, chemical));
+        if (want <= 0) return 0;
+        want = Math.min(want, network.store(chemical, want, true));
+        if (want <= 0) return 0;
+        long got = machine.extract(chemical, want, false);
+        if (got <= 0) return 0;
+        long stored = network.store(chemical, got, false);
+        if (stored < got) machine.insert(chemical, got - stored, false);
+        return stored;
     }
 
     /** Pushes into or pulls out of one block. @return how much moved. */
@@ -747,6 +868,7 @@ public class InterfaceLogic {
         output.putString("tags", tags.text());
         stock.save(output, "stock", ItemResource.CODEC);
         fluidStock.save(output, "fluid_stock", FluidResource.CODEC);
+        chemicalStock.save(output, "chemical_stock", dev.ironvault.storage.ChemicalResource.CODEC);
         input.save(output, "input", ItemResource.CODEC);
         fluidInput.save(output, "fluid_input", FluidResource.CODEC);
     }
@@ -761,7 +883,7 @@ public class InterfaceLogic {
         Arrays.fill(settings, Settings.DEFAULT);
         List<Settings> saved = input.read("settings", Settings.CODEC.listOf()).orElse(List.of());
         for (int i = 0; i < Math.min(MAX_ENTRIES, saved.size()); i++) {
-            settings[i] = saved.get(i).clamped(GhostFluid.isFluid(config.getItem(i)));
+            settings[i] = saved.get(i).clamped(bucketed(config.getItem(i)));
         }
         try {
             accept = Accept.valueOf(input.getStringOr("accept", Accept.ANYTHING.name()));
@@ -772,6 +894,7 @@ public class InterfaceLogic {
         tags = TagFilter.parse(input.getStringOr("tags", ""));
         stock.load(input, "stock", ItemResource.CODEC);
         fluidStock.load(input, "fluid_stock", FluidResource.CODEC);
+        chemicalStock.load(input, "chemical_stock", dev.ironvault.storage.ChemicalResource.CODEC);
         this.input.load(input, "input", ItemResource.CODEC);
         fluidInput.load(input, "fluid_input", FluidResource.CODEC);
     }
@@ -802,6 +925,10 @@ public class InterfaceLogic {
                 if (network != null && !slots.isEmpty(i)) network.store(slots.resource(i), slots.amount(i), false);
                 slots.set(i, FluidResource.EMPTY, 0);
             }
+        }
+        for (int i = 0; i < chemicalStock.size(); i++) {
+            if (network != null && !chemicalStock.isEmpty(i)) network.store(chemicalStock.resource(i), chemicalStock.amount(i), false);
+            chemicalStock.set(i, dev.ironvault.storage.ChemicalResource.EMPTY, 0);
         }
         for (int i = 0; i < upgrades.getContainerSize(); i++) {
             ItemStack s = upgrades.removeItemNoUpdate(i);

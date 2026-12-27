@@ -139,7 +139,12 @@ public class LevelEmitterPart extends Part implements MenuProvider {
             status = STATUS_OK;
             FluidResource fluid = GhostFluid.resource(watched);
             long limit = threshold;
-            if (fluid.isEmpty()) {
+            dev.ironvault.storage.ChemicalResource chemical = dev.ironvault.crafting.GhostChemical.resource(watched);
+            if (!chemical.isEmpty()) {
+                // Chemicals count in buckets, like fluids
+                stored = network.countChemical(chemical);
+                limit = threshold * 1000;
+            } else if (fluid.isEmpty()) {
                 stored = network.count(ItemResource.of(watched));
             } else {
                 stored = network.countFluid(fluid);

@@ -234,7 +234,7 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
 
     public int status() {
         if (level() == null || level().isClientSide()) return STATUS_OK;
-        if (target() == null && fluidTarget() == null) return STATUS_NO_INVENTORY;
+        if (target() == null && fluidTarget() == null && chemicalTarget() == null) return STATUS_NO_INVENTORY;
         StorageNetwork network = network();
         if (network == null) return STATUS_NO_NETWORK;
         if (!network.isPowered()) return STATUS_NO_POWER;
@@ -266,6 +266,11 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
         return whitelist == listed(fluid);
     }
 
+    /** A chemical marker, a Mekanism tank holding the chemical, or a tag or mod lists a chemical. */
+    private boolean matchesChemicalFilter(dev.ironvault.storage.ChemicalResource chemical) {
+        return whitelist == dev.ironvault.storage.StorageFilter.listed(filter.getItems(), false, tags, chemical);
+    }
+
     @Override
     public void serverTick() {
         boolean pulse = false;
@@ -293,6 +298,11 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
         if (tank != null) {
             if (importer) importFluids(network, tank);
             else exportFluids(network, tank);
+        }
+        dev.ironvault.storage.ChemicalHandler chemicals = chemicalTarget();
+        if (chemicals != null) {
+            if (importer) importChemicals(network, chemicals);
+            else exportChemicals(network, chemicals);
         }
         if (!importer && target != null) craftMissing(network, target);
     }
@@ -400,6 +410,42 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
                 tx.commit();
             }
             if (inserted < taken) network.insertFluid(res, taken - inserted, false);
+            budget -= inserted;
+        }
+    }
+
+    /** Pulls chemicals out of the Mekanism tanks it faces: as much per transfer as fluids. */
+    private void importChemicals(StorageNetwork network, dev.ironvault.storage.ChemicalHandler tanks) {
+        long budget = (long) itemsPerTransfer() * MB_PER_ITEM;
+        for (int slot = 0; slot < tanks.tanks() && budget > 0; slot++) {
+            dev.ironvault.storage.ChemicalResource res = tanks.resource(slot);
+            if (res.isEmpty() || tanks.amount(slot) <= 0 || !matchesChemicalFilter(res)) continue;
+            long want = Math.min(budget, network.insertChemical(res, Math.min(budget, tanks.amount(slot)), true));
+            if (want <= 0) continue;
+            long got = tanks.extract(res, want, false);
+            if (got <= 0) continue;
+            long stored = network.insertChemical(res, got, false);
+            if (stored < got) tanks.insert(res, got - stored, false);
+            budget -= stored;
+        }
+    }
+
+    /** Pushes listed chemicals into the Mekanism tanks it faces (keeping only a set amount there, if Keep is on). */
+    private void exportChemicals(StorageNetwork network, dev.ironvault.storage.ChemicalHandler tanks) {
+        long budget = (long) itemsPerTransfer() * MB_PER_ITEM;
+        for (dev.ironvault.storage.ChemicalResource res : network.chemicalSnapshot().keySet()) {
+            if (budget <= 0) break;
+            if (!matchesChemicalFilter(res)) continue;
+            long held = 0;
+            for (int i = 0; i < tanks.tanks(); i++) if (res.equals(tanks.resource(i))) held += tanks.amount(i);
+            long room = keep <= 0 ? budget : Math.max(0, Math.min(budget, keep * 1000L - held));
+            if (room <= 0) continue;
+            long accepted = tanks.insert(res, room, true);
+            if (accepted <= 0) continue;
+            long taken = network.extractChemical(res, accepted, false);
+            if (taken <= 0) continue;
+            long inserted = tanks.insert(res, taken, false);
+            if (inserted < taken) network.insertChemical(res, taken - inserted, false);
             budget -= inserted;
         }
     }

@@ -137,7 +137,7 @@ final class StressTests {
         List<GridUpdate> everything = new ArrayList<>(snapshot.size());
         snapshot.forEach((r, a) -> everything.add(new GridUpdate(everything.size() + 1, java.util.Optional.of(r), a)));
         t0 = System.nanoTime();
-        int payloadBytes = encoded(h, new GridContentsPayload(0, true, true, true, true, everything, List.of(), java.util.Optional.empty()));
+        int payloadBytes = encoded(h, new GridContentsPayload(0, true, true, true, true, everything, List.of(), List.of(), java.util.Optional.empty()));
         long encodeTime = System.nanoTime() - t0;
 
         // What it is sent now: the first load in pieces of about 512 KB, then numbers and amounts of what changed

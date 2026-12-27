@@ -79,11 +79,12 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         }
     }
 
-    /** A grid cell: an item, or a fluid ({@code item} null and {@code stack} empty). */
-    private record ViewEntry(@Nullable ItemResource item, @Nullable FluidResource fluid, long amount, ItemStack stack,
-                             String name, String modId, boolean craftable) {
+    /** A grid cell: an item, a fluid or a Mekanism chemical (the last two with {@code item} null and {@code stack} empty). */
+    private record ViewEntry(@Nullable ItemResource item, @Nullable FluidResource fluid, dev.ironvault.storage.@Nullable ChemicalResource chemical,
+                             long amount, ItemStack stack, String name, String modId, boolean craftable) {
+        /** Counted in millibuckets: a fluid or a chemical. */
         boolean isFluid() {
-            return fluid != null;
+            return fluid != null || chemical != null;
         }
 
         /** Weight when sorting by count: a bucket counts as one item. */
@@ -403,13 +404,19 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             String name = stack.getHoverName().getString();
             String mod = BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace();
             if (!query.matches(name, mod, () -> resource.typeHolder().tags().map(net.minecraft.tags.TagKey::location), () -> tooltipText(resource, stack))) continue;
-            list.add(new ViewEntry(e.resource(), null, e.amount(), stack, name, mod, craftables.contains(e.resource())));
+            list.add(new ViewEntry(e.resource(), null, null, e.amount(), stack, name, mod, craftables.contains(e.resource())));
         }
         for (FluidEntry f : craftFilter.shows(false) ? menu.getClientFluids() : List.<FluidEntry>of()) {
             String name = f.resource().getHoverName().getString();
             String mod = BuiltInRegistries.FLUID.getKey(f.resource().getFluid()).getNamespace();
             if (!query.matches(name, mod, () -> f.resource().typeHolder().tags().map(net.minecraft.tags.TagKey::location))) continue;
-            list.add(new ViewEntry(null, f.resource(), f.amount(), ItemStack.EMPTY, name, mod, false));
+            list.add(new ViewEntry(null, f.resource(), null, f.amount(), ItemStack.EMPTY, name, mod, false));
+        }
+        for (dev.ironvault.packet.ChemicalEntry c : craftFilter.shows(false) ? menu.getClientChemicals() : List.<dev.ironvault.packet.ChemicalEntry>of()) {
+            String name = c.resource().name().getString();
+            String mod = c.resource().id().getNamespace();
+            if (!query.matches(name, mod, java.util.stream.Stream::empty)) continue;
+            list.add(new ViewEntry(null, null, c.resource(), c.amount(), ItemStack.EMPTY, name, mod, false));
         }
         Comparator<ViewEntry> byName = Comparator.comparing(v -> v.name().toLowerCase(Locale.ROOT));
         Comparator<ViewEntry> cmp = switch (sortMode) {
@@ -533,6 +540,9 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
                     if (v.fluid() != null) {
                         FluidRender.icon(g, v.fluid(), ix, iy);
                         GuiUtil.smallCount(g, font, FluidRender.shortAmount(v.amount()), ix, iy);
+                    } else if (v.chemical() != null) {
+                        ChemicalRender.icon(g, v.chemical(), ix, iy);
+                        GuiUtil.smallCount(g, font, FluidRender.shortAmount(v.amount()), ix, iy);
                     } else {
                         g.fakeItem(v.stack(), ix, iy);
                         g.itemDecorations(font, v.stack(), ix, iy, "");
@@ -607,6 +617,16 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             g.setTooltipForNextFrame(font, lines, Optional.empty(), mouseX, mouseY);
             return;
         }
+        if (v.chemical() != null) {
+            List<Component> lines = new ArrayList<>();
+            lines.add(v.chemical().name());
+            lines.add(Component.translatable("gui.ironvault.stored", FluidRender.longAmount(v.amount())).withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable(dev.ironvault.storage.Chemicals.available() ? "gui.ironvault.chemical.fill" : "gui.ironvault.chemical.no_mekanism")
+                    .withStyle(ChatFormatting.GRAY));
+            lines.add(Component.literal(v.chemical().id().getNamespace()).withStyle(ChatFormatting.BLUE, ChatFormatting.ITALIC));
+            g.setTooltipForNextFrame(font, lines, Optional.empty(), mouseX, mouseY);
+            return;
+        }
         List<Component> lines = new ArrayList<>(getTooltipFromItem(minecraft, v.stack()));
         lines.add(Component.translatable("gui.ironvault.stored", String.format("%,d", v.amount())).withStyle(ChatFormatting.GRAY));
         if (v.craftable()) {
@@ -645,7 +665,14 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             ViewEntry v = entryAt(mx, my);
             if (!carried.isEmpty()) {
                 // With a bucket or tank: left-click a fluid to fill it, right-click anywhere to empty it.
-                if (button == 0 && v != null && v.fluid() != null && Fluids.isContainer(carried)) {
+                // A Mekanism chemical tank the same way: left-click a chemical to fill it, right-click to empty it.
+                if (button == 0 && v != null && v.chemical() != null && dev.ironvault.storage.Chemicals.isContainer(carried)) {
+                    ClientPacketDistributor.sendToServer(new dev.ironvault.packet.ChemicalActionPayload(menu.containerId, v.chemical(),
+                            dev.ironvault.packet.ChemicalActionPayload.FILL));
+                } else if (button == 1 && !dev.ironvault.storage.Chemicals.contained(carried).isEmpty()) {
+                    ClientPacketDistributor.sendToServer(new dev.ironvault.packet.ChemicalActionPayload(menu.containerId,
+                            dev.ironvault.storage.ChemicalResource.EMPTY, dev.ironvault.packet.ChemicalActionPayload.EMPTY));
+                } else if (button == 0 && v != null && v.fluid() != null && Fluids.isContainer(carried)) {
                     sendFluidAction(v.fluid(), FluidActionPayload.FILL);
                 } else if (button == 1 && !Fluids.contained(carried).isEmpty()) {
                     sendFluidAction(FluidResource.EMPTY, FluidActionPayload.EMPTY);

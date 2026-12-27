@@ -35,6 +35,56 @@ public final class MekanismChemicals implements Chemicals.Bridge {
         Chemicals.install(new MekanismChemicals());
     }
 
+    /** Mekanism's pipes and machines see Iron Vault's chemical faces: Interfaces (block and slim) and Pattern Providers. */
+    public static void registerCapabilities(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(BLOCK, dev.ironvault.setup.ModBlockEntities.INTERFACE.get(), (be, side) -> new Exposed(be.logic().chemicalHandler()));
+        event.registerBlockEntity(BLOCK, dev.ironvault.setup.ModBlockEntities.CABLE_BUS.get(), (be, side) -> side == null ? null
+                : be.getPart(side) instanceof dev.ironvault.bus.InterfacePart i ? new Exposed(i.logic().chemicalHandler()) : null);
+    }
+
+    /** One of Iron Vault's chemical faces as Mekanism's handler. Tank indexes only matter for taking out. */
+    record Exposed(ChemicalHandler handler) implements IChemicalHandler {
+        @Override
+        public int getChemicalTanks() {
+            return Math.max(1, handler.tanks());
+        }
+
+        @Override
+        public ChemicalStack getChemicalInTank(int tank) {
+            return tank < handler.tanks() ? stack(handler.resource(tank), handler.amount(tank)) : ChemicalStack.EMPTY;
+        }
+
+        @Override
+        public void setChemicalInTank(int tank, ChemicalStack stack) {
+            // Contents only change through insert and extract
+        }
+
+        @Override
+        public long getChemicalTankCapacity(int tank) {
+            return Long.MAX_VALUE;
+        }
+
+        @Override
+        public boolean isValid(int tank, ChemicalStack stack) {
+            return true;
+        }
+
+        @Override
+        public ChemicalStack insertChemical(int tank, ChemicalStack stack, Action action) {
+            if (stack.isEmpty()) return stack;
+            long done = handler.insert(MekanismChemicals.resource(stack), stack.getAmount(), action.simulate());
+            return done >= stack.getAmount() ? ChemicalStack.EMPTY : stack.copyWithAmount(stack.getAmount() - done);
+        }
+
+        @Override
+        public ChemicalStack extractChemical(int tank, long amount, Action action) {
+            if (tank >= handler.tanks() || amount <= 0) return ChemicalStack.EMPTY;
+            ChemicalResource chemical = handler.resource(tank);
+            if (chemical.isEmpty()) return ChemicalStack.EMPTY;
+            return stack(chemical, handler.extract(chemical, Math.min(amount, handler.amount(tank)), action.simulate()));
+        }
+    }
+
     public static Chemical chemical(ChemicalResource resource) {
         return MekanismAPI.CHEMICAL_REGISTRY.getValue(resource.id());
     }

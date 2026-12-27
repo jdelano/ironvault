@@ -18,7 +18,8 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
  * several updates of at most about 512 KB. {@code craftables} comes only when the list changed.
  */
 public record GridContentsPayload(int containerId, boolean full, boolean connected, boolean powered, boolean storage,
-                                  List<GridUpdate> entries, List<FluidEntry> fluids, Optional<List<ItemResource>> craftables)
+                                  List<GridUpdate> entries, List<FluidEntry> fluids, List<ChemicalEntry> chemicals,
+                                  Optional<List<ItemResource>> craftables)
         implements CustomPacketPayload {
     public static final Type<GridContentsPayload> TYPE = new Type<>(Ironvault.id("grid_contents"));
     public static final StreamCodec<RegistryFriendlyByteBuf, GridContentsPayload> STREAM_CODEC = StreamCodec.composite(
@@ -29,6 +30,7 @@ public record GridContentsPayload(int containerId, boolean full, boolean connect
             ByteBufCodecs.BOOL, GridContentsPayload::storage,
             GridUpdate.STREAM_CODEC.apply(ByteBufCodecs.list()), GridContentsPayload::entries,
             FluidEntry.STREAM_CODEC.apply(ByteBufCodecs.list()), GridContentsPayload::fluids,
+            ChemicalEntry.STREAM_CODEC.apply(ByteBufCodecs.list()), GridContentsPayload::chemicals,
             ByteBufCodecs.optional(ItemResource.STREAM_CODEC.apply(ByteBufCodecs.list())), GridContentsPayload::craftables,
             GridContentsPayload::new);
 

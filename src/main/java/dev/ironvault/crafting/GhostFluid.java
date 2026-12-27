@@ -65,8 +65,11 @@ public record GhostFluid(FluidResource fluid, int amount) {
      */
     public static ItemStack ghostFrom(ItemStack carried, boolean fluid) {
         if (carried.isEmpty()) return ItemStack.EMPTY;
-        if (isFluid(carried)) return carried.copyWithCount(1);
+        if (isFluid(carried) || GhostChemical.isChemical(carried)) return carried.copyWithCount(1);
         if (fluid) {
+            // A Mekanism tank lists its chemical
+            ItemStack chemical = GhostChemical.fromContainer(carried);
+            if (!chemical.isEmpty()) return chemical;
             FluidResource contained = dev.ironvault.storage.Fluids.contained(carried);
             if (!contained.isEmpty()) return stack(contained, 1000);
         }

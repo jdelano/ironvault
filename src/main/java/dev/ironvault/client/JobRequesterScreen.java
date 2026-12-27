@@ -266,7 +266,7 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
 
     /** Whether a job keeps a fluid in stock (its amounts are in mB). */
     private boolean isFluid(int job) {
-        return dev.ironvault.crafting.GhostFluid.isFluid(menu.target(job));
+        return GuiUtil.bucketed(menu.target(job));
     }
 
     /** An amount of a job's item ("1,234") or fluid ("1.5 B"). */
@@ -276,9 +276,7 @@ public class JobRequesterScreen extends IronvaultScreen<JobRequesterMenu> {
 
     /** A job's item, or its fluid. */
     private void drawTarget(GuiGraphicsExtractor g, ItemStack target, int x, int y) {
-        var fluid = dev.ironvault.crafting.GhostFluid.resource(target);
-        if (fluid.isEmpty()) g.item(target, x, y);
-        else FluidRender.icon(g, fluid, x, y);
+        GuiUtil.ghostIcon(g, target, x, y);
     }
 
     @Override

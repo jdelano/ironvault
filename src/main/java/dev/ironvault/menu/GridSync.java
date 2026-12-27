@@ -36,6 +36,7 @@ public final class GridSync {
     private final Map<ItemResource, Long> items = new HashMap<>();
     private final Map<ItemResource, Integer> serials = new HashMap<>();
     private final Map<FluidResource, Long> fluids = new HashMap<>();
+    private final Map<dev.ironvault.storage.ChemicalResource, Long> chemicals = new HashMap<>();
     private Set<ItemResource> craftables = Set.of();
     private int nextSerial = 1;
     private boolean sentAny;
@@ -54,19 +55,28 @@ public final class GridSync {
     public @Nullable GridContentsPayload next(int containerId, boolean connected, boolean powered, boolean storage,
                                               Map<ItemResource, Long> snapshot, Map<FluidResource, Long> fluidSnapshot,
                                               Set<ItemResource> craftables, RegistryAccess registries) {
+        return next(containerId, connected, powered, storage, snapshot, fluidSnapshot, Map.of(), craftables, registries);
+    }
+
+    /** The same, with the network's Mekanism chemicals. */
+    public @Nullable GridContentsPayload next(int containerId, boolean connected, boolean powered, boolean storage,
+                                              Map<ItemResource, Long> snapshot, Map<FluidResource, Long> fluidSnapshot,
+                                              Map<dev.ironvault.storage.ChemicalResource, Long> chemicalSnapshot,
+                                              Set<ItemResource> craftables, RegistryAccess registries) {
         more = false;
         List<GridUpdate> changes = itemChanges(snapshot, registries);
         List<FluidEntry> fluidChanges = fluidChanges(fluidSnapshot);
+        List<dev.ironvault.packet.ChemicalEntry> chemicalChanges = chemicalChanges(chemicalSnapshot);
         boolean craftablesChanged = !craftables.equals(this.craftables);
         boolean flagsChanged = connected != this.connected || powered != this.powered || storage != this.storage;
         boolean full = !sentAny;
-        if (!full && changes.isEmpty() && fluidChanges.isEmpty() && !craftablesChanged && !flagsChanged) return null;
+        if (!full && changes.isEmpty() && fluidChanges.isEmpty() && chemicalChanges.isEmpty() && !craftablesChanged && !flagsChanged) return null;
         if (craftablesChanged) this.craftables = new HashSet<>(craftables);
         this.connected = connected;
         this.powered = powered;
         this.storage = storage;
         sentAny = true;
-        return new GridContentsPayload(containerId, full, connected, powered, storage, changes, fluidChanges,
+        return new GridContentsPayload(containerId, full, connected, powered, storage, changes, fluidChanges, chemicalChanges,
                 full || craftablesChanged ? Optional.of(new ArrayList<>(craftables)) : Optional.empty());
     }
 
@@ -138,11 +148,29 @@ public final class GridSync {
         return out;
     }
 
+    /** Chemicals whose amount changed (0 for gone); they go whole, like fluids. */
+    private List<dev.ironvault.packet.ChemicalEntry> chemicalChanges(Map<dev.ironvault.storage.ChemicalResource, Long> now) {
+        List<dev.ironvault.packet.ChemicalEntry> out = new ArrayList<>();
+        for (Map.Entry<dev.ironvault.storage.ChemicalResource, Long> e : now.entrySet()) {
+            if (e.getValue() == null || e.getValue() <= 0 || e.getValue().equals(chemicals.get(e.getKey()))) continue;
+            out.add(new dev.ironvault.packet.ChemicalEntry(e.getKey(), e.getValue()));
+            chemicals.put(e.getKey(), e.getValue());
+        }
+        List<dev.ironvault.storage.ChemicalResource> gone = new ArrayList<>();
+        for (dev.ironvault.storage.ChemicalResource res : chemicals.keySet()) if (!now.containsKey(res)) gone.add(res);
+        for (dev.ironvault.storage.ChemicalResource res : gone) {
+            chemicals.remove(res);
+            out.add(new dev.ironvault.packet.ChemicalEntry(res, 0));
+        }
+        return out;
+    }
+
     /** The client's copy of a network's contents, built from the updates. */
     public static final class Contents {
         private final Map<ItemResource, Long> items = new LinkedHashMap<>();
         private final Map<Integer, ItemResource> bySerial = new HashMap<>();
         private final Map<FluidResource, Long> fluids = new LinkedHashMap<>();
+        private final Map<dev.ironvault.storage.ChemicalResource, Long> chemicals = new LinkedHashMap<>();
         private Set<ItemResource> craftables = Set.of();
 
         public void apply(GridContentsPayload update) {
@@ -150,6 +178,7 @@ public final class GridSync {
                 items.clear();
                 bySerial.clear();
                 fluids.clear();
+                chemicals.clear();
             }
             for (GridUpdate u : update.entries()) {
                 u.resource().ifPresent(res -> bySerial.put(u.serial(), res));
@@ -166,6 +195,10 @@ public final class GridSync {
                 if (e.amount() <= 0) fluids.remove(e.resource());
                 else fluids.put(e.resource(), e.amount());
             }
+            for (dev.ironvault.packet.ChemicalEntry e : update.chemicals()) {
+                if (e.amount() <= 0) chemicals.remove(e.resource());
+                else chemicals.put(e.resource(), e.amount());
+            }
             update.craftables().ifPresent(list -> craftables = new HashSet<>(list));
         }
 
@@ -175,6 +208,10 @@ public final class GridSync {
 
         public Map<FluidResource, Long> fluids() {
             return fluids;
+        }
+
+        public Map<dev.ironvault.storage.ChemicalResource, Long> chemicals() {
+            return chemicals;
         }
 
         public Set<ItemResource> craftables() {

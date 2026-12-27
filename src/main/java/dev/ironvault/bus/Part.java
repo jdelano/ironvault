@@ -68,6 +68,13 @@ public abstract class Part {
         return fluidCache.getCapability();
     }
 
+    /** The Mekanism chemical tanks of the block this part faces, or null (always null without Mekanism). */
+    public dev.ironvault.storage.@Nullable ChemicalHandler chemicalTarget() {
+        if (!(host.getLevel() instanceof ServerLevel level) || host.isRemoved() || !dev.ironvault.storage.Chemicals.available()) return null;
+        if (level.getBlockState(targetPos()).getBlock() instanceof NetworkBlock) return null;
+        return dev.ironvault.storage.Chemicals.block(level, targetPos(), side.getOpposite());
+    }
+
     public @Nullable StorageNetwork network() {
         Level level = host.getLevel();
         return level == null ? null : NetworkManager.get(level, host.getBlockPos());
@@ -99,6 +106,9 @@ public abstract class Part {
     }
 
     public void provideFluidStorages(Consumer<FluidStorage> consumer) {
+    }
+
+    public void provideChemicalStorages(Consumer<dev.ironvault.network.ChemicalStorage> consumer) {
     }
 
     /** Right-click with an empty hand. Return true if handled. */

@@ -525,6 +525,23 @@ public final class GuiUtil {
      * the screens that hold patterns (an Autocrafter's grid, Pattern Access). Returns false, drawing nothing, for a
      * stack that isn't an encoded pattern. Its tooltip is still the pattern's.
      */
+    /** Draws a ghost slot's stack: a fluid or chemical marker as the fluid or chemical, anything else as the item. */
+    public static void ghostIcon(GuiGraphicsExtractor g, net.minecraft.world.item.ItemStack stack, int x, int y) {
+        dev.ironvault.storage.ChemicalResource chemical = dev.ironvault.crafting.GhostChemical.resource(stack);
+        if (!chemical.isEmpty()) {
+            ChemicalRender.icon(g, chemical, x, y);
+            return;
+        }
+        var fluid = dev.ironvault.crafting.GhostFluid.resource(stack);
+        if (fluid.isEmpty()) g.item(stack, x, y);
+        else FluidRender.icon(g, fluid, x, y);
+    }
+
+    /** Whether a ghost stack stands for something counted in millibuckets (a fluid or a chemical). */
+    public static boolean bucketed(net.minecraft.world.item.ItemStack stack) {
+        return dev.ironvault.crafting.GhostFluid.isFluid(stack) || dev.ironvault.crafting.GhostChemical.isChemical(stack);
+    }
+
     /** Draws an item, a fluid or a chemical as a 16x16 icon. */
     public static void resourceIcon(GuiGraphicsExtractor g, net.neoforged.neoforge.transfer.resource.Resource resource, int x, int y) {
         if (resource instanceof net.neoforged.neoforge.transfer.fluid.FluidResource fluid) FluidRender.icon(g, fluid, x, y);

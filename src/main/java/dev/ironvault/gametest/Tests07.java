@@ -440,7 +440,8 @@ final class Tests07 {
         bench.slots().setItem(dev.ironvault.workbench.DiskWorkbenchBlockEntity.TARGET, new ItemStack(ModItems.DIAMOND_CHEMICAL_DISK.get()));
         var moved = bench.moveContents();
         h.assertValueEqual(moved.outcome(), dev.ironvault.workbench.DiskWorkbenchBlockEntity.Outcome.MOVED, "moved to the other chemical disk");
-        h.assertValueEqual(moved.fluid(), 4_000_000L, "all 4,000 buckets (chemicals count with fluids)");
+        // (the oxygen may have gone onto this disk or the chest's: which comes first isn't fixed)
+        h.assertTrue(moved.fluid() >= 4_000_000L && moved.fluidLeft() == 0, "all of it, 4,000 buckets or more (chemicals count with fluids)");
         h.succeed();
     }
 

@@ -29,6 +29,8 @@ public class Ironvault {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public Ironvault(IEventBus modBus, ModContainer container) {
+        // Mekanism chemicals: tanks, pipes and names come from Mekanism when it's there (first, so everything after sees it)
+        if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) dev.ironvault.compat.mekanism.MekanismChemicals.install();
         ModBlocks.BLOCKS.register(modBus);
         ModItems.ITEMS.register(modBus);
         ModItems.RECIPE_SERIALIZERS.register(modBus);
@@ -39,12 +41,10 @@ public class Ironvault {
         ModCreativeTab.TABS.register(modBus);
         IronvaultGameTests.TEST_FUNCTIONS.register(modBus);
 
-        // Mekanism chemicals: tanks, pipes and names come from Mekanism when it's there
-        if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) dev.ironvault.compat.mekanism.MekanismChemicals.install();
-
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         modBus.addListener(ModPayloads::register);
         modBus.addListener(ModCapabilities::register);
+        if (dev.ironvault.storage.Chemicals.available()) modBus.addListener(dev.ironvault.compat.mekanism.MekanismChemicals::registerCapabilities);
         modBus.addListener(dev.ironvault.wireless.WirelessChunkLoader::register);
         modBus.addListener(IronvaultGameTests::registerTests);
 

@@ -61,6 +61,7 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
     // Client side
     private List<GridEntry> clientEntries = new ArrayList<>();
     private List<FluidEntry> clientFluids = new ArrayList<>();
+    private List<dev.ironvault.packet.ChemicalEntry> clientChemicals = new ArrayList<>();
     private boolean clientConnected = true;
     private boolean clientPowered = true;
     private boolean clientStorage = true;
@@ -281,6 +282,10 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         return clientFluids;
     }
 
+    public List<dev.ironvault.packet.ChemicalEntry> getClientChemicals() {
+        return clientChemicals;
+    }
+
     public boolean isClientConnected() {
         return clientConnected;
     }
@@ -315,8 +320,11 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         clientContents.items().forEach((res, amount) -> entries.add(new GridEntry(res, amount)));
         List<FluidEntry> fluids = new ArrayList<>(clientContents.fluids().size());
         clientContents.fluids().forEach((res, amount) -> fluids.add(new FluidEntry(res, amount)));
+        List<dev.ironvault.packet.ChemicalEntry> chemicals = new ArrayList<>(clientContents.chemicals().size());
+        clientContents.chemicals().forEach((res, amount) -> chemicals.add(new dev.ironvault.packet.ChemicalEntry(res, amount)));
         this.clientEntries = entries;
         this.clientFluids = fluids;
+        this.clientChemicals = chemicals;
         this.clientVersion++;
     }
 
@@ -332,17 +340,18 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         StorageNetwork network = host.getNetwork();
         Map<ItemResource, Long> snapshot = network == null ? Map.of() : network.snapshot();
         Map<FluidResource, Long> fluids = network == null ? Map.of() : network.fluidSnapshot();
+        Map<dev.ironvault.storage.ChemicalResource, Long> chemicals = network == null ? Map.of() : network.chemicalSnapshot();
         // A terminal alone on its network (on the side of an empty space, or with nothing next to it) isn't connected to
         // anything; a Vault Chest on its own is its own storage, so it counts as connected
         boolean connected = network != null && (network.size() > 1
                 || network.blockEntities().stream().anyMatch(be -> be instanceof dev.ironvault.block.entity.VaultChestBlockEntity));
         boolean powered = network != null && network.isPowered();
-        boolean storage = powered && (!network.storages().isEmpty() || !network.fluidStorages().isEmpty());
+        boolean storage = powered && (!network.storages().isEmpty() || !network.fluidStorages().isEmpty() || !network.chemicalStorages().isEmpty());
         java.util.Set<ItemResource> craftables = new java.util.HashSet<>();
         if (network != null) {
             for (var key : network.patterns().keySet()) if (key instanceof ItemResource item) craftables.add(item);
         }
-        GridContentsPayload update = sync.next(containerId, connected, powered, storage, snapshot, fluids, craftables,
+        GridContentsPayload update = sync.next(containerId, connected, powered, storage, snapshot, fluids, chemicals, craftables,
                 player.level().registryAccess());
         if (update != null) PacketDistributor.sendToPlayer(player, update);
         // A big change goes out a piece at a time, one piece a tick
@@ -366,6 +375,69 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
                 net.minecraft.sounds.SoundSource.PLAYERS, 0.5f, 1f);
         markDirty();
         broadcastChanges();
+    }
+
+    /** Fills the Mekanism chemical tank on the cursor from the network, or empties it into the network. */
+    public void handleChemicalAction(ServerPlayer player, dev.ironvault.storage.ChemicalResource resource, int action) {
+        StorageNetwork network = network();
+        ItemStack carried = getCarried();
+        if (network == null || carried.isEmpty() || carried.getCount() != 1) return;
+        dev.ironvault.storage.ChemicalHandler tank = dev.ironvault.storage.Chemicals.item(carried);
+        if (tank == null) return;
+        long moved = switch (action) {
+            case dev.ironvault.packet.ChemicalActionPayload.FILL -> resource.isEmpty() ? 0 : fillChemical(network, tank, resource);
+            case dev.ironvault.packet.ChemicalActionPayload.EMPTY -> emptyChemical(network, tank);
+            default -> 0;
+        };
+        if (moved <= 0) return;
+        setCarried(carried);
+        player.level().playSound(null, player.blockPosition(), action == dev.ironvault.packet.ChemicalActionPayload.FILL
+                ? net.minecraft.sounds.SoundEvents.BUCKET_FILL : net.minecraft.sounds.SoundEvents.BUCKET_EMPTY,
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.5f, 1f);
+        markDirty();
+        broadcastChanges();
+    }
+
+    /**
+     * Moves as much of a chemical as the tank takes from the network into it; returns the amount moved. Mekanism's tank
+     * items take only so much per transfer (their rate), so it goes round until the tank is full or the network empty.
+     */
+    public static long fillChemical(StorageNetwork network, dev.ironvault.storage.ChemicalHandler tank, dev.ironvault.storage.ChemicalResource chemical) {
+        long total = 0;
+        for (int round = 0; round < MAX_TANK_ROUNDS; round++) {
+            long available = network.extractChemical(chemical, Long.MAX_VALUE, true);
+            long fits = available <= 0 ? 0 : tank.insert(chemical, available, true);
+            if (fits <= 0) break;
+            long taken = network.extractChemical(chemical, fits, false);
+            long filled = tank.insert(chemical, taken, false);
+            if (filled < taken) network.insertChemical(chemical, taken - filled, false);
+            if (filled <= 0) break;
+            total += filled;
+        }
+        return total;
+    }
+
+    /** Transfers in one fill or empty at most (a Mekanism tank item's rate times this is what one click can move). */
+    private static final int MAX_TANK_ROUNDS = 4096;
+
+    /** Moves the tank's chemicals into the network, as much as fits; returns the amount moved. */
+    public static long emptyChemical(StorageNetwork network, dev.ironvault.storage.ChemicalHandler tank) {
+        long moved = 0;
+        for (int i = 0; i < tank.tanks(); i++) {
+            for (int round = 0; round < MAX_TANK_ROUNDS; round++) {
+                dev.ironvault.storage.ChemicalResource chemical = tank.resource(i);
+                if (chemical.isEmpty()) break;
+                long drainable = tank.extract(chemical, tank.amount(i), true);
+                long accepted = drainable <= 0 ? 0 : network.insertChemical(chemical, drainable, true);
+                if (accepted <= 0) break;
+                long drained = tank.extract(chemical, accepted, false);
+                long stored = network.insertChemical(chemical, drained, false);
+                if (stored < drained) tank.insert(chemical, drained - stored, false);
+                if (stored <= 0) break;
+                moved += stored;
+            }
+        }
+        return moved;
     }
 
     /** Moves as much of {@code resource} as the container takes from the network into it; returns the amount moved. */

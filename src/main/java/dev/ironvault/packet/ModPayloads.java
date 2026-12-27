@@ -13,6 +13,7 @@ public final class ModPayloads {
         registrar.playToClient(GridContentsPayload.TYPE, GridContentsPayload.STREAM_CODEC, GridContentsPayload::handle);
         registrar.playToServer(GridActionPayload.TYPE, GridActionPayload.STREAM_CODEC, GridActionPayload::handle);
         registrar.playToServer(FluidActionPayload.TYPE, FluidActionPayload.STREAM_CODEC, FluidActionPayload::handle);
+        registrar.playToServer(ChemicalActionPayload.TYPE, ChemicalActionPayload.STREAM_CODEC, ChemicalActionPayload::handle);
         registrar.playToServer(CraftingTransferPayload.TYPE, CraftingTransferPayload.STREAM_CODEC, CraftingTransferPayload::handle);
         registrar.playToServer(SetFilterPayload.TYPE, SetFilterPayload.STREAM_CODEC, SetFilterPayload::handle);
         registrar.playToClient(MenuMessagePayload.TYPE, MenuMessagePayload.STREAM_CODEC, MenuMessagePayload::handle);
