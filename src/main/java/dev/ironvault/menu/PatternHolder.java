@@ -36,11 +36,16 @@ import org.jspecify.annotations.Nullable;
  * grid under one name. On the server the slots are the holder's own (guarded against the holder going away); on the
  * client they are a copy kept in step by the menu.
  */
-public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolean processing, Container patterns, int row) {
+public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolean processing, Container patterns, int row,
+                            net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension) {
     public static final int SLOTS = 9;
 
     public PatternHolder(Component name, ItemStack icon, BlockPos pos, boolean processing, Container patterns) {
-        this(name, icon, pos, processing, patterns, 0);
+        this(name, icon, pos, processing, patterns, 0, net.minecraft.world.level.Level.OVERWORLD);
+    }
+
+    public PatternHolder(Component name, ItemStack icon, BlockPos pos, boolean processing, Container patterns, int row) {
+        this(name, icon, pos, processing, patterns, row, net.minecraft.world.level.Level.OVERWORLD);
     }
 
     /** Whether this is a further row of the machine in the holder before it. */
@@ -69,7 +74,8 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
                 int rows = crafter.unlockedPatterns() / SLOTS;
                 for (int row = 0; row < rows; row++) {
                     crafters.add(new PatternHolder(name, icon, pos, false,
-                            guard(crafter.getPatterns(), row * SLOTS, () -> !crafter.isRemoved() && level.getBlockEntity(pos) == crafter), row));
+                            guard(crafter.getPatterns(), row * SLOTS, () -> !crafter.isRemoved() && level.getBlockEntity(pos) == crafter), row,
+                            level.dimension()));
                 }
             } else if (be instanceof PatternProviderBlockEntity provider) {
                 Component machine = null;
@@ -77,7 +83,7 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
                     machine = machineName(level, pos.relative(dir));
                     if (machine != null) break;
                 }
-                providers.addAll(provider(machine, new ItemStack(provider.isAdvanced() ? ModItems.ADVANCED_PATTERN_PROVIDER.get()
+                providers.addAll(provider(level, machine, new ItemStack(provider.isAdvanced() ? ModItems.ADVANCED_PATTERN_PROVIDER.get()
                         : ModItems.PATTERN_PROVIDER.get()), pos, provider.logic(),
                         () -> !provider.isRemoved() && level.getBlockEntity(pos) == provider, be.getBlockState().getBlock().getName()));
             } else if (be instanceof CableBusBlockEntity bus) {
@@ -85,7 +91,7 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
                     if (!(e.getValue() instanceof PatternProviderPart part)) continue;
                     Direction side = e.getKey();
                     boolean advanced = part.logic().advanced();
-                    providers.addAll(provider(machineName(level, pos.relative(side)), new ItemStack(advanced ? ModItems.SLIM_ADVANCED_PATTERN_PROVIDER.get()
+                    providers.addAll(provider(level, machineName(level, pos.relative(side)), new ItemStack(advanced ? ModItems.SLIM_ADVANCED_PATTERN_PROVIDER.get()
                                     : ModItems.SLIM_PATTERN_PROVIDER.get()), pos, part.logic(), () -> !bus.isRemoved() && bus.getPart(side) == part,
                             Component.translatable(advanced ? "item.ironvault.slim_advanced_pattern_provider" : "item.ironvault.slim_pattern_provider")));
                 }
@@ -100,11 +106,12 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
     }
 
     /** A provider's rows of nine patterns (four for an Advanced Pattern Provider), shown together under one name. */
-    private static List<PatternHolder> provider(@Nullable Component machine, ItemStack icon, BlockPos pos, PatternProviderLogic logic,
+    private static List<PatternHolder> provider(ServerLevel level, @Nullable Component machine, ItemStack icon, BlockPos pos, PatternProviderLogic logic,
                                                 BooleanSupplier valid, Component fallback) {
         List<PatternHolder> rows = new ArrayList<>();
         for (int row = 0; row < logic.unlockedPatterns() / SLOTS; row++) {
-            rows.add(new PatternHolder(machine == null ? fallback : machine, icon, pos, true, guard(logic.patterns(), row * SLOTS, valid), row));
+            rows.add(new PatternHolder(machine == null ? fallback : machine, icon, pos, true, guard(logic.patterns(), row * SLOTS, valid), row,
+                    level.dimension()));
         }
         return rows;
     }
@@ -138,6 +145,7 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
             buf.writeBlockPos(h.pos());
             buf.writeBoolean(h.processing());
             buf.writeVarInt(h.row());
+            buf.writeResourceKey(h.dimension());
         }
     }
 
@@ -151,7 +159,8 @@ public record PatternHolder(Component name, ItemStack icon, BlockPos pos, boolea
             BlockPos pos = buf.readBlockPos();
             boolean processing = buf.readBoolean();
             int row = buf.readVarInt();
-            list.add(new PatternHolder(name, icon, pos, processing, new SimpleContainer(SLOTS), row));
+            var dimension = buf.readResourceKey(net.minecraft.core.registries.Registries.DIMENSION);
+            list.add(new PatternHolder(name, icon, pos, processing, new SimpleContainer(SLOTS), row, dimension));
         }
         return list;
     }

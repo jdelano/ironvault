@@ -23,7 +23,9 @@ public class PatternAccessMenu extends AbstractContainerMenu implements Terminal
     /** Left edge of the holder icons and of the slot rows. */
     public static final int LIST_X = 8;
     public static final int SLOTS_X = 28;
-    public static final int LIST_Y = 21;
+    /** The search box's height, above the list. */
+    public static final int SEARCH_H = 14;
+    public static final int LIST_Y = 21 + SEARCH_H;
     public static final int ROW_H = 30;
     public static final int VISIBLE_ROWS = 4;
     /** The slots' y inside a row (below the holder's name). */
@@ -36,7 +38,9 @@ public class PatternAccessMenu extends AbstractContainerMenu implements Terminal
     private final int playerStart;
     private @Nullable TerminalKind universalTab;
     /** Client layout: the list's height and how far the rows and inventory sit right of the default spot. */
-    private int listHeight = VISIBLE_ROWS * ROW_H;
+    private int listHeight = VISIBLE_ROWS * ROW_H - SEARCH_H;
+    /** The holders shown, in order (client: what the search keeps); positions in the list index into this. */
+    private int[] order;
     private int dx;
 
     public PatternAccessMenu(int id, Inventory inventory, @Nullable GridHost host, List<PatternHolder> holders) {
@@ -48,6 +52,8 @@ public class PatternAccessMenu extends AbstractContainerMenu implements Terminal
             for (int i = 0; i < PatternHolder.SLOTS; i++) addSlot(new PatternSlot(holder, i));
         }
         playerStart = slots.size();
+        order = new int[this.holders.size()];
+        for (int i = 0; i < order.length; i++) order[i] = i;
         addStandardInventorySlots(inventory, SLOTS_X, INVENTORY_Y);
     }
 
@@ -85,23 +91,41 @@ public class PatternAccessMenu extends AbstractContainerMenu implements Terminal
         }
     }
 
-    /** Whether row {@code index} has the machine's name over it with the list starting at {@code first}: a machine's first row, or whichever row is at the top. */
-    public boolean hasName(int index, int first) {
-        return index == first || !holders.get(index).continued();
+    /**
+     * Client: keeps only the holders {@code keep} accepts in the list (the search), in their order. Positions in the list
+     * (as {@link #rowTops} and {@link #shown} count them) then go over these.
+     */
+    public void filter(java.util.function.IntPredicate keep) {
+        order = java.util.stream.IntStream.range(0, holders.size()).filter(keep).toArray();
+    }
+
+    /** How many rows the list has (after the search). */
+    public int shownCount() {
+        return order.length;
+    }
+
+    /** The holder at a position in the list. */
+    public PatternHolder shown(int pos) {
+        return holders.get(order[pos]);
+    }
+
+    /** Whether row {@code pos} has the machine's name over it with the list starting at {@code first}: a machine's first row, or whichever row is at the top. */
+    public boolean hasName(int pos, int first) {
+        return pos == first || !shown(pos).continued();
     }
 
     /** A row's height: its name if it has one, its slots, and a 1 px gap after a machine's last row. */
-    private int rowHeight(int index, int first) {
-        boolean ends = index + 1 >= holders.size() || !holders.get(index + 1).continued();
-        return (hasName(index, first) ? ROW_SLOT_Y : 0) + 18 + (ends ? 1 : 0);
+    private int rowHeight(int pos, int first) {
+        boolean ends = pos + 1 >= order.length || !shown(pos + 1).continued();
+        return (hasName(pos, first) ? ROW_SLOT_Y : 0) + 18 + (ends ? 1 : 0);
     }
 
     /** Each row's top (below {@link #LIST_Y}) with the list starting at {@code first}, or -1 for a row that isn't shown. */
     public int[] rowTops(int first) {
-        int[] tops = new int[holders.size()];
+        int[] tops = new int[order.length];
         java.util.Arrays.fill(tops, -1);
         int y = 0;
-        for (int i = Math.max(0, first); i < holders.size(); i++) {
+        for (int i = Math.max(0, first); i < order.length; i++) {
             int height = rowHeight(i, first);
             if (y + height > listHeight + 1) break; // the last gap may hang below
             tops[i] = y;
@@ -112,21 +136,28 @@ public class PatternAccessMenu extends AbstractContainerMenu implements Terminal
 
     /** The furthest the list scrolls: the first row from which every row to the end fits. */
     public int lastFirst() {
-        for (int first = 0; first < holders.size(); first++) {
-            if (rowTops(first)[holders.size() - 1] >= 0) return first;
+        for (int first = 0; first < order.length; first++) {
+            if (rowTops(first)[order.length - 1] >= 0) return first;
         }
-        return Math.max(0, holders.size() - 1);
+        return Math.max(0, order.length - 1);
     }
 
-    /** Shows the rows from {@code first} on (client: places their slots; the rest become inactive). */
+    /** Shows the rows from {@code first} on (client: places their slots; the rest, and rows the search left out, become inactive). */
     public void showRows(int first) {
-        int[] tops = rowTops(first);
         for (int h = 0; h < holders.size(); h++) {
-            boolean visible = tops[h] >= 0;
-            int slotY = visible ? LIST_Y + tops[h] + (hasName(h, first) ? ROW_SLOT_Y : 0) : -1000;
             for (int i = 0; i < PatternHolder.SLOTS; i++) {
                 PatternSlot slot = (PatternSlot) holderSlot(h, i);
-                slot.visible = visible;
+                slot.visible = false;
+                slot.y = -1000;
+            }
+        }
+        int[] tops = rowTops(first);
+        for (int pos = 0; pos < order.length; pos++) {
+            if (tops[pos] < 0) continue;
+            int slotY = LIST_Y + tops[pos] + (hasName(pos, first) ? ROW_SLOT_Y : 0);
+            for (int i = 0; i < PatternHolder.SLOTS; i++) {
+                PatternSlot slot = (PatternSlot) holderSlot(order[pos], i);
+                slot.visible = true;
                 slot.x = SLOTS_X + dx + i * 18;
                 slot.y = slotY;
             }

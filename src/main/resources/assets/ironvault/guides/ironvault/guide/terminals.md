@@ -27,7 +27,7 @@ item_ids:
   JEI's and REI's "+" fill it.
 - **Pattern Encoding Terminal:** writes [patterns](autocrafting.md) on Blank Patterns.
 - **Pattern Access Terminal:** the pattern slots of every Autocrafter and Pattern Provider, so you can swap patterns
-  without walking to them.
+  without walking to them. Search by what a pattern makes or uses; click a machine's name to outline it in the world.
 - **Crafting Status Terminal:** every crafting job, what it's doing and what it's waiting for.
 - **Universal Terminal:** the crafting, encoding, access and status terminals in one, with tabs.
 

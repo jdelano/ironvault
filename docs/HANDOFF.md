@@ -55,6 +55,9 @@
   ingredients per usage = pattern ingredients x crafts needed there; kinds CRAFTED/STORAGE/MISSING/SHOWN_ABOVE/CUT,
   pruned at 24 levels / 1,000 nodes, a crafted item shown once. Sent flattened with depths in `CraftPlanPayload.tree`;
   `CraftPreviewScreen` folds branches (`open`, `refreshShown`), List/Tree toggle remembered in a static.
+- Pattern Access search: client-only, `PatternAccessMenu.filter` keeps holder indices (`order`), and rows are counted by
+  position in it (`shown(pos)`, `rowTops`, `hasName`). Highlight: `client/BlockHighlight` draws gizmos (`Gizmos.cuboid`
+  always on top) from `ExtractLevelRenderStateEvent`; `PatternHolder` now carries its dimension.
 - Encode and upload: `crafting/PatternUpload` finds targets (Autocrafters working for the network; providers,
   matched by the block items beside them against the encoder's `machines`, which JEI's "+" fills from the recipe's
   crafting stations). The menu uploads after BUTTON_ENCODE when `encoder.upload()`; with no match it sends

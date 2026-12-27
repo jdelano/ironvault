@@ -20,7 +20,6 @@ pages, so add-ons may have gained features since.
 ## Autocrafting
 
 - **Pattern tools:** multiply or divide amounts, and replace an ingredient. (S)
-- **Pattern Access Terminal:** search by output or ingredient, and highlight a provider in the world. (S)
 - **Level Emitter extras:** a crafting mode (a signal while a craft is running, or a craft started by redstone) and a
   latched threshold. (S)
 
@@ -38,7 +37,9 @@ pages, so add-ons may have gained features since.
 
 ## Power
 
-- **Bigger Power Cell.** The current one holds 100,000 FE. (S)
+- **Dense Power Cell** (eight Power Cells around a storage chip), if a big base ever needs more intake buffer. FE Disks
+  already store FE in bulk (1M to 16G each) and pay the network's upkeep when the cells run dry, so it waits until
+  someone runs short. (S)
 
 ## Quality of life
 
@@ -71,7 +72,7 @@ Ferrite Bead (keeps neighbouring networks apart, power still crosses); Speed Upg
 near-instant Advanced Autocrafters (bulk crafting); terminal search by tooltip text; the IO Port mode on the Disk
 Workbench; the crafting preview's tree view; Mekanism chemicals (Applied Mekanistics' ground: chemical disks,
 terminals, buses, Interfaces with tubes, processing patterns); the in-game guide (GuideME); the Autocrafting Card in
-regular Interfaces; cheaper advanced recipes; encode and upload (pattern trees included).
+regular Interfaces; cheaper advanced recipes; encode and upload (pattern trees included); Pattern Access search and highlight.
 
 ## Done since the 0.5 add-on survey
 
