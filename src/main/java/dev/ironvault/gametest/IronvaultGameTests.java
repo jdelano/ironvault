@@ -159,7 +159,7 @@ public final class IronvaultGameTests {
                 case "advanced_wireless_loads_chunks" -> 1200;
                 case "interface_pipes_in_and_out", "advanced_interface_filters", "pattern_substitutes", "autocrafters_share_a_job",
                      "slim_interfaces", "block_breaker_and_placer", "queued_job_moves_to_spare_autocrafter" -> 200;
-                case "advanced_interface_crafts" -> 400;
+                case "advanced_interface_crafts", "basic_interface_crafts" -> 400;
                 case "stress_heavy_transfer" -> 2400;
                 case "pattern_provider_redstone_pulse" -> 100;
                 case "grid_machine_job_end_to_end" -> 400;

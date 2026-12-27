@@ -57,8 +57,8 @@
   `CraftPreviewScreen` folds branches (`open`, `refreshShown`), List/Tree toggle remembered in a static.
 - Guide (GuideME, data-driven, no code): `assets/ironvault/guideme_guides/guide.json` defines `ironvault:guide`; pages in
   `assets/ironvault/guides/ironvault/guide/*.md` (front matter `navigation` and `item_ids`; links need the page name, even
-  for anchors on the same page). Book recipe `data/ironvault/recipe/guide.json` only loads with GuideME
-  (`neoforge:mod_loaded`). `-PwithGuideme` runs GuideME in the dev client. Not in gen_assets: edit the files directly.
+  for anchors on the same page). GuideME is a required dependency (neoforge.mods.toml) and always on
+  the dev runtime; the book recipe is `data/ironvault/recipe/guide.json`. Not in gen_assets: edit the files directly.
 - Terminal search by tooltip text (`SearchQuery`: `~text` terms, quoted phrases, `tooltipText`; `GridScreen` caches
   each item's tooltip text while the screen is open, keyed by the advanced-tooltips setting).
 
@@ -183,7 +183,7 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (133 tests; 137 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (134 tests; 138 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
 Curios, makes the 16 mock-server-player tests fail (MA sends them a payload they can't receive); `-PwithCurios` adds the Curios test, and with Curios the tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,

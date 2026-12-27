@@ -127,6 +127,14 @@ file="META-INF/accesstransformer.cfg"
     ordering="NONE"
     side="BOTH"
 
+# Required: GuideME shows Iron Vault's in-game guide.
+[[dependencies.${mod_id}]]
+    modId="guideme"
+    type="required"
+    versionRange="[26.1.11-beta,)"
+    ordering="NONE"
+    side="BOTH"
+
 # Optional: Applied Energistics 2 storage cells (and other mods' cells built on its API) work in Disk Drives.
 [[dependencies.${mod_id}]]
     modId="ae2"

@@ -29,7 +29,8 @@ or sneak-use it on the device.
 - **Stack Upgrade:** more per transfer for Importers and Exporters; another row of patterns, jobs or entries for the
   Advanced Autocrafter, Advanced Pattern Provider, Job Requester and Advanced Interface.
 - **Redstone Card:** redstone control for buses, breakers and placers.
-- **Autocrafting Card:** a Block Breaker restocks its tool; an Advanced Interface has what it keeps crafted.
+- **Autocrafting Card:** a Block Breaker restocks its tool; an Interface (regular or Advanced) has what it keeps
+  crafted when the network runs out.
 - **FE Card:** a Pattern Provider or Interface powers its machines ([Power](power.md)).
 - **Range, Dimensional and Link Upgrades:** for Wireless Antennas, Hubs and terminals.
 

@@ -73,11 +73,12 @@ final class Tests06 {
         tests.register("block_breaker_and_placer", () -> Tests06::blockBreakerAndPlacer);
         tests.register("slim_interfaces", () -> Tests06::slimInterfaces);
         tests.register("advanced_interface_crafts", () -> Tests06::advancedInterfaceCrafts);
+        tests.register("basic_interface_crafts", () -> Tests06::basicInterfaceCrafts);
     }
 
     /**
      * An Advanced Interface with an Autocrafting Card has what it keeps crafted when the network runs out; without
-     * the card it only waits. The basic Interface takes no card.
+     * the card it only waits.
      */
     private static void advancedInterfaceCrafts(GameTestHelper h) {
         IronvaultGameTests.craftingSetup(h, 4);
@@ -87,7 +88,8 @@ final class Tests06 {
         var advanced = (dev.ironvault.bus.InterfacePart) IronvaultGameTests.part(h, busPos, Direction.SOUTH, dev.ironvault.bus.PartType.ADVANCED_INTERFACE);
         dev.ironvault.network.NetworkManager.invalidate(h.getLevel());
         ItemStack card = new ItemStack(ModItems.AUTOCRAFTING_CARD.get());
-        h.assertTrue(basic.quickInsert(card.copy(), null) == dev.ironvault.block.QuickInsertTarget.Result.REFUSED, "the basic Interface takes no card");
+        h.assertTrue(basic.quickInsert(new ItemStack(ModItems.STACK_UPGRADE.get()), null) == dev.ironvault.block.QuickInsertTarget.Result.REFUSED,
+                "the basic Interface takes no Stack Upgrade");
         advanced.logic().setTarget(0, new ItemStack(Items.OAK_PLANKS));
         advanced.logic().edit(0, 8, 0, 0);
         h.runAfterDelay(50, () -> {
@@ -100,6 +102,22 @@ final class Tests06 {
                 h.assertValueEqual(advanced.logic().held(0), 8, "8 planks crafted and ready");
                 h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.OAK_LOG)), 2L, "two logs used");
             });
+        });
+    }
+
+    /** A basic Interface takes an Autocrafting Card too: it has the stack it keeps ready crafted (64 planks from 16 logs). */
+    private static void basicInterfaceCrafts(GameTestHelper h) {
+        IronvaultGameTests.craftingSetup(h, 16);
+        h.setBlock(new BlockPos(0, 1, 1), ModBlocks.INTERFACE.get());
+        var iface = h.getBlockEntity(new BlockPos(0, 1, 1), dev.ironvault.iface.InterfaceBlockEntity.class);
+        iface.logic().setTarget(0, new ItemStack(Items.OAK_PLANKS));
+        ItemStack card = new ItemStack(ModItems.AUTOCRAFTING_CARD.get(), 2);
+        h.assertTrue(iface.quickInsert(card, null) != dev.ironvault.block.QuickInsertTarget.Result.REFUSED, "the card goes in");
+        h.assertValueEqual(card.getCount(), 1, "one card");
+        h.assertTrue(iface.logic().crafts(), "and turns crafting on");
+        h.succeedWhen(() -> {
+            h.assertValueEqual(iface.logic().held(0), 64, "a stack of planks crafted and ready");
+            h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.OAK_LOG)), 0L, "from the 16 logs");
         });
     }
 

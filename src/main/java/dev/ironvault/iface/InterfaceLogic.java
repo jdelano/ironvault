@@ -163,7 +163,9 @@ public class InterfaceLogic {
     private final SimpleContainer upgrades = new SimpleContainer(UPGRADE_SLOTS) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            if (!host.advanced() || !(stack.getItem() instanceof UpgradeItem card)) return false;
+            if (!(stack.getItem() instanceof UpgradeItem card)) return false;
+            // A regular Interface has one card slot, for the Autocrafting Card
+            if (!host.advanced()) return slot == 0 && card.type() == UpgradeItem.Type.AUTOCRAFTING;
             int max = cardLimit(card.type());
             return max > 0 && UpgradeItem.roomFor(this, slot, card.type(), max);
         }
@@ -243,9 +245,9 @@ public class InterfaceLogic {
         return COLUMNS * unlockedRows(host.advanced(), upgrades);
     }
 
-    /** An Advanced Interface with an Autocrafting Card has what it keeps crafted when the network runs out. */
+    /** An Interface (regular or Advanced) with an Autocrafting Card has what it keeps crafted when the network runs out. */
     public boolean crafts() {
-        return host.advanced() && UpgradeItem.count(upgrades, UpgradeItem.Type.AUTOCRAFTING) > 0;
+        return UpgradeItem.count(upgrades, UpgradeItem.Type.AUTOCRAFTING) > 0;
     }
 
     public Settings settings(int entry) {

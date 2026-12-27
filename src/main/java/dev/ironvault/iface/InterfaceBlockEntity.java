@@ -113,8 +113,8 @@ public class InterfaceBlockEntity extends BlockEntity implements MenuProvider, P
     @Override
     public Result quickInsert(ItemStack stack, Player player) {
         if (UpgradeItem.is(stack, UpgradeItem.Type.ENERGY)) return QuickInsertTarget.insertOne(logic.energy().card(), stack);
-        return isAdvanced() && (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING))
-                ? QuickInsertTarget.insertOne(logic.upgrades(), stack) : Result.REFUSED;
+        boolean takes = UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING) || isAdvanced() && UpgradeItem.is(stack, UpgradeItem.Type.STACK);
+        return takes ? QuickInsertTarget.insertOne(logic.upgrades(), stack) : Result.REFUSED;
     }
 
     @Override

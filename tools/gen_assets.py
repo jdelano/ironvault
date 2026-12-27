@@ -2130,7 +2130,8 @@ def recipes():
     shaped("restock_card", ["IHI", "RCR", "IHI"], {"I": I, "H": "minecraft:hopper", "R": R, "C": C}, category="misc")
     shaped("pick_block_card", [" S ", "RCR", " E "], {"S": "minecraft:spyglass", "R": R, "C": C, "E": E}, category="misc")
     shaped("universal_card", [" U ", "ECE", " R "], {"U": m("universal_terminal"), "E": E, "C": C, "R": R}, category="misc")
-    shaped("autocrafting_card", ["RPR", "WCW", "RPR"], {"R": R, "P": m("blank_pattern"), "W": "minecraft:crafting_table", "C": C},
+    # Autocrafting Card: within reach once there's a network: paper, redstone, a circuit and a crafting table
+    shaped("autocrafting_card", [" P ", "RCR", " W "], {"P": "minecraft:paper", "R": R, "C": C, "W": "minecraft:crafting_table"},
            category="misc")
     # FE Card: cheap, mostly redstone and copper, so every machine can have one
     shaped("energy_card", ["RCR", "KVK", "RCR"], {"R": R, "C": "minecraft:copper_ingot", "K": "minecraft:redstone_torch", "V": C},
@@ -2338,7 +2339,7 @@ def build_lang():
         "item.ironvault.block_placer": "Block Placer",
         "item.ironvault.ferrite_bead": "Ferrite Bead",
         "item.ironvault.guide": "Iron Vault Guide",
-        "item.ironvault.guide.tooltip": "Everything about Iron Vault, in a book (needs GuideME)",
+        "item.ironvault.guide.tooltip": "Everything about Iron Vault, in a book",
         "gui.ironvault.block_breaker.label": "Tool",
         "gui.ironvault.block_breaker.tool_hint": "Breaks what this tool is made for and wears it out.",
         "gui.ironvault.block_breaker.pattern_hint": "Out of tools: gets the pattern's tool.",
@@ -3430,7 +3431,7 @@ def build_lang():
         "autocrafting_card": ["Block Breaker: give it a pattern for its tool;",
                               "when the tool breaks it takes an unused one",
                               "from storage or has one crafted.",
-                              "Advanced Interface: has what it keeps",
+                              "Interface: has what it keeps",
                               "crafted when the network runs out.",
                               "Sneak-use it on a device to insert it."],
         "copper_energy_disk": ["Stores 1,000,000 FE in a Disk Drive. FE the",

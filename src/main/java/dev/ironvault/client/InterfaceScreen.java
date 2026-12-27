@@ -75,7 +75,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
     @Override
     protected void init() {
         super.init();
-        priority = new PriorityControl(leftPos, topPos, imageWidth, menu.advanced() ? InterfaceLogic.UPGRADE_SLOTS + 1 : 1, menu::hasEnergyCard,
+        priority = new PriorityControl(leftPos, topPos, imageWidth, menu.advanced() ? InterfaceLogic.UPGRADE_SLOTS + 1 : 2, menu::hasEnergyCard,
                 menu::priority, delta -> pressPriority(switch (delta) {
                     case 1 -> InterfaceMenu.BUTTON_PRIORITY_UP;
                     case -1 -> InterfaceMenu.BUTTON_PRIORITY_DOWN;

@@ -179,13 +179,10 @@ dependencies {
     if (project.hasProperty("withMekanism")) {
         localRuntime "curse.maven:mekanism-1850483:${mekanism_file}"
     }
-    // GuideME (optional): add -PwithGuideme to read Iron Vault's guidebook in the dev client
-    if (project.hasProperty("withGuideme") && !project.hasProperty("withAe2")) {
-        localRuntime "curse.maven:guideme-1173950:${guideme_file}"
-    }
+    // GuideME: required, for Iron Vault's in-game guide
+    localRuntime "curse.maven:guideme-1173950:${guideme_file}"
     if (project.hasProperty("withAe2")) {
         localRuntime "curse.maven:applied-energistics-2-223794:${ae2_file}"
-        localRuntime "curse.maven:guideme-1173950:${guideme_file}"
     }
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

@@ -122,20 +122,23 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
             });
         }
         int panelX = dev.ironvault.menu.UpgradePanel.slotX(advanced ? ADVANCED_W : BASIC_W);
+        // An Advanced Interface takes Stack Upgrades and an Autocrafting Card; a regular one just the Autocrafting Card
         for (int i = 0; i < InterfaceLogic.UPGRADE_SLOTS; i++) {
-            addSlot(new UpgradeSlot(upgrades, i, panelX, dev.ironvault.menu.UpgradePanel.slotY(i), t -> InterfaceLogic.cardLimit(t) > 0) {
+            boolean used = advanced || i == 0;
+            java.util.function.Predicate<UpgradeItem.Type> takes = advanced ? t -> InterfaceLogic.cardLimit(t) > 0 : t -> t == UpgradeItem.Type.AUTOCRAFTING;
+            addSlot(new UpgradeSlot(upgrades, i, panelX, dev.ironvault.menu.UpgradePanel.slotY(i), takes) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
-                    return InterfaceMenu.this.advanced && super.mayPlace(stack);
+                    return used && super.mayPlace(stack);
                 }
 
                 @Override
                 public boolean isActive() {
-                    return InterfaceMenu.this.advanced;
+                    return used;
                 }
             });
         }
-        addSlot(new UpgradeSlot(energyCard, 0, panelX, dev.ironvault.menu.UpgradePanel.slotY(advanced ? InterfaceLogic.UPGRADE_SLOTS : 0),
+        addSlot(new UpgradeSlot(energyCard, 0, panelX, dev.ironvault.menu.UpgradePanel.slotY(advanced ? InterfaceLogic.UPGRADE_SLOTS : 1),
                 t -> t == UpgradeItem.Type.ENERGY));
         addDataSlots(data);
         addStandardInventorySlots(inventory, 8, advanced ? ADVANCED_INVENTORY_Y : BASIC_INVENTORY_Y);
@@ -200,7 +203,7 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
     }
 
     public boolean hasAutocraftingCard() {
-        return advanced && UpgradeItem.count(upgrades, UpgradeItem.Type.AUTOCRAFTING) > 0;
+        return UpgradeItem.count(upgrades, UpgradeItem.Type.AUTOCRAFTING) > 0;
     }
 
     /** Whether the FE Card is in, so the Interface powers the machines next to it. */
@@ -308,6 +311,10 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
         }
         if (advanced && (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING))) {
             UpgradeSlot.distribute(stack, slots, UPGRADE_SLOT, ENERGY_SLOT);
+            return ItemStack.EMPTY;
+        }
+        if (!advanced && UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING)) {
+            UpgradeSlot.distribute(stack, slots, UPGRADE_SLOT, UPGRADE_SLOT + 1);
             return ItemStack.EMPTY;
         }
         int free = -1;

@@ -126,8 +126,8 @@ public class InterfacePart extends Part implements MenuProvider, QuickInsertTarg
     @Override
     public QuickInsertTarget.Result quickInsert(ItemStack stack, Player player) {
         if (UpgradeItem.is(stack, UpgradeItem.Type.ENERGY)) return QuickInsertTarget.insertOne(logic.energy().card(), stack);
-        return advanced && (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING))
-                ? QuickInsertTarget.insertOne(logic.upgrades(), stack) : QuickInsertTarget.Result.REFUSED;
+        boolean takes = UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING) || advanced && UpgradeItem.is(stack, UpgradeItem.Type.STACK);
+        return takes ? QuickInsertTarget.insertOne(logic.upgrades(), stack) : QuickInsertTarget.Result.REFUSED;
     }
 
     @Override

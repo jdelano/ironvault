@@ -58,7 +58,6 @@ pages, so add-ons may have gained features since.
 
 ## Documentation
 
-- **An in-game guidebook** with GuideME, which AE2 uses and which has a 26.1 build.
 - **A public documentation page**, since the repository is private.
 
 ## Left out on purpose

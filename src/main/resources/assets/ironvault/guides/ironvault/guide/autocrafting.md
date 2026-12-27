@@ -60,8 +60,8 @@ A **Pattern Provider** pushes a batch into the machine beside it and takes the r
 recipes never mix. The **Advanced Pattern Provider** holds up to 45 patterns and follows faces.
 
 An **Interface** is where pipes meet the network: what they put in goes to storage, and its entries keep items ready for
-them to take. The **Advanced Interface** can also push into and pull from the machine beside it, and with an
-**Autocrafting Card** it has the Autocrafters craft what an entry keeps ready when the network runs out.
+them to take. With an **Autocrafting Card**, any Interface has the Autocrafters craft what an entry keeps ready when the
+network runs out. The **Advanced Interface** can also push into and pull from the machine beside it.
 
 A **Job Requester** keeps items in stock by asking for jobs itself: what to keep, a batch size, a most to keep, and a
 safety stock for its ingredients.
