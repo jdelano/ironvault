@@ -25,6 +25,9 @@ import org.jspecify.annotations.Nullable;
  * Every ingredient of a crafting request, itemized like an invoice: one row per item or fluid with its icon, how much
  * comes from storage, how much is crafted on the way and how much is missing, and the totals under them. Opened by
  * the Request Crafting screen's Preview button; it follows that screen's plan, and Start starts the job from here.
+ * <p>
+ * The Tree button shows the plan as a tree instead: what each crafted thing is made from, folded open a level or two
+ * (big plans less), with each branch opening on a click.
  */
 public class CraftPreviewScreen extends Screen {
     private static final int TOP = 18;
@@ -54,6 +57,16 @@ public class CraftPreviewScreen extends Screen {
     private List<Row> rows = List.of();
     private Totals items = Totals.ZERO;
     private Totals fluids = Totals.ZERO;
+
+    /** Showing the plan as a tree rather than a list (kept for the next preview). */
+    private static boolean treeView;
+    private Button viewButton;
+    /** The tree's nodes, the ones open, and the ones shown now (open branches only). */
+    private List<CraftPlanPayload.TreeNode> nodes = List.of();
+    private final java.util.Set<Integer> open = new java.util.HashSet<>();
+    private List<Integer> shown = List.of();
+    /** Plans this big open only the request's own level at first. */
+    private static final int SMALL_TREE = 40;
 
     private record Row(Resource resource, long storage, long crafted, long missing) {
     }
@@ -103,7 +116,7 @@ public class CraftPreviewScreen extends Screen {
         // As tall as the rows need, up to what the game window has room for
         w = Math.min(320, width - 16);
         maxRows = Math.max(1, (Math.min(320, height - 16) - ABOVE - below() - 2) / ROW_H);
-        visibleRows = Math.min(maxRows, Math.max(MIN_ROWS, rows.size()));
+        visibleRows = Math.min(maxRows, Math.max(MIN_ROWS, count()));
         layoutRows = visibleRows;
         layoutLines = totalLines();
         listH = visibleRows * ROW_H + 2;
@@ -120,6 +133,35 @@ public class CraftPreviewScreen extends Screen {
         startButton = addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.craft.start"), b -> parent.start())
                 .bounds(left() + w / 2 + 4, by, 64, 18).build());
         startButton.active = parent.canStart();
+        viewButton = addRenderableWidget(ThemedButton.builder(Component.translatable(treeView ? "gui.ironvault.craft.preview.list" : "gui.ironvault.craft.preview.tree"),
+                b -> {
+                    treeView = !treeView;
+                    rebuildWidgets();
+                }).bounds(left() + w - 8 - 44, top() + TOP + 3, 44, 14)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("gui.ironvault.craft.preview.tree.tooltip"))).build());
+    }
+
+    /** Rows the list has: items in the list view, open branches' nodes in the tree. */
+    private int count() {
+        return treeView ? shown.size() : rows.size();
+    }
+
+    /** The nodes to show: every node whose branches above it are all open. */
+    private void refreshShown() {
+        List<Integer> list = new ArrayList<>();
+        int skipBelow = -1;
+        for (int i = 0; i < nodes.size(); i++) {
+            CraftPlanPayload.TreeNode node = nodes.get(i);
+            if (skipBelow >= 0 && node.depth() > skipBelow) continue;
+            skipBelow = -1;
+            list.add(i);
+            if (hasChildren(i) && !open.contains(i)) skipBelow = node.depth();
+        }
+        shown = list;
+    }
+
+    private boolean hasChildren(int index) {
+        return index + 1 < nodes.size() && nodes.get(index + 1).depth() > nodes.get(index).depth();
     }
 
     @Override
@@ -128,13 +170,21 @@ public class CraftPreviewScreen extends Screen {
         parent.tick();
         if (parent.plan() != rowsFor) rebuild(parent.plan());
         // A new preview with more or fewer rows (or fluids now) resizes the window to fit
-        if (layoutRows != Math.min(Math.max(MIN_ROWS, rows.size()), maxRows) || layoutLines != totalLines()) rebuildWidgets();
+        if (layoutRows != Math.min(Math.max(MIN_ROWS, count()), maxRows) || layoutLines != totalLines()) rebuildWidgets();
         startButton.active = parent.canStart();
     }
 
     /** One row per item or fluid: problems first, then what's crafted (in the order it's made), then what's only taken. */
     private void rebuild(@Nullable CraftPlanPayload plan) {
         rowsFor = plan;
+        nodes = plan == null ? List.of() : plan.tree();
+        open.clear();
+        // The request's own level open; and for a small plan, the next one too
+        for (int i = 0; i < nodes.size(); i++) {
+            int depth = nodes.get(i).depth();
+            if (depth == 0 || depth == 1 && nodes.size() <= SMALL_TREE) open.add(i);
+        }
+        refreshShown();
         if (plan == null) {
             rows = List.of();
             items = fluids = Totals.ZERO;
@@ -185,11 +235,16 @@ public class CraftPreviewScreen extends Screen {
         // Column headings, then the rows in a scrolling well
         int hy = listY - HEADER_H + 2;
         g.text(font, Component.translatable("gui.ironvault.craft.preview.item"), listX + 2, hy, GuiUtil.label(), false);
-        heading(g, "gui.ironvault.craft.preview.storage", 0, hy);
-        heading(g, "gui.ironvault.craft.preview.crafted", 1, hy);
-        heading(g, "gui.ironvault.craft.preview.missing", 2, hy);
+        if (treeView) {
+            heading(g, "gui.ironvault.craft.preview.needed", 1, hy);
+            heading(g, "gui.ironvault.craft.preview.from", 2, hy);
+        } else {
+            heading(g, "gui.ironvault.craft.preview.storage", 0, hy);
+            heading(g, "gui.ironvault.craft.preview.crafted", 1, hy);
+            heading(g, "gui.ironvault.craft.preview.missing", 2, hy);
+        }
         GuiUtil.well(g, listX, listY, listW, listH);
-        scroller.setRows(rows.size(), visibleRows);
+        scroller.setRows(count(), visibleRows);
         scroller.draw(g);
         if (plan == null || rows.isEmpty()) {
             Component empty = plan == null ? Component.translatable("gui.ironvault.craft.calculating")
@@ -199,7 +254,8 @@ public class CraftPreviewScreen extends Screen {
         int line = s7 ? 0xFFE0E0E0 : 0xFF3A3A3A;
         int nameW = listW - 22 - 3 * COL_W - 4;
         @Nullable Row hovered = null;
-        for (int r = 0; r < visibleRows; r++) {
+        @Nullable Resource hoveredNode = treeView ? extractTree(g, mouseX, mouseY, line, text, green, red, dim) : null;
+        for (int r = 0; r < (treeView ? 0 : visibleRows); r++) {
             int index = scroller.offset() + r;
             if (index >= rows.size()) break;
             Row row = rows.get(index);
@@ -236,13 +292,84 @@ public class CraftPreviewScreen extends Screen {
             boolean ok = plan != null && plan.state() == CraftPlanPayload.OK;
             GuiUtil.fittedText(g, font, status, x + (w - Math.min(font.width(status), w - 16)) / 2, y + h - 39, w - 16, ok ? green : red);
         }
-        if (hovered != null) {
+        if (hoveredNode != null) {
+            if (hoveredNode instanceof FluidResource fluid) {
+                g.setTooltipForNextFrame(font, Component.literal(fluid.getHoverName().getString()), mouseX, mouseY);
+            } else {
+                g.setTooltipForNextFrame(font, Resources.icon(hoveredNode), mouseX, mouseY);
+            }
+        } else if (hovered != null) {
             if (hovered.resource() instanceof FluidResource fluid) {
                 g.setTooltipForNextFrame(font, Component.literal(fluid.getHoverName().getString()), mouseX, mouseY);
             } else {
                 g.setTooltipForNextFrame(font, Resources.icon(hovered.resource()), mouseX, mouseY);
             }
         }
+    }
+
+    /** Fold triangles: open (pointing down) and shut (pointing right). */
+    private static final String[] OPEN = {"#####", ".###.", "..#.."};
+    private static final String[] SHUT = {"#..", "##.", "###", "##.", "#.."};
+    /** Each level of the tree steps this far in (deep levels stop stepping in, so names keep room). */
+    private static final int INDENT = 8;
+    private static final int MAX_INDENT_LEVELS = 8;
+
+    /** The tree's rows: fold triangle, icon and name stepped in by depth, the amount needed there, and where it comes from. */
+    private @Nullable Resource extractTree(GuiGraphicsExtractor g, int mouseX, int mouseY, int line, int text, int green, int red, int dim) {
+        @Nullable Resource hovered = null;
+        for (int r = 0; r < visibleRows; r++) {
+            int index = scroller.offset() + r;
+            if (index >= shown.size()) break;
+            int nodeIndex = shown.get(index);
+            CraftPlanPayload.TreeNode node = nodes.get(nodeIndex);
+            int ry = listY + 1 + r * ROW_H;
+            if (r > 0) g.fill(listX + 1, ry - 1, listX + listW - 1, ry, line);
+            if (node.kind() == dev.ironvault.crafting.PlanTree.MISSING) {
+                g.fill(listX + 1, ry, listX + listW - 1, ry + ROW_H - 1, GuiUtil.system7() ? 0xFFFBE3E3 : 0xFF4A2020);
+            }
+            int x = listX + 3 + Math.min(node.depth(), MAX_INDENT_LEVELS) * INDENT;
+            if (hasChildren(nodeIndex)) {
+                boolean isOpen = open.contains(nodeIndex);
+                GuiUtil.icon(g, isOpen ? OPEN : SHUT, x, ry + (isOpen ? 7 : 6), isOpen ? 5 : 3, isOpen ? 3 : 5, text);
+            }
+            x += 7;
+            if (node.resource() instanceof FluidResource fluid) FluidRender.icon(g, fluid, x, ry + 1);
+            else g.item(Resources.icon(node.resource()), x, ry + 1);
+            int nameX = x + 19;
+            GuiUtil.fittedText(g, font, Resources.name(node.resource()), nameX, ry + 5, colRight(1) - COL_W + 4 - nameX, text);
+            amount(g, node.resource(), node.amount(), 1, ry + 5, text);
+            String from = switch (node.kind()) {
+                case dev.ironvault.crafting.PlanTree.CRAFTED -> "gui.ironvault.craft.preview.from.crafted";
+                case dev.ironvault.crafting.PlanTree.MISSING -> "gui.ironvault.craft.preview.from.missing";
+                case dev.ironvault.crafting.PlanTree.SHOWN_ABOVE -> "gui.ironvault.craft.preview.from.above";
+                case dev.ironvault.crafting.PlanTree.CUT -> "gui.ironvault.craft.preview.from.cut";
+                default -> "gui.ironvault.craft.preview.from.storage";
+            };
+            int color = switch (node.kind()) {
+                case dev.ironvault.crafting.PlanTree.CRAFTED -> green;
+                case dev.ironvault.crafting.PlanTree.MISSING -> red;
+                case dev.ironvault.crafting.PlanTree.STORAGE -> text;
+                default -> dim;
+            };
+            Component label = Component.translatable(from);
+            int lw = Math.min(font.width(label), COL_W - 2);
+            GuiUtil.fittedText(g, font, label, colRight(2) - lw, ry + 5, COL_W - 2, color);
+            if (mouseX >= listX && mouseX < listX + listW && mouseY >= ry && mouseY < ry + ROW_H - 1) hovered = node.resource();
+        }
+        return hovered;
+    }
+
+    /** A click on a tree row with branches under it opens or shuts it. */
+    private boolean clickTree(double mx, double my) {
+        if (!treeView || mx < listX || mx >= listX + listW || my < listY || my >= listY + listH) return false;
+        int r = (int) ((my - listY - 1) / ROW_H);
+        int index = scroller.offset() + r;
+        if (r < 0 || r >= visibleRows || index >= shown.size()) return false;
+        int nodeIndex = shown.get(index);
+        if (!hasChildren(nodeIndex)) return false;
+        if (!open.remove(nodeIndex)) open.add(nodeIndex);
+        refreshShown();
+        return true;
     }
 
     private int colRight(int col) {
@@ -293,6 +420,7 @@ public class CraftPreviewScreen extends Screen {
                 return true;
             }
             if (scroller.clicked(event.x(), event.y())) return true;
+            if (clickTree(event.x(), event.y())) return true;
         }
         return super.mouseClicked(event, doubleClick);
     }

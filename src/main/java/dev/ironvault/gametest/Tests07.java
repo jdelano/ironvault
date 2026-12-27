@@ -65,6 +65,7 @@ final class Tests07 {
         tests.register("ferrite_bead_shares_power", () -> Tests07::ferriteBeadSharesPower);
         tests.register("instant_advanced_autocrafter", () -> Tests07::instantAdvancedAutocrafter);
         tests.register("workbench_io_port", () -> Tests07::workbenchIoPort);
+        tests.register("plan_tree", () -> Tests07::planTree);
         if (net.neoforged.fml.ModList.get() != null && net.neoforged.fml.ModList.get().isLoaded("mysticalagriculture")) {
             tests.register("standalone_autocrafter_keeps_crystals", () -> Tests07::standaloneKeepsCrystals);
         }
@@ -445,6 +446,39 @@ final class Tests07 {
                     h.assertValueEqual(n.count(ItemResource.of(Items.COBBLESTONE)), 2000L, "and no cobblestone taken");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * The crafting preview's tree: a wooden pickaxe from logs. Planks are crafted (from a log in storage) under the
+     * pickaxe, and again under the sticks, where they're shown only as a reference to the branch above.
+     */
+    private static void planTree(GameTestHelper h) {
+        AutocrafterBlockEntity crafter = crafterNetwork(h);
+        Item P = Items.OAK_PLANKS, S = Items.STICK, A = Items.AIR;
+        crafter.getPatterns().setItem(0, encoded(new PatternData(stacks(Items.OAK_LOG, A, A, A, A, A, A, A, A), new ItemStack(P, 4))));
+        crafter.getPatterns().setItem(1, encoded(new PatternData(stacks(P, A, A, P, A, A, A, A, A), new ItemStack(S, 4))));
+        crafter.getPatterns().setItem(2, encoded(new PatternData(stacks(P, P, P, A, S, A, A, S, A), new ItemStack(Items.WOODEN_PICKAXE))));
+        StorageNetwork storage = network(h, new BlockPos(0, 1, 0));
+        storage.insert(ItemResource.of(Items.OAK_LOG), 4, false);
+        var plan = storage.plan(ItemResource.of(Items.WOODEN_PICKAXE), 1, storage.resourceSnapshot(), storage.patterns());
+        var tree = dev.ironvault.crafting.PlanTree.build(plan, ItemResource.of(Items.WOODEN_PICKAXE), 1);
+        h.assertValueEqual(tree.getFirst().resource(), (Resource) ItemResource.of(Items.WOODEN_PICKAXE), "the request is at the top");
+        h.assertValueEqual(tree.getFirst().kind(), dev.ironvault.crafting.PlanTree.CRAFTED, "crafted");
+        java.util.function.Function<Item, java.util.List<dev.ironvault.crafting.PlanTree.Node>> of = item -> tree.stream()
+                .filter(n -> n.resource().equals(ItemResource.of(item))).toList();
+        var planks = of.apply(P);
+        h.assertValueEqual(planks.size(), 2, "planks show twice: under the pickaxe and under the sticks");
+        h.assertTrue(planks.stream().anyMatch(n -> n.kind() == dev.ironvault.crafting.PlanTree.CRAFTED && n.depth() == 1 && n.amount() == 3),
+                "3 planks crafted for the pickaxe, with their branch: " + tree);
+        h.assertTrue(planks.stream().anyMatch(n -> n.kind() == dev.ironvault.crafting.PlanTree.SHOWN_ABOVE && n.depth() == 2 && n.amount() == 2),
+                "2 more for the sticks, shown as the branch above: " + tree);
+        var sticks = of.apply(S);
+        h.assertTrue(sticks.size() == 1 && sticks.getFirst().kind() == dev.ironvault.crafting.PlanTree.CRAFTED && sticks.getFirst().amount() == 2,
+                "2 sticks crafted: " + tree);
+        var logs = of.apply(Items.OAK_LOG);
+        h.assertTrue(logs.size() == 1 && logs.getFirst().kind() == dev.ironvault.crafting.PlanTree.STORAGE && logs.getFirst().depth() == 2,
+                "the log comes from storage, under the planks: " + tree);
+        h.succeed();
     }
 
     /** Items lying around a position (what an Autocrafter hands out with no player to give it to). */

@@ -11,7 +11,17 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /** Server to client: the preview of a crafting request, or the outcome of starting one. */
 public record CraftPlanPayload(ItemResource resource, int amount, int state, List<ResourceEntry> used, List<ResourceEntry> missing,
-                               List<ResourceEntry> crafted, Memory memory) implements CustomPacketPayload {
+                               List<ResourceEntry> crafted, Memory memory, List<TreeNode> tree) implements CustomPacketPayload {
+    /** One node of the plan as a tree (see {@link dev.ironvault.crafting.PlanTree}). */
+    public record TreeNode(net.neoforged.neoforge.transfer.resource.Resource resource, long amount, int depth, int kind) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, TreeNode> STREAM_CODEC = StreamCodec.composite(
+                dev.ironvault.crafting.Resources.STREAM_CODEC, TreeNode::resource,
+                ByteBufCodecs.VAR_LONG, TreeNode::amount,
+                ByteBufCodecs.VAR_INT, TreeNode::depth,
+                ByteBufCodecs.VAR_INT, TreeNode::kind,
+                TreeNode::new);
+    }
+
     /**
      * Crafting memory: what the job needs (intermediates held at once, and their kinds; the same for fluids,
      * in millibuckets) and the most any Autocrafter on the network has.
@@ -66,6 +76,7 @@ public record CraftPlanPayload(ItemResource resource, int amount, int state, Lis
             ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(256)), CraftPlanPayload::missing,
             ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(256)), CraftPlanPayload::crafted,
             Memory.STREAM_CODEC, CraftPlanPayload::memory,
+            TreeNode.STREAM_CODEC.apply(ByteBufCodecs.list(dev.ironvault.crafting.PlanTree.MAX_NODES)), CraftPlanPayload::tree,
             CraftPlanPayload::new);
 
     @Override

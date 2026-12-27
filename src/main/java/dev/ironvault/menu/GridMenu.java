@@ -514,7 +514,9 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         PacketDistributor.sendToPlayer(player, new dev.ironvault.packet.CraftPlanPayload(resource, amount, state,
                 plan == null ? List.of() : entries(plan.reserve),
                 plan == null ? List.of() : entries(plan.missing),
-                plan == null ? List.of() : entries(plan.crafted), memory));
+                plan == null ? List.of() : entries(plan.crafted), memory,
+                plan == null ? List.of() : dev.ironvault.crafting.PlanTree.build(plan, resource, amount).stream()
+                        .map(n -> new dev.ironvault.packet.CraftPlanPayload.TreeNode(n.resource(), n.amount(), n.depth(), n.kind())).toList()));
     }
 
     /** Shift-clicking an inventory item sends it into the network. */
