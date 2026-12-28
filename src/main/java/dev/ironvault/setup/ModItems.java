@@ -86,6 +86,8 @@ public final class ModItems {
     public static final DeferredItem<PartItem> BLOCK_BREAKER = ITEMS.registerItem("block_breaker", p -> new PartItem(p, PartType.BLOCK_BREAKER));
     public static final DeferredItem<PartItem> BLOCK_PLACER = ITEMS.registerItem("block_placer", p -> new PartItem(p, PartType.BLOCK_PLACER));
     public static final DeferredItem<PartItem> FERRITE_BEAD = ITEMS.registerItem("ferrite_bead", p -> new PartItem(p, PartType.FERRITE_BEAD));
+    public static final DeferredItem<dev.ironvault.item.NetworkVisualizerItem> NETWORK_VISUALIZER = ITEMS.registerItem("network_visualizer",
+            dev.ironvault.item.NetworkVisualizerItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<FacadeItem> FACADE = ITEMS.registerItem("facade", FacadeItem::new);
 
     public static final DeferredItem<BlockItem> POWER_CELL = ITEMS.registerSimpleBlockItem("power_cell", ModBlocks.POWER_CELL);

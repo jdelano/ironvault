@@ -27,6 +27,8 @@ public class IronvaultClient {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, ClientConfig.SPEC);
         dev.ironvault.packet.UploadChoicesPayload.clientHandler = UploadTargetScreen::open;
         NeoForge.EVENT_BUS.addListener(BlockHighlight::onExtract);
+        dev.ironvault.packet.NetworkViewPayload.clientHandler = NetworkOverlay::accept;
+        NeoForge.EVENT_BUS.addListener(NetworkOverlay::onExtract);
         if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) dev.ironvault.compat.mekanism.MekanismChemicalsClient.install();
         // "Config" button in the Mods list: theme, terminal size, JEI sync.
         container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,

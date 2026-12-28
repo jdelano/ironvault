@@ -15,6 +15,7 @@ item_ids:
   - ironvault:block_placer
   - ironvault:facade
   - ironvault:ferrite_bead
+  - ironvault:network_visualizer
 ---
 
 # Cables and parts
@@ -54,6 +55,27 @@ on that block's face beside the cable). Like a real ferrite bead it stops the si
 network's upkeep can come from the other's Power Cells and FE Disks.
 
 <RecipeFor id="ironvault:ferrite_bead" />
+
+## Network Visualizer
+
+<ItemImage id="ironvault:network_visualizer" scale="2" float="left" />
+
+The **Network Visualizer** shows a network laid over the world, through walls, so you can find a cable buried in the
+floor or a device you've hidden. Right-click any cable or device with it to pick that network, then hold it:
+
+- its **cables** are cyan lines, along the sides each one joins (a cable that stops short shows where the network breaks);
+- its **devices** are boxes coloured by what they do: blue storage, orange crafting, white terminals, purple Interfaces,
+  yellow power, green wireless;
+- **cable parts** are small boxes on their side of the cable: teal Importers, Exporters, Breakers and Placers, blue
+  Storage Buses, and a red one for a **Ferrite Bead**;
+- a basic **Wireless Hub**'s reach is a green ring, and each **wireless link** is an arrow from hub to client: green when
+  connected, yellow when the hub has no place free for it, red when it's out of range (with how far), grey when it isn't
+  loaded. A client in another dimension is named over the end that's here.
+
+Over your hotbar it counts the whole network's devices, cables, parts and links. It shows blocks within 64 of you, and
+only networks you may use. Sneak-use it in the air to stop.
+
+<RecipeFor id="ironvault:network_visualizer" />
 
 ## Filters
 

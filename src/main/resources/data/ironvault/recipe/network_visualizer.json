@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "F": "#c:ingots/ferrite",
+    "G": "#c:glass_panes",
+    "C": "ironvault:vault_circuit",
+    "K": "ironvault:cable"
+  },
+  "pattern": [
+    "FGF",
+    "FCF",
+    " K "
+  ],
+  "result": {
+    "id": "ironvault:network_visualizer"
+  }
+}

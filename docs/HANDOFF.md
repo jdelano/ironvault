@@ -55,6 +55,9 @@
   ingredients per usage = pattern ingredients x crafts needed there; kinds CRAFTED/STORAGE/MISSING/SHOWN_ABOVE/CUT,
   pruned at 24 levels / 1,000 nodes, a crafted item shown once. Sent flattened with depths in `CraftPlanPayload.tree`;
   `CraftPreviewScreen` folds branches (`open`, `refreshShown`), List/Tree toggle remembered in a static.
+- Network Visualizer: `NetworkVisualizerItem` (picks in `onItemUseFirst`, before the block's own use; sends a
+  `NetworkView` every 10 ticks while held), `network/NetworkView` (built on the server from
+  `StorageNetwork.forEachMember`, 64-block radius), `client/NetworkOverlay` (gizmos, always on top).
 - Pattern Access search: client-only, `PatternAccessMenu.filter` keeps holder indices (`order`), and rows are counted by
   position in it (`shown(pos)`, `rowTops`, `hasName`). Highlight: `client/BlockHighlight` draws gizmos (`Gizmos.cuboid`
   always on top) from `ExtractLevelRenderStateEvent`; `PatternHolder` now carries its dimension.

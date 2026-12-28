@@ -98,6 +98,11 @@ public class StorageNetwork {
         return list;
     }
 
+    /** Every block in the network, loaded or not, with the level it is in. */
+    public void forEachMember(java.util.function.BiConsumer<ServerLevel, BlockPos> out) {
+        members.forEach((memberLevel, positions) -> positions.forEach(pos -> out.accept(memberLevel, pos)));
+    }
+
     /** How many blocks the network spans. */
     public int size() {
         int n = 0;

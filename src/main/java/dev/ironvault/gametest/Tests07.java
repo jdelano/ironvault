@@ -50,6 +50,7 @@ final class Tests07 {
         tests.register("stonecutting_and_smithing_patterns", () -> Tests07::stonecuttingAndSmithing);
         tests.register("chemical_disk_storage", () -> Tests07::chemicalDisks);
         tests.register("encode_and_upload", () -> Tests07::encodeAndUpload);
+        tests.register("network_visualizer_map", () -> Tests07::networkVisualizer);
         tests.register("encoder_stonecutting_smithing_faces", () -> Tests07::encoderModes);
         tests.register("self_copying_pattern_planned_with_a_seed", () -> Tests07::selfCopyingPlan);
         tests.register("self_copying_pattern_job", () -> Tests07::selfCopyingJob);
@@ -400,6 +401,59 @@ final class Tests07 {
      * pattern with nowhere to go stays in the terminal.
      */
     @SuppressWarnings("removal")
+    /**
+     * The Network Visualizer's map: each cable with the sides it joins (not across a Ferrite Bead), devices and parts by
+     * kind, a basic hub's reach, and its link to a client.
+     */
+    private static void networkVisualizer(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        powered(h, new BlockPos(1, 1, 0));
+        h.setBlock(new BlockPos(0, 1, 1), ModBlocks.CABLE.get());
+        IronvaultGameTests.part(h, new BlockPos(0, 1, 2), Direction.EAST, dev.ironvault.bus.PartType.IMPORTER);
+        IronvaultGameTests.part(h, new BlockPos(0, 1, 2), Direction.SOUTH, dev.ironvault.bus.PartType.FERRITE_BEAD);
+        h.setBlock(new BlockPos(0, 1, 3), ModBlocks.CABLE.get()); // past the bead: another network
+        h.setBlock(new BlockPos(2, 1, 0), ModBlocks.WIRELESS_HUB.get());
+        var hub = h.getBlockEntity(new BlockPos(2, 1, 0), dev.ironvault.wireless.WirelessHubBlockEntity.class);
+        h.setBlock(new BlockPos(5, 1, 3), ModBlocks.WIRELESS_CLIENT.get());
+        var client = h.getBlockEntity(new BlockPos(5, 1, 3), dev.ironvault.wireless.WirelessClientBlockEntity.class);
+        client.setHub(hub.globalPos());
+
+        BlockPos drive = h.absolutePos(new BlockPos(0, 1, 0));
+        var view = dev.ironvault.network.NetworkView.build(network(h, new BlockPos(0, 1, 0)), drive, h.getLevel(),
+                net.minecraft.world.phys.Vec3.atCenterOf(drive));
+        Map<BlockPos, Byte> devices = new HashMap<>();
+        view.devices().forEach(d -> devices.put(d.pos(), d.kind()));
+        h.assertValueEqual(devices.get(drive), dev.ironvault.network.NetworkView.STORAGE, "the Disk Drive is storage");
+        h.assertValueEqual(devices.get(h.absolutePos(new BlockPos(1, 1, 0))), dev.ironvault.network.NetworkView.POWER, "the Power Cell is power");
+        h.assertValueEqual(devices.get(h.absolutePos(new BlockPos(2, 1, 0))), dev.ironvault.network.NetworkView.WIRELESS, "the hub is wireless");
+        h.assertValueEqual(devices.get(h.absolutePos(new BlockPos(5, 1, 3))), dev.ironvault.network.NetworkView.WIRELESS, "so is the client");
+        h.assertValueEqual(view.deviceCount(), 4, "devices on the network");
+
+        Map<BlockPos, Byte> cables = new HashMap<>();
+        view.cables().forEach(c -> cables.put(c.pos(), c.joins()));
+        int north = 1 << Direction.NORTH.get3DDataValue();
+        int south = 1 << Direction.SOUTH.get3DDataValue();
+        h.assertValueEqual((int) cables.get(h.absolutePos(new BlockPos(0, 1, 1))), north | south, "the first cable joins the drive and the next cable");
+        h.assertValueEqual((int) cables.get(h.absolutePos(new BlockPos(0, 1, 2))), north, "the second joins back only: the bead stops it");
+        h.assertValueEqual(view.cableCount(), 2, "the cable past the bead isn't this network's");
+
+        Map<Byte, Byte> parts = new HashMap<>();
+        view.parts().forEach(m -> parts.put(m.face(), m.kind()));
+        h.assertValueEqual(parts.get((byte) Direction.EAST.get3DDataValue()), dev.ironvault.network.NetworkView.IO, "the Importer");
+        h.assertValueEqual(parts.get((byte) Direction.SOUTH.get3DDataValue()), dev.ironvault.network.NetworkView.BEAD, "the bead");
+        h.assertValueEqual(view.partCount(), 2, "parts on the network");
+
+        h.assertValueEqual(view.rings().size(), 1, "the basic hub's reach");
+        h.assertValueEqual(view.rings().getFirst().range(), hub.range(), "drawn at its range");
+        h.assertValueEqual(view.links().size(), 1, "one wireless link");
+        var link = view.links().getFirst();
+        h.assertValueEqual(link.state(), dev.ironvault.network.NetworkView.CONNECTED, "the client is connected");
+        h.assertValueEqual(link.client(), h.absolutePos(new BlockPos(5, 1, 3)), "to that client");
+        h.assertValueEqual(link.elsewhere(), "", "in this dimension");
+        h.assertValueEqual(view.target(), drive, "the picked block is marked");
+        h.succeed();
+    }
+
     private static void encodeAndUpload(GameTestHelper h) {
         h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
         h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());

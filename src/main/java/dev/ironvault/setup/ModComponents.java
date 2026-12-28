@@ -36,6 +36,9 @@ public final class ModComponents {
             b -> b.persistent(DiskUsage.CODEC).networkSynchronized(DiskUsage.STREAM_CODEC));
 
     /** The network block a Wireless Terminal is bound to. */
+    /** The block whose network a Network Visualizer shows. */
+    public static final Supplier<DataComponentType<GlobalPos>> VISUALIZED_NETWORK = COMPONENTS.registerComponentType("visualized_network",
+            b -> b.persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC));
     public static final Supplier<DataComponentType<GlobalPos>> WIRELESS_LINK = COMPONENTS.registerComponentType("wireless_link",
             b -> b.persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC));
 

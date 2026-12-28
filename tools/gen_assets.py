@@ -498,6 +498,27 @@ def handheld(img, d):
     d.line([8, 12, 10, 12], fill=rgb(INK))
 
 
+def tex_network_visualizer():
+    """A platinum scanner on a grip: a wide dark screen showing a little network, cyan cables between coloured devices."""
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.rectangle([6, 12, 9, 15], fill=rgb(PLAT_SHADE), outline=rgb("#8C8077"))
+    d.rectangle([1, 2, 14, 12], fill=rgb(PLAT), outline=rgb("#8C8077"))
+    d.line([2, 3, 13, 3], fill=rgb(PLAT_HI))
+    d.line([2, 3, 2, 11], fill=rgb(PLAT_LIGHT))
+    d.line([3, 11, 13, 11], fill=rgb(PLAT_SHADE))
+    d.rectangle([3, 4, 12, 10], fill=rgb(SCREEN), outline=rgb(BEZEL))
+    cable = "#4FD8FF"
+    d.line([5, 6, 10, 6], fill=rgb(cable))
+    d.line([7, 6, 7, 9], fill=rgb(cable))
+    d.line([7, 8, 10, 8], fill=rgb(cable))
+    img.putpixel((4, 6), rgb("#4F8BFF"))
+    img.putpixel((11, 6), rgb("#FF9A3C"))
+    img.putpixel((11, 8), rgb("#FFE04A"))
+    img.putpixel((7, 5), rgb("#5CE07A"))
+    save(img, "item", "network_visualizer")
+
+
 def tex_wireless():
     img = new()
     d = ImageDraw.Draw(img)
@@ -1153,6 +1174,7 @@ def textures():
     tex_machine_back()
     tex_cable()
     tex_ferrite_bead()
+    tex_network_visualizer()
     tex_circuit()
     # Advanced: a blue board with gold traces and quartz crystals; Stellar: a violet board that glows, with echo shards
     tex_circuit("advanced_vault_circuit", board="#2A4D8F", edge="#16295A", trace="#F2C94C", chip="#1E1F24", led="#4FC9D9",
@@ -1744,7 +1766,7 @@ def models():
                  "wireless_pattern_terminal", "wireless_pattern_access_terminal", "wireless_crafting_status_terminal", "wireless_universal_terminal",
                  "magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card", "charging_card",
                  "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "chemical_disk_housing", "autocrafter_upgrade_kit",
-                 "energy_disk_housing", "energy_card"]:
+                 "energy_disk_housing", "energy_card", "network_visualizer"]:
         flat_item(item)
     facade_item()
     # An encoded pattern draws as what it makes while Shift is held (client EncodedPatternItemModel)
@@ -2065,6 +2087,8 @@ def recipes():
     shapeless("block_breaker", [m("cable"), C, "minecraft:iron_pickaxe"])
     shapeless("block_placer", [m("cable"), C, "minecraft:dispenser"])
     shaped("ferrite_bead", [" N ", "N N", " N "], {"N": "#c:nuggets/ferrite"}, count=2)
+    shaped("network_visualizer", ["FGF", "FCF", " K "], {"F": "#c:ingots/ferrite", "G": "#c:glass_panes", "C": m("vault_circuit"),
+                                                         "K": m("cable")}, category="misc")
     # Interfaces: where other mods' pipes meet the network. The advanced one costs diamonds, gold and an ender pearl.
     shaped("interface", ["IHI", "CXC", "IHI"], {"I": I, "H": "minecraft:hopper", "C": C, "X": "#c:chests"})
     shaped("advanced_interface", ["GDG", "AXA", "GEG"], {"D": "minecraft:diamond", "G": G, "A": A, "X": m("interface"),
@@ -2201,7 +2225,7 @@ def recipes():
     shaped("charging_card", ["GLG", "RCR", "GLG"], {"G": "minecraft:gold_ingot", "L": "minecraft:lightning_rod", "R": R, "C": C}, category="misc")
     RECIPES.extend(["magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card", "energy_card", "charging_card"])
     RECIPES.extend(["storage_bus", "level_emitter", "interface", "advanced_interface", "slim_interface", "interface_from_slim",
-                    "slim_advanced_interface", "advanced_interface_from_slim", "network_lock", "block_breaker", "block_placer", "ferrite_bead"])
+                    "slim_advanced_interface", "advanced_interface_from_slim", "network_lock", "block_breaker", "block_placer", "ferrite_bead", "network_visualizer"])
     RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "advanced_disk_drive", "chest_link", "importer",
                     "exporter", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
                     "netherite_storage_disk", "wireless_terminal"])
@@ -2404,6 +2428,20 @@ def build_lang():
         "item.ironvault.block_breaker": "Block Breaker",
         "item.ironvault.block_placer": "Block Placer",
         "item.ironvault.ferrite_bead": "Ferrite Bead",
+        "item.ironvault.network_visualizer": "Network Visualizer",
+        "gui.ironvault.visualizer.link.connected": "Connected",
+        "gui.ironvault.visualizer.link.waiting": "Waiting for a place (add a Link Upgrade)",
+        "gui.ironvault.visualizer.link.out_of_range": "Out of range",
+        "gui.ironvault.visualizer.link.too_far": "Out of range: %s blocks away, the hub reaches %s",
+        "gui.ironvault.visualizer.link.unloaded": "Not loaded",
+        "gui.ironvault.visualizer.link.client_at": "Client in %s: %s",
+        "gui.ironvault.visualizer.link.hub_at": "Hub in %s: %s",
+        "message.ironvault.visualizer.picked": "Showing the network at %s, %s, %s",
+        "message.ironvault.visualizer.cleared": "No longer showing a network",
+        "message.ironvault.visualizer.hint": "Right-click a cable or device to show its network",
+        "message.ironvault.visualizer.gone": "The network it showed is gone, or not loaded",
+        "message.ironvault.visualizer.locked": "That network is locked",
+        "message.ironvault.visualizer.summary": "%s devices, %s cables, %s parts, %s wireless links",
         "item.ironvault.guide": "Iron Vault Guide",
         "item.ironvault.guide.tooltip": "Everything about Iron Vault, in a book",
         "gui.ironvault.block_breaker.label": "Tool",
@@ -3264,6 +3302,13 @@ def build_lang():
                           "its tool from a pattern. Leaves containers",
                           "and network devices alone. Use it on the",
                           "side of a cable."],
+        "network_visualizer": ["Right-click a cable or device, then hold it:",
+                               "that network's cables, devices, cable parts",
+                               "and wireless links show through walls.",
+                               "Blue storage, orange crafting, white terminals,",
+                               "purple Interfaces, yellow power, green wireless,",
+                               "teal import and export, red Ferrite Beads.",
+                               "Sneak-use in the air to stop."],
         "ferrite_bead": ["Use it on the side of a cable: that side no",
                          "longer joins the cable or device next to it,",
                          "so two networks can run side by side. Power",
