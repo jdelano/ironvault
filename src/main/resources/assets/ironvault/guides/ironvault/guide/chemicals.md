@@ -54,9 +54,12 @@ In a processing pattern, click a grid slot with a tank to add a bucket of its ch
 the amount), or use JEI's "+" on a Mekanism recipe. A Pattern Provider puts the chemicals into the machine with the
 rest of the batch, and collects the chemicals it makes. See [Autocrafting](autocrafting.md).
 
-A Mekanism machine gives each output only on the faces its side configuration sets for it. Put the Pattern Provider on
-a face set to the output your pattern expects (Mekanism's Configurator changes it), and leave other outputs out of the
-pattern: dump them, or pipe them away. An Electrolytic Separator, for example, gives hydrogen on its left and oxygen on
-its right, as you face its front. With an **FE Card** in it, the provider powers the machine too.
+A Mekanism machine sends each output to the sides its side configuration says, and most machines let you put any
+output on any side (the Isotopic Centrifuge sends nothing out its top). So place the Pattern Provider wherever suits you,
+then set the side it touches to the output your pattern expects, in the machine's side configuration or with Mekanism's
+Configurator. Mind the defaults: out of the box an Electrolytic Separator sends hydrogen out its left and oxygen out its
+right, as you face its front. Leave out of the pattern any output that won't come back to the provider: dump it, or pipe
+it away. Inputs follow the side configuration too: the Metallurgic Infuser's Extra input works once the machine allows
+Extra input. With an **FE Card** in it, the provider powers the machine as well.
 
 To keep a chemical in stock, set a [Job Requester](autocrafting.md) job to it: drag it from JEI.
