@@ -85,7 +85,7 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
          * (amounts in mB) starts with a bucket per batch, stopping at sixteen.
          */
         public static Settings forItem(ItemStack stack) {
-            if (GhostFluid.isFluid(stack)) return new Settings(false, 1000, 16_000, 0);
+            if (GhostFluid.isFluid(stack) || GhostChemical.isChemical(stack)) return new Settings(false, 1000, 16_000, 0);
             int stackSize = Math.max(1, stack.getMaxStackSize());
             return new Settings(false, stackSize, stackSize * 4, 0);
         }
@@ -172,8 +172,10 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
         return crafting[job];
     }
 
-    /** What a job slot stands for: the item, or the fluid of a fluid marker. */
+    /** What a job slot stands for: the item, the fluid of a fluid marker, or the chemical of a chemical marker. */
     public static Resource resource(ItemStack target) {
+        var chemical = GhostChemical.resource(target);
+        if (!chemical.isEmpty()) return chemical;
         FluidResource fluid = GhostFluid.resource(target);
         return fluid.isEmpty() ? ItemResource.of(target) : fluid;
     }

@@ -236,7 +236,7 @@ A **Job Requester** on the network asks for crafting jobs by itself to keep item
 
 - **Batch:** how many to ask for in one job.
 - **Stop at:** the most to keep. While storage holds fewer, the requester asks for a batch (or just enough to reach this, if that's less). Once storage holds this many it stops asking, and starts again when the count drops.
-Fluids work too: click a job slot with a filled bucket (or drag a fluid from JEI) and its amounts are in millibuckets (1,000 to a bucket).
+Fluids work too: click a job slot with a filled bucket (or drag a fluid from JEI) and its amounts are in millibuckets (1,000 to a bucket). So do Mekanism chemicals: drag one from JEI or click the slot with a tank holding it. (Terminals list craftable items only, so a Job Requester is how you ask for a fluid or chemical on its own.)
 
 - **Keep each:** a safety stock for ingredients. A batch is only requested if every ingredient it takes from storage stays at or above this amount afterwards (buckets for fluids). With 10 logs and *Keep each* at 6, a requester making planks uses 4 logs and then waits for more. If a smaller batch would fit, it still waits for a full one.
 

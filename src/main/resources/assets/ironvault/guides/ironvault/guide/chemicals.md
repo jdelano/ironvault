@@ -53,3 +53,10 @@ that chemical, or drag the chemical from JEI.
 In a processing pattern, click a grid slot with a tank to add a bucket of its chemical (scroll or right-click to change
 the amount), or use JEI's "+" on a Mekanism recipe. A Pattern Provider puts the chemicals into the machine with the
 rest of the batch, and collects the chemicals it makes. See [Autocrafting](autocrafting.md).
+
+A Mekanism machine gives each output only on the faces its side configuration sets for it. Put the Pattern Provider on
+a face set to the output your pattern expects (Mekanism's Configurator changes it), and leave other outputs out of the
+pattern: dump them, or pipe them away. An Electrolytic Separator, for example, gives hydrogen on its left and oxygen on
+its right, as you face its front. With an **FE Card** in it, the provider powers the machine too.
+
+To keep a chemical in stock, set a [Job Requester](autocrafting.md) job to it: drag it from JEI.

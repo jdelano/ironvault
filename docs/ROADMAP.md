@@ -19,6 +19,8 @@ pages, so add-ons may have gained features since.
 
 ## Autocrafting
 
+- **Request fluids and chemicals from a terminal.** Terminals list craftable items only; a fluid or chemical on its
+  own is asked for through a Job Requester (or an Interface or Exporter). AE2 lets you request them directly. (S–M)
 - **Pattern tools:** multiply or divide amounts, and replace an ingredient. (S)
 - **Level Emitter extras:** a crafting mode (a signal while a craft is running, or a craft started by redstone) and a
   latched threshold. (S)

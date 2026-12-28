@@ -47,6 +47,23 @@ final class ReiTransferHandlers {
      * Crafting recipes fill the Pattern Encoding Terminal's grid in crafting mode; any other recipe becomes a
      * processing pattern with its amounts. Nothing is needed in storage.
      */
+    /**
+     * The machines REI lists for a recipe's category (its workstations: the Furnace for smelting, a mod's machine for
+     * its recipes), so encode and upload can find the Pattern Provider beside one, as with JEI's crafting stations.
+     */
+    static List<net.minecraft.world.item.ItemStack> workstations(me.shedaniel.rei.api.common.category.CategoryIdentifier<?> category) {
+        List<net.minecraft.world.item.ItemStack> machines = new java.util.ArrayList<>();
+        me.shedaniel.rei.api.client.registry.category.CategoryRegistry.getInstance().tryGet(category).ifPresent(config -> {
+            for (var ingredient : config.getWorkstations()) {
+                for (var entry : ingredient) {
+                    net.minecraft.world.item.ItemStack stack = ReiStacks.item(entry);
+                    if (!stack.isEmpty() && machines.size() < 16) machines.add(stack);
+                }
+            }
+        });
+        return machines;
+    }
+
     static final class PatternTerminal implements TransferHandler {
         @Override
         public Result handle(Context context) {
@@ -65,7 +82,7 @@ final class ReiTransferHandlers {
             Component problem = mode != null
                     ? RecipeTransfer.patternSingle(menu, mode, ReiStacks.options(display.getInputEntries()), ReiStacks.options(display.getOutputEntries()), send)
                     : RecipeTransfer.patternProcessing(menu, ReiStacks.options(display.getInputEntries()),
-                    ReiStacks.options(display.getOutputEntries()), send);
+                    ReiStacks.options(display.getOutputEntries()), workstations(category), send);
             return problem == null ? Result.createSuccessful().blocksFurtherHandling() : Result.createFailed(problem);
         }
     }

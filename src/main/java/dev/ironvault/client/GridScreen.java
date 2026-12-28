@@ -623,7 +623,10 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             lines.add(Component.translatable("gui.ironvault.stored", FluidRender.longAmount(v.amount())).withStyle(ChatFormatting.GRAY));
             lines.add(Component.translatable(dev.ironvault.storage.Chemicals.available() ? "gui.ironvault.chemical.fill" : "gui.ironvault.chemical.no_mekanism")
                     .withStyle(ChatFormatting.GRAY));
-            lines.add(Component.literal(v.chemical().id().getNamespace()).withStyle(ChatFormatting.BLUE, ChatFormatting.ITALIC));
+            // The mod's display name, as item tooltips and JEI show it ("Modern Mekanism"), not its id
+            String ns = v.chemical().id().getNamespace();
+            String modName = net.neoforged.fml.ModList.get().getModContainerById(ns).map(c -> c.getModInfo().getDisplayName()).orElse(ns);
+            lines.add(Component.literal(modName).withStyle(ChatFormatting.BLUE, ChatFormatting.ITALIC));
             g.setTooltipForNextFrame(font, lines, Optional.empty(), mouseX, mouseY);
             return;
         }

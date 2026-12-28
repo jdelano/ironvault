@@ -508,6 +508,9 @@ final class Tests07 {
         h.assertValueEqual(storage.countChemical(hydrogen), 4_000_000L, "what's left");
         h.assertValueEqual(storage.countAny(hydrogen), 4_000_000L, "counted as any resource too");
         h.assertTrue(storage.resourceSnapshot().containsKey(hydrogen), "in the snapshot crafting plans from");
+        // A Job Requester (or an Interface) set to a chemical's marker keeps that chemical, not the marker item
+        h.assertValueEqual(dev.ironvault.crafting.JobRequesterBlockEntity.resource(dev.ironvault.crafting.GhostChemical.stack(hydrogen, 1000)),
+                (net.neoforged.neoforge.transfer.resource.Resource) hydrogen, "a Job Requester's chemical target");
         ItemStack disk = drive.getDisks().removeItemNoUpdate(0);
         h.assertValueEqual(storage.countChemical(hydrogen), 0L, "a removed disk is offline");
         drive.getDisks().setItem(3, disk);
