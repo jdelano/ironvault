@@ -20,6 +20,14 @@ public interface ResourceStorage<R extends Resource> {
     /** @return whether this storage already holds some of {@code resource}. */
     boolean contains(R resource);
 
+    /** How much of {@code resource} this storage holds (what {@link #collect} would add for it). */
+    default long amount(R resource) {
+        if (!contains(resource)) return 0;
+        Map<R, Long> tmp = new java.util.HashMap<>();
+        collect(tmp);
+        return tmp.getOrDefault(resource, 0L);
+    }
+
     /**
      * Whether {@code resource} belongs here first: storages that prefer it are filled before the rest, whatever their
      * priority. By default, those already holding some; a disk whose own filter allows it also counts.

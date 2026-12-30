@@ -297,6 +297,7 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
             });
         }
         shapeCache = null;
+        dev.ironvault.network.StorageNetwork.storagesChanged(level, worldPosition);
         if (level != null && level.isClientSide()) {
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 8);

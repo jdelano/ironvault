@@ -130,6 +130,19 @@ public class StorageBusPart extends Part implements MenuProvider {
         setChanged();
     }
 
+    /** Its settings decide what the network puts in and the order it fills its storages: the network gathers them again. */
+    @Override
+    protected void setChanged() {
+        super.setChanged();
+        storagesChanged();
+    }
+
+    /** A block placed in front, broken or changed: the network gathers its storages again. */
+    @Override
+    protected void targetChanged() {
+        storagesChanged();
+    }
+
     /** An empty filter (no slots, no tags or mods) accepts everything. */
     private boolean accepts(ItemResource resource) {
         if (filter.isEmpty() && tags.isEmpty()) return true;
@@ -165,6 +178,11 @@ public class StorageBusPart extends Part implements MenuProvider {
             @Override
             public boolean contains(ItemResource resource) {
                 return access != Access.INSERT_ONLY && inner.contains(resource);
+            }
+
+            @Override
+            public long amount(ItemResource resource) {
+                return access == Access.INSERT_ONLY ? 0 : inner.amount(resource);
             }
 
             @Override
@@ -209,6 +227,11 @@ public class StorageBusPart extends Part implements MenuProvider {
             @Override
             public boolean contains(FluidResource resource) {
                 return access != Access.INSERT_ONLY && inner.contains(resource);
+            }
+
+            @Override
+            public long amount(FluidResource resource) {
+                return access == Access.INSERT_ONLY ? 0 : inner.amount(resource);
             }
 
             @Override

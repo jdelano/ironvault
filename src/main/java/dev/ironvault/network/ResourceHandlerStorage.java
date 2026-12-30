@@ -62,6 +62,17 @@ public abstract class ResourceHandlerStorage<R extends Resource> implements Reso
     }
 
     @Override
+    public long amount(R resource) {
+        ResourceHandler<R> h = handler.get();
+        if (h == null) return 0;
+        long total = 0;
+        for (int i = 0; i < h.size(); i++) {
+            if (resource.equals(h.getResource(i))) total += Math.max(0, h.getAmountAsLong(i));
+        }
+        return total;
+    }
+
+    @Override
     public int priority() {
         return priority;
     }

@@ -82,6 +82,13 @@ public final class NetworkManager {
     private record Member(ServerLevel level, BlockPos pos) {
     }
 
+    /** The network at {@code pos} if one is built and still current, without building one. */
+    public static @Nullable StorageNetwork cached(Level level, BlockPos pos) {
+        Map<BlockPos, StorageNetwork> byPos = CACHE.get(level);
+        StorageNetwork network = byPos == null ? null : byPos.get(pos);
+        return network != null && network.isValid() ? network : null;
+    }
+
     /**
      * Called whenever a network block is placed or removed, or a wireless link changes. Networks reaching
      * into this level from another (through a Wireless Hub) are cached here too, so they are cleared as well.

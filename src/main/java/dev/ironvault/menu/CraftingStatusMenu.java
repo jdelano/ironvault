@@ -118,7 +118,7 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
 
     private static List<Row> rows(@Nullable StorageNetwork network) {
         if (network == null) return List.of();
-        List<AutocrafterBlockEntity> crafters = network.autocrafters();
+        List<AutocrafterBlockEntity> crafters = new ArrayList<>(network.autocrafters());
         crafters.sort(Comparator.comparing(AutocrafterBlockEntity::getBlockPos));
         List<Row> rows = new ArrayList<>();
         for (AutocrafterBlockEntity crafter : crafters) {

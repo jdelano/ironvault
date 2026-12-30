@@ -68,6 +68,12 @@ public abstract class InventoryStorage<R extends Resource> implements ResourceSt
         return inventory.contents().containsKey(resource);
     }
 
+    @Override
+    public long amount(R resource) {
+        Long amount = inventory.contents().get(resource);
+        return amount == null ? 0 : amount;
+    }
+
     /** Holds some already, or its own allow list names it (and the drive's filter lets it in). */
     @Override
     public boolean prefers(R resource) {

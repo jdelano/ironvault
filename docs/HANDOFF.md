@@ -55,6 +55,15 @@
   ingredients per usage = pattern ingredients x crafts needed there; kinds CRAFTED/STORAGE/MISSING/SHOWN_ABOVE/CUT,
   pruned at 24 levels / 1,000 nodes, a crafted item shown once. Sent flattened with depths in `CraftPlanPayload.tree`;
   `CraftPreviewScreen` folds branches (`open`, `refreshShown`), List/Tree toggle remembered in a static.
+- Kept lists in `StorageNetwork`: `storages()`, `fluidStorages()` and `chemicalStorages()` are kept (unmodifiable)
+  until `storagesChanged()`; `blockEntities()` and `autocrafters()` for the game tick. The storage lists are dropped
+  when power flips, when the providers in this tick's block entities differ (`providerPrint`: load, unload, replace),
+  or when a block entity that gave a storage is removed. Anything that changes which storages a provider offers, or
+  their order, must call `StorageNetwork.storagesChanged(level, pos)`: drives and Vault Chests do on disk changes,
+  settings and load; `StorageBusPart` on settings; Storage Bus and Chest Link through `Part.targetChanged()` (their
+  capability caches' invalidation listener). `ResourceStorage.amount` counts one resource without collecting a disk.
+  `hasQueuedJobs()` lets idle Autocrafters skip `takeQueuedJob` while nothing waits. `gatherCount()` is for tests;
+  `CacheTests` covers the hooks and a 200-drive network; `-PtestOnly=<text>` runs only matching game tests.
 - Network Visualizer: `NetworkVisualizerItem` (picks in `onItemUseFirst`, before the block's own use; sends a
   `NetworkView` every 10 ticks while held), `network/NetworkView` (built on the server from
   `StorageNetwork.forEachMember`, 64-block radius), `client/NetworkOverlay` (gizmos, always on top).
@@ -204,7 +213,7 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
 - An in-game guide (for example GuideME) and a public documentation page.
 
 ## Build environment
-- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (136 tests; 140 with `-PwithAe2`; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
+- JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (140 tests; 144 with `-PwithAe2`; `-PtestOnly=<text>` runs only the tests whose names contain it; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
 Curios, makes the 16 mock-server-player tests fail (MA sends them a payload they can't receive); `-PwithCurios` adds the Curios test, and with Curios the tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,

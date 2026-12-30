@@ -20,6 +20,11 @@ public class ChestLinkPart extends Part {
     }
 
     @Override
+    protected void targetChanged() {
+        storagesChanged();
+    }
+
+    @Override
     public void provideStorages(Consumer<ItemStorage> consumer) {
         if (target() != null) consumer.accept(new HandlerStorage(this::target, 0));
     }

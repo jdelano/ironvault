@@ -134,8 +134,11 @@ public final class IronvaultGameTests {
 
     public static void registerTests(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> env = event.registerEnvironment(Ironvault.id("default"));
+        // -PtestOnly=<text> (see build.gradle) runs only the tests whose names contain it
+        String only = System.getProperty("ironvault.testOnly", "");
         for (var entry : TEST_FUNCTIONS.getEntries()) {
             Identifier id = entry.getId();
+            if (!only.isBlank() && !id.getPath().contains(only)) continue;
             int maxTicks = switch (id.getPath()) {
                 case "import_export", "coal_generator_charges_cell" -> 400;
                 case "pattern_providers_run_furnaces" -> 700;
@@ -162,6 +165,8 @@ public final class IronvaultGameTests {
                      "slim_interfaces", "block_breaker_and_placer", "queued_job_moves_to_spare_autocrafter" -> 200;
                 case "advanced_interface_crafts", "basic_interface_crafts" -> 400;
                 case "stress_heavy_transfer" -> 2400;
+                case "stress_interface_ticks", "network_keeps_storage_lists" -> 100;
+                case "stress_big_network" -> 300;
                 case "pattern_provider_redstone_pulse" -> 100;
                 case "grid_machine_job_end_to_end" -> 400;
                 case "master_infusion_crystal_reused", "worn_infusion_crystals_used_up" -> 200;

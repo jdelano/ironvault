@@ -56,7 +56,8 @@ public abstract class Part {
     public @Nullable ResourceHandler<ItemResource> target() {
         if (!(host.getLevel() instanceof ServerLevel level) || host.isRemoved()) return null;
         if (level.getBlockState(targetPos()).getBlock() instanceof NetworkBlock) return null;
-        if (cache == null) cache = BlockCapabilityCache.create(Capabilities.Item.BLOCK, level, targetPos(), side.getOpposite());
+        if (cache == null) cache = BlockCapabilityCache.create(Capabilities.Item.BLOCK, level, targetPos(), side.getOpposite(),
+                () -> !host.isRemoved(), this::targetChanged);
         return cache.getCapability();
     }
 
@@ -64,7 +65,8 @@ public abstract class Part {
     public @Nullable ResourceHandler<FluidResource> fluidTarget() {
         if (!(host.getLevel() instanceof ServerLevel level) || host.isRemoved()) return null;
         if (level.getBlockState(targetPos()).getBlock() instanceof NetworkBlock) return null;
-        if (fluidCache == null) fluidCache = BlockCapabilityCache.create(Capabilities.Fluid.BLOCK, level, targetPos(), side.getOpposite());
+        if (fluidCache == null) fluidCache = BlockCapabilityCache.create(Capabilities.Fluid.BLOCK, level, targetPos(), side.getOpposite(),
+                () -> !host.isRemoved(), this::targetChanged);
         return fluidCache.getCapability();
     }
 
@@ -131,6 +133,18 @@ public abstract class Part {
 
     protected void setChanged() {
         host.setChanged();
+    }
+
+    /**
+     * The block this part faces may have changed (placed, broken, or its handlers swapped), as its capability caches
+     * report. Parts that offer that block as storage tell the network.
+     */
+    protected void targetChanged() {
+    }
+
+    /** Tells the network this part is on that the storages it offers changed. */
+    protected void storagesChanged() {
+        StorageNetwork.storagesChanged(host.getLevel(), host.getBlockPos());
     }
 
     public boolean stillValid(Player player) {

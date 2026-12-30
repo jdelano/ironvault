@@ -85,6 +85,10 @@ neoForge {
         gameTestServer {
             type = "gameTestServer"
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // ./gradlew runGameTestServer -PtestOnly=<text> runs only the tests whose names contain it
+            if (project.hasProperty('testOnly')) {
+                systemProperty 'ironvault.testOnly', project.property('testOnly').toString()
+            }
         }
 
         data {

@@ -21,11 +21,16 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.resource.Resource;
+import org.jspecify.annotations.Nullable;
 
 /**
- * One connected group of network blocks. Storage is gathered fresh on every
- * operation, so disks swapped in a drive or chests filled by hand are seen at once.
- * Items and fluids are stored side by side; fluid amounts are in millibuckets.
+ * One connected group of network blocks. Items and fluids are stored side by side; fluid amounts are in millibuckets.
+ * <p>
+ * The lists of storages are kept between operations: a storage reads its disk or chest live, so only the set of storages
+ * and their order need rebuilding, and that happens only when something changes them (see {@link #storagesChanged()}):
+ * a disk going in or out, a priority, filter or Storage Bus target changing, power turning on or off, or a device
+ * loading, unloading or being replaced. The block entities on the network, and its Autocrafters, are kept for one game
+ * tick.
  */
 public class StorageNetwork {
     /** Where the network was first found; it keeps the game clock for power. */
@@ -56,6 +61,25 @@ public class StorageNetwork {
     /** Network blocks across Ferrite Beads: their networks and this one share power. */
     private final List<Link> beadLinks;
 
+    // Kept lists (see the class comment)
+    private @Nullable List<BlockEntity> blockEntityList;
+    private long blockEntitiesAt = Long.MIN_VALUE;
+    private List<dev.ironvault.crafting.AutocrafterBlockEntity> autocrafterList = List.of();
+    /** Sums up which storage providers {@link #blockEntityList} holds. */
+    private long providerPrint;
+    private @Nullable List<ItemStorage> itemStorages;
+    private @Nullable List<FluidStorage> fluidStorageList;
+    private @Nullable List<ChemicalStorage> chemicalStorageList;
+    /** The power state and providers the kept storage lists were gathered with. */
+    private boolean storagesPowered;
+    private long storagesPrint;
+    /** The block entities that gave the kept storages, to drop them as soon as one is gone. */
+    private final List<BlockEntity> storageSources = new ArrayList<>();
+    private long queuedAt = Long.MIN_VALUE;
+    private boolean queuedJobs;
+    /** How many times this network gathered a storage list, for tests. */
+    private long gathers;
+
     StorageNetwork(ServerLevel level, Map<ServerLevel, Set<BlockPos>> members, List<Link> beadLinks) {
         this.level = level;
         this.members = members;
@@ -85,17 +109,40 @@ public class StorageNetwork {
         return found;
     }
 
-    /** The block entities of every loaded block in the network, whichever level they are in. */
+    /**
+     * The block entities of every loaded block in the network, whichever level they are in, as of this game tick (not to
+     * be changed).
+     */
     public List<BlockEntity> blockEntities() {
+        if (!valid) return walkMembers();
+        long now = level.getGameTime();
+        if (blockEntityList == null || blockEntitiesAt != now) {
+            List<BlockEntity> list = walkMembers();
+            List<dev.ironvault.crafting.AutocrafterBlockEntity> crafters = new ArrayList<>();
+            // Which storage providers are here: one loading, unloading or being replaced changes the storages
+            long print = list.size();
+            for (BlockEntity be : list) {
+                if (be instanceof StorageProvider) print += it.unimi.dsi.fastutil.HashCommon.mix((long) System.identityHashCode(be));
+                if (be instanceof dev.ironvault.crafting.AutocrafterBlockEntity a && !a.isStandalone()) crafters.add(a);
+            }
+            blockEntityList = list;
+            autocrafterList = java.util.Collections.unmodifiableList(crafters);
+            providerPrint = print;
+            blockEntitiesAt = now;
+        }
+        return blockEntityList;
+    }
+
+    private List<BlockEntity> walkMembers() {
         List<BlockEntity> list = new ArrayList<>();
         members.forEach((memberLevel, positions) -> {
             for (BlockPos pos : positions) {
                 if (!memberLevel.isLoaded(pos)) continue;
                 BlockEntity be = memberLevel.getBlockEntity(pos);
-                if (be != null) list.add(be);
+                if (be != null && !be.isRemoved()) list.add(be);
             }
         });
-        return list;
+        return java.util.Collections.unmodifiableList(list);
     }
 
     /** Every block in the network, loaded or not, with the level it is in. */
@@ -372,43 +419,126 @@ public class StorageNetwork {
         valid = false;
     }
 
-    /** All item storages in the network, highest priority first. Empty while the network is unpowered. */
+    /** All item storages in the network, highest priority first (not to be changed). Empty while the network is unpowered. */
     public List<ItemStorage> storages() {
-        return gather(StorageProvider::provideStorages);
+        if (!storagesKept()) return gather(StorageProvider::provideStorages);
+        if (itemStorages == null) itemStorages = gather(StorageProvider::provideStorages);
+        return itemStorages;
     }
 
-    /** All fluid storages in the network, highest priority first. Empty while the network is unpowered. */
+    /** All fluid storages in the network, highest priority first (not to be changed). Empty while the network is unpowered. */
     public List<FluidStorage> fluidStorages() {
-        return gather(StorageProvider::provideFluidStorages);
+        if (!storagesKept()) return gather(StorageProvider::provideFluidStorages);
+        if (fluidStorageList == null) fluidStorageList = gather(StorageProvider::provideFluidStorages);
+        return fluidStorageList;
     }
 
-    /** All chemical storages in the network, highest priority first. Empty while the network is unpowered. */
+    /** All chemical storages in the network, highest priority first (not to be changed). Empty while the network is unpowered. */
     public List<ChemicalStorage> chemicalStorages() {
-        return gather(StorageProvider::provideChemicalStorages);
+        if (!storagesKept()) return gather(StorageProvider::provideChemicalStorages);
+        if (chemicalStorageList == null) chemicalStorageList = gather(StorageProvider::provideChemicalStorages);
+        return chemicalStorageList;
+    }
+
+    /**
+     * Something that decides which storages the network has, or their order, changed: they're gathered again when next
+     * needed. Disks and chests changing what they hold need nothing.
+     */
+    public void storagesChanged() {
+        itemStorages = null;
+        fluidStorageList = null;
+        chemicalStorageList = null;
+        storageSources.clear();
+    }
+
+    /** Tells the network at {@code pos}, if one is in use, that its storages changed (see {@link #storagesChanged()}). */
+    public static void storagesChanged(@Nullable Level level, BlockPos pos) {
+        if (level == null || level.isClientSide()) return;
+        StorageNetwork network = NetworkManager.cached(level, pos);
+        if (network != null) network.storagesChanged();
+    }
+
+    /** How many times this network gathered a storage list, for tests. */
+    public long gatherCount() {
+        return gathers;
+    }
+
+    /**
+     * Drops the kept storage lists if power turned on or off, or a storage provider loaded, unloaded or was replaced, since
+     * they were gathered. @return whether lists may be kept: not on a network that has been rebuilt since (one still held
+     * somewhere gathers every time, as it always did).
+     */
+    private boolean storagesKept() {
+        if (!valid) return false;
+        boolean on = isPowered();
+        blockEntities();
+        boolean gone = false;
+        for (BlockEntity be : storageSources) {
+            if (be.isRemoved()) {
+                gone = true;
+                break;
+            }
+        }
+        if (gone || on != storagesPowered || providerPrint != storagesPrint) {
+            storagesChanged();
+            storagesPowered = on;
+            storagesPrint = providerPrint;
+        }
+        return true;
     }
 
     private <S extends ResourceStorage<?>> List<S> gather(BiConsumer<StorageProvider, Consumer<S>> provide) {
+        gathers++;
         List<S> list = new ArrayList<>();
-        if (!isPowered()) return list;
+        if (!isPowered()) return java.util.Collections.unmodifiableList(list);
         for (BlockEntity be : blockEntities()) {
-            if (be instanceof StorageProvider provider) provide.accept(provider, list::add);
+            if (!(be instanceof StorageProvider provider) || be.isRemoved()) continue;
+            int before = list.size();
+            provide.accept(provider, list::add);
+            if (list.size() > before) storageSources.add(be);
         }
         // A disk copied in creative shares its id with the original; count each disk's contents once.
         Set<Object> seen = new HashSet<>();
         list.removeIf(s -> s instanceof InventoryStorage<?> disk && !seen.add(disk.inventory()));
         list.sort(Comparator.<S>comparingInt(ResourceStorage::priority).reversed());
-        return list;
+        return java.util.Collections.unmodifiableList(list);
     }
 
     // ------------------------------------------------------------- autocrafting
 
-    /** The Autocrafters working for the network's jobs (not those switched to work on their own). */
+    /**
+     * The Autocrafters working for the network's jobs (not those switched to work on their own), as of this game tick (not
+     * to be changed).
+     */
     public List<dev.ironvault.crafting.AutocrafterBlockEntity> autocrafters() {
-        List<dev.ironvault.crafting.AutocrafterBlockEntity> list = new ArrayList<>();
-        for (BlockEntity be : blockEntities()) {
-            if (be instanceof dev.ironvault.crafting.AutocrafterBlockEntity a && !a.isStandalone()) list.add(a);
+        if (!valid) {
+            List<dev.ironvault.crafting.AutocrafterBlockEntity> list = new ArrayList<>();
+            for (BlockEntity be : blockEntities()) {
+                if (be instanceof dev.ironvault.crafting.AutocrafterBlockEntity a && !a.isStandalone()) list.add(a);
+            }
+            return list;
         }
-        return list;
+        blockEntities();
+        return autocrafterList;
+    }
+
+    /**
+     * Whether any Autocrafter on the network has a job waiting behind its running one, as of the first time this is asked
+     * in a game tick: idle Autocrafters look for one to take over only then.
+     */
+    public boolean hasQueuedJobs() {
+        long now = level.getGameTime();
+        if (queuedAt != now || !valid) {
+            queuedAt = now;
+            queuedJobs = false;
+            for (dev.ironvault.crafting.AutocrafterBlockEntity a : autocrafters()) {
+                if (a.queuedJobs() > 0) {
+                    queuedJobs = true;
+                    break;
+                }
+            }
+        }
+        return queuedJobs;
     }
 
     /** Every Pattern Provider on the network: blocks and cable parts. */
@@ -539,7 +669,7 @@ public class StorageNetwork {
     public long insertExcept(ItemResource resource, long amount, Set<ItemStorage> except) {
         if (resource.isEmpty() || amount <= 0) return 0;
         long credited = creditJobs(resource, amount, false);
-        List<ItemStorage> list = storages();
+        List<ItemStorage> list = new ArrayList<>(storages());
         list.removeAll(except);
         return credited + insert(list, resource, amount - credited, false);
     }
@@ -598,11 +728,9 @@ public class StorageNetwork {
     }
 
     private static <R extends Resource> long count(List<? extends ResourceStorage<R>> storages, R resource) {
-        Map<R, Long> tmp = new HashMap<>();
-        for (ResourceStorage<R> s : storages) {
-            if (s.contains(resource)) s.collect(tmp);
-        }
-        return tmp.getOrDefault(resource, 0L);
+        long total = 0;
+        for (ResourceStorage<R> s : storages) total += s.amount(resource);
+        return total;
     }
 
     private static <R extends Resource> long insert(List<? extends ResourceStorage<R>> storages, R resource, long amount, boolean simulate) {

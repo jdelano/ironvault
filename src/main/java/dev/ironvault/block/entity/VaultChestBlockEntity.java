@@ -53,10 +53,19 @@ public class VaultChestBlockEntity extends BlockEntity implements MenuProvider, 
         }
 
         @Override
+        public ItemStack removeItemNoUpdate(int slot) {
+            ItemStack taken = super.removeItemNoUpdate(slot);
+            StorageNetwork.storagesChanged(level, worldPosition);
+            return taken;
+        }
+
+        @Override
         public void setChanged() {
             super.setChanged();
             VaultChestBlockEntity.this.setChanged();
             usageDirty = true;
+            // Its disk went in or out: the network's storages are different
+            StorageNetwork.storagesChanged(level, worldPosition);
         }
     };
     private boolean usageDirty = true;
@@ -167,6 +176,7 @@ public class VaultChestBlockEntity extends BlockEntity implements MenuProvider, 
         super.loadAdditional(input);
         disk.getItems().clear();
         ContainerHelper.loadAllItems(input, disk.getItems());
+        StorageNetwork.storagesChanged(level, worldPosition);
     }
 
     @Override

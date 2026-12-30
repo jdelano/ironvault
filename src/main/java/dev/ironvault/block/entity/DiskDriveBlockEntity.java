@@ -10,6 +10,7 @@ import dev.ironvault.menu.DiskDriveMenu;
 import dev.ironvault.network.FluidStorage;
 import dev.ironvault.network.ItemStorage;
 import dev.ironvault.network.PowerConsumer;
+import dev.ironvault.network.StorageNetwork;
 import dev.ironvault.network.StorageProvider;
 import dev.ironvault.setup.ModBlockEntities;
 import dev.ironvault.setup.ModComponents;
@@ -87,7 +88,9 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         @Override
         public ItemStack removeItemNoUpdate(int slot) {
             flushCell(slot);
-            return super.removeItemNoUpdate(slot);
+            ItemStack taken = super.removeItemNoUpdate(slot);
+            StorageNetwork.storagesChanged(level, worldPosition);
+            return taken;
         }
 
         @Override
@@ -112,6 +115,8 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
             DiskDriveBlockEntity.this.setChanged();
             usageDirty = true;
             syncDirty = true;
+            // A disk went in or out: the network's storages are different
+            StorageNetwork.storagesChanged(level, worldPosition);
         }
     };
     private boolean usageDirty = true;
@@ -123,7 +128,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
     /** The front needs re-sending to clients (a disk went in or out, or a light changed). */
     private boolean syncDirty;
     /** What the drive's disks let in, and whether listed overflow is destroyed. */
-    private final StorageFilter filter = new StorageFilter(this::setChanged);
+    private final StorageFilter filter = new StorageFilter(this::settingsChanged);
     /** Drives with a higher priority fill first; the default puts disks ahead of a Storage Bus (0). */
     private int priority = InventoryStorage.DEFAULT_PRIORITY;
 
@@ -242,7 +247,13 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
 
     public void setPriority(int priority) {
         this.priority = Mth.clamp(priority, -MAX_PRIORITY, MAX_PRIORITY);
+        settingsChanged();
+    }
+
+    /** The filter, void excess or priority changed: the network sorts and filters its storages by them. */
+    private void settingsChanged() {
         setChanged();
+        StorageNetwork.storagesChanged(level, worldPosition);
     }
 
     public void addPriority(int delta) {
@@ -404,6 +415,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         net.minecraft.world.ContainerHelper.loadAllItems(input, disks.getItems());
         filter.load(input);
         priority = Mth.clamp(input.getIntOr("priority", InventoryStorage.DEFAULT_PRIORITY), -MAX_PRIORITY, MAX_PRIORITY);
+        StorageNetwork.storagesChanged(level, worldPosition);
         if (level != null && level.isClientSide()) {
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 8);

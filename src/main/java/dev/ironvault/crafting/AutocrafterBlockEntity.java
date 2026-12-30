@@ -811,6 +811,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
      * start sooner, side by side, instead of each waiting for the one before it.
      */
     private boolean takeQueuedJob(StorageNetwork network) {
+        // Most of the time no job waits anywhere: the network finds that out once a tick, not once per idle Autocrafter
+        if (!network.hasQueuedJobs()) return false;
         AutocrafterBlockEntity from = null;
         CraftingJob pick = null;
         for (AutocrafterBlockEntity other : network.autocrafters()) {
@@ -826,6 +828,11 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         jobs.add(pick);
         setChanged();
         return true;
+    }
+
+    /** How many jobs wait behind the running one. */
+    public int queuedJobs() {
+        return Math.max(0, jobs.size() - 1);
     }
 
     /** The first job waiting behind the running one that {@code fits}, or null. */

@@ -60,6 +60,88 @@ final class StressTests {
         tests.register("stress_heavy_items", () -> StressTests::heavyItems);
         tests.register("stress_heavy_transfer", () -> StressTests::heavyTransfer);
         tests.register("old_disk_file_moves_to_disk_files", () -> StressTests::oldDiskFileMoves);
+        tests.register("stress_interface_ticks", () -> StressTests::interfaceTicks);
+    }
+
+    /**
+     * A big network under Interface load: 360 cables, four full Disk Drives, four Storage Buses on chests and four Advanced
+     * Interfaces with 45 entries each, half of them short of their item. Checks the Interfaces still fill up and hand back
+     * what they hold, and logs with "[perf]" how long gathering the storages, one Interface tick and a count take.
+     */
+    static void interfaceTicks(GameTestHelper h) {
+        h.setBlock(new BlockPos(1, 1, 1), ModBlocks.CREATIVE_POWER_CELL.get());
+        for (int y = 2; y <= 41; y++) {
+            for (int x = 0; x < 3; x++) {
+                for (int z = 0; z < 3; z++) h.setBlock(new BlockPos(x, y, z), ModBlocks.CABLE.get());
+            }
+        }
+        BlockPos[] drives = {new BlockPos(0, 1, 0), new BlockPos(1, 1, 0), new BlockPos(2, 1, 0), new BlockPos(0, 1, 1)};
+        for (BlockPos d : drives) {
+            h.setBlock(d, ModBlocks.DISK_DRIVE.get());
+            DiskDriveBlockEntity be = h.getBlockEntity(d, DiskDriveBlockEntity.class);
+            for (int i = 0; i < be.slots(); i++) be.getDisks().setItem(i, new ItemStack(ModItems.COPPER_DISK.get()));
+        }
+        for (int x = 0; x < 3; x += 2) {
+            for (int z = 0; z < 3; z += 2) {
+                IronvaultGameTests.part(h, new BlockPos(x, 41, z), Direction.UP, PartType.STORAGE_BUS);
+                h.setBlock(new BlockPos(x, 42, z), Blocks.CHEST);
+            }
+        }
+        BlockPos[] faces = {new BlockPos(2, 1, 1), new BlockPos(0, 1, 2), new BlockPos(1, 1, 2), new BlockPos(2, 1, 2)};
+        List<dev.ironvault.iface.InterfaceBlockEntity> interfaces = new ArrayList<>();
+        List<net.minecraft.world.item.Item> stocked = List.of(Items.IRON_INGOT, Items.GOLD_INGOT, Items.COPPER_INGOT, Items.COAL,
+                Items.REDSTONE, Items.LAPIS_LAZULI, Items.DIAMOND, Items.EMERALD, Items.QUARTZ);
+        List<net.minecraft.world.item.Item> missing = new ArrayList<>();
+        net.minecraft.core.registries.BuiltInRegistries.ITEM.stream()
+                .filter(i -> i != Items.AIR && !stocked.contains(i) && i.getDefaultMaxStackSize() == 64).limit(40).forEach(missing::add);
+        for (BlockPos f : faces) {
+            h.setBlock(f, ModBlocks.ADVANCED_INTERFACE.get());
+            var be = h.getBlockEntity(f, dev.ironvault.iface.InterfaceBlockEntity.class);
+            for (int i = 0; i < dev.ironvault.iface.InterfaceLogic.MAX_UPGRADES; i++) be.logic().upgrades().setItem(i, new ItemStack(ModItems.STACK_UPGRADE.get()));
+            interfaces.add(be);
+        }
+        StorageNetwork net = network(h, new BlockPos(1, 1, 1));
+        for (var item : stocked) h.assertValueEqual(net.insert(ItemResource.of(item), 1_000, false), 1_000L, "stocked");
+        for (int n = 0; n < interfaces.size(); n++) {
+            var logic = interfaces.get(n).logic();
+            h.assertValueEqual(logic.entries(), dev.ironvault.iface.InterfaceLogic.MAX_ENTRIES, "four Stack Upgrades open every row");
+            for (int i = 0; i < logic.entries(); i++) {
+                // Odd entries want what the network has; even ones, something it has none of
+                var item = i % 2 == 1 ? stocked.get((i / 2 + n) % stocked.size()) : missing.get((i / 2 + n * 5) % missing.size());
+                logic.setTarget(i, new ItemStack(item));
+                logic.edit(i, 1, 0, 0);
+            }
+        }
+        h.assertValueEqual(net.size(), 360 + 1 + 4 + 4, "every cable and device is on the network");
+
+        final int calls = 2_000;
+        final int ticks = 1_000;
+        long t0 = System.nanoTime();
+        int storages = 0;
+        for (int i = 0; i < calls; i++) storages = net.storages().size();
+        long gather = System.nanoTime() - t0;
+        h.assertValueEqual(storages, 4 * 10 + 4, "every disk and every Storage Bus is a storage");
+        t0 = System.nanoTime();
+        long counted = 0;
+        for (int i = 0; i < calls; i++) counted += net.count(ItemResource.of(Items.IRON_INGOT));
+        long count = System.nanoTime() - t0;
+        h.assertTrue(counted > 0, "iron is counted");
+        t0 = System.nanoTime();
+        for (int t = 0; t < ticks; t++) {
+            for (var be : interfaces) be.serverTick();
+        }
+        long tick = System.nanoTime() - t0;
+        for (var be : interfaces) {
+            for (int i = 1; i < be.logic().entries(); i += 2) h.assertValueEqual(be.logic().held(i), 1, "a stocked entry holds its one item");
+        }
+        int held = 0;
+        for (var be : interfaces) held += be.logic().entries() / 2;
+        long ironHeld = 0;
+        for (var item : stocked) ironHeld += 1_000 - net.count(ItemResource.of(item));
+        h.assertValueEqual(ironHeld, (long) held, "what the Interfaces hold came out of storage");
+        LOGGER.info("[perf] network of {} blocks, {} storages: gathering the storages {} us, a count {} us, one tick of one Advanced Interface (45 entries) {} us",
+                net.size(), storages, gather / 1000.0 / calls, count / 1000.0 / calls, tick / 1000.0 / ticks / interfaces.size());
+        h.succeed();
     }
 
     /** A shulker box full of named, described paper with custom data: a few kilobytes of components, unique per {@code i}. */
