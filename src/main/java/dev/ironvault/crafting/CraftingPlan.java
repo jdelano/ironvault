@@ -444,7 +444,9 @@ public final class CraftingPlan {
      */
     private long wornFirst(ItemResource res, Reusables.Wear wear, long crafts, Map<Resource, Long> demand) {
         List<ItemResource> copies = new ArrayList<>();
-        for (Resource r : stock.keySet()) {
+        // Copies of an item are variants of it: a network's stock lists those without going through every kind
+        Iterable<? extends Resource> candidates = stock instanceof StockView view ? view.itemVariants(res.getItem()) : stock.keySet();
+        for (Resource r : candidates) {
             if (r instanceof ItemResource item && Reusables.sameButWear(item, res) && wear.usesLeft(item) > 0) copies.add(item);
         }
         copies.sort(java.util.Comparator.comparingLong(wear::usesLeft));
@@ -501,6 +503,13 @@ public final class CraftingPlan {
      */
     private List<Resource> copies(PatternData pattern, Resource encoded) {
         if (!(encoded instanceof ItemResource item)) return List.of();
+        if (stock instanceof StockView view) {
+            List<Resource> found = new ArrayList<>();
+            for (ItemResource stored : view.itemVariants(item.getItem())) {
+                if (!stored.equals(item) && stock.getOrDefault(stored, 0L) > 0 && variants.accepts(pattern, item, stored)) found.add(stored);
+            }
+            return found;
+        }
         if (stockByItem == null) {
             stockByItem = new HashMap<>();
             for (Resource r : stock.keySet()) {

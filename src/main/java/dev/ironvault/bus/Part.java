@@ -142,6 +142,15 @@ public abstract class Part {
     protected void targetChanged() {
     }
 
+    /**
+     * When a part on a countdown should first act, from 1 to {@code interval} ticks: spread by where it is, so a base's
+     * parts (all starting their countdowns together when the world loads) don't all act on the same tick.
+     */
+    protected int firstCountdown(int interval) {
+        int spread = Long.hashCode(host.getBlockPos().asLong()) * 31 + side.ordinal();
+        return 1 + Math.floorMod(spread, Math.max(1, interval));
+    }
+
     /** Tells the network this part is on that the storages it offers changed. */
     protected void storagesChanged() {
         StorageNetwork.storagesChanged(host.getLevel(), host.getBlockPos());

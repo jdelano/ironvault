@@ -43,6 +43,11 @@ import org.jspecify.annotations.Nullable;
 public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
     public static final MapCodec<CableBusBlock> CODEC = simpleCodec(CableBusBlock::new);
     private static final Map<Direction, BooleanProperty> PROPS = PipeBlock.PROPERTY_BY_DIRECTION;
+    /**
+     * Whether the bus is ticked: only while it has parts (or work left from an old world). A big base has thousands of
+     * plain cables, and ticking each one, even to do nothing, adds up.
+     */
+    public static final BooleanProperty TICKING = BooleanProperty.create("ticking");
 
     /** Which piece of the bus a point belongs to. */
     public record Component(Kind kind, @Nullable Direction side) {
@@ -53,7 +58,8 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
         super(properties);
         BlockState state = stateDefinition.any();
         for (BooleanProperty p : PROPS.values()) state = state.setValue(p, false);
-        registerDefaultState(state);
+        // Ticking until its first tick finds it has no parts (cables from older worlds load this way too)
+        registerDefaultState(state.setValue(TICKING, true));
     }
 
     @Override
@@ -90,6 +96,7 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(PROPS.values().toArray(new BooleanProperty[0]));
+        builder.add(TICKING);
     }
 
     /**
@@ -204,10 +211,10 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
 
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide()) return null;
-        return (lvl, pos, st, be) -> {
+        if (level.isClientSide() || !state.getValue(TICKING)) return null;
+        return dev.ironvault.TickProfiler.wrap((lvl, pos, st, be) -> {
             if (be instanceof CableBusBlockEntity bus) bus.serverTick();
-        };
+        });
     }
 
     @Override

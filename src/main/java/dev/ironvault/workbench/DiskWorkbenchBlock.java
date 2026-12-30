@@ -64,9 +64,9 @@ public class DiskWorkbenchBlock extends dev.ironvault.block.NetworkEntityBlock {
     public <T extends BlockEntity> net.minecraft.world.level.block.entity.@Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state,
             net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
         if (level.isClientSide()) return null;
-        return (lvl, pos, st, be) -> {
+        return dev.ironvault.TickProfiler.wrap((lvl, pos, st, be) -> {
             if (be instanceof DiskWorkbenchBlockEntity workbench) workbench.serverTick();
-        };
+        });
     }
 
     @Override

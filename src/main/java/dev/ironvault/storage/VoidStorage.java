@@ -52,6 +52,21 @@ public abstract class VoidStorage<R extends Resource> implements ResourceStorage
     }
 
     @Override
+    public long amount(R resource) {
+        return 0;
+    }
+
+    @Override
+    public boolean mayPreferUnheld() {
+        return true;
+    }
+
+    @Override
+    public boolean holdsWhatItTakes() {
+        return false;
+    }
+
+    @Override
     public int priority() {
         return priority;
     }

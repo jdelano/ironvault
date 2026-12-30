@@ -40,6 +40,29 @@ public class ResourceInventory<R extends Resource> {
     private final LinkedHashMap<R, Long> contents = new LinkedHashMap<>();
     private long total;
     private Runnable onChange = () -> {};
+    /** Networks keeping an index of this disk's contents (usually none or one). */
+    private final List<Watcher<R>> watchers = new ArrayList<>(1);
+
+    /** Told of every change to a disk's contents, as it happens. */
+    public interface Watcher<R extends Resource> {
+        /** {@code resource} went up or down by {@code delta}; the disk now holds {@code now} of it. */
+        void changed(ResourceInventory<R> inventory, R resource, long delta, long now);
+
+        /** Everything may have changed (the disk was emptied). */
+        void reset(ResourceInventory<R> inventory);
+    }
+
+    public void watch(Watcher<R> watcher) {
+        watchers.add(watcher);
+    }
+
+    public void unwatch(Watcher<R> watcher) {
+        watchers.remove(watcher);
+    }
+
+    private void changed(R resource, long delta, long now) {
+        for (int i = 0; i < watchers.size(); i++) watchers.get(i).changed(this, resource, delta, now);
+    }
 
     public void setOnChange(Runnable onChange) {
         this.onChange = onChange;
@@ -47,6 +70,12 @@ public class ResourceInventory<R extends Resource> {
 
     public Map<R, Long> contents() {
         return contents;
+    }
+
+    /** How much of a resource it holds (of any kind of resource: 0 for another kind). */
+    public long amountOf(Object resource) {
+        Long a = contents.get(resource);
+        return a == null ? 0 : a;
     }
 
     public long total() {
@@ -63,6 +92,12 @@ public class ResourceInventory<R extends Resource> {
         contents.clear();
         total = 0;
         onChange.run();
+        for (int i = 0; i < watchers.size(); i++) watchers.get(i).reset(this);
+    }
+
+    /** Whether a kind it doesn't hold yet could go in: room for another kind and another unit (no lookups). */
+    public boolean roomForNewKind(long capacity, int maxTypes) {
+        return contents.size() < maxTypes && total < capacity;
     }
 
     public long insert(R resource, long amount, long capacity, int maxTypes, boolean simulate) {
@@ -72,9 +107,10 @@ public class ResourceInventory<R extends Resource> {
         long accepted = Math.min(amount, capacity - total);
         if (accepted <= 0) return 0;
         if (!simulate) {
-            contents.merge(resource, accepted, Long::sum);
+            long now = contents.merge(resource, accepted, Long::sum);
             total += accepted;
             onChange.run();
+            if (!watchers.isEmpty()) changed(resource, accepted, now);
         }
         return accepted;
     }
@@ -88,6 +124,7 @@ public class ResourceInventory<R extends Resource> {
             else contents.put(resource, stored - taken);
             total -= taken;
             onChange.run();
+            if (!watchers.isEmpty()) changed(resource, -taken, stored - taken);
         }
         return taken;
     }

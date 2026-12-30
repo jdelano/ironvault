@@ -107,6 +107,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         public void setChanged() {
             super.setChanged();
             AutocrafterBlockEntity.this.setChanged();
+            dev.ironvault.network.StorageNetwork.patternsChanged(level, worldPosition);
         }
     };
     private final SimpleContainer disks = new SimpleContainer(DISK_SLOTS) {
@@ -121,12 +122,22 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         }
 
         @Override
+        public ItemStack removeItemNoUpdate(int slot) {
+            memoryCache = null;
+            return super.removeItemNoUpdate(slot);
+        }
+
+        @Override
         public void setChanged() {
             super.setChanged();
             AutocrafterBlockEntity.this.setChanged();
             usageDirty = true;
+            memoryCache = null;
         }
     };
+    /** The memory as last put together, and the built-in parts it was made of (see {@link #memory()}). */
+    private @Nullable CraftingMemory memoryCache;
+    private @Nullable Object memoryOf;
     private final SimpleContainer upgrades = new SimpleContainer(UPGRADE_SLOTS) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
@@ -145,6 +156,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         public void setChanged() {
             super.setChanged();
             AutocrafterBlockEntity.this.setChanged();
+            // Stack Upgrades open rows of patterns
+            dev.ironvault.network.StorageNetwork.patternsChanged(level, worldPosition);
         }
     };
     private DiskInventory builtin = new DiskInventory();
@@ -415,6 +428,12 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         public void collect(java.util.Map<ItemResource, Long> out) {
         }
 
+        /** What goes in passes on through the Interfaces beside it. */
+        @Override
+        public boolean holdsWhatItTakes() {
+            return false;
+        }
+
         @Override
         public long insert(ItemResource resource, long amount, boolean simulate) {
             if (!standaloneMode || !(level instanceof ServerLevel serverLevel) || resource.isEmpty() || amount <= 0) return 0;
@@ -480,6 +499,13 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         builtinFluid.setOnChange(this::setChanged);
         builtinChemical.setOnChange(this::setChanged);
     }
+    /** Removed (broken, replaced, or its chunk unloaded): the network stops using what it offered at once. */
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        dev.ironvault.network.StorageNetwork.storagesChanged(level, worldPosition);
+    }
+
 
     /** Only crafting patterns: processing patterns belong in a Pattern Provider. */
     public static boolean accepts(ItemStack stack) {
@@ -629,6 +655,17 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     public CraftingMemory memory() {
+        // Kept until a memory disk goes in or out or the built-in memory is replaced: placing a job asks every Autocrafter
+        if (memoryCache != null && memoryOf == builtin && level instanceof ServerLevel) return memoryCache;
+        CraftingMemory memory = buildMemory();
+        if (level instanceof ServerLevel) {
+            memoryCache = memory;
+            memoryOf = builtin;
+        }
+        return memory;
+    }
+
+    private CraftingMemory buildMemory() {
         List<CraftingMemory.Part> parts = new ArrayList<>(2 + DISK_SLOTS);
         boolean advanced = isAdvanced();
         parts.add(new CraftingMemory.Part(builtin, advanced ? ADVANCED_CAPACITY : BUILTIN_CAPACITY,
@@ -791,7 +828,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private List<AutocrafterBlockEntity> helpers(StorageNetwork network, long time) {
         List<AutocrafterBlockEntity> list = new ArrayList<>();
         for (AutocrafterBlockEntity other : network.autocrafters()) {
-            if (other == this || !other.jobs.isEmpty() || other.claimedAt == time) continue;
+            // Autocrafters work on ticks of their own (spread by position): a spare one helps once per operation
+            if (other == this || !other.jobs.isEmpty() || other.claimedAt != Long.MIN_VALUE && time - other.claimedAt < INTERVAL) continue;
             other.claimedAt = time;
             list.add(other);
         }
@@ -851,8 +889,10 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     public void serverTick() {
         if (!(level instanceof ServerLevel serverLevel)) return;
         long time = serverLevel.getGameTime();
-        if (usageDirty && time % 20 == 0) refreshDiskUsage(serverLevel);
-        if (time % INTERVAL != 0) return;
+        // Each Autocrafter works on ticks of its own, spread by position: a base's hundreds don't all work on one tick
+        long phased = time + Long.hashCode(worldPosition.asLong());
+        if (usageDirty && Math.floorMod(phased, 20) == 0) refreshDiskUsage(serverLevel);
+        if (Math.floorMod(phased, INTERVAL) != 0) return;
         StorageNetwork network = NetworkManager.get(serverLevel, worldPosition);
         if (standaloneMode) {
             standaloneTick(serverLevel, network);
@@ -863,7 +903,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         if (job == null && takeQueuedJob(network)) job = jobs.peek();
         if (job == null) {
             // Leftovers of a job cancelled while storage was full or out of reach go home once there's room
-            if (time % 20 == 0) {
+            if (Math.floorMod(phased, 20) == 0) {
                 CraftingMemory memory = memory();
                 if (!memory.isEmpty()) {
                     CraftingJob.emptyMemory(network, memory);
@@ -940,6 +980,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        dev.ironvault.network.StorageNetwork.patternsChanged(level, worldPosition);
         patterns.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("patterns"), patterns.getItems());
         disks.getItems().clear();
@@ -947,6 +988,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         upgrades.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("upgrades"), upgrades.getItems());
         UpgradeItem.spread(upgrades);
+        memoryCache = null;
         builtin = input.read("memory", DiskInventory.CODEC).orElseGet(DiskInventory::new);
         builtin.setOnChange(this::setChanged);
         builtinFluid = input.read("fluid_memory", FluidDiskInventory.CODEC).orElseGet(FluidDiskInventory::new);

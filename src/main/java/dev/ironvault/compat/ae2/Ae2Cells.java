@@ -272,6 +272,11 @@ public final class Ae2Cells {
             return key != null && cell.extract(key, 1, Actionable.SIMULATE, SOURCE) > 0;
         }
 
+        @Override
+        public boolean mayPreferUnheld() {
+            return true;
+        }
+
         /** As in AE2's ME Drive: a cell holding some, or partitioned for it, takes it first. */
         @Override
         public boolean prefers(R resource) {

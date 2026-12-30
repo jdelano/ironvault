@@ -288,7 +288,7 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
                 failed(i, STATUS_NO_PATTERN, now);
                 continue;
             }
-            if (snapshot == null) snapshot = network.resourceSnapshot();
+            if (snapshot == null) snapshot = network.resourceStock();
             plans++;
             int amount = (int) Math.min(s.batch(), s.max() - stock);
             Map<Resource, Long> shortage = new java.util.LinkedHashMap<>();
@@ -359,14 +359,67 @@ public class JobRequesterBlockEntity extends BlockEntity implements MenuProvider
     }
 
     /** What storage holds above the amount to keep of everything ({@code keep} buckets of fluids). */
+    /** What's left of each resource above {@code keep}: a live read-only view, nothing copied. */
     static Map<Resource, Long> spare(Map<Resource, Long> snapshot, int keep) {
-        Map<Resource, Long> spare = new HashMap<>(snapshot.size());
-        snapshot.forEach((r, n) -> {
-            long k = Resources.bucketed(r) ? keep * 1000L : keep;
-            if (n > k) spare.put(r, n - k);
-        });
-        return spare;
+        return new SpareStock(snapshot, keep);
     }
+
+    private static final class SpareStock extends java.util.AbstractMap<Resource, Long> implements StockView {
+        private final Map<Resource, Long> stock;
+        private final int keep;
+        private java.util.@Nullable Set<Map.Entry<Resource, Long>> entries;
+
+        SpareStock(Map<Resource, Long> stock, int keep) {
+            this.stock = stock;
+            this.keep = keep;
+        }
+
+        /** Fluids and chemicals keep that many buckets. */
+        private long keepOf(Object r) {
+            return r instanceof Resource res && Resources.bucketed(res) ? keep * 1000L : keep;
+        }
+
+        @Override
+        public @Nullable Long get(Object key) {
+            Long n = stock.get(key);
+            if (n == null) return null;
+            long k = keepOf(key);
+            return n > k ? n - k : null;
+        }
+
+        @Override
+        public boolean containsKey(Object key) {
+            return get(key) != null;
+        }
+
+        @Override
+        public Long getOrDefault(Object key, Long fallback) {
+            Long n = get(key);
+            return n != null ? n : fallback;
+        }
+
+        @Override
+        public java.util.Set<Map.Entry<Resource, Long>> entrySet() {
+            if (entries == null) {
+                Map<Resource, Long> spare = new HashMap<>();
+                stock.forEach((r, n) -> {
+                    long k = keepOf(r);
+                    if (n > k) spare.put(r, n - k);
+                });
+                entries = java.util.Collections.unmodifiableMap(spare).entrySet();
+            }
+            return entries;
+        }
+
+        @Override
+        public java.util.Collection<net.neoforged.neoforge.transfer.item.ItemResource> itemVariants(net.minecraft.world.item.Item item) {
+            if (stock instanceof StockView view) return view.itemVariants(item);
+            List<net.neoforged.neoforge.transfer.item.ItemResource> list = new ArrayList<>();
+            for (Resource r : stock.keySet()) if (r instanceof net.neoforged.neoforge.transfer.item.ItemResource i && i.is(item)) list.add(i);
+            return list;
+        }
+    }
+
 
     // ------------------------------------------------------------------ saving, menu
 

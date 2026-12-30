@@ -99,6 +99,11 @@ public final class StandaloneCrafter {
         }
 
         @Override
+        public boolean mayPreferUnheld() {
+            return true;
+        }
+
+        @Override
         public int priority() {
             return Integer.MAX_VALUE;
         }

@@ -25,6 +25,16 @@ public abstract class InventoryStorage<R extends Resource> implements ResourceSt
         this.onChange = onChange;
     }
 
+    /** Whether a kind the disk doesn't hold yet could go in, by room alone (filters not checked); no lookups. */
+    public boolean roomForNewKind() {
+        return inventory.roomForNewKind(capacity, maxTypes);
+    }
+
+    /** Whether the disk has its own filter (set in a Disk Workbench) that may prefer some kinds. */
+    public boolean hasDiskFilter() {
+        return diskFilter != DiskFilter.NONE;
+    }
+
     /** The disk's contents; two storages with the same contents are the same disk (a creative copy). */
     public ResourceInventory<R> inventory() {
         return inventory;

@@ -139,7 +139,7 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
         }
         DiskMedia media = DiskMedia.of(disk, serverLevel.getServer(), ioMode == IoMode.FILL);
         if (media == null) return;
-        long moved = ioMode == IoMode.EMPTY ? emptyInto(network, media) : fillFrom(network, media);
+        long moved = ioMode == IoMode.EMPTY ? emptyInto(network, media) : fillFrom(network, media, dev.ironvault.storage.DiskFilter.of(disk));
         media.finish();
         if (moved > 0) slots.setChanged();
         // Emptied, or nothing more to fill it with: on to the second slot when it's free
@@ -163,6 +163,20 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
         if (media.fluids != null) media.fluids.collect(cast(contents));
         if (media.chemicals != null) media.chemicals.collect(cast(contents));
         return contents.isEmpty();
+    }
+
+    /**
+     * The kinds of item worth trying to fill a disk with: a disk that takes only listed items gets those (and their
+     * variants), found in the network's index; otherwise every kind stored (the disk's filter, if any, sorts them out).
+     */
+    private static java.util.Collection<net.neoforged.neoforge.transfer.item.ItemResource> fillCandidates(
+            dev.ironvault.network.StorageNetwork network, dev.ironvault.storage.DiskFilter filter) {
+        if (filter.whitelist() && filter.tags().isEmpty() && !filter.isEmpty()) {
+            java.util.Set<net.neoforged.neoforge.transfer.item.ItemResource> found = new java.util.LinkedHashSet<>();
+            for (ItemStack listed : filter.items()) if (!listed.isEmpty()) found.addAll(network.itemVariants(listed.getItem()));
+            return found;
+        }
+        return java.util.List.copyOf(network.itemTotals().keySet());
     }
 
     /** Moves what's on the disk into the network, as much as it takes. @return how much moved. */
@@ -214,16 +228,18 @@ public class DiskWorkbenchBlockEntity extends BlockEntity implements MenuProvide
     }
 
     /** Fills the disk from the network with what it takes (its own filter applies). @return how much moved. */
-    private static long fillFrom(dev.ironvault.network.StorageNetwork network, DiskMedia media) {
+    private static long fillFrom(dev.ironvault.network.StorageNetwork network, DiskMedia media, dev.ironvault.storage.DiskFilter filter) {
         long moved = 0;
         if (media.items != null) {
             long budget = IO_ITEMS;
-            for (var e : network.snapshot().entrySet()) {
+            for (var res : fillCandidates(network, filter)) {
                 if (budget <= 0) break;
-                long fits = media.items.insert(e.getKey(), Math.min(budget, e.getValue()), true);
-                long got = fits > 0 ? network.extract(e.getKey(), fits, false) : 0;
-                long put = got > 0 ? media.items.insert(e.getKey(), got, false) : 0;
-                if (put < got) network.insert(e.getKey(), got - put, false);
+                long have = network.count(res);
+                if (have <= 0) continue;
+                long fits = media.items.insert(res, Math.min(budget, have), true);
+                long got = fits > 0 ? network.extract(res, fits, false) : 0;
+                long put = got > 0 ? media.items.insert(res, got, false) : 0;
+                if (put < got) network.insert(res, got - put, false);
                 budget -= put;
                 moved += put;
             }

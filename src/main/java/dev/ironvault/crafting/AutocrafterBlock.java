@@ -57,8 +57,8 @@ public class AutocrafterBlock extends NetworkEntityBlock {
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         if (level.isClientSide()) return null;
-        return (lvl, pos, st, be) -> {
+        return dev.ironvault.TickProfiler.wrap((lvl, pos, st, be) -> {
             if (be instanceof AutocrafterBlockEntity crafter) crafter.serverTick();
-        };
+        });
     }
 }

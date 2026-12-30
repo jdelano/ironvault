@@ -46,6 +46,7 @@ public class LevelEmitterPart extends Part implements MenuProvider {
     private long stored;
     private int status = STATUS_NOTHING;
     private int cooldown;
+    private boolean started;
 
     /** The stored amount travels in three 15-bit pieces: data slots are sent as shorts. */
     private final ContainerData data = new ContainerData() {
@@ -120,6 +121,10 @@ public class LevelEmitterPart extends Part implements MenuProvider {
 
     @Override
     public void serverTick() {
+        if (!started) {
+            started = true;
+            cooldown = firstCountdown(CHECK_INTERVAL);
+        }
         if (--cooldown > 0) return;
         cooldown = CHECK_INTERVAL;
         update();

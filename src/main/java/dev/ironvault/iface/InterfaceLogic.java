@@ -157,9 +157,12 @@ public class InterfaceLogic {
         @Override
         public void setChanged() {
             super.setChanged();
+            java.util.Arrays.fill(targets, null);
             host.markChanged();
         }
     };
+    /** Each entry's target, worked out from its ghost item when first needed (null: not yet). */
+    private final Resource[] targets = new Resource[MAX_ENTRIES];
     private final SimpleContainer upgrades = new SimpleContainer(UPGRADE_SLOTS) {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
@@ -197,6 +200,7 @@ public class InterfaceLogic {
     private final ResourceHandler<ItemResource> itemFace = new ItemFace();
     private final ResourceHandler<FluidResource> fluidFace = new FluidFace();
     private int refillIn;
+    private boolean started;
     private long craftCheckAt;
 
     public InterfaceLogic(Host host) {
@@ -292,7 +296,14 @@ public class InterfaceLogic {
 
     /** What an entry stands for: its item, the fluid of a fluid marker, or an empty item. */
     public Resource target(int entry) {
-        ItemStack stack = config.getItem(entry);
+        Resource cached = targets[entry];
+        if (cached != null) return cached;
+        Resource resource = targetOf(config.getItem(entry));
+        targets[entry] = resource;
+        return resource;
+    }
+
+    private static Resource targetOf(ItemStack stack) {
         dev.ironvault.storage.ChemicalResource chemical = dev.ironvault.crafting.GhostChemical.resource(stack);
         if (!chemical.isEmpty()) return chemical;
         FluidResource fluid = GhostFluid.resource(stack);
@@ -310,6 +321,7 @@ public class InterfaceLogic {
         ItemStack target = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
         if (ItemStack.isSameItemSameComponents(config.getItem(entry), target)) return;
         config.setItem(entry, target);
+        targets[entry] = null;
         settings[entry] = Settings.forTarget(target);
         host.markChanged();
     }
@@ -611,6 +623,11 @@ public class InterfaceLogic {
 
     public void serverTick(StorageNetwork network) {
         flush(network);
+        // The first refill comes 1 to 5 ticks in, by position: a base's Interfaces don't all work on the same tick
+        if (!started) {
+            started = true;
+            refillIn = 1 + Math.floorMod(Long.hashCode(host.pos().asLong()), REFILL_INTERVAL);
+        }
         if (--refillIn > 0) return;
         refillIn = REFILL_INTERVAL;
         int n = entries();
@@ -622,9 +639,17 @@ public class InterfaceLogic {
             refill(network, i, fluidStock, held instanceof FluidResource fluid ? fluid : FluidResource.EMPTY);
             refill(network, i, chemicalStock, held instanceof dev.ironvault.storage.ChemicalResource chemical ? chemical
                     : dev.ironvault.storage.ChemicalResource.EMPTY);
-            if (i < n && mode(i) != Mode.KEEP && !target.isEmpty()) move(network, i, target);
+            if (i < n && mode(i) != Mode.KEEP && !target.isEmpty()) {
+                long profile = dev.ironvault.TickProfiler.begin();
+                move(network, i, target);
+                dev.ironvault.TickProfiler.end("interface: pushing and pulling", profile);
+            }
         }
-        if (crafts()) craftShortages(network);
+        if (crafts()) {
+            long profile = dev.ironvault.TickProfiler.begin();
+            craftShortages(network);
+            dev.ironvault.TickProfiler.end("interface: crafting what it's short of", profile);
+        }
     }
 
     /**
@@ -876,6 +901,7 @@ public class InterfaceLogic {
     public void load(ValueInput input) {
         config.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("config"), config.getItems());
+        java.util.Arrays.fill(targets, null);
         upgrades.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("upgrades"), upgrades.getItems());
         UpgradeItem.spread(upgrades);

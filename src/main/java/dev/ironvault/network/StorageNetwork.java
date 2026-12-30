@@ -63,13 +63,25 @@ public class StorageNetwork {
 
     // Kept lists (see the class comment)
     private @Nullable List<BlockEntity> blockEntityList;
-    private long blockEntitiesAt = Long.MIN_VALUE;
+    private List<BlockEntity> deviceList = List.of();
+    private long walkCheckedAt = Long.MIN_VALUE;
+    private long walkedAt = Long.MIN_VALUE;
+    /** Members that weren't loaded at the last walk. */
+    private int unloadedMembers;
+    /** The network's patterns, kept until one changes (see {@link #patternsChanged()}). */
+    private @Nullable Map<Resource, List<dev.ironvault.crafting.PatternData>> patternCache;
+    private boolean patternsPowered;
+    private long keptCheckedAt = Long.MIN_VALUE;
     private List<dev.ironvault.crafting.AutocrafterBlockEntity> autocrafterList = List.of();
     /** Sums up which storage providers {@link #blockEntityList} holds. */
     private long providerPrint;
     private @Nullable List<ItemStorage> itemStorages;
     private @Nullable List<FluidStorage> fluidStorageList;
     private @Nullable List<ChemicalStorage> chemicalStorageList;
+    /** What each kept list holds (see {@link ContentIndex}). */
+    private @Nullable ContentIndex<ItemResource> itemIndex;
+    private @Nullable ContentIndex<FluidResource> fluidIndex;
+    private @Nullable ContentIndex<dev.ironvault.storage.ChemicalResource> chemicalIndex;
     /** The power state and providers the kept storage lists were gathered with. */
     private boolean storagesPowered;
     private long storagesPrint;
@@ -110,27 +122,76 @@ public class StorageNetwork {
     }
 
     /**
-     * The block entities of every loaded block in the network, whichever level they are in, as of this game tick (not to
-     * be changed).
+     * The block entities of every loaded block in the network, whichever level they are in (not to be changed). Kept
+     * between ticks: looked through again only when one of them is removed (broken, replaced, its chunk unloaded), and
+     * every second while some of the network's blocks aren't loaded (to pick them up when they load).
      */
     public List<BlockEntity> blockEntities() {
         if (!valid) return walkMembers();
-        long now = level.getGameTime();
-        if (blockEntityList == null || blockEntitiesAt != now) {
-            List<BlockEntity> list = walkMembers();
-            List<dev.ironvault.crafting.AutocrafterBlockEntity> crafters = new ArrayList<>();
-            // Which storage providers are here: one loading, unloading or being replaced changes the storages
-            long print = list.size();
-            for (BlockEntity be : list) {
-                if (be instanceof StorageProvider) print += it.unimi.dsi.fastutil.HashCommon.mix((long) System.identityHashCode(be));
-                if (be instanceof dev.ironvault.crafting.AutocrafterBlockEntity a && !a.isStandalone()) crafters.add(a);
-            }
-            blockEntityList = list;
-            autocrafterList = java.util.Collections.unmodifiableList(crafters);
-            providerPrint = print;
-            blockEntitiesAt = now;
-        }
+        refreshWalk();
         return blockEntityList;
+    }
+
+    /** The block entities that do anything: all but plain cables (a cable with no parts). */
+    private List<BlockEntity> devices() {
+        if (!valid) {
+            List<BlockEntity> list = new ArrayList<>();
+            for (BlockEntity be : walkMembers()) if (!isPlainCable(be)) list.add(be);
+            return list;
+        }
+        refreshWalk();
+        return deviceList;
+    }
+
+    private static boolean isPlainCable(BlockEntity be) {
+        return be instanceof dev.ironvault.bus.CableBusBlockEntity bus && bus.parts().isEmpty();
+    }
+
+    private void refreshWalk() {
+        long now = level.getGameTime();
+        if (blockEntityList != null && walkCheckedAt == now) return;
+        walkCheckedAt = now;
+        boolean walk = blockEntityList == null || unloadedMembers > 0 && now - walkedAt >= 20;
+        if (!walk) {
+            for (int i = 0, n = blockEntityList.size(); i < n; i++) {
+                if (blockEntityList.get(i).isRemoved()) {
+                    walk = true;
+                    break;
+                }
+            }
+        }
+        if (!walk) return;
+        long profile = dev.ironvault.TickProfiler.begin();
+        int[] unloaded = {0};
+        List<BlockEntity> list = new ArrayList<>();
+        members.forEach((memberLevel, positions) -> {
+            for (BlockPos pos : positions) {
+                if (!memberLevel.isLoaded(pos)) {
+                    unloaded[0]++;
+                    continue;
+                }
+                BlockEntity be = memberLevel.getBlockEntity(pos);
+                if (be != null && !be.isRemoved()) list.add(be);
+            }
+        });
+        List<BlockEntity> devices = new ArrayList<>();
+        List<dev.ironvault.crafting.AutocrafterBlockEntity> crafters = new ArrayList<>();
+        // Which storage providers are here: one loading, unloading or being replaced changes the storages
+        long print = list.size();
+        for (BlockEntity be : list) {
+            if (isPlainCable(be)) continue;
+            devices.add(be);
+            if (be instanceof StorageProvider) print += it.unimi.dsi.fastutil.HashCommon.mix((long) System.identityHashCode(be));
+            if (be instanceof dev.ironvault.crafting.AutocrafterBlockEntity a && !a.isStandalone()) crafters.add(a);
+        }
+        blockEntityList = java.util.Collections.unmodifiableList(list);
+        deviceList = devices;
+        autocrafterList = java.util.Collections.unmodifiableList(crafters);
+        providerPrint = print;
+        unloadedMembers = unloaded[0];
+        walkedAt = now;
+        patternCache = null;
+        dev.ironvault.TickProfiler.end("network: listing its blocks (when they change)", profile);
     }
 
     private List<BlockEntity> walkMembers() {
@@ -173,6 +234,15 @@ public class StorageNetwork {
     public void updatePower() {
         long now = level.getGameTime();
         if (now == lastPowerTick) return;
+        long profile = dev.ironvault.TickProfiler.begin();
+        try {
+            updatePowerNow(now);
+        } finally {
+            dev.ironvault.TickProfiler.end("network: power upkeep (in the block that asked first)", profile);
+        }
+    }
+
+    private void updatePowerNow(long now) {
         boolean fresh = lastPowerTick == Long.MIN_VALUE;
         lastPowerTick = now;
         int cost = 0;
@@ -183,7 +253,7 @@ public class StorageNetwork {
         List<dev.ironvault.storage.DiskEnergy> disks = new ArrayList<>();
         List<dev.ironvault.crafting.AutocrafterBlockEntity> crafters = new ArrayList<>();
         long crafterEnergy = 0;
-        for (BlockEntity be : blockEntities()) {
+        for (BlockEntity be : devices()) {
             if (be instanceof PowerConsumer consumer) cost += consumer.energyUpkeep();
             if (be instanceof dev.ironvault.crafting.AutocrafterBlockEntity a && a.isStandalone()) {
                 crafters.add(a);
@@ -207,7 +277,7 @@ public class StorageNetwork {
         List<dev.ironvault.storage.DiskEnergy> sharedDiskList = new ArrayList<>();
         long sharedStored = 0;
         for (StorageNetwork partner : powerPartners()) {
-            for (BlockEntity be : partner.blockEntities()) {
+            for (BlockEntity be : partner.devices()) {
                 if (be instanceof dev.ironvault.crafting.AutocrafterBlockEntity a && a.isStandalone()) {
                     crafters.add(a);
                     crafterEnergy += a.standaloneEnergy().getAmountAsLong();
@@ -318,7 +388,7 @@ public class StorageNetwork {
     /** Every device on the network with an FE Card in, cable parts included. */
     public List<dev.ironvault.power.EnergySupply> energySuppliers() {
         List<dev.ironvault.power.EnergySupply> list = new ArrayList<>();
-        for (BlockEntity be : blockEntities()) {
+        for (BlockEntity be : devices()) {
             if (be instanceof dev.ironvault.power.EnergySupplier s && s.energySupply().active()) list.add(s.energySupply());
             if (be instanceof dev.ironvault.bus.CableBusBlockEntity bus) {
                 for (var part : bus.parts().values()) {
@@ -417,26 +487,36 @@ public class StorageNetwork {
 
     void invalidate() {
         valid = false;
+        releaseIndices();
     }
 
     /** All item storages in the network, highest priority first (not to be changed). Empty while the network is unpowered. */
     public List<ItemStorage> storages() {
         if (!storagesKept()) return gather(StorageProvider::provideStorages);
-        if (itemStorages == null) itemStorages = gather(StorageProvider::provideStorages);
+        if (itemStorages == null) {
+            itemStorages = gather(StorageProvider::provideStorages);
+            itemIndex = new ContentIndex<>(itemStorages, ItemResource::getItem, level.getGameTime());
+        }
         return itemStorages;
     }
 
     /** All fluid storages in the network, highest priority first (not to be changed). Empty while the network is unpowered. */
     public List<FluidStorage> fluidStorages() {
         if (!storagesKept()) return gather(StorageProvider::provideFluidStorages);
-        if (fluidStorageList == null) fluidStorageList = gather(StorageProvider::provideFluidStorages);
+        if (fluidStorageList == null) {
+            fluidStorageList = gather(StorageProvider::provideFluidStorages);
+            fluidIndex = new ContentIndex<>(fluidStorageList, FluidResource::getFluid, level.getGameTime());
+        }
         return fluidStorageList;
     }
 
     /** All chemical storages in the network, highest priority first (not to be changed). Empty while the network is unpowered. */
     public List<ChemicalStorage> chemicalStorages() {
         if (!storagesKept()) return gather(StorageProvider::provideChemicalStorages);
-        if (chemicalStorageList == null) chemicalStorageList = gather(StorageProvider::provideChemicalStorages);
+        if (chemicalStorageList == null) {
+            chemicalStorageList = gather(StorageProvider::provideChemicalStorages);
+            chemicalIndex = new ContentIndex<>(chemicalStorageList, c -> c, level.getGameTime());
+        }
         return chemicalStorageList;
     }
 
@@ -445,10 +525,31 @@ public class StorageNetwork {
      * needed. Disks and chests changing what they hold need nothing.
      */
     public void storagesChanged() {
+        keptCheckedAt = Long.MIN_VALUE;
         itemStorages = null;
         fluidStorageList = null;
         chemicalStorageList = null;
+        releaseIndices();
         storageSources.clear();
+    }
+
+    private void releaseIndices() {
+        if (itemIndex != null) itemIndex.release();
+        if (fluidIndex != null) fluidIndex.release();
+        if (chemicalIndex != null) chemicalIndex.release();
+        itemIndex = null;
+        fluidIndex = null;
+        chemicalIndex = null;
+    }
+
+    /** The index of a kept list, or null for a list gathered just for this call (a network rebuilt since). */
+    @SuppressWarnings("unchecked")
+    private <R extends Resource> @Nullable ContentIndex<R> indexOf(List<? extends ResourceStorage<R>> list) {
+        Object l = list;
+        if (l == itemStorages) return (ContentIndex<R>) itemIndex;
+        if (l == fluidStorageList) return (ContentIndex<R>) fluidIndex;
+        if (l == chemicalStorageList) return (ContentIndex<R>) chemicalIndex;
+        return null;
     }
 
     /** Tells the network at {@code pos}, if one is in use, that its storages changed (see {@link #storagesChanged()}). */
@@ -470,8 +571,11 @@ public class StorageNetwork {
      */
     private boolean storagesKept() {
         if (!valid) return false;
+        long tick = level.getGameTime();
+        if (tick == keptCheckedAt) return true;
+        keptCheckedAt = tick;
         boolean on = isPowered();
-        blockEntities();
+        refreshWalk();
         boolean gone = false;
         for (BlockEntity be : storageSources) {
             if (be.isRemoved()) {
@@ -484,14 +588,27 @@ public class StorageNetwork {
             storagesPowered = on;
             storagesPrint = providerPrint;
         }
+        long now = level.getGameTime();
+        if (itemIndex != null) itemIndex.tick(now);
+        if (fluidIndex != null) fluidIndex.tick(now);
+        if (chemicalIndex != null) chemicalIndex.tick(now);
         return true;
     }
 
     private <S extends ResourceStorage<?>> List<S> gather(BiConsumer<StorageProvider, Consumer<S>> provide) {
+        long profile = dev.ironvault.TickProfiler.begin();
+        try {
+            return gatherNow(provide);
+        } finally {
+            dev.ironvault.TickProfiler.end("network: gathering storages", profile);
+        }
+    }
+
+    private <S extends ResourceStorage<?>> List<S> gatherNow(BiConsumer<StorageProvider, Consumer<S>> provide) {
         gathers++;
         List<S> list = new ArrayList<>();
         if (!isPowered()) return java.util.Collections.unmodifiableList(list);
-        for (BlockEntity be : blockEntities()) {
+        for (BlockEntity be : devices()) {
             if (!(be instanceof StorageProvider provider) || be.isRemoved()) continue;
             int before = list.size();
             provide.accept(provider, list::add);
@@ -518,7 +635,7 @@ public class StorageNetwork {
             }
             return list;
         }
-        blockEntities();
+        refreshWalk();
         return autocrafterList;
     }
 
@@ -544,7 +661,7 @@ public class StorageNetwork {
     /** Every Pattern Provider on the network: blocks and cable parts. */
     public List<dev.ironvault.crafting.PatternProviderLogic> patternProviders() {
         List<dev.ironvault.crafting.PatternProviderLogic> list = new ArrayList<>();
-        for (BlockEntity be : blockEntities()) {
+        for (BlockEntity be : devices()) {
             if (be instanceof dev.ironvault.crafting.PatternProviderBlockEntity p) list.add(p.logic());
             else if (be instanceof dev.ironvault.bus.CableBusBlockEntity bus) {
                 for (dev.ironvault.bus.Part part : bus.parts().values()) {
@@ -565,12 +682,54 @@ public class StorageNetwork {
      */
     public dev.ironvault.crafting.CraftingPlan plan(Resource target, int amount, Map<Resource, Long> stock,
                                                     Map<Resource, List<dev.ironvault.crafting.PatternData>> patterns) {
+        long profile = dev.ironvault.TickProfiler.begin();
+        try {
+            return planNow(target, amount, stock, patterns);
+        } finally {
+            dev.ironvault.TickProfiler.end("network: planning a crafting job", profile);
+        }
+    }
+
+    private dev.ironvault.crafting.CraftingPlan planNow(Resource target, int amount, Map<Resource, Long> stock,
+                                                        Map<Resource, List<dev.ironvault.crafting.PatternData>> patterns) {
         return dev.ironvault.crafting.CraftingPlan.plan(target, amount, stock, patterns, dev.ironvault.crafting.Substitutes.planner(level),
                 dev.ironvault.crafting.Reusables.planner(level), dev.ironvault.crafting.RecipeFamily.planner(level),
                 dev.ironvault.crafting.Substitutes.variants(level));
     }
 
+    /**
+     * Every pattern on the network, by what it makes (not to be changed). Kept until a pattern goes in or out of an
+     * Autocrafter or Pattern Provider (or a row of them opens or closes), the network's devices change, or power turns on
+     * or off.
+     */
     public Map<Resource, List<dev.ironvault.crafting.PatternData>> patterns() {
+        if (!valid) return patternsNow();
+        boolean on = isPowered();
+        refreshWalk();
+        if (patternCache == null || on != patternsPowered) {
+            long profile = dev.ironvault.TickProfiler.begin();
+            Map<Resource, List<dev.ironvault.crafting.PatternData>> map = new HashMap<>();
+            patternsNow().forEach((k, v) -> map.put(k, List.copyOf(v)));
+            patternCache = java.util.Collections.unmodifiableMap(map);
+            patternsPowered = on;
+            dev.ironvault.TickProfiler.end("network: listing patterns (when they change)", profile);
+        }
+        return patternCache;
+    }
+
+    /** A pattern went in or out of a device on this network: the patterns are listed again when next needed. */
+    public void patternsChanged() {
+        patternCache = null;
+    }
+
+    /** Tells the network at {@code pos}, if one is in use, that its patterns changed. */
+    public static void patternsChanged(@Nullable Level level, BlockPos pos) {
+        if (level == null || level.isClientSide()) return;
+        StorageNetwork network = NetworkManager.cached(level, pos);
+        if (network != null) network.patternsChanged();
+    }
+
+    private Map<Resource, List<dev.ironvault.crafting.PatternData>> patternsNow() {
         Map<Resource, List<dev.ironvault.crafting.PatternData>> map = new HashMap<>();
         if (!isPowered()) return map;
         for (dev.ironvault.crafting.AutocrafterBlockEntity a : autocrafters()) {
@@ -608,40 +767,40 @@ public class StorageNetwork {
 
     /** Totals of every item in the network. */
     public Map<ItemResource, Long> snapshot() {
-        return snapshot(storages());
+        return snapshotOf(storages());
     }
 
     /** Totals of every fluid in the network, in millibuckets. */
     public Map<FluidResource, Long> fluidSnapshot() {
-        return snapshot(fluidStorages());
+        return snapshotOf(fluidStorages());
     }
 
     public long count(ItemResource resource) {
-        return count(storages(), resource);
+        return countIn(storages(), resource);
     }
 
     public long countFluid(FluidResource resource) {
-        return count(fluidStorages(), resource);
+        return countIn(fluidStorages(), resource);
     }
 
     /** Totals of every chemical in the network, in millibuckets. */
     public Map<dev.ironvault.storage.ChemicalResource, Long> chemicalSnapshot() {
-        return snapshot(chemicalStorages());
+        return snapshotOf(chemicalStorages());
     }
 
     public long countChemical(dev.ironvault.storage.ChemicalResource resource) {
-        return count(chemicalStorages(), resource);
+        return countIn(chemicalStorages(), resource);
     }
 
     /** Inserts chemicals (millibuckets), like {@link #insert}: jobs waiting for them take them first. */
     public long insertChemical(dev.ironvault.storage.ChemicalResource resource, long amount, boolean simulate) {
         if (resource.isEmpty() || amount <= 0) return 0;
         long credited = creditJobs(resource, amount, simulate);
-        return credited + insert(chemicalStorages(), resource, amount - credited, simulate);
+        return credited + insertIn(chemicalStorages(), resource, amount - credited, simulate, null);
     }
 
     public long extractChemical(dev.ironvault.storage.ChemicalResource resource, long amount, boolean simulate) {
-        return extract(chemicalStorages(), resource, amount, simulate);
+        return extractIn(chemicalStorages(), resource, amount, simulate);
     }
 
     /** How much of an item, fluid or chemical the network holds. */
@@ -659,7 +818,7 @@ public class StorageNetwork {
     public long insert(ItemResource resource, long amount, boolean simulate) {
         if (resource.isEmpty() || amount <= 0) return 0;
         long credited = creditJobs(resource, amount, simulate);
-        return credited + insert(storages(), resource, amount - credited, simulate);
+        return credited + insertIn(storages(), resource, amount - credited, simulate, null);
     }
 
     /**
@@ -669,21 +828,19 @@ public class StorageNetwork {
     public long insertExcept(ItemResource resource, long amount, Set<ItemStorage> except) {
         if (resource.isEmpty() || amount <= 0) return 0;
         long credited = creditJobs(resource, amount, false);
-        List<ItemStorage> list = new ArrayList<>(storages());
-        list.removeAll(except);
-        return credited + insert(list, resource, amount - credited, false);
+        return credited + insertIn(storages(), resource, amount - credited, false, except);
     }
 
     /** @return how many were removed. Lowest-priority storages are drained first. */
     public long extract(ItemResource resource, long amount, boolean simulate) {
-        return extract(storages(), resource, amount, simulate);
+        return extractIn(storages(), resource, amount, simulate);
     }
 
     /** Inserts fluid (millibuckets), like {@link #insert}: jobs waiting for it take it first. */
     public long insertFluid(FluidResource resource, long amount, boolean simulate) {
         if (resource.isEmpty() || amount <= 0) return 0;
         long credited = creditJobs(resource, amount, simulate);
-        return credited + insert(fluidStorages(), resource, amount - credited, simulate);
+        return credited + insertIn(fluidStorages(), resource, amount - credited, simulate, null);
     }
 
     // ------------------------------------------------------------- items or fluids (for crafting)
@@ -697,9 +854,9 @@ public class StorageNetwork {
 
     /** Puts an item or a fluid straight into storage, past any job waiting for it (a job's own results). */
     public long store(Resource resource, long amount, boolean simulate) {
-        if (resource instanceof FluidResource fluid) return insert(fluidStorages(), fluid, amount, simulate);
-        if (resource instanceof dev.ironvault.storage.ChemicalResource chemical) return insert(chemicalStorages(), chemical, amount, simulate);
-        return insert(storages(), (ItemResource) resource, amount, simulate);
+        if (resource instanceof FluidResource fluid) return insertIn(fluidStorages(), fluid, amount, simulate, null);
+        if (resource instanceof dev.ironvault.storage.ChemicalResource chemical) return insertIn(chemicalStorages(), chemical, amount, simulate, null);
+        return insertIn(storages(), (ItemResource) resource, amount, simulate, null);
     }
 
     public long extractAny(Resource resource, long amount, boolean simulate) {
@@ -718,12 +875,148 @@ public class StorageNetwork {
 
     /** Extracts fluid (millibuckets), like {@link #extract}. */
     public long extractFluid(FluidResource resource, long amount, boolean simulate) {
-        return extract(fluidStorages(), resource, amount, simulate);
+        return extractIn(fluidStorages(), resource, amount, simulate);
+    }
+
+    // ------------------------------------------------------------- through the index where there is one
+
+    private <R extends Resource> Map<R, Long> snapshotOf(List<? extends ResourceStorage<R>> list) {
+        ContentIndex<R> index = indexOf(list);
+        if (index == null) return snapshot(list);
+        long profile = dev.ironvault.TickProfiler.begin();
+        Map<R, Long> out = new HashMap<>(index.totals());
+        dev.ironvault.TickProfiler.end("network: totals of everything stored", profile);
+        return out;
+    }
+
+    private <R extends Resource> long countIn(List<? extends ResourceStorage<R>> list, R resource) {
+        ContentIndex<R> index = indexOf(list);
+        return index == null ? count(list, resource) : index.amount(resource);
+    }
+
+    /**
+     * Inserts like {@link #insert(List, Resource, long, boolean)}, skipping {@code except}: with an index, the first pass
+     * (storages that prefer the resource) visits only those holding it and disks with a filter of their own, and the
+     * second skips, without a lookup, disks with no room for a kind they don't hold.
+     */
+    private <R extends Resource> long insertIn(List<? extends ResourceStorage<R>> list, R resource, long amount, boolean simulate,
+                                               @Nullable Set<? extends ResourceStorage<?>> except) {
+        if (resource.isEmpty() || amount <= 0) return 0;
+        ContentIndex<R> index = indexOf(list);
+        if (index == null) {
+            if (except == null) return insert(list, resource, amount, simulate);
+            List<ResourceStorage<R>> rest = new ArrayList<>(list);
+            rest.removeAll(except);
+            return insert(rest, resource, amount, simulate);
+        }
+        long remaining = amount;
+        it.unimi.dsi.fastutil.ints.IntSet holders = index.holders(resource);
+        it.unimi.dsi.fastutil.ints.IntArrayList first = new it.unimi.dsi.fastutil.ints.IntArrayList(holders);
+        for (int pos : index.preferring()) if (!holders.contains(pos)) first.add(pos);
+        int[] order = first.toIntArray();
+        java.util.Arrays.sort(order);
+        for (int pos : order) {
+            if (remaining <= 0) break;
+            ResourceStorage<R> s = list.get(pos);
+            if (except != null && except.contains(s) || !s.prefers(resource)) continue;
+            remaining -= insertAt(index, pos, s, resource, remaining, simulate);
+        }
+        for (int pos = 0, n = list.size(); pos < n && remaining > 0; pos++) {
+            ResourceStorage<R> s = list.get(pos);
+            if (except != null && except.contains(s)) continue;
+            if (s instanceof InventoryStorage<?> disk && !holders.contains(pos) && !disk.roomForNewKind()) continue;
+            remaining -= insertAt(index, pos, s, resource, remaining, simulate);
+        }
+        return amount - remaining;
+    }
+
+    private static <R extends Resource> long insertAt(ContentIndex<R> index, int pos, ResourceStorage<R> s, R resource, long amount, boolean simulate) {
+        long got = s.insert(resource, amount, simulate);
+        if (!simulate && got > 0 && index.isPolled(pos) && s.holdsWhatItTakes()) index.movedThrough(pos, resource, got);
+        return got;
+    }
+
+    /** Extracts like {@link #extract(List, Resource, long, boolean)}: with an index, only from the storages holding it. */
+    private <R extends Resource> long extractIn(List<? extends ResourceStorage<R>> list, R resource, long amount, boolean simulate) {
+        if (resource.isEmpty() || amount <= 0) return 0;
+        ContentIndex<R> index = indexOf(list);
+        if (index == null) return extract(list, resource, amount, simulate);
+        it.unimi.dsi.fastutil.ints.IntSet holders = index.holders(resource);
+        if (holders.isEmpty()) return 0;
+        int[] order = holders.toIntArray();
+        java.util.Arrays.sort(order);
+        long remaining = amount;
+        for (int i = order.length - 1; i >= 0 && remaining > 0; i--) {
+            int pos = order[i];
+            long got = list.get(pos).extract(resource, remaining, simulate);
+            if (!simulate && got > 0 && index.isPolled(pos)) index.movedThrough(pos, resource, -got);
+            remaining -= got;
+        }
+        return amount - remaining;
+    }
+
+    /** What the network holds of each item, read-only and live: no copy (a copy without an index). */
+    public Map<ItemResource, Long> itemTotals() {
+        storages();
+        return itemIndex == null ? snapshot() : itemIndex.totals();
+    }
+
+    public Map<FluidResource, Long> fluidTotals() {
+        fluidStorages();
+        return fluidIndex == null ? fluidSnapshot() : fluidIndex.totals();
+    }
+
+    public Map<dev.ironvault.storage.ChemicalResource, Long> chemicalTotals() {
+        chemicalStorages();
+        return chemicalIndex == null ? chemicalSnapshot() : chemicalIndex.totals();
+    }
+
+    /**
+     * Everything stored, items, fluids and chemicals, for planning: read-only and live, without copying (see
+     * {@link NetworkStock}). {@link #resourceSnapshot()} is a copy that stays as it was.
+     */
+    public Map<Resource, Long> resourceStock() {
+        return new NetworkStock(this);
+    }
+
+    /**
+     * Where a terminal's view of the network's items stands: which index and how many changes it had seen. With
+     * {@link #itemChangesSince} it learns only what changed since, not by comparing every kind.
+     */
+    public record ItemSync(@Nullable Object index, long changes) {
+        public static final ItemSync NONE = new ItemSync(null, -1);
+    }
+
+    /** Where the network's items stand now, for {@link #itemChangesSince}. */
+    public ItemSync itemSyncPoint() {
+        storages();
+        return itemIndex == null ? ItemSync.NONE : new ItemSync(itemIndex, itemIndex.changeCount());
+    }
+
+    /** The kinds of item whose amounts changed since {@code since}, or null if they can't be told (compare everything). */
+    public @Nullable Set<ItemResource> itemChangesSince(ItemSync since) {
+        storages();
+        if (itemIndex == null || since.index() != itemIndex) return null;
+        return itemIndex.changedSince(since.changes());
+    }
+
+    /** The kinds of item stored with this item as their base (its variants), from the index: no scan of every kind. */
+    public Set<ItemResource> itemVariants(net.minecraft.world.item.Item item) {
+        storages();
+        return itemIndex == null ? Set.of() : Set.copyOf(itemIndex.variants(item));
+    }
+
+    /** Changes whenever a kind of item appears in or leaves the network's storage (-1 without an index). */
+    public long itemKindsVersion() {
+        storages();
+        return itemIndex == null ? -1 : itemIndex.kindsVersion();
     }
 
     private static <R extends Resource> Map<R, Long> snapshot(List<? extends ResourceStorage<R>> storages) {
+        long profile = dev.ironvault.TickProfiler.begin();
         Map<R, Long> out = new HashMap<>();
         for (ResourceStorage<R> s : storages) s.collect(out);
+        dev.ironvault.TickProfiler.end("network: totals of everything stored", profile);
         return out;
     }
 

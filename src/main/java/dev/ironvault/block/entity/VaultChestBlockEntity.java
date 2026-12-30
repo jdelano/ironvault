@@ -73,6 +73,13 @@ public class VaultChestBlockEntity extends BlockEntity implements MenuProvider, 
     public VaultChestBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.VAULT_CHEST.get(), pos, state);
     }
+    /** Removed (broken, replaced, or its chunk unloaded): the network stops using what it offered at once. */
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        dev.ironvault.network.StorageNetwork.storagesChanged(level, worldPosition);
+    }
+
 
     public SimpleContainer getDisk() {
         return disk;

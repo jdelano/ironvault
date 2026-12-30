@@ -139,6 +139,15 @@ public class CraftingJob {
 
     /** As {@link #start(CraftingPlan, StorageNetwork, UUID)}, for a job a Job Requester asked for. */
     public static @Nullable CraftingJob start(CraftingPlan plan, StorageNetwork network, @Nullable UUID requester, @Nullable Source source) {
+        long profile = dev.ironvault.TickProfiler.begin();
+        try {
+            return startNow(plan, network, requester, source);
+        } finally {
+            dev.ironvault.TickProfiler.end("network: starting a crafting job", profile);
+        }
+    }
+
+    private static @Nullable CraftingJob startNow(CraftingPlan plan, StorageNetwork network, @Nullable UUID requester, @Nullable Source source) {
         Map<Resource, Long> taken = new LinkedHashMap<>();
         for (Map.Entry<Resource, Long> e : plan.reserve.entrySet()) {
             long got = network.extractAny(e.getKey(), e.getValue(), false);

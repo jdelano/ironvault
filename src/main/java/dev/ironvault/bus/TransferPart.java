@@ -104,6 +104,7 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
     private boolean crafting;
     private long craftCheckAt;
     private int cooldown;
+    private boolean started;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -279,6 +280,10 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
             pulse = powered && !wasPowered;
             wasPowered = powered;
         }
+        if (!started) {
+            started = true;
+            cooldown = firstCountdown(interval());
+        }
         if (--cooldown > 0 && !pulse) return;
         cooldown = interval();
         StorageNetwork network = network();
@@ -358,7 +363,7 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
                 fits = target.insert(res, amount, sim);
             }
             if (fits <= 0) continue;
-            int result = JobRequesterBlockEntity.request(network, source, res, fits, 0, network.resourceSnapshot(), patterns);
+            int result = JobRequesterBlockEntity.request(network, source, res, fits, 0, network.resourceStock(), patterns);
             if (result == JobRequesterBlockEntity.STATUS_CRAFTING) {
                 crafting = true;
                 return;
@@ -474,21 +479,58 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
         }
     }
 
-    private void exportTo(StorageNetwork network, ResourceHandler<ItemResource> target) {
-        if (whitelist && filter.isEmpty() && tags.isEmpty()) return;
-        int budget = itemsPerTransfer();
-        Map<ItemResource, Long> stock = network.snapshot();
-        // Listed items in filter order first, so the first slots get served first. A set, so a network with thousands of
-        // kinds (each perhaps carrying a lot of data) isn't compared kind against kind.
+    /** Bumped whenever the filter or its settings change: the export order is worked out again. */
+    private int filterStamp;
+    private java.util.@org.jspecify.annotations.Nullable List<ItemResource> cachedOrder;
+    private @org.jspecify.annotations.Nullable StorageNetwork orderNetwork;
+    private long orderKinds;
+    private int orderStamp;
+
+    @Override
+    protected void setChanged() {
+        filterStamp++;
+        super.setChanged();
+    }
+
+    /**
+     * What an Exporter sends, in order: listed items in filter order first (with all their variants), so the first slots
+     * get served first, then anything else the filter lets through. With only listed items, they're looked up in the
+     * network's index; with tags, mods or a block list every kind has to be checked, so that's kept until a kind appears
+     * in or leaves the network, or the filter changes.
+     */
+    private java.util.List<ItemResource> exportOrder(StorageNetwork network) {
+        if (whitelist && tags.isEmpty()) {
+            java.util.Set<ItemResource> order = new java.util.LinkedHashSet<>();
+            for (int i = 0; i < FILTER_SLOTS; i++) {
+                ItemStack f = filter.getItem(i);
+                if (!f.isEmpty()) order.addAll(network.itemVariants(f.getItem()));
+            }
+            return new java.util.ArrayList<>(order);
+        }
+        long kinds = network.itemKindsVersion();
+        if (cachedOrder != null && orderNetwork == network && orderKinds == kinds && orderStamp == filterStamp && kinds >= 0) return cachedOrder;
+        java.util.Set<ItemResource> stock = network.snapshot().keySet();
+        // A set, so a network with thousands of kinds (each perhaps carrying a lot of data) isn't compared kind against kind
         java.util.Set<ItemResource> order = new java.util.LinkedHashSet<>();
         if (whitelist) {
             for (int i = 0; i < FILTER_SLOTS; i++) {
                 ItemStack f = filter.getItem(i);
                 if (f.isEmpty()) continue;
-                for (ItemResource res : stock.keySet()) if (res.is(f.getItem())) order.add(res);
+                for (ItemResource res : stock) if (res.is(f.getItem())) order.add(res);
             }
         }
-        for (ItemResource res : stock.keySet()) if (!order.contains(res) && matchesFilter(res)) order.add(res);
+        for (ItemResource res : stock) if (!order.contains(res) && matchesFilter(res)) order.add(res);
+        cachedOrder = new java.util.ArrayList<>(order);
+        orderNetwork = network;
+        orderKinds = kinds;
+        orderStamp = filterStamp;
+        return cachedOrder;
+    }
+
+    private void exportTo(StorageNetwork network, ResourceHandler<ItemResource> target) {
+        if (whitelist && filter.isEmpty() && tags.isEmpty()) return;
+        int budget = itemsPerTransfer();
+        java.util.List<ItemResource> order = exportOrder(network);
         // A target with no empty slot can only take more of what it already holds, so only those are worth trying (with
         // thousands of kinds in the network, trying each against a full chest would take most of a tick)
         java.util.Set<ItemResource> present = new java.util.HashSet<>();
@@ -562,6 +604,7 @@ public class TransferPart extends Part implements MenuProvider, QuickInsertTarge
 
     @Override
     public void load(ValueInput input) {
+        filterStamp++;
         filter.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("filter"), filter.getItems());
         upgrades.getItems().clear();

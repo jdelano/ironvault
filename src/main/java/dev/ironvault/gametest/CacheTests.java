@@ -17,10 +17,13 @@ import dev.ironvault.setup.ModItems;
 import dev.ironvault.storage.InventoryStorage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.Item;
@@ -46,6 +49,155 @@ final class CacheTests {
     static void register(DeferredRegister<Consumer<GameTestHelper>> tests) {
         tests.register("network_keeps_storage_lists", () -> CacheTests::keepsStorageLists);
         tests.register("stress_big_network", () -> CacheTests::bigNetwork);
+        tests.register("network_index_matches_storage", () -> CacheTests::indexMatchesStorage);
+        tests.register("terminal_syncs_only_changes", () -> CacheTests::terminalSyncsChanges);
+        tests.register("plain_cables_stop_ticking", () -> CacheTests::plainCablesStopTicking);
+    }
+
+    /** What the storages really hold, counted the slow way: every storage, every kind. */
+    private static Map<ItemResource, Long> bruteForce(StorageNetwork net) {
+        Map<ItemResource, Long> out = new java.util.HashMap<>();
+        for (ItemStorage s : net.storages()) s.collect(out);
+        out.values().removeIf(v -> v <= 0);
+        return out;
+    }
+
+    /**
+     * The network's index agrees with its storages after a long run of random inserts and extracts across disks, named
+     * variants, a void and a chest behind a Storage Bus; sees a chest filled by hand within its poll; sees a disk emptied;
+     * and finds an item's variants.
+     */
+    private static void indexMatchesStorage(GameTestHelper h) {
+        IronvaultGameTests.powered(h, new BlockPos(0, 1, 0));
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.ADVANCED_DISK_DRIVE.get());
+        h.setBlock(new BlockPos(2, 1, 0), ModBlocks.DISK_DRIVE.get());
+        IronvaultGameTests.part(h, new BlockPos(3, 1, 0), Direction.EAST, PartType.STORAGE_BUS);
+        h.setBlock(new BlockPos(4, 1, 0), Blocks.CHEST);
+        DiskDriveBlockEntity voiding = h.getBlockEntity(new BlockPos(1, 1, 0), DiskDriveBlockEntity.class);
+        DiskDriveBlockEntity plain = h.getBlockEntity(new BlockPos(2, 1, 0), DiskDriveBlockEntity.class);
+        ChestBlockEntity chest = h.getBlockEntity(new BlockPos(4, 1, 0), ChestBlockEntity.class);
+        voiding.getDisks().setItem(0, new ItemStack(ModItems.COPPER_DISK.get()));
+        voiding.filter().setItem(0, new ItemStack(Items.COBBLESTONE));
+        voiding.filter().toggleVoid();
+        voiding.setPriority(30);
+        for (int i = 0; i < 3; i++) plain.getDisks().setItem(i, new ItemStack(ModItems.COPPER_DISK.get()));
+        StorageNetwork net = network(h, new BlockPos(1, 1, 0));
+
+        List<ItemResource> kinds = new ArrayList<>();
+        for (Item item : List.of(Items.COBBLESTONE, Items.DIRT, Items.IRON_INGOT, Items.DIAMOND, Items.STICK, Items.APPLE)) kinds.add(ItemResource.of(item));
+        for (int i = 0; i < 6; i++) {
+            ItemStack named = new ItemStack(Items.PAPER);
+            named.set(DataComponents.CUSTOM_NAME, Component.literal("Note " + i));
+            kinds.add(ItemResource.of(named));
+        }
+        java.util.Random random = new java.util.Random(42);
+        for (int step = 0; step < 2_000; step++) {
+            ItemResource r = kinds.get(random.nextInt(kinds.size()));
+            long n = 1 + random.nextInt(300);
+            if (random.nextInt(3) > 0) net.insert(r, n, false);
+            else net.extract(r, n, false);
+            if (step % 97 == 0) {
+                Map<ItemResource, Long> real = bruteForce(net);
+                for (ItemResource k : kinds) {
+                    h.assertValueEqual(net.count(k), real.getOrDefault(k, 0L), "step " + step + ": the index counts " + k + " as the storages hold it");
+                }
+                h.assertTrue(net.snapshot().equals(real), "step " + step + ": the index's totals are what the storages hold");
+            }
+        }
+        h.assertTrue(net.itemVariants(Items.PAPER).size() >= 1 && net.itemVariants(Items.PAPER).stream().allMatch(r -> r.is(Items.PAPER)),
+                "an item's variants are found in the index");
+        h.assertTrue(net.itemVariants(Items.PAPER).equals(new java.util.HashSet<>(bruteForce(net).keySet().stream().filter(r -> r.is(Items.PAPER)).toList())),
+                "all of them");
+
+        // A disk emptied without the network (its inventory cleared)
+        java.util.UUID id = plain.getDisks().getItem(0).get(dev.ironvault.setup.ModComponents.DISK_ID.get());
+        h.assertTrue(id != null, "the disk has its id");
+        dev.ironvault.storage.DiskSavedData.get(h.getLevel().getServer()).getOrCreate(id).clear();
+        h.assertTrue(net.snapshot().equals(bruteForce(net)), "a disk emptied is seen at once");
+
+        // A chest behind the Storage Bus filled by hand, read after quiet ticks (nothing else uses the network): whatever
+        // tick the read falls on, it's seen
+        chest.setItem(0, new ItemStack(Items.EMERALD, 7));
+        h.startSequence()
+                .thenIdle(6)
+                .thenExecute(() -> {
+                    h.assertValueEqual(net.count(ItemResource.of(Items.EMERALD)), 7L, "a chest filled by hand is counted after 6 quiet ticks");
+                    chest.setItem(1, new ItemStack(Items.REDSTONE, 4));
+                })
+                .thenIdle(7)
+                .thenExecute(() -> {
+                    h.assertValueEqual(net.count(ItemResource.of(Items.REDSTONE)), 4L, "and again after 7");
+                    chest.setItem(2, new ItemStack(Items.LAPIS_LAZULI, 3));
+                })
+                .thenIdle(8)
+                .thenExecute(() -> {
+                    h.assertValueEqual(net.count(ItemResource.of(Items.LAPIS_LAZULI)), 3L, "and after 8");
+                    chest.setItem(1, ItemStack.EMPTY);
+                    chest.setItem(2, ItemStack.EMPTY);
+                })
+                .thenIdle(6)
+                .thenExecute(() -> {
+                    h.assertValueEqual(net.count(ItemResource.of(Items.EMERALD)), 7L, "a chest filled by hand is counted within a few ticks");
+                    h.assertValueEqual(net.extract(ItemResource.of(Items.EMERALD), 3, false), 3L, "and taken from");
+                    h.assertValueEqual(chest.countItem(Items.EMERALD), 4, "out of the chest");
+                    h.assertValueEqual(net.count(ItemResource.of(Items.EMERALD)), 4L, "and counted down at once");
+                    h.assertTrue(net.snapshot().equals(bruteForce(net)), "the index still agrees with the storages");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A terminal told only what changed since its last update ends up showing exactly what the network holds, through
+     * inserts, extracts, a kind running out and a new one arriving; and one that fell too far behind compares everything.
+     */
+    private static void terminalSyncsChanges(GameTestHelper h) {
+        StorageNetwork net = IronvaultGameTests.diskNetwork(h);
+        var registries = h.getLevel().registryAccess();
+        for (Item item : List.of(Items.COBBLESTONE, Items.DIRT, Items.IRON_INGOT)) net.insert(ItemResource.of(item), 100, false);
+        dev.ironvault.menu.GridSync sync = new dev.ironvault.menu.GridSync();
+        dev.ironvault.menu.GridSync.Contents client = new dev.ironvault.menu.GridSync.Contents();
+        StorageNetwork.ItemSync synced = StorageNetwork.ItemSync.NONE;
+        for (int round = 0; round < 4; round++) {
+            StorageNetwork.ItemSync point = net.itemSyncPoint();
+            java.util.Set<ItemResource> changed = net.itemChangesSince(synced);
+            if (round > 0) h.assertTrue(changed != null, "round " + round + ": the changes since the last update are known");
+            var update = sync.next(0, true, true, true, net.itemTotals(), changed, Map.of(), Map.of(), java.util.Set.of(), registries);
+            if (update != null) client.apply(update);
+            h.assertTrue(!sync.hasMore(), "one update is enough");
+            synced = point;
+            h.assertTrue(client.items().equals(net.snapshot()), "round " + round + ": the terminal shows what the network holds");
+            switch (round) {
+                case 0 -> {
+                    net.insert(ItemResource.of(Items.DIRT), 5, false);
+                    net.extract(ItemResource.of(Items.COBBLESTONE), 100, false);
+                }
+                case 1 -> net.insert(ItemResource.of(Items.DIAMOND), 2, false);
+                case 2 -> {
+                    net.insert(ItemResource.of(Items.IRON_INGOT), 1, false);
+                    net.extract(ItemResource.of(Items.IRON_INGOT), 1, false);
+                }
+                default -> {
+                }
+            }
+        }
+        h.assertTrue(net.itemChangesSince(new StorageNetwork.ItemSync(new Object(), 0)) == null, "another index's point: compare everything");
+        h.succeed();
+    }
+
+    /** A plain cable stops being ticked after its first tick; one given a part is ticked again, and the part works. */
+    private static void plainCablesStopTicking(GameTestHelper h) {
+        BlockPos at = new BlockPos(1, 1, 0);
+        h.setBlock(at, ModBlocks.CABLE.get());
+        h.startSequence()
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    h.assertTrue(!h.getBlockState(at).getValue(dev.ironvault.bus.CableBusBlock.TICKING), "a cable with no parts isn't ticked");
+                    IronvaultGameTests.part(h, at, Direction.WEST, PartType.LEVEL_EMITTER);
+                    h.assertTrue(h.getBlockState(at).getValue(dev.ironvault.bus.CableBusBlock.TICKING), "given a part, it's ticked again");
+                })
+                .thenIdle(2)
+                .thenExecute(() -> h.assertTrue(h.getBlockState(at).getValue(dev.ironvault.bus.CableBusBlock.TICKING), "and stays so"))
+                .thenSucceed();
     }
 
     /**

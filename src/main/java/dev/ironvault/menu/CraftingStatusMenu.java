@@ -163,10 +163,13 @@ public class CraftingStatusMenu extends AbstractContainerMenu implements Termina
 
     @Override
     public void broadcastChanges() {
+        long profile = dev.ironvault.TickProfiler.begin();
         super.broadcastChanges();
-        if (player == null || host == null || --syncTimer > 0) return;
-        syncTimer = SYNC_INTERVAL;
-        refresh();
+        if (player != null && host != null && --syncTimer <= 0) {
+            syncTimer = SYNC_INTERVAL;
+            refresh();
+        }
+        dev.ironvault.TickProfiler.end("terminal window open: CraftingStatusMenu", profile);
     }
 
     /** Rebuilds the list (server) and sends it if it changed. */

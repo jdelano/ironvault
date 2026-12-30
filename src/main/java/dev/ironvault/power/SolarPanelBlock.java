@@ -63,8 +63,8 @@ public class SolarPanelBlock extends BaseEntityBlock implements Generator {
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         if (level.isClientSide()) return null;
-        return (lvl, pos, st, be) -> {
+        return dev.ironvault.TickProfiler.wrap((lvl, pos, st, be) -> {
             if (be instanceof SolarPanelBlockEntity panel) panel.serverTick();
-        };
+        });
     }
 }

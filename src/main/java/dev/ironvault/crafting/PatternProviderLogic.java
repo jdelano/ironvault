@@ -120,6 +120,7 @@ public class PatternProviderLogic {
             public void setChanged() {
                 super.setChanged();
                 host.markChanged();
+                dev.ironvault.network.StorageNetwork.patternsChanged(host.level(), host.pos());
             }
         };
     }
@@ -204,6 +205,8 @@ public class PatternProviderLogic {
             public void setChanged() {
                 super.setChanged();
                 host.markChanged();
+                // Stack Upgrades open rows of patterns
+                dev.ironvault.network.StorageNetwork.patternsChanged(host.level(), host.pos());
             }
         };
         this.energy = new dev.ironvault.power.EnergySupply(host::level, host::pos, host::machineSides, host::markChanged);
@@ -700,7 +703,8 @@ public class PatternProviderLogic {
                 }
             }
         }
-        if (level.getGameTime() % PULL_INTERVAL == 0) pullResults(network);
+        // Spread by position, so a base's providers don't all look into their machines on the same tick
+        if (Math.floorMod(level.getGameTime() + Long.hashCode(host.pos().asLong()), PULL_INTERVAL) == 0) pullResults(network);
     }
 
     /**
@@ -814,6 +818,7 @@ public class PatternProviderLogic {
     }
 
     public void load(ValueInput input) {
+        dev.ironvault.network.StorageNetwork.patternsChanged(host.level(), host.pos());
         patterns.getItems().clear();
         ContainerHelper.loadAllItems(input.childOrEmpty("patterns"), patterns.getItems());
         if (upgrades.getContainerSize() > 0) {

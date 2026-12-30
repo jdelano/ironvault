@@ -89,6 +89,8 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         public ItemStack removeItemNoUpdate(int slot) {
             flushCell(slot);
             ItemStack taken = super.removeItemNoUpdate(slot);
+            upkeep = -1;
+            energyDisks = null;
             StorageNetwork.storagesChanged(level, worldPosition);
             return taken;
         }
@@ -115,11 +117,16 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
             DiskDriveBlockEntity.this.setChanged();
             usageDirty = true;
             syncDirty = true;
+            upkeep = -1;
+            energyDisks = null;
             // A disk went in or out: the network's storages are different
             StorageNetwork.storagesChanged(level, worldPosition);
         }
     };
     private boolean usageDirty = true;
+    /** The drive's upkeep and its FE disks, kept until a disk goes in or out (the network asks every tick). */
+    private int upkeep = -1;
+    private @Nullable List<DiskEnergy> energyDisks;
     /** Other mods' cells in the slots, mounted while they stay there (see {@link #cell}). */
     private final @Nullable MountedCell[] cells = new MountedCell[ADVANCED_SLOTS];
     /** The light each cell's bay last showed, to re-send the front when one changes. */
@@ -158,6 +165,13 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
     public DiskDriveBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.DISK_DRIVE.get(), pos, state);
     }
+    /** Removed (broken, replaced, or its chunk unloaded): the network stops using what it offered at once. */
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        dev.ironvault.network.StorageNetwork.storagesChanged(level, worldPosition);
+    }
+
 
     public boolean isAdvanced() {
         return getBlockState().is(dev.ironvault.setup.ModBlocks.ADVANCED_DISK_DRIVE.get());
@@ -177,13 +191,18 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
     /** The FE disks in the drive, for the network's FE store. */
     public void provideEnergyDisks(Consumer<DiskEnergy> consumer) {
         if (!(level instanceof ServerLevel serverLevel)) return;
-        EnergyDiskSavedData data = null;
-        for (int i = 0; i < slots(); i++) {
-            ItemStack stack = disks.getItem(i);
-            if (!(stack.getItem() instanceof EnergyDiskItem disk)) continue;
-            if (data == null) data = EnergyDiskSavedData.get(serverLevel.getServer());
-            consumer.accept(data.handler(ensureId(stack), disk.capacity()));
+        if (energyDisks == null) {
+            List<DiskEnergy> list = new ArrayList<>();
+            EnergyDiskSavedData data = null;
+            for (int i = 0; i < slots(); i++) {
+                ItemStack stack = disks.getItem(i);
+                if (!(stack.getItem() instanceof EnergyDiskItem disk)) continue;
+                if (data == null) data = EnergyDiskSavedData.get(serverLevel.getServer());
+                list.add(data.handler(ensureId(stack), disk.capacity()));
+            }
+            energyDisks = list;
         }
+        energyDisks.forEach(consumer);
     }
 
     /** The cell in a slot, mounted on first use and kept until a different item is in the slot. Server side only. */
@@ -226,11 +245,14 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
     /** 1 FE/t for the drive (2 for the advanced one) plus 1 FE/t per disk. */
     @Override
     public int energyUpkeep() {
-        int disks = 0;
-        for (int i = 0; i < slots(); i++) {
-            if (isMedia(this.disks.getItem(i))) disks++;
+        if (upkeep < 0) {
+            int disks = 0;
+            for (int i = 0; i < slots(); i++) {
+                if (isMedia(this.disks.getItem(i))) disks++;
+            }
+            upkeep = (isAdvanced() ? 2 : 1) + disks;
         }
-        return (isAdvanced() ? 2 : 1) + disks;
+        return upkeep;
     }
 
     public SimpleContainer getDisks() {
@@ -415,6 +437,8 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         net.minecraft.world.ContainerHelper.loadAllItems(input, disks.getItems());
         filter.load(input);
         priority = Mth.clamp(input.getIntOr("priority", InventoryStorage.DEFAULT_PRIORITY), -MAX_PRIORITY, MAX_PRIORITY);
+        upkeep = -1;
+        energyDisks = null;
         StorageNetwork.storagesChanged(level, worldPosition);
         if (level != null && level.isClientSide()) {
             requestModelDataUpdate();

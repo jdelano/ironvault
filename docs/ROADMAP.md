@@ -74,7 +74,7 @@ Ferrite Bead (keeps neighbouring networks apart, power still crosses); Speed Upg
 near-instant Advanced Autocrafters (bulk crafting); terminal search by tooltip text; the IO Port mode on the Disk
 Workbench; the crafting preview's tree view; Mekanism chemicals (Applied Mekanistics' ground: chemical disks,
 terminals, buses, Interfaces with tubes, processing patterns); the in-game guide (GuideME); the Autocrafting Card in
-regular Interfaces; cheaper advanced recipes; encode and upload (pattern trees included); Pattern Access search and highlight; the Network Visualizer; kept storage lists (big networks stay fast).
+regular Interfaces; cheaper advanced recipes; encode and upload (pattern trees included); Pattern Access search and highlight; the Network Visualizer; big networks kept fast (an index of what storage holds, kept lists, terminals sending only changes, plain cables not ticking; benchmarked on a network at the size cap).
 
 ## Done since the 0.5 add-on survey
 

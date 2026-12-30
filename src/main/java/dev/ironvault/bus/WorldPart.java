@@ -74,6 +74,7 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
     private TransferPart.Redstone redstone = TransferPart.Redstone.IGNORE;
     private boolean wasPowered;
     private int cooldown;
+    private boolean started;
     /** What the last attempt found, for the window. */
     private int lastStatus = STATUS_OK;
 
@@ -200,6 +201,10 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
             boolean powered = powered();
             pulse = powered && !wasPowered;
             wasPowered = powered;
+        }
+        if (!started) {
+            started = true;
+            cooldown = firstCountdown(interval());
         }
         if (--cooldown > 0 && !pulse) return;
         cooldown = interval();

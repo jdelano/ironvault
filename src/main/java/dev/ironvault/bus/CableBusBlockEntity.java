@@ -60,6 +60,13 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
     public CableBusBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CABLE_BUS.get(), pos, state);
     }
+    /** Removed (broken, replaced, or its chunk unloaded): the network stops using what it offered at once. */
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        dev.ironvault.network.StorageNetwork.storagesChanged(level, worldPosition);
+    }
+
 
     // ------------------------------------------------------------------ contents
 
@@ -103,7 +110,17 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
         Part part = type.create(this, side);
         parts.put(side, part);
         changed(true);
+        setTicking(true);
         return part;
+    }
+
+    /** Starts or stops the bus being ticked (see {@link CableBusBlock#TICKING}), without telling the blocks around. */
+    private void setTicking(boolean on) {
+        if (level == null || level.isClientSide()) return;
+        BlockState state = getBlockState();
+        if (!state.hasProperty(CableBusBlock.TICKING) || state.getValue(CableBusBlock.TICKING) == on) return;
+        level.setBlock(worldPosition, state.setValue(CableBusBlock.TICKING, on),
+                net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE);
     }
 
     public @Nullable Part removePart(Direction side) {
@@ -191,7 +208,16 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
             if (!core && joinedElsewhere()) setCore(true);
             setChanged();
         }
-        for (Part part : List.copyOf(parts.values())) part.serverTick();
+        if (parts.isEmpty()) {
+            // Nothing to tick: stop being ticked until a part is added
+            setTicking(false);
+            return;
+        }
+        for (Part part : List.copyOf(parts.values())) {
+            long t = dev.ironvault.TickProfiler.begin();
+            part.serverTick();
+            dev.ironvault.TickProfiler.end(part.type(), t);
+        }
     }
 
     @Override
@@ -298,6 +324,7 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
         }
         shapeCache = null;
         dev.ironvault.network.StorageNetwork.storagesChanged(level, worldPosition);
+        if (!parts.isEmpty()) setTicking(true);
         if (level != null && level.isClientSide()) {
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 8);

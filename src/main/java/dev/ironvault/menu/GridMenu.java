@@ -45,6 +45,9 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
     public static final int DEFAULT_COLUMNS = 9;
     public static final int DEFAULT_ROWS = 6;
     private static final int SYNC_INTERVAL = 10;
+    /** Where the network's items stood at the last update that went out whole. */
+    private StorageNetwork.ItemSync syncedItems = StorageNetwork.ItemSync.NONE;
+    private boolean staggered;
 
     protected final Inventory playerInventory;
     protected final @Nullable GridHost host;
@@ -332,15 +335,25 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
 
     @Override
     public void broadcastChanges() {
+        long profile = dev.ironvault.TickProfiler.begin();
+        try {
+            broadcastNow();
+        } finally {
+            if (profile != 0L) dev.ironvault.TickProfiler.end("terminal window open: " + getClass().getSimpleName(), profile);
+        }
+    }
+
+    private void broadcastNow() {
         super.broadcastChanges();
         if (host == null || !(playerInventory.player instanceof ServerPlayer player)) return;
         if (!forceSync && ++syncTimer < SYNC_INTERVAL) return;
         syncTimer = 0;
         forceSync = false;
         StorageNetwork network = host.getNetwork();
-        Map<ItemResource, Long> snapshot = network == null ? Map.of() : network.snapshot();
-        Map<FluidResource, Long> fluids = network == null ? Map.of() : network.fluidSnapshot();
-        Map<dev.ironvault.storage.ChemicalResource, Long> chemicals = network == null ? Map.of() : network.chemicalSnapshot();
+        // Read-only live views: the sync only reads them, so nothing is copied
+        Map<ItemResource, Long> snapshot = network == null ? Map.of() : network.itemTotals();
+        Map<FluidResource, Long> fluids = network == null ? Map.of() : network.fluidTotals();
+        Map<dev.ironvault.storage.ChemicalResource, Long> chemicals = network == null ? Map.of() : network.chemicalTotals();
         // A terminal alone on its network (on the side of an empty space, or with nothing next to it) isn't connected to
         // anything; a Vault Chest on its own is its own storage, so it counts as connected
         boolean connected = network != null && (network.size() > 1
@@ -351,11 +364,23 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         if (network != null) {
             for (var key : network.patterns().keySet()) if (key instanceof ItemResource item) craftables.add(item);
         }
-        GridContentsPayload update = sync.next(containerId, connected, powered, storage, snapshot, fluids, chemicals, craftables,
+        // Only what changed since the last update that went out whole, where the network can tell
+        StorageNetwork.ItemSync point = network == null ? StorageNetwork.ItemSync.NONE : network.itemSyncPoint();
+        java.util.Set<ItemResource> changed = network == null ? null : network.itemChangesSince(syncedItems);
+        GridContentsPayload update = sync.next(containerId, connected, powered, storage, snapshot, changed, fluids, chemicals, craftables,
                 player.level().registryAccess());
         if (update != null) PacketDistributor.sendToPlayer(player, update);
         // A big change goes out a piece at a time, one piece a tick
-        if (sync.hasMore()) forceSync = true;
+        if (sync.hasMore()) {
+            forceSync = true;
+        } else {
+            syncedItems = point;
+            // Spread players' terminals over the interval rather than all syncing on the same tick
+            if (!staggered) {
+                staggered = true;
+                syncTimer = Math.floorMod(player.getId(), SYNC_INTERVAL);
+            }
+        }
     }
 
     /** Fills the fluid container on the cursor from the network, or empties it into the network. */
@@ -531,7 +556,7 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
             reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.NO_NETWORK, null, dev.ironvault.packet.CraftPlanPayload.Memory.NONE);
             return;
         }
-        dev.ironvault.crafting.CraftingPlan plan = network.plan(resource, amount, network.resourceSnapshot(), network.patterns());
+        dev.ironvault.crafting.CraftingPlan plan = network.plan(resource, amount, network.resourceStock(), network.patterns());
         List<dev.ironvault.crafting.AutocrafterBlockEntity> crafters = network.autocrafters();
         long bestItems = 0;
         int bestTypes = 0;

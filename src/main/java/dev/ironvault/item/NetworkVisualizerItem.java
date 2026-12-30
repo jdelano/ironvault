@@ -84,6 +84,12 @@ public class NetworkVisualizerItem extends Item {
 
     @Override
     public void inventoryTick(ItemStack stack, ServerLevel level, Entity owner, @Nullable EquipmentSlot slot) {
+        long profile = dev.ironvault.TickProfiler.begin();
+        tickHeld(stack, level, owner, slot);
+        dev.ironvault.TickProfiler.end("Network Visualizer held (per player)", profile);
+    }
+
+    private void tickHeld(ItemStack stack, ServerLevel level, Entity owner, @Nullable EquipmentSlot slot) {
         if (!(owner instanceof ServerPlayer player)) return;
         if (player.getMainHandItem() != stack && player.getOffhandItem() != stack) return;
         if ((level.getGameTime() + player.getId()) % INTERVAL != 0) return;

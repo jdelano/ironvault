@@ -63,8 +63,20 @@ public final class GridSync {
                                               Map<ItemResource, Long> snapshot, Map<FluidResource, Long> fluidSnapshot,
                                               Map<dev.ironvault.storage.ChemicalResource, Long> chemicalSnapshot,
                                               Set<ItemResource> craftables, RegistryAccess registries) {
+        return next(containerId, connected, powered, storage, snapshot, null, fluidSnapshot, chemicalSnapshot, craftables, registries);
+    }
+
+    /**
+     * The same, told which items changed since the last update that went out whole ({@code changedItems}, or null to
+     * compare every item): a network with thousands of kinds is then compared only where it changed.
+     */
+    public @Nullable GridContentsPayload next(int containerId, boolean connected, boolean powered, boolean storage,
+                                              Map<ItemResource, Long> snapshot, @Nullable Set<ItemResource> changedItems,
+                                              Map<FluidResource, Long> fluidSnapshot,
+                                              Map<dev.ironvault.storage.ChemicalResource, Long> chemicalSnapshot,
+                                              Set<ItemResource> craftables, RegistryAccess registries) {
         more = false;
-        List<GridUpdate> changes = itemChanges(snapshot, registries);
+        List<GridUpdate> changes = changedItems != null && sentAny ? itemChangesOf(snapshot, changedItems, registries) : itemChanges(snapshot, registries);
         List<FluidEntry> fluidChanges = fluidChanges(fluidSnapshot);
         List<dev.ironvault.packet.ChemicalEntry> chemicalChanges = chemicalChanges(chemicalSnapshot);
         boolean craftablesChanged = !craftables.equals(this.craftables);
@@ -115,6 +127,44 @@ public final class GridSync {
             Integer serial = serials.remove(res);
             if (serial != null) out.add(new GridUpdate(serial, Optional.empty(), 0));
             bytes += ENTRY_BYTES;
+        }
+        return out;
+    }
+
+    /** Like {@link #itemChanges}, looking only at the items that changed. */
+    private List<GridUpdate> itemChangesOf(Map<ItemResource, Long> now, Set<ItemResource> changed, RegistryAccess registries) {
+        List<GridUpdate> out = new ArrayList<>();
+        int bytes = 0;
+        for (ItemResource res : changed) {
+            Long amount = now.get(res);
+            if (amount == null || amount <= 0) {
+                if (!items.containsKey(res)) continue;
+                if (!out.isEmpty() && (bytes + ENTRY_BYTES > MAX_BYTES || out.size() >= MAX_ENTRIES)) {
+                    more = true;
+                    return out;
+                }
+                items.remove(res);
+                Integer serial = serials.remove(res);
+                if (serial != null) out.add(new GridUpdate(serial, Optional.empty(), 0));
+                bytes += ENTRY_BYTES;
+                continue;
+            }
+            if (amount.equals(items.get(res))) continue;
+            Integer serial = serials.get(res);
+            int cost = ENTRY_BYTES + (serial == null ? size(res, registries) : 0);
+            if (!out.isEmpty() && (bytes + cost > MAX_BYTES || out.size() >= MAX_ENTRIES)) {
+                more = true;
+                return out;
+            }
+            if (serial == null) {
+                serial = nextSerial++;
+                serials.put(res, serial);
+                out.add(new GridUpdate(serial, Optional.of(res), amount));
+            } else {
+                out.add(new GridUpdate(serial, Optional.empty(), amount));
+            }
+            items.put(res, amount);
+            bytes += cost;
         }
         return out;
     }

@@ -87,6 +87,15 @@ public final class WirelessCards {
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.isSpectator() || !player.isAlive()) return;
+        long profile = dev.ironvault.TickProfiler.begin();
+        try {
+            cards(player);
+        } finally {
+            dev.ironvault.TickProfiler.end("wireless terminal cards (per player)", profile);
+        }
+    }
+
+    private static void cards(ServerPlayer player) {
         long time = player.level().getGameTime();
         if (time % MAGNET_INTERVAL == 0) {
             ItemStack terminal = find(player, UpgradeItem.Type.MAGNET);

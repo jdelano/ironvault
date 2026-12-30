@@ -36,6 +36,23 @@ public interface ResourceStorage<R extends Resource> {
         return contains(resource);
     }
 
+    /**
+     * Whether {@link #prefers} can be true for a resource this storage holds none of (a void that takes listed overflow, a
+     * cell partitioned to some items, an Autocrafter's input wanting its ingredients). The network asks such storages
+     * about every resource it puts away; others only about what they hold.
+     */
+    default boolean mayPreferUnheld() {
+        return false;
+    }
+
+    /**
+     * Whether what this storage accepts stays in it: false for a void, or for something that passes items on. The
+     * network's index counts what goes into such a storage only when it next looks.
+     */
+    default boolean holdsWhatItTakes() {
+        return true;
+    }
+
     /** Storages with a higher priority are filled first. */
     default int priority() {
         return 0;

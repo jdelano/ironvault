@@ -47,10 +47,13 @@ public final class CardCrafting {
     public static int request(StorageNetwork network, CraftingJob.Source source, Resource item, int amount, @Nullable PatternData extra) {
         Map<Resource, List<PatternData>> patterns = network.patterns();
         if (extra != null) {
-            List<PatternData> list = patterns.computeIfAbsent(extra.mainOutput(), k -> new ArrayList<>());
+            // The network's patterns are shared and kept: add the device's own to a copy
+            patterns = new java.util.HashMap<>(patterns);
+            List<PatternData> list = new ArrayList<>(patterns.getOrDefault(extra.mainOutput(), List.of()));
             if (!list.contains(extra)) list.addFirst(extra);
+            patterns.put(extra.mainOutput(), list);
         }
         if (!patterns.containsKey(item)) return JobRequesterBlockEntity.STATUS_NO_PATTERN;
-        return JobRequesterBlockEntity.request(network, source, item, amount, 0, network.resourceSnapshot(), patterns);
+        return JobRequesterBlockEntity.request(network, source, item, amount, 0, network.resourceStock(), patterns);
     }
 }
