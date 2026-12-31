@@ -35,6 +35,11 @@ public final class ModComponents {
     public static final Supplier<DataComponentType<DiskUsage>> DISK_USAGE = COMPONENTS.registerComponentType("disk_usage",
             b -> b.persistent(DiskUsage.CODEC).networkSynchronized(DiskUsage.STREAM_CODEC));
 
+    /** A broken device's settings (a drive's filter and priority, a provider's Blocking), put back when it's placed. */
+    public static final Supplier<DataComponentType<net.minecraft.world.item.component.CustomData>> DEVICE_SETTINGS =
+            COMPONENTS.registerComponentType("device_settings", b -> b.persistent(net.minecraft.world.item.component.CustomData.CODEC)
+                    .networkSynchronized(net.minecraft.world.item.component.CustomData.STREAM_CODEC));
+
     /** The network block a Wireless Terminal is bound to. */
     /** The block whose network a Network Visualizer shows. */
     public static final Supplier<DataComponentType<GlobalPos>> VISUALIZED_NETWORK = COMPONENTS.registerComponentType("visualized_network",

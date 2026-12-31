@@ -28,8 +28,15 @@ public final class KeepContentsRecipes {
     private KeepContentsRecipes() {
     }
 
-    /** The contents of the first ingredient with any, put on the result. */
+    /** The contents (and settings) of the first ingredient with any, put on the result. */
     static ItemStack withContents(ItemStack result, CraftingInput input) {
+        for (int i = 0; i < input.size(); i++) {
+            var settings = input.getItem(i).get(dev.ironvault.setup.ModComponents.DEVICE_SETTINGS.get());
+            if (settings != null) {
+                result.set(dev.ironvault.setup.ModComponents.DEVICE_SETTINGS.get(), settings);
+                break;
+            }
+        }
         for (int i = 0; i < input.size(); i++) {
             ItemContainerContents contents = input.getItem(i).get(DataComponents.CONTAINER);
             if (contents != null && !contents.equals(ItemContainerContents.EMPTY)) {

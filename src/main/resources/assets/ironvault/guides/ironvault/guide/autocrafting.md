@@ -80,7 +80,7 @@ The switch in an Autocrafter's title bar lets it [work on its own](standalone.md
 
 A **Pattern Provider** pushes a batch into the machine beside it and takes the results back; tick **Blocking** so two
 recipes never mix. The **Advanced Pattern Provider** holds up to 45 patterns and follows faces. A broken provider keeps
-its patterns and cards inside, and they go with it into its slim form or an Advanced Pattern Provider.
+its patterns, cards and settings, and they go with it into its slim form or an Advanced Pattern Provider.
 
 An **Interface** is where pipes meet the network: what they put in goes to storage, and its entries keep items ready for
 them to take. With an **Autocrafting Card**, any Interface has the Autocrafters craft what an entry keeps ready when the

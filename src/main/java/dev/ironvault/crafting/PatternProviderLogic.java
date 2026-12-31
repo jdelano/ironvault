@@ -846,6 +846,19 @@ public class PatternProviderLogic {
     private static final int CONTENTS_UPGRADES = 64;
     private static final int CONTENTS_CARD = 72;
 
+    /** Its settings, for a broken provider's item: Blocking, the redstone pulse and its FE Card's priority (only those not as new). */
+    public void saveSettings(net.minecraft.world.level.storage.ValueOutput output) {
+        if (blocking) output.putBoolean("blocking", true);
+        if (pulse) output.putBoolean("redstone_pulse", true);
+        if (energy.priority() != 0) output.putInt("energy_priority", energy.priority());
+    }
+
+    public void loadSettings(net.minecraft.world.level.storage.ValueInput input) {
+        setBlocking(input.getBooleanOr("blocking", false));
+        setRedstonePulse(input.getBooleanOr("redstone_pulse", false));
+        energy.setPriority(input.getIntOr("energy_priority", 0));
+    }
+
     public boolean hasContents() {
         return !patterns.isEmpty() || !upgrades.isEmpty() || !energy.card().isEmpty();
     }

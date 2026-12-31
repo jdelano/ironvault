@@ -574,6 +574,36 @@ final class Tests09 {
         ItemStack partDrop = part.drops().get(0);
         var back = partDrop.get(net.minecraft.core.component.DataComponents.CONTAINER);
         h.assertTrue(back != null && back.nonEmptyItemCopyStream().count() == 2, "and removed, its item keeps them too");
+
+        // Settings: an Advanced Disk Drive's priority, filter and void excess; a provider's Blocking
+        BlockPos adv = new BlockPos(4, 1, 0);
+        h.setBlock(adv, ModBlocks.ADVANCED_DISK_DRIVE.get());
+        DiskDriveBlockEntity advDrive = h.getBlockEntity(adv, DiskDriveBlockEntity.class);
+        advDrive.setPriority(25);
+        advDrive.filter().items().setItem(0, new ItemStack(Items.COBBLESTONE));
+        advDrive.filter().toggleVoid();
+        ItemStack emptyDrive = net.minecraft.world.level.block.Block.getDrops(advDrive.getBlockState(), level, h.absolutePos(adv), advDrive).get(0);
+        h.assertTrue(emptyDrive.has(dev.ironvault.setup.ModComponents.DEVICE_SETTINGS.get()), "an empty Advanced Disk Drive keeps its settings");
+        h.setBlock(adv, net.minecraft.world.level.block.Blocks.AIR);
+        h.setBlock(adv, ModBlocks.ADVANCED_DISK_DRIVE.get());
+        DiskDriveBlockEntity advPlaced = h.getBlockEntity(adv, DiskDriveBlockEntity.class);
+        advPlaced.applyComponentsFromItemStack(emptyDrive);
+        h.assertValueEqual(advPlaced.priority(), 25, "placed again: priority 25");
+        h.assertTrue(advPlaced.filter().items().getItem(0).is(Items.COBBLESTONE), "its filter");
+        h.assertTrue(advPlaced.filter().voidsExcess(), "and Void excess");
+        BlockPos plain = new BlockPos(4, 1, 2);
+        h.setBlock(plain, ModBlocks.ADVANCED_DISK_DRIVE.get());
+        DiskDriveBlockEntity untouched = h.getBlockEntity(plain, DiskDriveBlockEntity.class);
+        ItemStack plainDrop = net.minecraft.world.level.block.Block.getDrops(untouched.getBlockState(), level, h.absolutePos(plain), untouched).get(0);
+        h.assertTrue(plainDrop.getComponentsPatch().isEmpty(), "one left as it came keeps nothing, so it stacks with new ones");
+
+        provider.logic().setBlocking(true);
+        ItemStack blockingItem = net.minecraft.world.level.block.Block.getDrops(provider.getBlockState(), level, h.absolutePos(p), provider).get(0);
+        ItemStack blockingSlim = toSlim.assemble(net.minecraft.world.item.crafting.CraftingInput.of(1, 1, List.of(blockingItem)));
+        var part2 = (dev.ironvault.bus.PatternProviderPart) IronvaultGameTests.part(h, new BlockPos(3, 1, 2), Direction.DOWN,
+                dev.ironvault.bus.PartType.PATTERN_PROVIDER);
+        part2.applyItem(blockingSlim);
+        h.assertTrue(part2.logic().blocking(), "a provider's Blocking goes with it into its slim form");
         h.succeed();
     }
 }

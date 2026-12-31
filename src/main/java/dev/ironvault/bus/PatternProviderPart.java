@@ -121,14 +121,18 @@ public class PatternProviderPart extends Part implements MenuProvider, dev.ironv
     public List<ItemStack> drops() {
         List<ItemStack> list = super.drops();
         if (logic.hasContents()) list.get(0).set(net.minecraft.core.component.DataComponents.CONTAINER, logic.contents());
+        if (level() != null) dev.ironvault.block.DeviceSettings.put(list.get(0), level().registryAccess(), logic::saveSettings);
         list.addAll(logic.takeReturns());
         return list;
     }
 
     @Override
     public void applyItem(ItemStack stack) {
+        if (level() == null) return;
+        dev.ironvault.block.DeviceSettings.apply(stack.get(dev.ironvault.setup.ModComponents.DEVICE_SETTINGS.get()), level().registryAccess(),
+                logic::loadSettings);
         var contents = stack.get(net.minecraft.core.component.DataComponents.CONTAINER);
-        if (contents == null || level() == null) return;
+        if (contents == null) return;
         BlockPos at = host.getBlockPos();
         for (ItemStack s : logic.loadContents(contents)) {
             net.minecraft.world.Containers.dropItemStack(level(), at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, s);

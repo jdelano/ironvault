@@ -150,6 +150,9 @@ public class IronvaultClient {
             event.getToolTip().add(Component.translatable("tooltip.ironvault.pattern_picture").withStyle(ChatFormatting.DARK_GRAY));
             return;
         }
+        if (event.getItemStack().has(dev.ironvault.setup.ModComponents.DEVICE_SETTINGS.get())) {
+            event.getToolTip().add(1, Component.translatable("tooltip.ironvault.device_settings").withStyle(ChatFormatting.GRAY));
+        }
         String base = "tooltip.ironvault." + id.getPath() + ".";
         if (!I18n.exists(base + "0")) return;
         List<Component> tooltip = event.getToolTip();

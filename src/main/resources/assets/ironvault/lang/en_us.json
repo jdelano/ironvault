@@ -102,6 +102,7 @@
   "item.ironvault.network_visualizer": "Network Visualizer",
   "item.ironvault.pattern_editor": "Pattern Editor",
   "item.ironvault.portable_vault": "Portable Vault",
+  "tooltip.ironvault.device_settings": "Keeps the settings it had",
   "tooltip.ironvault.portable_vault.empty": "No disk: use it and put one in the slot at the right",
   "tooltip.ironvault.portable_vault.disk": "Disk: %s",
   "gui.ironvault.no_storage.portable_hint": "Put a disk in the slot at the right",

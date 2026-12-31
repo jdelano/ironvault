@@ -528,6 +528,11 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         super.applyImplicitComponents(components);
         var contents = components.get(net.minecraft.core.component.DataComponents.CONTAINER);
         if (contents != null) contents.copyInto(disks.getItems());
+        if (level != null) dev.ironvault.block.DeviceSettings.apply(components, level.registryAccess(), input -> {
+            filter.load(input);
+            priority = Mth.clamp(input.getIntOr("priority", InventoryStorage.DEFAULT_PRIORITY), -MAX_PRIORITY, MAX_PRIORITY);
+            settingsChanged();
+        });
     }
 
     @Override
@@ -538,6 +543,11 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
             components.set(net.minecraft.core.component.DataComponents.CONTAINER,
                     net.minecraft.world.item.component.ItemContainerContents.fromItems(disks.getItems()));
         }
+        // The Advanced Disk Drive's filter and priority go too
+        if (level != null) dev.ironvault.block.DeviceSettings.collect(components, level.registryAccess(), output -> {
+            filter.save(output);
+            if (priority != InventoryStorage.DEFAULT_PRIORITY) output.putInt("priority", priority);
+        });
     }
 
     @Override

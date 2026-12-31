@@ -130,6 +130,7 @@ public class PatternProviderBlockEntity extends BlockEntity implements MenuProvi
     @Override
     protected void applyImplicitComponents(net.minecraft.core.component.DataComponentGetter components) {
         super.applyImplicitComponents(components);
+        if (level != null) dev.ironvault.block.DeviceSettings.apply(components, level.registryAccess(), logic::loadSettings);
         var contents = components.get(net.minecraft.core.component.DataComponents.CONTAINER);
         if (contents == null) return;
         for (ItemStack s : logic.loadContents(contents)) {
@@ -141,6 +142,7 @@ public class PatternProviderBlockEntity extends BlockEntity implements MenuProvi
     protected void collectImplicitComponents(net.minecraft.core.component.DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
         if (logic.hasContents()) components.set(net.minecraft.core.component.DataComponents.CONTAINER, logic.contents());
+        if (level != null) dev.ironvault.block.DeviceSettings.collect(components, level.registryAccess(), logic::saveSettings);
     }
 
     @Override

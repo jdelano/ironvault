@@ -2093,10 +2093,11 @@ BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "advanced_autocrafte
           "disk_drive", "advanced_disk_drive", "disk_workbench", "power_cell", "creative_power_cell", "coal_generator", "solar_panel", "potato_battery",
           "wireless_hub", "advanced_wireless_hub", "wireless_client", "advanced_wireless_client"]
 # Blocks whose drop keeps data from the block: Wireless Clients keep their link.
-# Disk Drives keep their disks, and Pattern Providers their patterns and cards, as a shulker box keeps its contents.
+# Disk Drives keep their disks, and Pattern Providers their patterns and cards, as a shulker box keeps its contents; and
+# both keep their settings.
 KEEPS_COMPONENTS = {"wireless_client": [m("wireless_link")], "advanced_wireless_client": [m("wireless_link")],
-                    "disk_drive": ["minecraft:container"], "advanced_disk_drive": ["minecraft:container"],
-                    "pattern_provider": ["minecraft:container"], "advanced_pattern_provider": ["minecraft:container"]}
+                    **{b: ["minecraft:container", m("device_settings")] for b in
+                       ("disk_drive", "advanced_disk_drive", "pattern_provider", "advanced_pattern_provider")}}
 MINEABLE = BLOCKS + ["cable"]
 
 
@@ -2548,6 +2549,7 @@ def build_lang():
         "item.ironvault.network_visualizer": "Network Visualizer",
         "item.ironvault.pattern_editor": "Pattern Editor",
         "item.ironvault.portable_vault": "Portable Vault",
+        "tooltip.ironvault.device_settings": "Keeps the settings it had",
         "tooltip.ironvault.portable_vault.empty": "No disk: use it and put one in the slot at the right",
         "tooltip.ironvault.portable_vault.disk": "Disk: %s",
         "gui.ironvault.no_storage.portable_hint": "Put a disk in the slot at the right",
