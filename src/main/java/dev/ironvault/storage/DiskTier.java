@@ -14,8 +14,12 @@ public enum DiskTier {
     STELLAR("stellar", 1_048_576, 512, 128),
     /** Past the end game: three Stellar chips, Shulker Shells and an Echo Shard. */
     GALACTIC("galactic", 4_194_304, 1_024, 256),
-    /** The largest disk: three Galactic chips, Dragon's Breath and a Heavy Core. */
-    COSMIC("cosmic", 16_777_216, 2_048, 512);
+    /** Three Galactic chips, Dragon's Breath and a Heavy Core. */
+    COSMIC("cosmic", 16_777_216, 2_048, 512),
+    /** Three Cosmic chips round a Nether Star, with Netherite Ingots. */
+    QUANTUM("quantum", 67_108_864, 4_096, 1_024),
+    /** The largest disk: three Quantum chips round a Heavy Core, with Nether Stars. */
+    SINGULARITY("singularity", 268_435_456, 8_192, 2_048);
 
     /** Millibuckets in a bucket. */
     public static final long BUCKET = 1_000;
@@ -36,7 +40,7 @@ public enum DiskTier {
         return name;
     }
 
-    /** FE an FE disk of this tier holds: 1M for copper, four times as much each tier up, to 16G for cosmic. */
+    /** FE an FE disk of this tier holds: 1M for copper, four times as much each tier up, to 262G for singularity. */
     public long energyCapacity() {
         return 1_000_000L << (2 * ordinal());
     }

@@ -15,6 +15,8 @@ item_ids:
   - ironvault:stellar_storage_disk
   - ironvault:galactic_storage_disk
   - ironvault:cosmic_storage_disk
+  - ironvault:quantum_storage_disk
+  - ironvault:singularity_storage_disk
   - ironvault:copper_fluid_disk
   - ironvault:copper_energy_disk
   - ironvault:infinite_cobblestone_disk
@@ -32,7 +34,7 @@ item_ids:
 ## Disks
 
 **Storage Disks** hold items: Copper 1,024 items of 32 types, Iron 4,096, Gold 16,384, Diamond 65,536,
-Netherite 262,144, Stellar 1,048,576, Galactic 4,194,304 and Cosmic 16,777,216 (up to 2,048 types). **Fluid Disks** hold a
+Netherite 262,144, Stellar 1,048,576, Galactic 4,194,304, Cosmic 16,777,216, Quantum 67,108,864 and Singularity 268,435,456 (up to 8,192 types). **Fluid Disks** hold a
 bucket for each item the same chip would, **FE Disks** store power ([Power](power.md)), and with Mekanism installed
 **Chemical Disks** hold its chemicals ([Mekanism chemicals](chemicals.md)).
 

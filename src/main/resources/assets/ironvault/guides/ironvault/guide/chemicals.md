@@ -14,6 +14,8 @@ item_ids:
   - ironvault:stellar_chemical_disk
   - ironvault:galactic_chemical_disk
   - ironvault:cosmic_chemical_disk
+  - ironvault:quantum_chemical_disk
+  - ironvault:singularity_chemical_disk
 ---
 
 # Mekanism chemicals

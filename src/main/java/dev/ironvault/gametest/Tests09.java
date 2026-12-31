@@ -50,6 +50,7 @@ final class Tests09 {
         tests.register("infinite_disks", () -> Tests09::infiniteDisks);
         tests.register("storage_bus_limit", () -> Tests09::storageBusLimit);
         tests.register("portable_vault", () -> Tests09::portableVault);
+        tests.register("disk_tiers_past_cosmic", () -> Tests09::diskTiersPastCosmic);
     }
 
     /**
@@ -470,6 +471,31 @@ final class Tests09 {
         h.assertTrue(dev.ironvault.item.PortableVaultItem.disk(player.getInventory().getItem(0)).isEmpty(), "the vault is empty");
         player.getInventory().setItem(0, ItemStack.EMPTY);
         h.assertTrue(!menu.stillValid(player), "with the vault gone, the window closes");
+        h.succeed();
+    }
+
+    /**
+     * Quantum and Singularity, the tiers past Cosmic: four times as much each (64M and 256M items, buckets for fluids,
+     * FE disks 65.5G and 262G). A Singularity disk takes 200 million cobblestone, where a Cosmic one stops at 16.7 million.
+     */
+    private static void diskTiersPastCosmic(GameTestHelper h) {
+        h.assertValueEqual(dev.ironvault.storage.DiskTier.QUANTUM.capacity(), 67_108_864L, "Quantum: 64M items");
+        h.assertValueEqual(dev.ironvault.storage.DiskTier.SINGULARITY.capacity(), 268_435_456L, "Singularity: 256M items");
+        h.assertValueEqual(dev.ironvault.storage.DiskTier.SINGULARITY.maxTypes(), 8_192, "of 8,192 types");
+        h.assertValueEqual(dev.ironvault.storage.DiskTier.SINGULARITY.energyCapacity(), 262_144_000_000L, "a Singularity FE disk: 262G FE");
+        h.assertValueEqual(ModItems.QUANTUM_DISK.get().capacity(), 67_108_864L, "the Quantum Storage Disk holds it");
+        BlockPos at = new BlockPos(0, 1, 0);
+        h.setBlock(at, ModBlocks.DISK_DRIVE.get());
+        powered(h, new BlockPos(1, 1, 0));
+        DiskDriveBlockEntity drive = h.getBlockEntity(at, DiskDriveBlockEntity.class);
+        drive.getDisks().setItem(0, new ItemStack(ModItems.COSMIC_DISK.get()));
+        ItemResource cobble = ItemResource.of(Items.COBBLESTONE);
+        h.assertValueEqual(network(h, at).insert(cobble, 200_000_000L, false), 16_777_216L, "a Cosmic disk stops at 16.7 million");
+        drive.getDisks().setItem(0, new ItemStack(ModItems.SINGULARITY_DISK.get()));
+        h.assertValueEqual(network(h, at).insert(cobble, 200_000_000L, false), 200_000_000L, "a Singularity disk takes 200 million");
+        drive.getDisks().setItem(1, new ItemStack(ModItems.SINGULARITY_FLUID_DISK.get()));
+        h.assertValueEqual(network(h, at).insertFluid(water(), 250_000_000_000L, false), 250_000_000_000L,
+                "and its Fluid Disk 250 million buckets");
         h.succeed();
     }
 }

@@ -774,6 +774,198 @@
             "model": "ironvault:block/drive/disk_cosmic_energy_9"
           }
         ],
+        "quantum": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_9"
+          }
+        ],
+        "quantum_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_9"
+          }
+        ],
+        "quantum_energy": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_9"
+          }
+        ],
+        "singularity": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_9"
+          }
+        ],
+        "singularity_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_9"
+          }
+        ],
+        "singularity_energy": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_9"
+          }
+        ],
         "cell": [
           {
             "model": "ironvault:block/drive/disk_cell_0"
@@ -1124,6 +1316,70 @@
           },
           {
             "model": "ironvault:block/drive/disk_cosmic_chemical_9"
+          }
+        ],
+        "quantum_chemical": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_9"
+          }
+        ],
+        "singularity_chemical": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_9"
           }
         ]
       },
@@ -2241,6 +2497,258 @@
             "y": 90
           }
         ],
+        "quantum": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_9",
+            "y": 90
+          }
+        ],
+        "quantum_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_9",
+            "y": 90
+          }
+        ],
+        "quantum_energy": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_9",
+            "y": 90
+          }
+        ],
+        "singularity": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_9",
+            "y": 90
+          }
+        ],
+        "singularity_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_9",
+            "y": 90
+          }
+        ],
+        "singularity_energy": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_9",
+            "y": 90
+          }
+        ],
         "cell": [
           {
             "model": "ironvault:block/drive/disk_cell_0",
@@ -2700,6 +3208,90 @@
           },
           {
             "model": "ironvault:block/drive/disk_cosmic_chemical_9",
+            "y": 90
+          }
+        ],
+        "quantum_chemical": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_9",
+            "y": 90
+          }
+        ],
+        "singularity_chemical": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_9",
             "y": 90
           }
         ]
@@ -3848,6 +4440,258 @@
             "y": 180
           }
         ],
+        "quantum": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_9",
+            "y": 180
+          }
+        ],
+        "quantum_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_9",
+            "y": 180
+          }
+        ],
+        "quantum_energy": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_9",
+            "y": 180
+          }
+        ],
+        "singularity": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_9",
+            "y": 180
+          }
+        ],
+        "singularity_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_9",
+            "y": 180
+          }
+        ],
+        "singularity_energy": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_9",
+            "y": 180
+          }
+        ],
         "cell": [
           {
             "model": "ironvault:block/drive/disk_cell_0",
@@ -4307,6 +5151,90 @@
           },
           {
             "model": "ironvault:block/drive/disk_cosmic_chemical_9",
+            "y": 180
+          }
+        ],
+        "quantum_chemical": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_9",
+            "y": 180
+          }
+        ],
+        "singularity_chemical": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_9",
             "y": 180
           }
         ]
@@ -5455,6 +6383,258 @@
             "y": 270
           }
         ],
+        "quantum": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_9",
+            "y": 270
+          }
+        ],
+        "quantum_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_fluid_9",
+            "y": 270
+          }
+        ],
+        "quantum_energy": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_energy_9",
+            "y": 270
+          }
+        ],
+        "singularity": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_9",
+            "y": 270
+          }
+        ],
+        "singularity_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_fluid_9",
+            "y": 270
+          }
+        ],
+        "singularity_energy": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_energy_9",
+            "y": 270
+          }
+        ],
         "cell": [
           {
             "model": "ironvault:block/drive/disk_cell_0",
@@ -5914,6 +7094,90 @@
           },
           {
             "model": "ironvault:block/drive/disk_cosmic_chemical_9",
+            "y": 270
+          }
+        ],
+        "quantum_chemical": [
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_quantum_chemical_9",
+            "y": 270
+          }
+        ],
+        "singularity_chemical": [
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_singularity_chemical_9",
             "y": 270
           }
         ]

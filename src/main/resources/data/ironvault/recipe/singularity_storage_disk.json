@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "ironvault:disk_housing",
+    "ironvault:singularity_storage_chip"
+  ],
+  "result": {
+    "id": "ironvault:singularity_storage_disk"
+  }
+}

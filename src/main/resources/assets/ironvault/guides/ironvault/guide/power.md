@@ -38,7 +38,7 @@ cells hold a second's worth of upkeep.
 
 ## FE Disks and the FE Card
 
-**FE Disks** go in a Disk Drive and store FE for machines (Copper 1M up to Cosmic 16G). FE coming in fills the Power
+**FE Disks** go in a Disk Drive and store FE for machines (Copper 1M up to Singularity 262G). FE coming in fills the Power
 Cells first, then the disks; upkeep is paid from the cells first, then the disks.
 
 An **FE Card** in a Pattern Provider or Interface pushes FE from the disks into the machines it's attached to, with a

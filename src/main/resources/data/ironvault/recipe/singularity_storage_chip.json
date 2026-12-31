@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "minecraft:nether_star",
+    "H": "minecraft:heavy_core",
+    "C": "ironvault:stellar_vault_circuit",
+    "X": "ironvault:quantum_storage_chip"
+  },
+  "pattern": [
+    "SXS",
+    "XHX",
+    "SCS"
+  ],
+  "result": {
+    "id": "ironvault:singularity_storage_chip"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "ironvault:chemical_disk_housing",
+    "ironvault:singularity_storage_chip"
+  ],
+  "result": {
+    "id": "ironvault:singularity_chemical_disk"
+  }
+}

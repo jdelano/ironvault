@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "N": "#c:ingots/netherite",
+    "S": "minecraft:nether_star",
+    "C": "ironvault:stellar_vault_circuit",
+    "X": "ironvault:cosmic_storage_chip"
+  },
+  "pattern": [
+    "NXN",
+    "XSX",
+    "NCN"
+  ],
+  "result": {
+    "id": "ironvault:quantum_storage_chip"
+  }
+}

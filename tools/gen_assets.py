@@ -854,18 +854,20 @@ DRIVE_ROWS = [1, 4, 7, 10, 13]
 DRIVE_BAYS = len(DRIVE_COLS) * len(DRIVE_ROWS)
 # drive_disks.png palette: a 4x2 disk face per kind at ((k % 4) * 4, (k // 4) * 2); lights on row 14; casing at (15, 15).
 # "cell": another mod's storage cell (Applied Energistics 2), drawn as a grey cell with a teal label.
-DRIVE_KINDS = [f"{t}{f}" for t in ["copper", "iron", "gold", "diamond", "netherite", "stellar", "galactic", "cosmic"]
-               for f in ("", "_fluid", "_energy")] + ["cell", "infinite", "infinite_fluid"]
+DRIVE_TIERS = ["copper", "iron", "gold", "diamond", "netherite", "stellar", "galactic", "cosmic", "quantum", "singularity"]
+# drive_disks.png is 32x32 (UVs in models are half its pixels): 8 kinds a row, lights on row 30, casing in the corner.
+DRIVE_KINDS = [f"{t}{f}" for t in DRIVE_TIERS for f in ("", "_fluid", "_energy")] + ["cell", "infinite", "infinite_fluid"]
 # Chemical disks have their own palette, drive_disks_chemical.png, laid out the same way
-DRIVE_CHEMICAL_KINDS = [f"{t}_chemical" for t in ["copper", "iron", "gold", "diamond", "netherite", "stellar", "galactic", "cosmic"]]
-DRIVE_LIGHT_ROW = 14
+DRIVE_CHEMICAL_KINDS = [f"{t}_chemical" for t in DRIVE_TIERS]
+DRIVE_LIGHT_ROW = 30
+DRIVE_PER_ROW = 8
 DRIVE_LIGHTS = {"green": "#3FD14A", "amber": "#F0B030", "red": "#E8402F"}
 
 
 def tex_drive_disks():
-    img = new(BEZEL)
+    img = Image.new("RGBA", (32, 32), rgb(BEZEL))
     for k, kind in enumerate(DRIVE_KINDS):
-        x0, y0 = (k % 4) * 4, (k // 4) * 2
+        x0, y0 = (k % DRIVE_PER_ROW) * 4, (k // DRIVE_PER_ROW) * 2
         if kind == "cell":
             for x in range(4):
                 img.putpixel((x0 + x, y0), rgb("#6E737C"))
@@ -901,7 +903,6 @@ def tex_drive_disks():
             img.putpixel((x0 + 2, y0 + 1), rgb("#F4F1E6"))
     for i, color in enumerate(DRIVE_LIGHTS.values()):
         img.putpixel((i, DRIVE_LIGHT_ROW), rgb(color))
-    img.putpixel((15, 15), rgb(BEZEL))
     save(img, "block", "drive_disks")
     img = new(BEZEL)
     for k, kind in enumerate(DRIVE_CHEMICAL_KINDS):
@@ -1214,6 +1215,8 @@ DISK_COLORS = {
     "stellar": ("#3A2E6E", "#171233", "#C9B8FF"),
     "galactic": ("#24407A", "#0D1733", "#8FC0FF"),
     "cosmic": ("#38102F", "#12040F", "#FF8AD8"),
+    "quantum": ("#0E4A48", "#04201F", "#5CF2E0"),
+    "singularity": ("#1A181F", "#000000", "#FFB347"),
 }
 TIERS = list(DISK_COLORS)
 
@@ -1261,6 +1264,8 @@ def textures():
     tex_disk("stellar_storage_disk", *DISK_COLORS["stellar"])
     tex_disk("galactic_storage_disk", *DISK_COLORS["galactic"])
     tex_disk("cosmic_storage_disk", *DISK_COLORS["cosmic"])
+    tex_disk("quantum_storage_disk", *DISK_COLORS["quantum"])
+    tex_disk("singularity_storage_disk", *DISK_COLORS["singularity"])
     tex_wireless()
     tex_power_cell()
     tex_creative_power_cell()
@@ -1291,6 +1296,8 @@ def textures():
     tex_chip("stellar_storage_chip", "#3A2E6E", "#C9B8FF")
     tex_chip("galactic_storage_chip", "#24407A", "#8FC0FF")
     tex_chip("cosmic_storage_chip", "#38102F", "#FF8AD8")
+    tex_chip("quantum_storage_chip", "#0E4A48", "#5CF2E0")
+    tex_chip("singularity_storage_chip", "#1A181F", "#FFB347")
     tex_card("range_upgrade", "#4FD1E8", "range")
     tex_card("dimensional_upgrade", "#7A3FB0", "dim")
     tex_card("speed_upgrade", "#E8C04A", "speed")
@@ -1364,10 +1371,10 @@ def disk_drive():
     for slot in range(DRIVE_BAYS):
         x0, y0 = bay(slot)
         for k, kind in enumerate(DRIVE_KINDS):
-            ux, uy = (k % 4) * 4, (k // 4) * 2
+            ux, uy = (k % DRIVE_PER_ROW) * 2, (k // DRIVE_PER_ROW)
             write_json(os.path.join(ASSETS, "models", "block", "drive", f"disk_{kind}_{slot}.json"), {
                 "textures": {"t": tex, "particle": tex},
-                "elements": [box(x0, x0 + 4, y0, [ux, uy, ux + 4, uy + 2])],
+                "elements": [box(x0, x0 + 4, y0, [ux, uy, ux + 2, uy + 1])],
             })
         for k, kind in enumerate(DRIVE_CHEMICAL_KINDS):
             ux, uy = (k % 4) * 4, (k // 4) * 2
@@ -1379,7 +1386,7 @@ def disk_drive():
         for i, light in enumerate(DRIVE_LIGHTS):
             write_json(os.path.join(ASSETS, "models", "block", "drive", f"light_{light}_{slot}.json"), {
                 "textures": {"t": tex, "particle": tex},
-                "elements": [box(x0 + 4, x0 + 5, y0, [i, DRIVE_LIGHT_ROW, i + 1, DRIVE_LIGHT_ROW + 1], light=True)],
+                "elements": [box(x0 + 4, x0 + 5, y0, [i / 2, DRIVE_LIGHT_ROW / 2, (i + 1) / 2, (DRIVE_LIGHT_ROW + 1) / 2], light=True)],
             })
 
     def variant(model, y):
@@ -1831,12 +1838,13 @@ def models():
     disk_drive()
     cable()
     for item in ["vault_circuit", "copper_storage_disk", "copper_storage_chip", "iron_storage_disk", "gold_storage_disk", "diamond_storage_disk",
-                 "netherite_storage_disk", "stellar_storage_disk", "galactic_storage_disk", "cosmic_storage_disk", "wireless_terminal",
+                 "netherite_storage_disk", "stellar_storage_disk", "galactic_storage_disk", "cosmic_storage_disk", "quantum_storage_disk",
+                 "singularity_storage_disk", "wireless_terminal",
                  "advanced_vault_circuit", "stellar_vault_circuit"]:
         flat_item(item)
     power_models()
     for item in ["disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
-                 "stellar_storage_chip", "galactic_storage_chip", "cosmic_storage_chip",
+                 "stellar_storage_chip", "galactic_storage_chip", "cosmic_storage_chip", "quantum_storage_chip", "singularity_storage_chip",
                  "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "link_upgrade", "redstone_card", "wireless_crafting_terminal",
                  "wireless_pattern_terminal", "wireless_pattern_access_terminal", "wireless_crafting_status_terminal", "wireless_universal_terminal",
                  "magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card", "charging_card",
@@ -2206,6 +2214,12 @@ def recipes():
                                                           "X": m("stellar_storage_chip")}, category="misc")
     shaped("cosmic_storage_chip", ["BXB", "XHX", "BCB"], {"B": "minecraft:dragon_breath", "H": "minecraft:heavy_core", "C": SC,
                                                         "X": m("galactic_storage_chip")}, category="misc")
+    # Past Cosmic: three Cosmic chips round a Nether Star with Netherite Ingots, then three Quantum chips round a Heavy
+    # Core with Nether Stars (each tier four times the size for three times the chips)
+    shaped("quantum_storage_chip", ["NXN", "XSX", "NCN"], {"N": "#c:ingots/netherite", "S": "minecraft:nether_star", "C": SC,
+                                                         "X": m("cosmic_storage_chip")}, category="misc")
+    shaped("singularity_storage_chip", ["SXS", "XHX", "SCS"], {"S": "minecraft:nether_star", "H": "minecraft:heavy_core", "C": SC,
+                                                             "X": m("quantum_storage_chip")}, category="misc")
     for tier in TIERS:
         shapeless(f"{tier}_storage_disk", [m("disk_housing"), m(f"{tier}_storage_chip")], category="misc")
     # Fluid disks: the same chips in a housing built around a bucket.
@@ -2233,7 +2247,8 @@ def recipes():
     RECIPES.extend(["infinite_water_disk", "infinite_cobblestone_disk"])
     RECIPES.extend(["vault_chest", "copper_storage_chip", "copper_storage_disk", "disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
                     "stellar_storage_chip", "stellar_storage_disk", "galactic_storage_chip", "galactic_storage_disk",
-                    "cosmic_storage_chip", "cosmic_storage_disk"])
+                    "cosmic_storage_chip", "cosmic_storage_disk", "quantum_storage_chip", "quantum_storage_disk",
+                    "singularity_storage_chip", "singularity_storage_disk"])
     shaped("wireless_terminal", [" E ", "GTG", " G "], {"E": "minecraft:ender_pearl", "G": G, "T": m("terminal")})
     Cu = "minecraft:copper_ingot"
     shaped("coal_generator", ["CCC", "CFC", "SSS"], {"C": Cu, "F": "minecraft:furnace", "S": "#minecraft:stone_crafting_materials"})
@@ -2362,6 +2377,8 @@ GUIDE = [
      "A Million Little Things", "Craft a Stellar Storage Disk: over a million items in one disk."),
     ("cosmic_disk", "stellar_disk", "cosmic_storage_disk", [m("cosmic_storage_disk"), m("cosmic_fluid_disk")],
      "Bigger Than Big", "Craft a Cosmic Storage Disk: almost 17 million items in one disk."),
+    ("singularity_disk", "cosmic_disk", "singularity_storage_disk", [m("singularity_storage_disk"), m("singularity_fluid_disk")],
+     "Event Horizon", "Craft a Singularity Storage Disk: over 268 million items in one disk."),
     ("automation", "terminal", "importer", [m("importer"), m("exporter")], "Hands Off",
      "Craft an Importer or Exporter to move items between the network and machines automatically."),
     ("interface", "automation", "interface", [m("interface"), m("advanced_interface"), m("slim_interface"), m("slim_advanced_interface")], "Open Door Policy",
@@ -2934,6 +2951,8 @@ def build_lang():
         "item.ironvault.stellar_storage_disk": "Stellar Storage Disk",
         "item.ironvault.galactic_storage_disk": "Galactic Storage Disk",
         "item.ironvault.cosmic_storage_disk": "Cosmic Storage Disk",
+        "item.ironvault.quantum_storage_disk": "Quantum Storage Disk",
+        "item.ironvault.singularity_storage_disk": "Singularity Storage Disk",
         "item.ironvault.wireless_terminal": "Wireless Terminal",
         "curios.identifier.terminal": "Terminal",
         "item.ironvault.wireless_crafting_terminal": "Wireless Crafting Terminal",
@@ -2958,6 +2977,8 @@ def build_lang():
         "item.ironvault.stellar_chemical_disk": "Stellar Chemical Disk",
         "item.ironvault.galactic_chemical_disk": "Galactic Chemical Disk",
         "item.ironvault.cosmic_chemical_disk": "Cosmic Chemical Disk",
+        "item.ironvault.quantum_chemical_disk": "Quantum Chemical Disk",
+        "item.ironvault.singularity_chemical_disk": "Singularity Chemical Disk",
         "item.ironvault.copper_fluid_disk": "Copper Fluid Disk",
         "item.ironvault.iron_fluid_disk": "Iron Fluid Disk",
         "item.ironvault.gold_fluid_disk": "Gold Fluid Disk",
@@ -2966,6 +2987,8 @@ def build_lang():
         "item.ironvault.stellar_fluid_disk": "Stellar Fluid Disk",
         "item.ironvault.galactic_fluid_disk": "Galactic Fluid Disk",
         "item.ironvault.cosmic_fluid_disk": "Cosmic Fluid Disk",
+        "item.ironvault.quantum_fluid_disk": "Quantum Fluid Disk",
+        "item.ironvault.singularity_fluid_disk": "Singularity Fluid Disk",
         "item.ironvault.energy_disk_housing": "FE Disk Housing",
         "item.ironvault.copper_energy_disk": "Copper FE Disk",
         "item.ironvault.iron_energy_disk": "Iron FE Disk",
@@ -2975,6 +2998,8 @@ def build_lang():
         "item.ironvault.stellar_energy_disk": "Stellar FE Disk",
         "item.ironvault.galactic_energy_disk": "Galactic FE Disk",
         "item.ironvault.cosmic_energy_disk": "Cosmic FE Disk",
+        "item.ironvault.quantum_energy_disk": "Quantum FE Disk",
+        "item.ironvault.singularity_energy_disk": "Singularity FE Disk",
         "item.ironvault.infinite_cobblestone_disk": "Infinite Cobblestone Disk",
         "item.ironvault.infinite_water_disk": "Infinite Water Disk",
         "tooltip.ironvault.infinite_disk.supply": "Endless %s",
@@ -2985,6 +3010,8 @@ def build_lang():
         "item.ironvault.stellar_storage_chip": "Stellar Storage Chip",
         "item.ironvault.galactic_storage_chip": "Galactic Storage Chip",
         "item.ironvault.cosmic_storage_chip": "Cosmic Storage Chip",
+        "item.ironvault.quantum_storage_chip": "Quantum Storage Chip",
+        "item.ironvault.singularity_storage_chip": "Singularity Storage Chip",
         "item.ironvault.range_upgrade": "Range Upgrade",
         "item.ironvault.dimensional_upgrade": "Dimensional Upgrade",
         "item.ironvault.speed_upgrade": "Speed Upgrade",
@@ -3494,6 +3521,10 @@ def build_lang():
                                   "Sneak-use in the air while empty to take it apart."],
         "cosmic_storage_disk": ["Stores 16,777,216 items of up to 2,048 types.", "Put it in a Disk Drive (or sneak-use it on one).",
                                 "Sneak-use in the air while empty to take it apart."],
+        "quantum_storage_disk": ["Stores 67,108,864 items of up to 4,096 types.", "Put it in a Disk Drive (or sneak-use it on one).",
+                                 "Sneak-use in the air while empty to take it apart."],
+        "singularity_storage_disk": ["Stores 268,435,456 items of up to 8,192 types.", "Put it in a Disk Drive (or sneak-use it on one).",
+                                     "Sneak-use in the air while empty to take it apart."],
         "power_cell": ["Stores 100,000 FE for the network it touches.",
                        "Every network needs one. Feed it from a",
                        "generator or any mod's FE source, next to",
@@ -3575,6 +3606,10 @@ def build_lang():
                                 "Sneak-use in the air while empty to take it apart."],
         "cosmic_fluid_disk": ["Stores 16,777,216 buckets of up to 512 fluids.", "Put it in a Disk Drive (or sneak-use it on one).",
                               "Sneak-use in the air while empty to take it apart."],
+        "quantum_fluid_disk": ["Stores 67,108,864 buckets of up to 1,024 fluids.", "Put it in a Disk Drive (or sneak-use it on one).",
+                               "Sneak-use in the air while empty to take it apart."],
+        "singularity_fluid_disk": ["Stores 268,435,456 buckets of up to 2,048 fluids.", "Put it in a Disk Drive (or sneak-use it on one).",
+                                   "Sneak-use in the air while empty to take it apart."],
         "chemical_disk_housing": ["Combine with a Storage Chip to make a Chemical",
                                   "Disk for Mekanism's gases, infusions, pigments",
                                   "and slurries. Sneak-use an empty disk to get both back."],
@@ -3594,6 +3629,10 @@ def build_lang():
                               "Sneak-use in the air while empty to take it apart."],
         "cosmic_chemical_disk": ["Stores 16,777,216 buckets of up to 512 Mekanism chemicals.", "Put it in a Disk Drive (or sneak-use it on one).",
                               "Sneak-use in the air while empty to take it apart."],
+        "quantum_chemical_disk": ["Stores 67,108,864 buckets of up to 1,024 Mekanism chemicals.", "Put it in a Disk Drive (or sneak-use it on one).",
+                                  "Sneak-use in the air while empty to take it apart."],
+        "singularity_chemical_disk": ["Stores 268,435,456 buckets of up to 2,048 Mekanism chemicals.",
+                                      "Put it in a Disk Drive (or sneak-use it on one).", "Sneak-use in the air while empty to take it apart."],
         "copper_storage_chip": ["Combine with a Disk Housing: 1,024 items,", "or a Fluid Disk Housing: 1,024 buckets."],
         "copper_storage_disk": ["Stores 1,024 items of up to 32 types.", "Put it in a Vault Chest or Disk Drive, or sneak-",
                                 "use it on one to insert it.",
@@ -3687,6 +3726,8 @@ def build_lang():
         "stellar_storage_chip": ["Combine with a Disk Housing: 1,048,576 items,", "or a Fluid Disk Housing: 1,048,576 buckets."],
         "galactic_storage_chip": ["Combine with a Disk Housing: 4,194,304 items,", "or a Fluid Disk Housing: 4,194,304 buckets."],
         "cosmic_storage_chip": ["Combine with a Disk Housing: 16,777,216 items,", "or a Fluid Disk Housing: 16,777,216 buckets."],
+        "quantum_storage_chip": ["Combine with a Disk Housing: 67,108,864 items,", "or a Fluid Disk Housing: 67,108,864 buckets."],
+        "singularity_storage_chip": ["Combine with a Disk Housing: 268,435,456 items,", "or a Fluid Disk Housing: 268,435,456 buckets."],
         "range_upgrade": ["+64 blocks wireless range each, up to 4.",
                           "Goes in a Wireless Antenna or Hub (or a",
                           "wireless terminal for a personal bonus).",
@@ -3783,6 +3824,14 @@ def build_lang():
                              "Power Cells can't hold charges it; devices",
                              "with an FE Card power machines from it.",
                              "Sneak-use in the air while empty to take it apart."],
+        "quantum_energy_disk": ["Stores 65,536,000,000 FE in a Disk Drive. FE the",
+                                "Power Cells can't hold charges it; devices",
+                                "with an FE Card power machines from it.",
+                                "Sneak-use in the air while empty to take it apart."],
+        "singularity_energy_disk": ["Stores 262,144,000,000 FE in a Disk Drive. FE",
+                                    "the Power Cells can't hold charges it; devices",
+                                    "with an FE Card power machines from it.",
+                                    "Sneak-use in the air while empty to take it apart."],
         "energy_card": ["Pattern Provider or Interface: powers the",
                         "machines it's attached to from the network's",
                         "FE Disks, as fast as they take it. Set a power",

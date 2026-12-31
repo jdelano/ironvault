@@ -120,6 +120,8 @@ public final class ModItems {
     public static final DeferredItem<Item> STELLAR_CHIP = ITEMS.registerSimpleItem("stellar_storage_chip", p -> p.rarity(Rarity.EPIC).fireResistant());
     public static final DeferredItem<Item> GALACTIC_CHIP = ITEMS.registerSimpleItem("galactic_storage_chip", p -> p.rarity(Rarity.EPIC).fireResistant());
     public static final DeferredItem<Item> COSMIC_CHIP = ITEMS.registerSimpleItem("cosmic_storage_chip", p -> p.rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<Item> QUANTUM_CHIP = ITEMS.registerSimpleItem("quantum_storage_chip", p -> p.rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<Item> SINGULARITY_CHIP = ITEMS.registerSimpleItem("singularity_storage_chip", p -> p.rarity(Rarity.EPIC).fireResistant());
 
     public static final DeferredItem<StorageDiskItem> COPPER_DISK = ITEMS.registerItem("copper_storage_disk",
             p -> new StorageDiskItem(p, DiskTier.COPPER, COPPER_CHIP), p -> p.stacksTo(1));
@@ -137,6 +139,10 @@ public final class ModItems {
             p -> new StorageDiskItem(p, DiskTier.GALACTIC, GALACTIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
     public static final DeferredItem<StorageDiskItem> COSMIC_DISK = ITEMS.registerItem("cosmic_storage_disk",
             p -> new StorageDiskItem(p, DiskTier.COSMIC, COSMIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<StorageDiskItem> QUANTUM_DISK = ITEMS.registerItem("quantum_storage_disk",
+            p -> new StorageDiskItem(p, DiskTier.QUANTUM, QUANTUM_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<StorageDiskItem> SINGULARITY_DISK = ITEMS.registerItem("singularity_storage_disk",
+            p -> new StorageDiskItem(p, DiskTier.SINGULARITY, SINGULARITY_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
 
     // Fluid disks: a Fluid Disk Housing (made with a bucket) and the same storage chips
     public static final DeferredItem<Item> FLUID_DISK_HOUSING = ITEMS.registerSimpleItem("fluid_disk_housing");
@@ -156,6 +162,10 @@ public final class ModItems {
             p -> new FluidDiskItem(p, DiskTier.GALACTIC, GALACTIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
     public static final DeferredItem<FluidDiskItem> COSMIC_FLUID_DISK = ITEMS.registerItem("cosmic_fluid_disk",
             p -> new FluidDiskItem(p, DiskTier.COSMIC, COSMIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<FluidDiskItem> QUANTUM_FLUID_DISK = ITEMS.registerItem("quantum_fluid_disk",
+            p -> new FluidDiskItem(p, DiskTier.QUANTUM, QUANTUM_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<FluidDiskItem> SINGULARITY_FLUID_DISK = ITEMS.registerItem("singularity_fluid_disk",
+            p -> new FluidDiskItem(p, DiskTier.SINGULARITY, SINGULARITY_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
 
     // Chemical disks: Mekanism's gases, infusion types, pigments and slurries (useful with Mekanism installed)
     public static final DeferredItem<Item> CHEMICAL_DISK_HOUSING = ITEMS.registerSimpleItem("chemical_disk_housing");
@@ -175,6 +185,10 @@ public final class ModItems {
             p -> new dev.ironvault.item.ChemicalDiskItem(p, DiskTier.GALACTIC, GALACTIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
     public static final DeferredItem<dev.ironvault.item.ChemicalDiskItem> COSMIC_CHEMICAL_DISK = ITEMS.registerItem("cosmic_chemical_disk",
             p -> new dev.ironvault.item.ChemicalDiskItem(p, DiskTier.COSMIC, COSMIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<dev.ironvault.item.ChemicalDiskItem> QUANTUM_CHEMICAL_DISK = ITEMS.registerItem("quantum_chemical_disk",
+            p -> new dev.ironvault.item.ChemicalDiskItem(p, DiskTier.QUANTUM, QUANTUM_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<dev.ironvault.item.ChemicalDiskItem> SINGULARITY_CHEMICAL_DISK = ITEMS.registerItem("singularity_chemical_disk",
+            p -> new dev.ironvault.item.ChemicalDiskItem(p, DiskTier.SINGULARITY, SINGULARITY_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
 
     // FE disks: an FE Disk Housing (made with a block of redstone) and the same storage chips
     public static final DeferredItem<Item> ENERGY_DISK_HOUSING = ITEMS.registerSimpleItem("energy_disk_housing");
@@ -194,6 +208,10 @@ public final class ModItems {
             p -> new EnergyDiskItem(p, DiskTier.GALACTIC, GALACTIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
     public static final DeferredItem<EnergyDiskItem> COSMIC_ENERGY_DISK = ITEMS.registerItem("cosmic_energy_disk",
             p -> new EnergyDiskItem(p, DiskTier.COSMIC, COSMIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<EnergyDiskItem> QUANTUM_ENERGY_DISK = ITEMS.registerItem("quantum_energy_disk",
+            p -> new EnergyDiskItem(p, DiskTier.QUANTUM, QUANTUM_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    public static final DeferredItem<EnergyDiskItem> SINGULARITY_ENERGY_DISK = ITEMS.registerItem("singularity_energy_disk",
+            p -> new EnergyDiskItem(p, DiskTier.SINGULARITY, SINGULARITY_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
     /** Endless cobblestone and water from a Disk Drive. */
     public static final DeferredItem<dev.ironvault.item.InfiniteDiskItem> INFINITE_COBBLESTONE_DISK = ITEMS.registerItem("infinite_cobblestone_disk",
             p -> dev.ironvault.item.InfiniteDiskItem.ofItem(p, () -> net.minecraft.world.item.Items.COBBLESTONE), p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
