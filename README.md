@@ -386,7 +386,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 
 | Vault Chest | Crafting Terminal | Pattern Encoding Terminal |
 |---|---|---|
-| ![Vault Chest](docs/images/vault_chest.png) | ![Crafting Terminal](docs/images/crafting_terminal.png) | ![Pattern Encoding Terminal with a smelting pattern](docs/images/pattern_terminal.png) |
+| ![Vault Chest](docs/images/vault_chest.png) | ![Crafting Terminal](docs/images/crafting_terminal.png) | ![Pattern Encoding Terminal with a processing pattern](docs/images/pattern_terminal.png) |
 
 ![Cable bus parts and facades](docs/images/cable_bus.png)
 
