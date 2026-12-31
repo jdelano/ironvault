@@ -4,25 +4,22 @@ The description (`curseforge.md`) names its images by file name, as they are in 
 GitHub. On CurseForge, each one has to be replaced by the address of the copy uploaded there (see "How the two connect"
 at the end).
 
-Status: **keep** (the screenshot in `docs/images` is still right), **retake** (the window or block has changed since it
-was taken, in 0.5), **new** (nothing yet).
+Status: **ready** (in `docs/images`, taken in 0.9.0 unless it says otherwise) or **to take**.
 
 ## In the description, top to bottom
 
 | # | Section | File | Status | What it shows |
 |---|---------|------|--------|---------------|
-| 1 | Top (hero) | `overview.png` | retake | A tidy base at dusk: Disk Drives with lit fronts, Autocrafters, an Advanced Pattern Provider on a furnace row, cables with facades, with the Network Visualizer's overlay drawn over it. Wide (2:1), so it reads as a banner. |
-| 2 | Terminals | `terminal_craftable.png` | retake | A full Terminal, 12 or so columns wide: items, a fluid and a chemical, a few "Craft" entries with the green corner, and a search such as `#c:ingots` in the box. |
-| 3 | Autocrafting, Patterns | `pattern_terminal.png` | retake | The Pattern Encoding Terminal in Processing mode: an ore-processing recipe with a fluid input, face letters on the inputs, and the ×2 / ÷2 buttons. |
-| 4 | Autocrafting, Patterns | `pattern_tree.png` | new | The pattern tree review list for something deep (a Piston or a Diamond Pickaxe from logs and ore): ticked rows, raw materials left out, a recipe choice arrow. |
-| 5 | Autocrafting, Jobs | `craft_preview.png` | new (replaces `craft_request.png`) | The itemized Crafting Preview of a sizeable job, or its Tree view. It says more than the small Request Crafting window. |
-| 6 | Autocrafting, Jobs | `crafting_status_terminal.png` | keep | Jobs waiting on furnaces, with time and fuel left. |
-| 7 | Automation | `network_visualizer.png` | new | In the world: cyan cable lines and coloured device boxes through a wall or floor. |
-| 8 | Automation | `cable_bus.png` | keep | Cable parts and facades. |
-| 9 | Wireless | `wireless_hub.png` | keep | A Wireless Hub with three clients. |
-| 10 | A 90s desktop look | `theme_comparison.png` | new (replaces `crafting_terminal.png`) | The same Crafting Terminal side by side in the classic look and in the vanilla theme. |
-
-Ten images is about right for a page this long: one per section, never two in a row except where they compare.
+| 1 | Top (hero) | `overview.png` | ready | A base from the corner: three tiers of Disk Drives with solar panels on top, Autocrafters and a lit furnace row with Pattern Providers, a desk of terminals, the Wireless Antenna and Hub. Wide (2:1). |
+| 2 | Terminals | `terminal_craftable.png` | ready | The Terminal 12 columns wide: items, lava and water, and "Craft" entries with the green corner. |
+| 3 | Autocrafting, Patterns | `pattern_terminal.png` | ready | The Pattern Encoding Terminal in Processing mode: 8 concrete powder and 1 B of water make 8 concrete, face letters on the inputs, the ×2 / ÷2 buttons. |
+| 4 | Autocrafting, Patterns | `pattern_tree.png` | ready | The pattern tree list for a Crafter: parts to encode ticked, raw materials and parts with patterns left out, a choice of recipe. |
+| 5 | Autocrafting, Jobs | `craft_preview.png` | ready | The itemized preview of 16 Sticky Pistons: from storage, crafted, totals, "Ready to start". |
+| 6 | Autocrafting, Jobs | `crafting_status_terminal.png` | ready (0.5) | Jobs waiting on furnaces, with time and fuel left. |
+| 7 | Automation | `network_visualizer.png` | ready | The same base as the hero, with the Network Visualizer's overlay: storage blue, crafting orange, terminals white, power yellow, wireless green. |
+| 8 | Automation | `cable_bus.png` | ready (0.5) | Cable parts and facades. |
+| 9 | Wireless | `wireless_hub.png` | ready (0.5) | A Wireless Hub with three clients. |
+| 10 | A 90s desktop look | `theme_comparison.png` | ready | The Crafting Terminal with a Glass Pane recipe, in the classic look and in the vanilla theme side by side. |
 
 ## Gallery only
 
@@ -31,20 +28,21 @@ both.
 
 | File | Status | Title | Description |
 |------|--------|-------|-------------|
-| `vault_chest.png` | keep | Vault Chest | Searchable storage on day one: no power, no cables. |
-| `disk_drives.png` | new | Disk Drives | A wall of Disk Drives and Advanced Disk Drives, each disk's fill on the front. |
-| `advanced_pattern_provider.png` | new | Advanced Pattern Provider | 45 patterns, each input into the face you pick. |
-| `advanced_autocrafter.png` | retake | Advanced Autocrafter | Running a job, with its memory and upgrade cards. |
-| `standalone_autocrafter.png` | new | Autocrafter on its own | Fed by pipes, Keep slots holding infusion crystals. |
-| `pattern_editor.png` | new | Pattern Editor | Up to 27 patterns changed at once: multiply, divide or replace an ingredient. |
-| `pattern_access_terminal.png` | retake | Pattern Access Terminal | Search by what a pattern makes; click to outline the machine. |
-| `job_requester.png` | keep | Job Requester | Keeps items in stock, and says what a job is short of. |
-| `level_emitter.png` | new | Level Emitter | "On to craft it": a job that needs cobblestone turns the generator on. |
-| `fluid_request.png` | new | Request fluids | Request Crafting for 10 B of a fluid, in millibuckets. |
-| `universal_terminal.png` | new | Universal Terminal | Every terminal as a tab, wireless. |
-| `disk_workbench.png` | new | Disk Workbench | A disk's own filter, and moving contents between disks. |
-| `chemicals.png` | new | Mekanism chemicals | Chemicals in a terminal and on Chemical Disks. |
-| `jade.png` | new | Jade | A device's status at a glance. |
+| `disk_drives.png` | ready | Disk Drives | A wall of Disk Drives and Advanced Disk Drives, each disk on the front. |
+| `craft_tree.png` | ready | Crafting preview as a tree | What each crafted part is made from, and where it comes from. |
+| `fluid_request.png` | ready | Request fluids | 10 B of lava requested from a terminal, made from cobblestone. |
+| `level_emitter.png` | ready | Level Emitter | "On to craft it": a job that needs cobblestone turns the generator on. |
+| `pattern_editor.png` | ready | Pattern Editor | Up to 27 patterns at once: multiply, divide, or replace an ingredient; the ones left unchanged are marked. |
+| `advanced_pattern_provider.png` | ready | Advanced Pattern Provider | 45 pattern slots with four Stack Upgrades; patterns shown as what they make. |
+| `jade.png` | ready | Jade | A Disk Drive's disks and how full it is, at a glance. |
+| `vault_chest.png` | ready (0.5) | Vault Chest | Searchable storage on day one: no power, no cables. |
+| `job_requester.png` | ready (0.5) | Job Requester | Keeps items in stock, and says what a job is short of. |
+| `pattern_access_terminal.png` | ready (0.5) | Pattern Access Terminal | Every pattern on the network in one window. |
+| `advanced_autocrafter.png` | ready (0.5) | Advanced Autocrafter | Running a job, with its memory and upgrade cards. |
+| `standalone_autocrafter.png` | to take | Autocrafter on its own | Fed by pipes, Keep slots holding infusion crystals. |
+| `universal_terminal.png` | to take | Universal Terminal | Every terminal as a tab, wireless. |
+| `disk_workbench.png` | to take | Disk Workbench | A disk's own filter, and moving contents between disks. |
+| `chemicals.png` | to take | Mekanism chemicals | Chemicals in a terminal and on Chemical Disks. |
 
 ## The project logo
 

@@ -8,7 +8,7 @@ Iron Vault is a storage and autocrafting mod for NeoForge. If you've played Appl
 - **Useful on day one.** One Vault Chest is searchable storage, with no power and no redstone.
 - **Simple power, or none.** A Solar Panel or a few Potato Batteries run a starter network, and power can be turned off in the config.
 - **One connection per machine.** A Pattern Provider or Interface feeds a machine its items, and with an FE Card it powers the machine too.
-- **Built for big bases.** Tested on a network at the size cap, with 500 drives of the biggest disks, 10,000 kinds of items and 400 Autocrafters crafting non-stop: Iron Vault's share of a tick there is about 5 ms.
+- **Built for big bases.** A network at the size cap, with 500 drives of the biggest disks, 10,000 kinds of items and 400 Autocrafters crafting non-stop, takes about 5 ms of a tick.
 - **It teaches itself.** An in-game guide book, a short how-to on every item (hold Shift), and an advancement tab that walks you through.
 
 ![Iron Vault devices in a world](overview.png)
@@ -130,5 +130,5 @@ Yes. Iron Vault is MIT-licensed, so use it in any pack.
 **Do I need Applied Energistics 2?**
 No. Iron Vault stands alone: besides NeoForge it only needs GuideME.
 
-**Is it stable?**
-About 150 automated in-world tests cover storage, power, crafting and wireless on every build. As with any mod, back up your world before updating.
+**Can I add it to a world I already play?**
+Yes. Ferrite Ore only appears in chunks generated after you add it, so explore a little further out to find it.
