@@ -42,7 +42,6 @@ When you want more, add a Power Cell, a Terminal, and a Chest Link on each chest
 - **Encode without the ingredients** in a Pattern Encoding Terminal: crafting, processing (items, fluids and chemicals in and out), stonecutting and smithing. With JEI or REI, press "+" on any recipe from any mod.
 - **Encode a whole tree at once:** the item and every part it needs that has no pattern yet, after a list where you choose what to include. With upload on, new patterns go straight into the right Autocrafter or Pattern Provider.
 - **Substitutes:** any planks do for oak, and a worn or charged item stands in for a new one.
-- **Pattern tools:** double or halve a processing pattern's amounts as you encode it, and use the **Pattern Editor** to multiply, divide or replace an ingredient in up to 27 patterns at once.
 
 ![The Pattern Encoding Terminal with a processing pattern](pattern_terminal.png)
 ![Encoding a whole pattern tree](pattern_tree.png)
@@ -55,7 +54,7 @@ When you want more, add a Power Cell, a Terminal, and a Chest Link on each chest
 
 **Jobs**
 
-- **Request anything a pattern makes** from any terminal: items, and fluids or chemicals in millibuckets. The preview itemizes what the job uses, crafts and is missing, or shows it as a tree.
+- **Request items from any terminal.** The preview itemizes what the job uses, crafts and is missing, or shows it as a tree. Sub-ingredients are crafted first, and results reach storage as each one is made.
 - **The planner handles big jobs:** recipe trees with over a thousand different items in a few milliseconds, machine byproducts counted for later steps, and spare Autocrafters working side by side.
 - **Crafting Status Terminal:** every job, its progress and what it's waiting on, down to the furnace and its fuel. Cancel a job and everything goes back to storage.
 - **Pattern Access Terminal:** every pattern on the network in one window. Search by what a pattern makes or uses, and click a machine to outline it in the world.
@@ -69,7 +68,7 @@ When you want more, add a Power Cell, a Terminal, and a Chest Link on each chest
 - **Cable parts:** Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers, Block Placers, Slim Pattern Providers, Slim Interfaces and terminals mount as thin plates on a cable. Filters take items, tags and mods, to allow or to block.
 - **Exporters** keep a set amount in a machine and order what's missing. **Block Breakers** mine with the tool you give them and, with an Autocrafting Card, replace it when it wears out; **Block Placers** put blocks back into the world.
 - **Interfaces** let any mod's pipes put items, fluids and chemicals in and take them out. The **Advanced Interface** can also push into and pull from the machine beside it, and craft what runs out.
-- **Level Emitters** give a redstone signal by how much of something the network holds, latched from low to full for farms, while a job crafts it, or **to craft it**: a job that needs what your farm makes turns the farm on until enough has come in.
+- **Level Emitters** give a redstone signal while the network holds at least (or less than) an amount of an item, fluid or chemical.
 - **Upgrade cards** (Speed, Stack, Redstone, Autocrafting, FE) sit in a panel beside each device's window, one card per slot.
 - **Facades** cover cables with any block's look, and **Ferrite Beads** keep neighbouring networks apart while power still crosses.
 - **Network Visualizer:** see a network's hidden cables, devices, parts and wireless links through walls.

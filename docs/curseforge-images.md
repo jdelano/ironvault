@@ -4,15 +4,16 @@ The description (`curseforge.md`) names its images by file name, as they are in 
 GitHub. On CurseForge, each one has to be replaced by the address of the copy uploaded there (see "How the two connect"
 at the end).
 
-Status: **ready** (in `docs/images`, taken in 0.9.0 unless it says otherwise) or **to take**.
+The page describes 0.8.0, the version on CurseForge, and every image here shows 0.8.0. Status: **ready** (in
+`docs/images`) or **to take**. Images and text that only fit 0.9.0 are kept at the end, for when it's released.
 
 ## In the description, top to bottom
 
 | # | Section | File | Status | What it shows |
 |---|---------|------|--------|---------------|
 | 1 | Top (hero) | `overview.png` | ready | A base from the corner: three tiers of Disk Drives with solar panels on top, Autocrafters and a lit furnace row with Pattern Providers, a desk of terminals, the Wireless Antenna and Hub. Wide (2:1). |
-| 2 | Terminals | `terminal_craftable.png` | ready | The Terminal 12 columns wide: items, lava and water, and "Craft" entries with the green corner. |
-| 3 | Autocrafting, Patterns | `pattern_terminal.png` | ready | The Pattern Encoding Terminal in Processing mode: 8 concrete powder and 1 B of water make 8 concrete, face letters on the inputs, the ×2 / ÷2 buttons. |
+| 2 | Terminals | `terminal_craftable.png` | ready (taken with 0.8.0) | The Terminal 12 columns wide: items, lava and water, and "Craft" entries with the green corner. |
+| 3 | Autocrafting, Patterns | `pattern_terminal.png` | ready (taken with 0.8.0) | The Pattern Encoding Terminal in Processing mode: 8 concrete powder and 1 B of water make 8 concrete, with face letters on the inputs. |
 | 4 | Autocrafting, Patterns | `pattern_tree.png` | ready | The pattern tree list for a Crafter: parts to encode ticked, raw materials and parts with patterns left out, a choice of recipe. |
 | 5 | Autocrafting, Jobs | `craft_preview.png` | ready | The itemized preview of 16 Sticky Pistons: from storage, crafted, totals, "Ready to start". |
 | 6 | Autocrafting, Jobs | `crafting_status_terminal.png` | ready (0.5) | Jobs waiting on furnaces, with time and fuel left. |
@@ -30,9 +31,6 @@ both.
 |------|--------|-------|-------------|
 | `disk_drives.png` | ready | Disk Drives | A wall of Disk Drives and Advanced Disk Drives, each disk on the front. |
 | `craft_tree.png` | ready | Crafting preview as a tree | What each crafted part is made from, and where it comes from. |
-| `fluid_request.png` | ready | Request fluids | 10 B of lava requested from a terminal, made from cobblestone. |
-| `level_emitter.png` | ready | Level Emitter | "On to craft it": a job that needs cobblestone turns the generator on. |
-| `pattern_editor.png` | ready | Pattern Editor | Up to 27 patterns at once: multiply, divide, or replace an ingredient; the ones left unchanged are marked. |
 | `advanced_pattern_provider.png` | ready | Advanced Pattern Provider | 45 pattern slots with four Stack Upgrades; patterns shown as what they make. |
 | `jade.png` | ready | Jade | A Disk Drive's disks and how full it is, at a glance. |
 | `vault_chest.png` | ready (0.5) | Vault Chest | Searchable storage on day one: no power, no cables. |
@@ -43,6 +41,22 @@ both.
 | `universal_terminal.png` | to take | Universal Terminal | Every terminal as a tab, wireless. |
 | `disk_workbench.png` | to take | Disk Workbench | A disk's own filter, and moving contents between disks. |
 | `chemicals.png` | to take | Mekanism chemicals | Chemicals in a terminal and on Chemical Disks. |
+
+## Held for 0.9.0
+
+When 0.9.0 is released, swap in the 0.9.0 versions of two images and add three lines to `curseforge.md`.
+
+- Replace `pattern_terminal.png` and `terminal_craftable.png` with the copies in `docs/images/0.9.0` (the encoder's
+  ×2 / ÷2 buttons; lava marked as craftable).
+- Gallery: `docs/images/0.9.0/fluid_request.png` ("Request fluids": 10 B of lava requested from a terminal, made from
+  cobblestone), `level_emitter.png` ("Level Emitter": "On to craft it", a job that needs cobblestone turns the generator
+  on) and `pattern_editor.png` ("Pattern Editor": up to 27 patterns at once; multiply, divide, or replace an ingredient).
+- Under Autocrafting, Patterns, after Substitutes:
+  `- **Pattern tools:** double or halve a processing pattern's amounts as you encode it, and use the **Pattern Editor** to multiply, divide or replace an ingredient in up to 27 patterns at once.`
+- Under Autocrafting, Jobs, replace the first bullet with:
+  `- **Request anything a pattern makes** from any terminal: items, and fluids or chemicals in millibuckets. The preview itemizes what the job uses, crafts and is missing, or shows it as a tree.`
+- Under Automation, replace the Level Emitters bullet with:
+  `- **Level Emitters** give a redstone signal by how much of something the network holds, latched from low to full for farms, while a job crafts it, or **to craft it**: a job that needs what your farm makes turns the farm on until enough has come in.`
 
 ## The project logo
 
