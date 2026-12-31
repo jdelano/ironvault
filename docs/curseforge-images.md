@@ -11,13 +11,13 @@ The page describes 0.8.0, the version on CurseForge, and every image here shows 
 
 | # | Section | File | Status | What it shows |
 |---|---------|------|--------|---------------|
-| 1 | Top (hero) | `overview.png` | ready | A base from the corner: three tiers of Disk Drives with solar panels on top, Autocrafters and a lit furnace row with Pattern Providers, a desk of terminals, the Wireless Antenna and Hub. Wide (2:1). |
+| 1 | Top (hero) | `overview.png` | ready | A simple setup on flat grass, in a row joined by cables: a Vault Chest, a Power Cell with a Solar Panel, two Disk Drives, a Terminal, a Crafting Terminal, a Pattern Encoding Terminal and an Autocrafter, a Pattern Provider under a lit furnace, a Wireless Antenna. Wide (2:1). |
 | 2 | Terminals | `terminal_craftable.png` | ready (taken with 0.8.0) | The Terminal 12 columns wide: items, lava and water, and "Craft" entries with the green corner. |
 | 3 | Autocrafting, Patterns | `pattern_terminal.png` | ready (taken with 0.8.0) | The Pattern Encoding Terminal in Processing mode: 8 concrete powder and 1 B of water make 8 concrete, with face letters on the inputs. |
 | 4 | Autocrafting, Patterns | `pattern_tree.png` | ready | The pattern tree list for a Crafter: parts to encode ticked, raw materials and parts with patterns left out, a choice of recipe. |
 | 5 | Autocrafting, Jobs | `craft_preview.png` | ready | The itemized preview of 16 Sticky Pistons: from storage, crafted, totals, "Ready to start". |
 | 6 | Autocrafting, Jobs | `crafting_status_terminal.png` | ready (0.5) | Jobs waiting on furnaces, with time and fuel left. |
-| 7 | Automation | `network_visualizer.png` | ready | The same base as the hero, with the Network Visualizer's overlay: storage blue, crafting orange, terminals white, power yellow, wireless green. |
+| 7 | Automation | `network_visualizer.png` | ready | The same setup as the hero, with the Network Visualizer's overlay: storage blue, crafting orange, terminals white, power yellow, wireless green. |
 | 8 | Automation | `cable_bus.png` | ready (0.5) | Cable parts and facades. |
 | 9 | Wireless | `wireless_hub.png` | ready (0.5) | A Wireless Hub with three clients. |
 | 10 | A 90s desktop look | `theme_comparison.png` | ready | The Crafting Terminal with a Glass Pane recipe, in the classic look and in the vanilla theme side by side. |
