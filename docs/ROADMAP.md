@@ -30,7 +30,7 @@ Nothing left from the survey: everything listed here is done (see the end of thi
 ## Power
 
 - **Dense Power Cell** (eight Power Cells around a storage chip), if a big base ever needs more intake buffer. FE Disks
-  already store FE in bulk (1M to 16G each) and pay the network's upkeep when the cells run dry, so it waits until
+  already store FE in bulk (1M to 262G each) and pay the network's upkeep when the cells run dry, so it waits until
   someone runs short. (S)
 
 ## Quality of life
