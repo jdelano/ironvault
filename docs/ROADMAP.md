@@ -23,7 +23,7 @@ Nothing left from the survey: everything listed here is done (see the end of thi
 
 - **Combined import/export bus.** (S)
 - **Vacuum:** pulls dropped items in an area into the network. (S)
-- **Memory Card** to copy settings, and **packing tape** to move a device with its contents. (S each)
+- **Packing tape** to move a device with its contents. (S)
 - **Machine accelerator**, behind a config option. (S)
 
 ## Wireless and terminals
@@ -51,6 +51,11 @@ Nothing left from the survey: everything listed here is done (see the end of thi
 ## Documentation
 
 - **A public documentation page**, since the repository is private.
+
+## Probably not, unless players really ask for it
+
+- **Memory Card** to copy one device's settings to another. Few devices have settings worth copying: Interfaces and Job
+  Requesters come closest, and their entries are rarely the same twice.
 
 ## Left out on purpose
 
