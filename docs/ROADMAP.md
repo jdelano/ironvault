@@ -19,6 +19,7 @@ pages, so add-ons may have gained features since.
 
 ## Autocrafting
 
+Nothing left from the survey: everything listed here is done (see the end of this page).
 
 ## Automation and IO
 
