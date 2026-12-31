@@ -512,11 +512,38 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         return ModelData.builder().with(RENDER_STATE, new RenderState(kinds, lights)).build();
     }
 
+    /** Broken, it keeps its disks in its item, like a shulker box (see {@link #collectImplicitComponents}). */
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
         flushCells();
-        if (level != null) Containers.dropContents(level, pos, disks);
+    }
+
+    public boolean hasDisks() {
+        return !disks.isEmpty();
+    }
+
+    @Override
+    protected void applyImplicitComponents(net.minecraft.core.component.DataComponentGetter components) {
+        super.applyImplicitComponents(components);
+        var contents = components.get(net.minecraft.core.component.DataComponents.CONTAINER);
+        if (contents != null) contents.copyInto(disks.getItems());
+    }
+
+    @Override
+    protected void collectImplicitComponents(net.minecraft.core.component.DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        flushCells();
+        if (!disks.isEmpty()) {
+            components.set(net.minecraft.core.component.DataComponents.CONTAINER,
+                    net.minecraft.world.item.component.ItemContainerContents.fromItems(disks.getItems()));
+        }
+    }
+
+    @Override
+    public void removeComponentsFromTag(net.minecraft.world.level.storage.ValueOutput output) {
+        super.removeComponentsFromTag(output);
+        output.discard("Items");
     }
 
     @Override

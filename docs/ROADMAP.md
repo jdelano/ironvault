@@ -20,7 +20,6 @@ Nothing left from the survey: everything listed here is done (see the end of thi
 
 - **Combined import/export bus.** (S)
 - **Vacuum:** pulls dropped items in an area into the network. (S)
-- **Packing tape** to move a device with its contents. (S)
 - **Machine accelerator**, behind a config option. (S)
 
 ## Wireless and terminals
@@ -77,7 +76,8 @@ regular Interfaces; cheaper advanced recipes; encode and upload (pattern trees i
 Requesting fluids and chemicals from a terminal; pattern tools (×2/÷2 in the encoder; the Pattern Editor multiplies,
 divides and replaces ingredients in up to 27 patterns at once); Level Emitter modes: latched (low to full), while crafting,
 and to craft (a job's request runs a farm by redstone); Infinite Cobblestone and Water Disks; the Storage Bus limit; the Portable
-Vault; Quantum and Singularity disks (64M and 256M items).
+Vault; Quantum and Singularity disks (64M and 256M items); Disk Drives and Pattern Providers keep their contents when
+broken (packing tape itself is left to other mods).
 
 ## Done since the 0.5 add-on survey
 

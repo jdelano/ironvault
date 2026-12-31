@@ -37,6 +37,20 @@ public class DiskDriveBlock extends NetworkEntityBlock {
         return CODEC;
     }
 
+    /** In creative, breaking one that holds something still drops it with its contents, as a shulker box does. */
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && player.preventsBlockDrops() && level.getBlockEntity(pos) instanceof DiskDriveBlockEntity be && be.hasDisks()) {
+            net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(state.getBlock());
+            stack.applyComponents(be.collectComponents());
+            net.minecraft.world.entity.item.ItemEntity entity = new net.minecraft.world.entity.item.ItemEntity(level,
+                    pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack);
+            entity.setDefaultPickUpDelay();
+            level.addFreshEntity(entity);
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING);

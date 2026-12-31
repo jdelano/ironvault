@@ -58,7 +58,8 @@ public class PartItem extends Item {
         BusPlacement.Target target = type == PartType.FERRITE_BEAD ? armTarget(context) : null;
         if (target == null) target = BusPlacement.find(context, CableBusBlockEntity::canAddPart);
         if (target == null) return InteractionResult.FAIL;
-        target.bus().addPart(target.side(), type);
+        Part placed = target.bus().addPart(target.side(), type);
+        if (placed != null) placed.applyItem(context.getItemInHand());
         context.getLevel().playSound(null, target.bus().getBlockPos(), SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 1f, 1.1f);
         if (context.getPlayer() == null || !context.getPlayer().isCreative()) context.getItemInHand().shrink(1);
         return InteractionResult.SUCCESS;

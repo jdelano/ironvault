@@ -262,6 +262,11 @@ public final class ModItems {
             net.neoforged.neoforge.registries.DeferredRegister.create(net.minecraft.core.registries.Registries.RECIPE_SERIALIZER, Ironvault.MODID);
     public static final java.util.function.Supplier<net.minecraft.world.item.crafting.RecipeSerializer<dev.ironvault.bus.FacadeRecipe>> FACADE_RECIPE =
             RECIPE_SERIALIZERS.register("facade", () -> dev.ironvault.bus.FacadeRecipe.SERIALIZER);
+    /** Shaped and shapeless recipes whose result keeps the contents of the device it's made from. */
+    public static final java.util.function.Supplier<net.minecraft.world.item.crafting.RecipeSerializer<net.minecraft.world.item.crafting.ShapedRecipe>> KEEP_CONTENTS_SHAPED =
+            RECIPE_SERIALIZERS.register("keep_contents_shaped", () -> dev.ironvault.crafting.KeepContentsRecipes.SHAPED);
+    public static final java.util.function.Supplier<net.minecraft.world.item.crafting.RecipeSerializer<net.minecraft.world.item.crafting.ShapelessRecipe>> KEEP_CONTENTS_SHAPELESS =
+            RECIPE_SERIALIZERS.register("keep_contents_shapeless", () -> dev.ironvault.crafting.KeepContentsRecipes.SHAPELESS);
 
     private ModItems() {
     }

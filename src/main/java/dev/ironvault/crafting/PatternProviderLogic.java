@@ -842,6 +842,64 @@ public class PatternProviderLogic {
         input.getIntArray(key).ifPresent(a -> System.arraycopy(a, 0, into, 0, Math.min(a.length, into.length)));
     }
 
+    /** Where a provider item's contents keep each part: patterns from 0, upgrade cards from 64, the FE Card at 72. */
+    private static final int CONTENTS_UPGRADES = 64;
+    private static final int CONTENTS_CARD = 72;
+
+    public boolean hasContents() {
+        return !patterns.isEmpty() || !upgrades.isEmpty() || !energy.card().isEmpty();
+    }
+
+    /**
+     * What a broken provider's item keeps: its patterns, upgrade cards and FE Card, at fixed places, so a Pattern Provider's
+     * go into an Advanced one made from it as well.
+     */
+    public net.minecraft.world.item.component.ItemContainerContents contents() {
+        List<ItemStack> all = new ArrayList<>(java.util.Collections.nCopies(CONTENTS_CARD + 1, ItemStack.EMPTY));
+        for (int i = 0; i < patterns.getContainerSize(); i++) all.set(i, patterns.getItem(i).copy());
+        for (int i = 0; i < upgrades.getContainerSize(); i++) all.set(CONTENTS_UPGRADES + i, upgrades.getItem(i).copy());
+        all.set(CONTENTS_CARD, energy.card().getItem(0).copy());
+        return net.minecraft.world.item.component.ItemContainerContents.fromItems(all);
+    }
+
+    /** Puts a provider item's contents back (when it's placed); returns what didn't fit, for dropping. */
+    public List<ItemStack> loadContents(net.minecraft.world.item.component.ItemContainerContents contents) {
+        net.minecraft.core.NonNullList<ItemStack> all = net.minecraft.core.NonNullList.withSize(CONTENTS_CARD + 1, ItemStack.EMPTY);
+        contents.copyInto(all);
+        List<ItemStack> left = new ArrayList<>();
+        // Cards first: Stack Upgrades open the pattern rows
+        for (int i = 0; i < CONTENTS_CARD - CONTENTS_UPGRADES; i++) {
+            ItemStack s = all.get(CONTENTS_UPGRADES + i);
+            if (s.isEmpty()) continue;
+            if (i < upgrades.getContainerSize()) upgrades.setItem(i, s);
+            else left.add(s);
+        }
+        for (int i = 0; i < CONTENTS_UPGRADES; i++) {
+            ItemStack s = all.get(i);
+            if (s.isEmpty()) continue;
+            if (i < patterns.getContainerSize()) patterns.setItem(i, s);
+            else left.add(s);
+        }
+        if (!all.get(CONTENTS_CARD).isEmpty()) energy.card().setItem(0, all.get(CONTENTS_CARD));
+        return left;
+    }
+
+    /** Items on their way back from a machine, emptied out (dropped when the provider is broken; its patterns stay in it). */
+    public List<ItemStack> takeReturns() {
+        List<ItemStack> drops = new ArrayList<>();
+        for (int i = 0; i < returns.size(); i++) {
+            ItemResource res = returns.getResource(i);
+            int amount = returns.getAmountAsInt(i);
+            while (!res.isEmpty() && amount > 0) {
+                int n = Math.min(amount, res.getMaxStackSize());
+                drops.add(res.toStack(n));
+                amount -= n;
+            }
+            returns.set(i, ItemResource.EMPTY, 0);
+        }
+        return drops;
+    }
+
     /** Patterns and buffered items, emptied out of the provider (for when it is broken). */
     public List<ItemStack> takeDrops() {
         List<ItemStack> drops = new ArrayList<>();

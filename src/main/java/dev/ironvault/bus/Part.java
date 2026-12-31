@@ -118,6 +118,15 @@ public abstract class Part {
         return false;
     }
 
+    /** Takes in what the item it was placed from carries (a Pattern Provider's patterns). */
+    public void applyItem(ItemStack stack) {
+    }
+
+    /** Whether removing it in creative should still drop it, for what it holds. */
+    public boolean hasContents() {
+        return false;
+    }
+
     /** Items dropped when the part is removed: the part itself plus anything stored in it. */
     public List<ItemStack> drops() {
         List<ItemStack> list = new ArrayList<>();

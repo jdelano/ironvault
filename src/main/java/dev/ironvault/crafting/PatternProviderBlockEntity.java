@@ -119,11 +119,40 @@ public class PatternProviderBlockEntity extends BlockEntity implements MenuProvi
         logic.load(input);
     }
 
+    /** Broken, it keeps its patterns and cards in its item (see {@link #collectImplicitComponents}); what's coming back from a machine drops. */
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
         if (level == null) return;
-        for (ItemStack s : logic.takeDrops()) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, s);
+        for (ItemStack s : logic.takeReturns()) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, s);
+    }
+
+    @Override
+    protected void applyImplicitComponents(net.minecraft.core.component.DataComponentGetter components) {
+        super.applyImplicitComponents(components);
+        var contents = components.get(net.minecraft.core.component.DataComponents.CONTAINER);
+        if (contents == null) return;
+        for (ItemStack s : logic.loadContents(contents)) {
+            if (level != null) Containers.dropItemStack(level, worldPosition.getX() + 0.5, worldPosition.getY() + 1, worldPosition.getZ() + 0.5, s);
+        }
+    }
+
+    @Override
+    protected void collectImplicitComponents(net.minecraft.core.component.DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (logic.hasContents()) components.set(net.minecraft.core.component.DataComponents.CONTAINER, logic.contents());
+    }
+
+    @Override
+    public void removeComponentsFromTag(net.minecraft.world.level.storage.ValueOutput output) {
+        super.removeComponentsFromTag(output);
+        output.discard("patterns");
+        output.discard("upgrades");
+        output.discard("energy_card");
+    }
+
+    public boolean hasContents() {
+        return logic.hasContents();
     }
 
     public boolean stillValid(Player player) {

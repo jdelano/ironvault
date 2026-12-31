@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "ironvault:keep_contents_shapeless",
   "category": "redstone",
   "ingredients": [
     "ironvault:advanced_pattern_provider"

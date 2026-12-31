@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "ironvault:keep_contents_shaped",
   "category": "redstone",
   "key": {
     "D": "minecraft:diamond",

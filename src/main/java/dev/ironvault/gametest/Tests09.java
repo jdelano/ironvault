@@ -51,6 +51,7 @@ final class Tests09 {
         tests.register("storage_bus_limit", () -> Tests09::storageBusLimit);
         tests.register("portable_vault", () -> Tests09::portableVault);
         tests.register("disk_tiers_past_cosmic", () -> Tests09::diskTiersPastCosmic);
+        tests.register("devices_keep_contents", () -> Tests09::devicesKeepContents);
     }
 
     /**
@@ -496,6 +497,83 @@ final class Tests09 {
         drive.getDisks().setItem(1, new ItemStack(ModItems.SINGULARITY_FLUID_DISK.get()));
         h.assertValueEqual(network(h, at).insertFluid(water(), 250_000_000_000L, false), 250_000_000_000L,
                 "and its Fluid Disk 250 million buckets");
+        h.succeed();
+    }
+
+    /**
+     * A broken Disk Drive drops with its disks inside and gets them back when placed, what's on them still there; crafted
+     * into an Advanced Disk Drive, they go with it. A Pattern Provider keeps its patterns the same way, into an Advanced
+     * one or its slim form (as a cable part, placed from the item) and back.
+     */
+    private static void devicesKeepContents(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos at = new BlockPos(0, 1, 0);
+        h.setBlock(at, ModBlocks.DISK_DRIVE.get());
+        powered(h, new BlockPos(1, 1, 0));
+        DiskDriveBlockEntity drive = h.getBlockEntity(at, DiskDriveBlockEntity.class);
+        drive.getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        drive.getDisks().setItem(3, new ItemStack(ModItems.GOLD_DISK.get()));
+        ItemResource cobble = ItemResource.of(Items.COBBLESTONE);
+        h.assertValueEqual(network(h, at).insert(cobble, 100, false), 100L, "100 cobblestone stored");
+
+        List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(drive.getBlockState(), level, h.absolutePos(at), drive);
+        h.assertValueEqual(drops.size(), 1, "a broken drive drops one thing");
+        ItemStack driveItem = drops.get(0);
+        h.assertTrue(driveItem.is(ModItems.DISK_DRIVE.get()), "the drive itself");
+        var contents = driveItem.get(net.minecraft.core.component.DataComponents.CONTAINER);
+        h.assertTrue(contents != null && contents.nonEmptyItemCopyStream().count() == 2, "with its two disks inside");
+
+        h.setBlock(at, net.minecraft.world.level.block.Blocks.AIR);
+        h.setBlock(at, ModBlocks.DISK_DRIVE.get());
+        DiskDriveBlockEntity placed = h.getBlockEntity(at, DiskDriveBlockEntity.class);
+        placed.applyComponentsFromItemStack(driveItem);
+        h.assertTrue(placed.getDisks().getItem(0).is(ModItems.IRON_DISK.get()) && placed.getDisks().getItem(3).is(ModItems.GOLD_DISK.get()),
+                "placed again, the disks are back in their slots");
+        h.assertValueEqual(network(h, at).count(cobble), 100L, "and the cobblestone on them");
+
+        var recipes = level.getServer().getRecipeManager();
+        ItemStack G = new ItemStack(Items.GOLD_INGOT), D = new ItemStack(Items.DIAMOND), A = new ItemStack(ModItems.ADVANCED_VAULT_CIRCUIT.get());
+        var advanced = (net.minecraft.world.item.crafting.CraftingRecipe) recipes.byKey(net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.RECIPE, Identifier.fromNamespaceAndPath("ironvault", "advanced_disk_drive"))).orElseThrow().value();
+        var grid = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, List.of(G, driveItem, G, A, new ItemStack(Items.COMPARATOR), A, D, G, D));
+        h.assertTrue(advanced.matches(grid, level), "the Advanced Disk Drive recipe takes a drive with disks");
+        ItemStack advancedDrive = advanced.assemble(grid);
+        var moved = advancedDrive.get(net.minecraft.core.component.DataComponents.CONTAINER);
+        h.assertTrue(moved != null && moved.nonEmptyItemCopyStream().count() == 2, "and the Advanced Disk Drive keeps its disks");
+
+        // Pattern Providers
+        BlockPos p = new BlockPos(2, 1, 0);
+        h.setBlock(p, ModBlocks.PATTERN_PROVIDER.get());
+        var provider = h.getBlockEntity(p, dev.ironvault.crafting.PatternProviderBlockEntity.class);
+        ItemStack pattern = encoded(PatternData.processing(List.of(new ItemStack(Items.IRON_ORE)), List.of(), List.of(new ItemStack(Items.IRON_INGOT)), List.of()));
+        provider.logic().patterns().setItem(0, pattern);
+        provider.logic().patterns().setItem(4, pattern.copy());
+        ItemStack providerItem = net.minecraft.world.level.block.Block.getDrops(provider.getBlockState(), level, h.absolutePos(p), provider).get(0);
+        var kept = providerItem.get(net.minecraft.core.component.DataComponents.CONTAINER);
+        h.assertTrue(kept != null && kept.nonEmptyItemCopyStream().count() == 2, "a broken provider keeps its two patterns");
+
+        var toAdvanced = (net.minecraft.world.item.crafting.CraftingRecipe) recipes.byKey(net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.RECIPE, Identifier.fromNamespaceAndPath("ironvault", "advanced_pattern_provider"))).orElseThrow().value();
+        ItemStack gold = new ItemStack(Items.GOLD_INGOT);
+        ItemStack advancedProvider = toAdvanced.assemble(net.minecraft.world.item.crafting.CraftingInput.of(3, 3,
+                List.of(gold, D, gold, A, providerItem, A, gold, D, gold)));
+        BlockPos q = new BlockPos(2, 1, 1);
+        h.setBlock(q, ModBlocks.ADVANCED_PATTERN_PROVIDER.get());
+        var advancedBe = h.getBlockEntity(q, dev.ironvault.crafting.PatternProviderBlockEntity.class);
+        advancedBe.applyComponentsFromItemStack(advancedProvider);
+        h.assertTrue(!advancedBe.logic().patterns().getItem(0).isEmpty() && !advancedBe.logic().patterns().getItem(4).isEmpty(),
+                "crafted into an Advanced Pattern Provider and placed, the patterns are in the same slots");
+
+        var toSlim = (net.minecraft.world.item.crafting.CraftingRecipe) recipes.byKey(net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.RECIPE, Identifier.fromNamespaceAndPath("ironvault", "slim_pattern_provider"))).orElseThrow().value();
+        ItemStack slimItem = toSlim.assemble(net.minecraft.world.item.crafting.CraftingInput.of(1, 1, List.of(providerItem)));
+        var part = (dev.ironvault.bus.PatternProviderPart) IronvaultGameTests.part(h, new BlockPos(3, 1, 2), Direction.UP,
+                dev.ironvault.bus.PartType.PATTERN_PROVIDER);
+        part.applyItem(slimItem);
+        h.assertTrue(part.hasContents(), "the slim provider placed from it has the patterns");
+        ItemStack partDrop = part.drops().get(0);
+        var back = partDrop.get(net.minecraft.core.component.DataComponents.CONTAINER);
+        h.assertTrue(back != null && back.nonEmptyItemCopyStream().count() == 2, "and removed, its item keeps them too");
         h.succeed();
     }
 }

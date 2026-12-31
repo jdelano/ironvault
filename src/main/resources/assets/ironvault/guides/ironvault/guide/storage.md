@@ -56,7 +56,8 @@ what's taken comes from your other storage first. They go only in Disk Drives.
 
 A **Disk Drive** holds 10 disks and shows each one's fill on its front. The **Advanced Disk Drive** holds 20 and has
 settings: a [filter](network.md#filters), a **priority** (higher fills first) and **Void excess** for farms that
-overflow. With Applied Energistics 2 installed, drives take AE2 storage cells too.
+overflow. With Applied Energistics 2 installed, drives take AE2 storage cells too. A broken drive keeps its disks inside,
+like a shulker box, and has them back when placed again.
 
 ## Disk Workbench
 

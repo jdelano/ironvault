@@ -2093,7 +2093,10 @@ BLOCKS = ["vault_chest", "wireless_antenna", "autocrafter", "advanced_autocrafte
           "disk_drive", "advanced_disk_drive", "disk_workbench", "power_cell", "creative_power_cell", "coal_generator", "solar_panel", "potato_battery",
           "wireless_hub", "advanced_wireless_hub", "wireless_client", "advanced_wireless_client"]
 # Blocks whose drop keeps data from the block: Wireless Clients keep their link.
-KEEPS_COMPONENTS = {"wireless_client": [m("wireless_link")], "advanced_wireless_client": [m("wireless_link")]}
+# Disk Drives keep their disks, and Pattern Providers their patterns and cards, as a shulker box keeps its contents.
+KEEPS_COMPONENTS = {"wireless_client": [m("wireless_link")], "advanced_wireless_client": [m("wireless_link")],
+                    "disk_drive": ["minecraft:container"], "advanced_disk_drive": ["minecraft:container"],
+                    "pattern_provider": ["minecraft:container"], "advanced_pattern_provider": ["minecraft:container"]}
 MINEABLE = BLOCKS + ["cable"]
 
 
@@ -2118,21 +2121,22 @@ def tags():
     write_json(path, {"replace": False, "values": [m(b) for b in MINEABLE + FERRITE_BLOCKS]})
 
 
-def shaped(name, pattern, key, count=1, category="redstone", conditions=None):
+def shaped(name, pattern, key, count=1, category="redstone", conditions=None, keep_contents=False):
+    """keep_contents: the result keeps what the device it's made from holds (a Disk Drive's disks)."""
     result = {"id": m(name)}
     if count > 1:
         result["count"] = count
-    recipe = {"type": "minecraft:crafting_shaped", "category": category, "key": key, "pattern": pattern, "result": result}
+    recipe = {"type": m("keep_contents_shaped") if keep_contents else "minecraft:crafting_shaped", "category": category, "key": key, "pattern": pattern, "result": result}
     if conditions:
         recipe = {"neoforge:conditions": conditions, **recipe}
     write_json(os.path.join(DATA, "recipe", name + ".json"), recipe)
 
 
-def shapeless(name, ingredients, count=1, category="redstone", result_id=None, conditions=None):
+def shapeless(name, ingredients, count=1, category="redstone", result_id=None, conditions=None, keep_contents=False):
     result = {"id": m(result_id or name)}
     if count > 1:
         result["count"] = count
-    recipe = {"type": "minecraft:crafting_shapeless", "category": category, "ingredients": ingredients, "result": result}
+    recipe = {"type": m("keep_contents_shapeless") if keep_contents else "minecraft:crafting_shapeless", "category": category, "ingredients": ingredients, "result": result}
     if conditions:
         recipe = {"neoforge:conditions": conditions, **recipe}
     write_json(os.path.join(DATA, "recipe", name + ".json"), recipe)
@@ -2163,7 +2167,7 @@ def recipes():
     shaped("disk_drive", ["III", "CHC", "III"], {"I": I, "C": C, "H": "#c:chests"})
     # Twice the bays, and settings: two drives joined with diamonds and a comparator to sort what goes where
     shaped("advanced_disk_drive", ["GXG", "ARA", "DGD"], {"D": "minecraft:diamond", "G": G, "X": m("disk_drive"), "A": A,
-                                                          "R": "minecraft:comparator"})
+                                                          "R": "minecraft:comparator"}, keep_contents=True)
     shapeless("chest_link", [m("cable"), C, "#c:chests"])
     shapeless("storage_bus", [m("chest_link"), C, G, G])
     write_json(os.path.join(DATA, "recipe", "facade.json"), {"type": m("facade")})
@@ -2278,13 +2282,13 @@ def recipes():
     shapeless("pattern_terminal", [m("terminal"), m("blank_pattern"), C])
     shaped("pattern_provider", ["ICI", "PHP", "ICI"], {"I": I, "C": C, "P": m("blank_pattern"), "H": "minecraft:hopper"})
     # The slim (cable part) provider and the block convert into each other.
-    shapeless("slim_pattern_provider", [m("pattern_provider")])
-    shapeless("pattern_provider_from_slim", [m("slim_pattern_provider")], result_id="pattern_provider")
+    shapeless("slim_pattern_provider", [m("pattern_provider")], keep_contents=True)
+    shapeless("pattern_provider_from_slim", [m("slim_pattern_provider")], result_id="pattern_provider", keep_contents=True)
     # Advanced Pattern Provider: a provider with gold, diamonds and Advanced Vault Circuits; and its slim form
     shaped("advanced_pattern_provider", ["GDG", "AXA", "GDG"], {"D": "minecraft:diamond", "G": "minecraft:gold_ingot",
-                                                               "A": m("advanced_vault_circuit"), "X": m("pattern_provider")})
-    shapeless("slim_advanced_pattern_provider", [m("advanced_pattern_provider")])
-    shapeless("advanced_pattern_provider_from_slim", [m("slim_advanced_pattern_provider")], result_id="advanced_pattern_provider")
+                                                               "A": m("advanced_vault_circuit"), "X": m("pattern_provider")}, keep_contents=True)
+    shapeless("slim_advanced_pattern_provider", [m("advanced_pattern_provider")], keep_contents=True)
+    shapeless("advanced_pattern_provider_from_slim", [m("slim_advanced_pattern_provider")], result_id="advanced_pattern_provider", keep_contents=True)
     shapeless("crafting_status_terminal", [m("terminal"), m("vault_circuit"), "minecraft:clock"])
     shaped("job_requester", ["FKF", "CTC", "FWF"], {"F": "#c:ingots/ferrite", "K": "minecraft:comparator", "C": C,
                                                     "T": m("terminal"), "W": "minecraft:clock"})

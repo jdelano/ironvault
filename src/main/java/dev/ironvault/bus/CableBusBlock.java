@@ -358,7 +358,7 @@ public class CableBusBlock extends BaseEntityBlock implements NetworkBlock {
             }
             case PART -> {
                 Part part = bus.removePart(c.side());
-                if (part != null && drop) part.drops().forEach(s -> Containers.dropItemStack(level, x, y, z, s));
+                if (part != null && (drop || part.hasContents())) part.drops().forEach(s -> Containers.dropItemStack(level, x, y, z, s));
             }
             case FACADE -> {
                 BlockState facade = bus.getFacade(c.side());
