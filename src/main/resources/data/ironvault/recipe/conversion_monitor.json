@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "ironvault:storage_monitor",
+    "minecraft:hopper"
+  ],
+  "result": {
+    "id": "ironvault:conversion_monitor"
+  }
+}

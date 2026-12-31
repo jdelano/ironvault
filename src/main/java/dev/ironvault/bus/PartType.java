@@ -30,6 +30,9 @@ public enum PartType {
     LEVEL_EMITTER("level_emitter", LevelEmitterPart::new, new double[][]{{6, 6, 0, 10, 10, 4}, {5.5, 5.5, 4, 10.5, 10.5, 5}}),
     BLOCK_BREAKER("block_breaker", BlockBreakerPart::new, new double[][]{{2, 2, 0, 14, 14, 2}, {4, 4, 2, 12, 12, 3}, {5, 5, 3, 11, 11, 5}}),
     BLOCK_PLACER("block_placer", BlockPlacerPart::new, new double[][]{{2, 2, 0, 14, 14, 2}, {4, 4, 2, 12, 12, 3}, {5, 5, 3, 11, 11, 5}}),
+    /** Screens showing how much of one item or fluid the network holds; the Conversion Monitor also puts in and takes out. */
+    STORAGE_MONITOR("storage_monitor", (host, side) -> new StorageMonitorPart(host, side, false), TerminalPart.BOXES),
+    CONVERSION_MONITOR("conversion_monitor", (host, side) -> new StorageMonitorPart(host, side, true), TerminalPart.BOXES),
     /** A collar round the cable's end: the cable doesn't join what's on that side, but power still crosses. */
     FERRITE_BEAD("ferrite_bead", FerriteBeadPart::new, new double[][]{{3.5, 3.5, 0.5, 12.5, 12.5, 4}, {5, 5, 0, 11, 11, 5}});
 

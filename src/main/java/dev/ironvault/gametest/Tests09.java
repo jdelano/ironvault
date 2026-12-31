@@ -30,6 +30,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -53,6 +54,7 @@ final class Tests09 {
         tests.register("disk_tiers_past_cosmic", () -> Tests09::diskTiersPastCosmic);
         tests.register("devices_keep_contents", () -> Tests09::devicesKeepContents);
         tests.register("accelerator_card", () -> Tests09::acceleratorCard);
+        tests.register("storage_monitors", () -> Tests09::storageMonitors);
     }
 
     /**
@@ -656,5 +658,71 @@ final class Tests09 {
                 .thenIdle(2)
                 .thenExecute(() -> h.assertValueEqual(provider.energyUpkeep(), 1, "and its upkeep is back to 1 FE/t"))
                 .thenSucceed();
+    }
+
+    /**
+     * Monitors: a Storage Monitor shows how much iron the network holds and follows it; empty-handed it clears, locked it
+     * keeps what it shows; a bucket shows its fluid. A Conversion Monitor puts the held stack in, takes a stack out
+     * empty-handed, and a quick second use after putting some in puts in every one the player carries.
+     */
+    private static void storageMonitors(GameTestHelper h) {
+        StorageNetwork net = IronvaultGameTests.diskNetwork(h);
+        drive(h).getDisks().setItem(1, new ItemStack(ModItems.IRON_FLUID_DISK.get()));
+        var monitor = (dev.ironvault.bus.StorageMonitorPart) IronvaultGameTests.part(h, new BlockPos(0, 1, 1), Direction.SOUTH,
+                dev.ironvault.bus.PartType.STORAGE_MONITOR);
+        var conversion = (dev.ironvault.bus.StorageMonitorPart) IronvaultGameTests.part(h, new BlockPos(0, 1, 1), Direction.UP,
+                dev.ironvault.bus.PartType.CONVERSION_MONITOR);
+        ItemResource iron = ItemResource.of(Items.IRON_INGOT);
+        net.insert(iron, 100, false);
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT));
+        monitor.onUse(player);
+        h.assertTrue(monitor.watched().is(Items.IRON_INGOT), "used with iron, it shows iron");
+        h.assertValueEqual(monitor.amount(), 100L, "and the network's 100 at once");
+        h.assertValueEqual(player.getMainHandItem().getCount(), 1, "the Storage Monitor took nothing from the hand");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setShiftKeyDown(true);
+        monitor.onUse(player);
+        player.setShiftKeyDown(false);
+        h.assertTrue(monitor.locked(), "sneak-used empty-handed, it locks");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND));
+        monitor.onUse(player);
+        h.assertTrue(monitor.watched().is(Items.IRON_INGOT), "locked, a diamond doesn't change it");
+        monitor.setLocked(false);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+        monitor.onUse(player);
+        h.assertTrue(monitor.showsFluid(), "a water bucket shows water");
+        h.assertValueEqual(net.insertFluid(water(), 3000, false), 3000L, "3 B of water stored");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        conversion.setWatched(new ItemStack(Items.IRON_INGOT));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 32));
+        h.startSequence()
+                .thenIdle(12)
+                .thenExecute(() -> {
+                    h.assertValueEqual(monitor.amount(), 3000L, "it follows the water: 3,000 mB");
+                    conversion.onUse(player);
+                    h.assertTrue(player.getMainHandItem().isEmpty(), "the Conversion Monitor took the 32 iron");
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(iron), 132L, "into the network");
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    conversion.onUse(player);
+                    h.assertValueEqual(player.getMainHandItem().getCount(), 64, "empty-handed, a stack of 64 out");
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(iron), 68L, "68 left");
+                    h.assertValueEqual(conversion.amount(), 68L, "and the monitor says so");
+                    player.getInventory().setItem(20, new ItemStack(Items.IRON_INGOT, 10));
+                    conversion.onUse(player);
+                    h.assertTrue(player.getMainHandItem().isEmpty(), "the 64 back in");
+                    conversion.onUse(player);
+                    h.assertTrue(player.getInventory().getItem(20).isEmpty(), "used again at once: the 10 elsewhere go in too");
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(iron), 142L, "142 in the network");
+                    monitor.onUse(player);
+                    h.assertTrue(monitor.watched().isEmpty(), "unlocked, used empty-handed, the Storage Monitor clears");
+                })
+                .thenSucceed();
+    }
+
+    private static DiskDriveBlockEntity drive(GameTestHelper h) {
+        return h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class);
     }
 }

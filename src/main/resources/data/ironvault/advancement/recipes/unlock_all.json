@@ -32,6 +32,8 @@
     "recipes": [
       "ironvault:advanced_vault_circuit",
       "ironvault:stellar_vault_circuit",
+      "ironvault:storage_monitor",
+      "ironvault:conversion_monitor",
       "ironvault:fluid_disk_housing",
       "ironvault:copper_fluid_disk",
       "ironvault:iron_fluid_disk",

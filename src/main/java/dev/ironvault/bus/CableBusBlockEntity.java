@@ -144,6 +144,25 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
         return part == null ? 0 : part.directSignal();
     }
 
+    /**
+     * What a part shows changed but not its shape (a monitor's item or amount): saved, and sent to players nearby. Their
+     * copy redraws without rebuilding the block's model (see {@link #loadAdditional}).
+     */
+    public void partDisplayChanged() {
+        setChanged();
+        if (level != null && !level.isClientSide()) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+    }
+
+    /** Whether a Storage or Conversion Monitor is mounted here, for the renderer to skip plain cables quickly. */
+    public boolean hasMonitor() {
+        for (Part part : parts.values()) if (part instanceof StorageMonitorPart) return true;
+        return false;
+    }
+
+    public java.util.Collection<Part> partList() {
+        return parts.values();
+    }
+
     /** A part's redstone output changed: redraw it and tell the blocks it powers. */
     public void signalChanged(Direction side) {
         setChanged();
@@ -300,6 +319,8 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        // On a client, what the model shows before: an update that leaves it alone (a monitor's amount) needs no rebuild
+        RenderState shownBefore = level != null && level.isClientSide() ? renderState() : null;
         core = input.getBooleanOr("core", true);
         oldConnections = input.getIntOr("connections", 1) < 2;
         EnumMap<Direction, Part> loaded = new EnumMap<>(Direction.class);
@@ -325,7 +346,7 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
         shapeCache = null;
         dev.ironvault.network.StorageNetwork.storagesChanged(level, worldPosition);
         if (!parts.isEmpty()) setTicking(true);
-        if (level != null && level.isClientSide()) {
+        if (level != null && level.isClientSide() && !renderState().equals(shownBefore)) {
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 8);
         }
@@ -343,12 +364,16 @@ public class CableBusBlockEntity extends BlockEntity implements StorageProvider,
 
     @Override
     public ModelData getModelData() {
+        return ModelData.builder().with(RENDER_STATE, renderState()).build();
+    }
+
+    private RenderState renderState() {
         Map<Direction, PartType> partTypes = new EnumMap<>(Direction.class);
         int lit = 0;
         for (Map.Entry<Direction, Part> e : parts.entrySet()) {
             partTypes.put(e.getKey(), e.getValue().type());
             if (e.getValue().lit()) lit |= 1 << e.getKey().ordinal();
         }
-        return ModelData.builder().with(RENDER_STATE, new RenderState(core, partTypes, new EnumMap<>(facades), lit)).build();
+        return new RenderState(core, partTypes, new EnumMap<>(facades), lit);
     }
 }

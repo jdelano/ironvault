@@ -34,7 +34,6 @@ Nothing left from the survey: everything listed here is done (see the end of thi
 ## Quality of life
 
 - **Network analyser tool.** Jade covers part of this. (M)
-- **Storage and Conversion Monitor parts.** (M)
 
 ## Other mods
 
@@ -77,7 +76,7 @@ and to craft (a job's request runs a farm by redstone); Infinite Cobblestone and
 Vault; Quantum and Singularity disks (64M and 256M items); Disk Drives and Pattern Providers keep their contents when
 broken, with their settings (packing tape itself is left to other mods). The combined import/export bus from the
 survey is the Advanced Interface, which pushes into and pulls from the machine beside it per entry. The Accelerator Card
-(machines at 2x, 4x or 8x for FE, with a server config and an exclude tag).
+(machines at 2x, 4x or 8x for FE, with a server config and an exclude tag). Storage and Conversion Monitors.
 
 ## Done since the 0.5 add-on survey
 

@@ -64,6 +64,8 @@ When 0.9.0 is released, swap in the 0.9.0 versions of two images and add three l
 - Under Storage, after the Disk Drive sentence: `A broken drive keeps its disks inside, like a shulker box.`
 - Under Autocrafting, Machines, add:
   `- **Accelerator Cards** in a Pattern Provider or Interface make the machines it's attached to run 2, 4 or 8 times as fast, paid for in FE.`
+- Under Automation, add:
+  `- **Storage Monitors** show how much of an item the network holds, on a screen on a cable; **Conversion Monitors** also put that item in and take it out.`
 - Under Automation, replace the Level Emitters bullet with:
   `- **Level Emitters** give a redstone signal by how much of something the network holds, latched from low to full for farms, while a job crafts it, or **to craft it**: a job that needs what your farm makes turns the farm on until enough has come in.`
 

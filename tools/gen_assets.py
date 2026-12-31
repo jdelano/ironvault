@@ -192,6 +192,22 @@ def tex_terminal_front():
     save(img, "block", "terminal_front")
 
 
+def tex_monitor_fronts():
+    """Storage and Conversion Monitors: one big screen (what they show is drawn on it in the world); the Conversion
+    Monitor's bezel is copper, for the way in and out of storage."""
+    img = new()
+    d = case(img)
+    crt(img, d, 2, 2, 13, 12)
+    save(img, "block", "storage_monitor_front")
+    img = new()
+    d = case(img)
+    crt(img, d, 2, 2, 13, 12)
+    d.rectangle([2, 2, 13, 12], outline=rgb(COPPER))
+    for x, y in ((2, 2), (13, 2), (2, 12), (13, 12)):
+        img.putpixel((x, y), rgb(PLAT_SHADE))
+    save(img, "block", "conversion_monitor_front")
+
+
 def tex_crafting_terminal_front():
     img = new()
     d = case(img)
@@ -1230,6 +1246,7 @@ def textures():
     tex_machine_side()
     tex_machine_top()
     tex_terminal_front()
+    tex_monitor_fronts()
     tex_crafting_terminal_front()
     tex_pattern_terminal_front()
     tex_crafting_status_terminal_front()
@@ -1544,7 +1561,9 @@ TERMINAL_ITEM_DISPLAY = dict(PART_ITEM_DISPLAY, gui={"rotation": [20, 200, 0], "
 # (overlapping faces flicker).
 TERMINAL_PARTS = {"terminal": "terminal_front", "crafting_terminal": "crafting_terminal_front",
                   "pattern_terminal": "pattern_terminal_front", "crafting_status_terminal": "crafting_status_terminal_front",
-                  "pattern_access_terminal": "pattern_access_terminal_front", "universal_terminal": "universal_terminal_front"}
+                  "pattern_access_terminal": "pattern_access_terminal_front", "universal_terminal": "universal_terminal_front",
+                  # Monitors: the same screen panel, their item and amount drawn on it in the world
+                  "storage_monitor": "storage_monitor_front", "conversion_monitor": "conversion_monitor_front"}
 TERMINAL_PART_BOXES = [([2, 2, 0], [14, 14, 2]), ([5, 5, 2], [11, 11, 5])]
 
 
@@ -2183,6 +2202,10 @@ def recipes():
     shapeless("importer", [m("cable"), C, "minecraft:hopper"])
     shapeless("exporter", [m("cable"), C, "minecraft:dropper"])
     shapeless("level_emitter", [m("cable"), C, "minecraft:comparator", "minecraft:redstone_torch"])
+    # Monitors: a screen (glass pane and glowstone) on a circuit; the Conversion Monitor adds a hopper
+    shapeless("storage_monitor", ["#c:glass_panes", C, "#c:ingots/ferrite", "minecraft:glowstone_dust"])
+    shapeless("conversion_monitor", [m("storage_monitor"), "minecraft:hopper"])
+    RECIPES.extend(["storage_monitor", "conversion_monitor"])
     shapeless("block_breaker", [m("cable"), C, "minecraft:iron_pickaxe"])
     shapeless("block_placer", [m("cable"), C, "minecraft:dispenser"])
     shaped("ferrite_bead", [" N ", "N N", " N "], {"N": "#c:nuggets/ferrite"}, count=2)
@@ -2525,6 +2548,11 @@ def build_lang():
         "item.ironvault.slim_interface": "Slim Interface",
         "item.ironvault.slim_advanced_interface": "Slim Advanced Interface",
         "item.ironvault.level_emitter": "Level Emitter",
+        "item.ironvault.storage_monitor": "Storage Monitor",
+        "item.ironvault.conversion_monitor": "Conversion Monitor",
+        "message.ironvault.monitor.locked": "Monitor locked",
+        "message.ironvault.monitor.unlocked": "Monitor unlocked",
+        "message.ironvault.monitor.is_locked": "Locked: sneak-use it empty-handed to unlock it",
         "gui.ironvault.level_emitter.at_least": "On at least",
         "gui.ironvault.level_emitter.below": "On below",
         "gui.ironvault.level_emitter.mode.tooltip": "On at least / On below: by how much the network holds. Latched: on once it holds less than the first amount, off once it holds the second (a farm fills up, then stops). While crafting: while a job is making it. To craft: it becomes craftable, and a job that needs it turns the signal on until it has come in. Shift-click goes back a mode.",
@@ -3471,6 +3499,15 @@ def build_lang():
                                "It filters what goes in. Stack Upgrades add",
                                "rows; an Autocrafting Card crafts what runs out.",
                                "Craft it alone for a Slim Advanced Interface."],
+        "storage_monitor": ["Mount it on a cable. Use it with an item (a",
+                            "bucket: its fluid) to show how much of it the",
+                            "network holds. Empty-handed: clear it.",
+                            "Sneak-use it empty-handed to lock it."],
+        "conversion_monitor": ["A Storage Monitor that's a way in and out:",
+                               "use it with the item to put the stack in",
+                               "(twice quickly: every one you carry), and",
+                               "empty-handed to take a stack out.",
+                               "Sneak-use it empty-handed to lock it."],
         "level_emitter": ["Gives a redstone signal by how much of one",
                           "item, fluid or chemical the network holds",
                           "(above, below, or latched from low to full),",

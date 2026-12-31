@@ -38,6 +38,9 @@ hand for its window.
 - **Importer:** pulls items (and fluids from a tank) from what it faces into the network.
 - **Exporter:** pushes what its filter allows into what it faces. **Keep** tops a target up to an amount; **Craft if
   missing** asks the Autocrafters when storage has none.
+- **Storage Monitor:** a screen showing one item or fluid and how much the network holds. Use it with an item to show
+  it, empty-handed to clear it; sneak-use it empty-handed to lock it. The **Conversion Monitor** also puts the item in
+  (use it with the item; again at once for every one you carry) and takes a stack out (empty-handed).
 - **Level Emitter:** a redstone signal by one item, fluid or chemical. Modes: *on at least* or *on below* an amount;
   *latched*, on once the network holds less than one amount and until it holds a second (a farm fills up, then stops);
   *while crafting*, while a job is making it; and *to craft*, which makes it craftable: a job that needs it turns the

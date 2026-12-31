@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "#c:glass_panes",
+    "ironvault:vault_circuit",
+    "#c:ingots/ferrite",
+    "minecraft:glowstone_dust"
+  ],
+  "result": {
+    "id": "ironvault:storage_monitor"
+  }
+}

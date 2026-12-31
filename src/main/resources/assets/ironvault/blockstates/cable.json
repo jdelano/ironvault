@@ -520,6 +520,56 @@
             "model": "ironvault:block/part_universal_terminal",
             "x": 90
           }
+        },
+        "storage_monitor": {
+          "north": {
+            "model": "ironvault:block/part_storage_monitor"
+          },
+          "south": {
+            "model": "ironvault:block/part_storage_monitor",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_storage_monitor",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_storage_monitor",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_storage_monitor",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_storage_monitor",
+            "x": 90
+          }
+        },
+        "conversion_monitor": {
+          "north": {
+            "model": "ironvault:block/part_conversion_monitor"
+          },
+          "south": {
+            "model": "ironvault:block/part_conversion_monitor",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_conversion_monitor",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_conversion_monitor",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_conversion_monitor",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_conversion_monitor",
+            "x": 90
+          }
         }
       }
     }

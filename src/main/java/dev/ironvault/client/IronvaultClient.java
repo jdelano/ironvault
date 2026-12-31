@@ -34,6 +34,8 @@ public class IronvaultClient {
         container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
                 net.neoforged.neoforge.client.gui.ConfigurationScreen::new);
         modBus.addListener(IronvaultClient::registerScreens);
+        modBus.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers e) ->
+                e.registerBlockEntityRenderer(dev.ironvault.setup.ModBlockEntities.CABLE_BUS.get(), MonitorRenderer::new));
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterBlockStateModels e) ->
                 e.registerModel(Ironvault.id("cable_bus"), CableBusModel.Unbaked.MAP_CODEC));
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterBlockStateModels e) ->
