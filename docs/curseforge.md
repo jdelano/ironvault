@@ -58,6 +58,7 @@ Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Block Breakers
 - **Network Visualizer:** see a network's hidden cables, devices, parts and wireless links through walls.
 - **Pattern tools:** double or halve a processing pattern's amounts as you encode it, and change many patterns at once with the Pattern Editor: multiply or divide amounts, or replace an ingredient in all of them.
 - **Request fluids and chemicals** a pattern makes straight from a terminal, in millibuckets.
+- **Level Emitter modes:** latched from low to full for farms, on while a job crafts an item, and on to craft it: a job that needs something your farm makes turns the farm on until enough has come in.
 - **Built for big bases:** tested on a network at the size cap, with 500 drives of Cosmic disks, 10,000 kinds of items, 400 Autocrafters crafting non-stop, 150 Interfaces and 720 cable parts. Iron Vault's share of a tick there is about 5 ms.
 - **Pattern Access search and highlight:** find patterns by what they make or use; click a machine to outline it in the world.
 - **Encode and upload:** new patterns go straight into an Autocrafter or the Pattern Provider by the recipe's machine; pattern trees too.

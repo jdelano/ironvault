@@ -486,6 +486,16 @@ public class CraftingJob {
     private int attemptMany(ServerLevel level, StorageNetwork network, int index, CraftingMemory memory, boolean topUp, int max) {
         StepState step = steps.get(index);
         PatternData pattern = step.pattern();
+        // A Level Emitter set to craft takes the whole step at once: nothing goes in, the job waits for it all to come in
+        net.minecraft.core.GlobalPos emitter = pattern.processing() && pattern.ingredients().isEmpty() ? network.emitToCraft(pattern) : null;
+        if (emitter != null) {
+            int n = step.crafts() - step.done();
+            if (n <= 0) return 0;
+            noteMachine(new Machine(emitter, index));
+            awaiting.merge(pattern.mainOutput(), pattern.mainAmount() * n, Long::sum);
+            steps.set(index, new StepState(pattern, step.crafts(), step.done() + n));
+            return n;
+        }
         if (pattern.processing() || pattern.substitutes()) {
             int done = 0;
             while (done < max && !finished(index)) {
@@ -556,6 +566,7 @@ public class CraftingJob {
             for (PatternProviderLogic p : network.patternProviders()) {
                 if (p.hasPattern(step.pattern()) && (machine = p.push(step.pattern())) != null) break;
             }
+            if (machine == null && step.pattern().ingredients().isEmpty()) machine = network.emitToCraft(step.pattern());
             if (machine == null) return Attempt.NO_MACHINE;
             noteMachine(new Machine(machine, index));
             need.forEach((res, count) -> consume(res, count, memory));

@@ -20,20 +20,28 @@ import org.jspecify.annotations.Nullable;
 public class LevelEmitterMenu extends AbstractContainerMenu implements TextMenu {
     public static final int SLOT_X = 8;
     public static final int SLOT_Y = 20;
+    /** The next mode, and the one before. */
     public static final int BUTTON_MODE = 0;
-    public static final int INVENTORY_Y = 94;
+    public static final int BUTTON_MODE_BACK = 1;
+    public static final int INVENTORY_Y = 122;
+    /** The text fields: the amount, and (latched) the amount it goes off at. */
+    public static final int FIELD_THRESHOLD = 0;
+    public static final int FIELD_UNTIL = 1;
 
     private final Container filter;
     private final ContainerData data;
     private final @Nullable LevelEmitterPart part;
     private final long threshold;
+    private final long until;
 
-    public LevelEmitterMenu(int id, Inventory inventory, Container filter, ContainerData data, @Nullable LevelEmitterPart part, long threshold) {
+    public LevelEmitterMenu(int id, Inventory inventory, Container filter, ContainerData data, @Nullable LevelEmitterPart part, long threshold,
+                            long until) {
         super(ModMenus.LEVEL_EMITTER.get(), id);
         this.filter = filter;
         this.data = data;
         this.part = part;
         this.threshold = threshold;
+        this.until = until;
         addSlot(new Slot(filter, 0, SLOT_X, SLOT_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
@@ -50,7 +58,7 @@ public class LevelEmitterMenu extends AbstractContainerMenu implements TextMenu 
     }
 
     public static LevelEmitterMenu client(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
-        return new LevelEmitterMenu(id, inventory, new SimpleContainer(1), new SimpleContainerData(6), null, buf.readVarLong());
+        return new LevelEmitterMenu(id, inventory, new SimpleContainer(1), new SimpleContainerData(6), null, buf.readVarLong(), buf.readVarLong());
     }
 
     /** The threshold when the window opened (the field shows it from then on). */
@@ -58,8 +66,13 @@ public class LevelEmitterMenu extends AbstractContainerMenu implements TextMenu 
         return threshold;
     }
 
-    public boolean below() {
-        return data.get(0) != 0;
+    /** Latched: the amount it goes off at, when the window opened. */
+    public long until() {
+        return until;
+    }
+
+    public int mode() {
+        return data.get(0);
     }
 
     public boolean lit() {
@@ -96,21 +109,22 @@ public class LevelEmitterMenu extends AbstractContainerMenu implements TextMenu 
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (id != BUTTON_MODE) return false;
-        data.set(0, below() ? 0 : 1);
+        if (id != BUTTON_MODE && id != BUTTON_MODE_BACK) return false;
+        data.set(0, Math.floorMod(mode() + (id == BUTTON_MODE ? 1 : -1), LevelEmitterPart.MODES));
         return true;
     }
 
     @Override
     public void setText(Player player, int field, String value) {
-        if (part == null || field != 0) return;
+        if (part == null || field != FIELD_THRESHOLD && field != FIELD_UNTIL) return;
         long n;
         try {
             n = value.isBlank() ? 0 : Long.parseLong(value.trim());
         } catch (NumberFormatException e) {
             n = LevelEmitterPart.MAX_THRESHOLD;
         }
-        part.setThreshold(n);
+        if (field == FIELD_UNTIL) part.setUntil(n);
+        else part.setThreshold(n);
     }
 
     /** Shift-clicking an inventory item watches it (its fluid, for a filled bucket). */

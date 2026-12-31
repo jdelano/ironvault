@@ -36,7 +36,10 @@ hand for its window.
 - **Importer:** pulls items (and fluids from a tank) from what it faces into the network.
 - **Exporter:** pushes what its filter allows into what it faces. **Keep** tops a target up to an amount; **Craft if
   missing** asks the Autocrafters when storage has none.
-- **Level Emitter:** a redstone signal by how much of an item or fluid the network holds.
+- **Level Emitter:** a redstone signal by one item, fluid or chemical. Modes: *on at least* or *on below* an amount;
+  *latched*, on once the network holds less than one amount and until it holds a second (a farm fills up, then stops);
+  *while crafting*, while a job is making it; and *to craft*, which makes it craftable: a job that needs it turns the
+  signal on (to run a farm or machine) until enough has come into the network.
 - **Block Breaker / Block Placer:** break the block in front with a tool from its slot, or place one from the network.
 - **Slim Interface, Slim Pattern Provider** and every **Terminal** mount on cables as thin plates too.
 

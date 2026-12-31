@@ -22,6 +22,9 @@ import dev.ironvault.storage.ChemicalResource;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,6 +43,8 @@ final class Tests09 {
     static void register(DeferredRegister<Consumer<GameTestHelper>> tests) {
         tests.register("terminal_requests_fluids_and_chemicals", () -> Tests09::terminalRequestsFluids);
         tests.register("pattern_tools", () -> Tests09::patternTools);
+        tests.register("level_emitter_latched", () -> Tests09::levelEmitterLatched);
+        tests.register("level_emitter_crafting_modes", () -> Tests09::levelEmitterCraftingModes);
     }
 
     /**
@@ -202,5 +207,100 @@ final class Tests09 {
         h.assertTrue(menu.from().is(Items.SPRUCE_PLANKS) && menu.to().is(Items.OAK_PLANKS), "swapped, to undo it");
         // Closing gives the patterns back (vanilla's clearContainer, which only does so for a real server player)
         h.succeed();
+    }
+
+    /**
+     * Latched: with 5 iron (under 10) the signal comes on, stays on at 15, goes off at 20 (the second amount), stays off
+     * back down at 15, and comes on again under 10.
+     */
+    private static void levelEmitterLatched(GameTestHelper h) {
+        StorageNetwork net = IronvaultGameTests.diskNetwork(h);
+        var emitter = (dev.ironvault.bus.LevelEmitterPart) IronvaultGameTests.part(h, new BlockPos(0, 1, 1), Direction.SOUTH,
+                dev.ironvault.bus.PartType.LEVEL_EMITTER);
+        BlockPos lamp = new BlockPos(0, 1, 2);
+        h.setBlock(lamp, Blocks.REDSTONE_LAMP);
+        emitter.getFilter().setItem(0, new ItemStack(Items.IRON_INGOT));
+        emitter.setMode(dev.ironvault.bus.LevelEmitterPart.MODE_LATCHED);
+        emitter.setThreshold(10);
+        emitter.setUntil(20);
+        ItemResource iron = ItemResource.of(Items.IRON_INGOT);
+        net.insert(iron, 5, false);
+        var LIT = BlockStateProperties.LIT;
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertBlockProperty(lamp, LIT, true))
+                .thenExecute(() -> network(h, new BlockPos(0, 1, 0)).insert(iron, 10, false))
+                .thenIdle(25)
+                .thenExecute(() -> {
+                    h.assertTrue(emitter.lit(), "still on at 15: latched until 20");
+                    network(h, new BlockPos(0, 1, 0)).insert(iron, 5, false);
+                })
+                .thenWaitUntil(() -> h.assertBlockProperty(lamp, LIT, false))
+                .thenExecute(() -> network(h, new BlockPos(0, 1, 0)).extract(iron, 5, false))
+                .thenIdle(25)
+                .thenExecute(() -> {
+                    h.assertTrue(!emitter.lit(), "still off at 15: it waits to drop under 10");
+                    network(h, new BlockPos(0, 1, 0)).extract(iron, 6, false);
+                })
+                .thenWaitUntil(() -> h.assertBlockProperty(lamp, LIT, true))
+                .thenSucceed();
+    }
+
+    /**
+     * To craft: an emitter watching cobblestone makes it craftable; a job for 4 turns it on (and a second emitter, set to
+     * while crafting, too) until 4 cobblestone come into the network, as from a farm, then both go off and the
+     * cobblestone is in storage. Set back to "at least", it no longer offers the pattern.
+     */
+    private static void levelEmitterCraftingModes(GameTestHelper h) {
+        h.setBlock(new BlockPos(0, 1, 0), ModBlocks.DISK_DRIVE.get());
+        h.setBlock(new BlockPos(1, 1, 0), ModBlocks.AUTOCRAFTER.get());
+        powered(h, new BlockPos(2, 1, 0));
+        h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class).getDisks().setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        var crafter = h.getBlockEntity(new BlockPos(1, 1, 0), AutocrafterBlockEntity.class);
+        var toCraft = (dev.ironvault.bus.LevelEmitterPart) IronvaultGameTests.part(h, new BlockPos(1, 1, 1), Direction.WEST,
+                dev.ironvault.bus.PartType.LEVEL_EMITTER);
+        var whileCrafting = (dev.ironvault.bus.LevelEmitterPart) IronvaultGameTests.part(h, new BlockPos(1, 1, 1), Direction.EAST,
+                dev.ironvault.bus.PartType.LEVEL_EMITTER);
+        BlockPos lamp = new BlockPos(0, 1, 1);
+        h.setBlock(lamp, Blocks.REDSTONE_LAMP);
+        ItemResource cobble = ItemResource.of(Items.COBBLESTONE);
+        toCraft.getFilter().setItem(0, new ItemStack(Items.COBBLESTONE));
+        toCraft.setMode(dev.ironvault.bus.LevelEmitterPart.MODE_TO_CRAFT);
+        whileCrafting.getFilter().setItem(0, new ItemStack(Items.COBBLESTONE));
+        whileCrafting.setMode(dev.ironvault.bus.LevelEmitterPart.MODE_WHILE_CRAFTING);
+
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        h.assertTrue(net.patterns().containsKey(cobble), "cobblestone is craftable through the emitter");
+        var plan = net.plan(cobble, 4, net.resourceSnapshot(), net.patterns());
+        h.assertTrue(plan.isPossible(), "4 cobblestone can be made");
+        h.assertValueEqual(plan.crafted.get(cobble), 4L, "4 crafted, from nothing");
+        crafter.addJob(dev.ironvault.crafting.CraftingJob.start(plan, net, null));
+        var LIT = BlockStateProperties.LIT;
+        h.startSequence()
+                .thenWaitUntil(() -> {
+                    h.assertBlockProperty(lamp, LIT, true);
+                    h.assertTrue(toCraft.lit(), "the job turned the to-craft emitter on");
+                    h.assertTrue(whileCrafting.lit(), "and the while-crafting one");
+                })
+                .thenIdle(25)
+                .thenExecute(() -> {
+                    h.assertTrue(toCraft.lit(), "still on: nothing has come in");
+                    h.assertValueEqual(crafter.queueSize(), 1, "the job waits");
+                    var status = dev.ironvault.crafting.MachineStatus.inspect(h.getLevel().getServer(),
+                            GlobalPos.of(h.getLevel().dimension(), h.absolutePos(new BlockPos(1, 1, 1))), toCraft.craftPattern());
+                    h.assertTrue(status.status().icon().equals(ItemResource.of(ModItems.LEVEL_EMITTER.get())), "Crafting Status shows the emitter");
+                    // The farm the signal runs delivers
+                    network(h, new BlockPos(0, 1, 0)).insert(cobble, 4, false);
+                })
+                .thenWaitUntil(() -> {
+                    h.assertValueEqual(crafter.queueSize(), 0, "the job finished");
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(cobble), 4L, "4 cobblestone in storage");
+                    h.assertBlockProperty(lamp, LIT, false);
+                    h.assertTrue(!toCraft.lit() && !whileCrafting.lit(), "both off");
+                })
+                .thenExecute(() -> {
+                    toCraft.setMode(dev.ironvault.bus.LevelEmitterPart.MODE_AT_LEAST);
+                    h.assertTrue(!network(h, new BlockPos(0, 1, 0)).patterns().containsKey(cobble), "no longer craftable");
+                })
+                .thenSucceed();
     }
 }

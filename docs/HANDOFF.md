@@ -14,6 +14,14 @@
   throwaway encoder, changes it, `refresh`es (recipe result) and encodes again. `item/PatternEditorItem` opens
   `menu/PatternEditorMenu` (27 temporary pattern slots given back in `removed`, two ghost slots, factor and results as
   data slots, unchanged slots as a bit mask) / `client/PatternEditorScreen`. Test `pattern_tools` in `Tests09`.
+- Level Emitter modes (`LevelEmitterPart.MODE_*`, saved as "mode"; old saves' "below" still read; "until" for latched).
+  To craft: `craftPattern()` is a processing pattern with no inputs (the planner now allows that for processing
+  patterns only); `StorageNetwork.patternsNow` adds emitters' patterns last (`craftingEmitters()`); a job hands the whole
+  step to `StorageNetwork.emitToCraft` (in `CraftingJob.attemptMany`, before the one-at-a-time path), records the
+  emitter's position as its machine and awaits the output, which `creditJobs` gives it as it enters the network. The
+  emitter is on while a job lists it as a machine for its pattern; `MachineStatus.inspect` shows it with its own icon.
+  While crafting: the running job of each Autocrafter has unfinished steps making it, or awaits it. Tests
+  `level_emitter_latched`, `level_emitter_crafting_modes` in `Tests09`.
 
 What 0.8.0 (with 0.7.1, never released, folded in) added:
 - Charging Card (`UpgradeItem.Type.CHARGING`, `WirelessCards.charge`: every 10 ticks, FE from `network.energyDisks()`

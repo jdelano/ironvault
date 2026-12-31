@@ -19,8 +19,6 @@ pages, so add-ons may have gained features since.
 
 ## Autocrafting
 
-- **Level Emitter extras:** a crafting mode (a signal while a craft is running, or a craft started by redstone) and a
-  latched threshold. (S)
 
 ## Automation and IO
 
@@ -76,7 +74,8 @@ regular Interfaces; cheaper advanced recipes; encode and upload (pattern trees i
 ## Done in 0.9.0 so far
 
 Requesting fluids and chemicals from a terminal; pattern tools (×2/÷2 in the encoder; the Pattern Editor multiplies,
-divides and replaces ingredients in up to 27 patterns at once).
+divides and replaces ingredients in up to 27 patterns at once); Level Emitter modes: latched (low to full), while crafting,
+and to craft (a job's request runs a farm by redstone).
 
 ## Done since the 0.5 add-on survey
 

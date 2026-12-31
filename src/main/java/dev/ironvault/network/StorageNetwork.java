@@ -672,6 +672,29 @@ public class StorageNetwork {
         return list;
     }
 
+    /** Level Emitters set to craft what they watch (see {@link dev.ironvault.bus.LevelEmitterPart#craftPattern}). */
+    public List<dev.ironvault.bus.LevelEmitterPart> craftingEmitters() {
+        List<dev.ironvault.bus.LevelEmitterPart> list = new ArrayList<>();
+        for (BlockEntity be : devices()) {
+            if (!(be instanceof dev.ironvault.bus.CableBusBlockEntity bus)) continue;
+            for (dev.ironvault.bus.Part part : bus.parts().values()) {
+                if (part instanceof dev.ironvault.bus.LevelEmitterPart e && e.craftPattern() != null) list.add(e);
+            }
+        }
+        return list;
+    }
+
+    /**
+     * Hands a step of {@code pattern} to a Level Emitter that offers it, which then gives its signal until what the job
+     * waits for comes in. Returns where the emitter is, or null when none offers it.
+     */
+    public net.minecraft.core.@Nullable GlobalPos emitToCraft(dev.ironvault.crafting.PatternData pattern) {
+        for (dev.ironvault.bus.LevelEmitterPart e : craftingEmitters()) {
+            if (pattern.equals(e.craftPattern())) return e.requested();
+        }
+        return null;
+    }
+
     /**
      * Every pattern on the network, by the item it makes: crafting patterns in Autocrafters, then processing
      * patterns in Pattern Providers. Empty while unpowered.
@@ -742,6 +765,13 @@ public class StorageNetwork {
                 List<dev.ironvault.crafting.PatternData> list = map.computeIfAbsent(p.mainOutput(), k -> new ArrayList<>());
                 if (!list.contains(p)) list.add(p);
             }
+        }
+        // Last, so a real pattern for the same thing is used first: Level Emitters that craft by redstone
+        for (dev.ironvault.bus.LevelEmitterPart emitter : craftingEmitters()) {
+            dev.ironvault.crafting.PatternData p = emitter.craftPattern();
+            if (p == null) continue;
+            List<dev.ironvault.crafting.PatternData> list = map.computeIfAbsent(p.mainOutput(), k -> new ArrayList<>());
+            if (!list.contains(p)) list.add(p);
         }
         return map;
     }

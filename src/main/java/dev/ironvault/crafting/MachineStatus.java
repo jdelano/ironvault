@@ -105,6 +105,14 @@ public record MachineStatus(GlobalPos pos, ItemResource icon, int state, int pro
         ItemResource icon = state.isAir() ? ItemResource.EMPTY : ItemResource.of(state.getBlock());
         BlockEntity be = level.getBlockEntity(pos.pos());
         if (be instanceof AbstractFurnaceBlockEntity furnace) return furnace(level, pos, icon, furnace, output);
+        // A Level Emitter giving its signal for the job: whatever it runs isn't known, so it's just working
+        if (be instanceof dev.ironvault.bus.CableBusBlockEntity bus) {
+            for (dev.ironvault.bus.Part part : bus.parts().values()) {
+                if (part instanceof dev.ironvault.bus.LevelEmitterPart emitter && pattern.equals(emitter.craftPattern())) {
+                    return new Inspection(simple(pos, ItemResource.of(dev.ironvault.setup.ModItems.LEVEL_EMITTER.get()), WORKING, output), 0);
+                }
+            }
+        }
 
         // Any other machine: what it holds of the job's inputs, and the result waiting in it
         Map<Resource, Long> items = contents(level, pos.pos(), Capabilities.Item.BLOCK);

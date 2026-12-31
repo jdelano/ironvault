@@ -271,7 +271,8 @@ public final class CraftingPlan {
                 Map<Resource, Long> inputs = p.ingredients();
                 // A pattern that copies its own output (a smithing template) takes it in as a seed, not as a loop
                 long seed = p.seed();
-                if (inputs.isEmpty() || loopsBack(inputs, seed > 0 ? res : null)) continue;
+                // Only a processing pattern makes something from nothing: a Level Emitter's, whose farm delivers
+                if (inputs.isEmpty() && !p.processing() || loopsBack(inputs, seed > 0 ? res : null)) continue;
                 Map<Resource, List<Resource>> alternatives = p.substitutes() ? substitutes.apply(p) : Map.of();
                 boolean all = true;
                 for (Resource in : inputs.keySet()) {
