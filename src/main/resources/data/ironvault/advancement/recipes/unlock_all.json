@@ -119,6 +119,7 @@
       "ironvault:autocrafting_card",
       "ironvault:energy_card",
       "ironvault:charging_card",
+      "ironvault:accelerator_card",
       "ironvault:storage_bus",
       "ironvault:level_emitter",
       "ironvault:interface",

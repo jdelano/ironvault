@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "K": "minecraft:clock",
+    "S": "ironvault:speed_upgrade",
+    "A": "ironvault:advanced_vault_circuit"
+  },
+  "pattern": [
+    "GKG",
+    "SAS",
+    "GKG"
+  ],
+  "result": {
+    "id": "ironvault:accelerator_card"
+  }
+}

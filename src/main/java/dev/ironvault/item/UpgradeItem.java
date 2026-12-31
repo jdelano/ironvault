@@ -23,7 +23,9 @@ public class UpgradeItem extends Item {
         /** Lets a Block Breaker craft its own tools, and an Advanced Interface craft what it stocks. */
         AUTOCRAFTING,
         /** Lets a Pattern Provider or Interface power the machines it's attached to from the network's FE disks. */
-        ENERGY;
+        ENERGY,
+        /** Makes the machines a Pattern Provider or Interface is attached to run faster (see Accelerator). */
+        ACCELERATOR;
 
         /** Wireless range cards: Wireless Antennas and wireless terminals take them. */
         public boolean forWireless() {

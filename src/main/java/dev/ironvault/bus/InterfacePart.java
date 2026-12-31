@@ -75,13 +75,16 @@ public class InterfacePart extends Part implements MenuProvider, QuickInsertTarg
 
     @Override
     public int energyUpkeep() {
-        return advanced ? 4 : 2;
+        return (advanced ? 4 : 2) + logic.accelerator().upkeep();
     }
 
     @Override
     public void serverTick() {
         StorageNetwork network = network();
-        if (network != null && network.isPowered()) logic.serverTick(network);
+        if (network != null && network.isPowered()) {
+            logic.serverTick(network);
+            logic.accelerator().tick();
+        }
         if (network != null && logic.energy().active()) network.supplyEnergy();
     }
 
@@ -126,6 +129,7 @@ public class InterfacePart extends Part implements MenuProvider, QuickInsertTarg
     @Override
     public QuickInsertTarget.Result quickInsert(ItemStack stack, Player player) {
         if (UpgradeItem.is(stack, UpgradeItem.Type.ENERGY)) return QuickInsertTarget.insertOne(logic.energy().card(), stack);
+        if (UpgradeItem.is(stack, UpgradeItem.Type.ACCELERATOR)) return QuickInsertTarget.insertOne(logic.accelerator().cards(), stack);
         boolean takes = UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING) || advanced && UpgradeItem.is(stack, UpgradeItem.Type.STACK);
         return takes ? QuickInsertTarget.insertOne(logic.upgrades(), stack) : QuickInsertTarget.Result.REFUSED;
     }

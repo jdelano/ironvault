@@ -45,15 +45,17 @@ public class PatternProviderMenu extends AbstractContainerMenu {
     private final @Nullable PatternProviderLogic logic;
     private final ContainerData data;
     private final Container card;
+    private final Container accelerators;
     private final Container upgrades;
     private final int patternSlots;
 
-    public PatternProviderMenu(int id, Inventory inventory, Container patterns, Container upgrades, Container card,
+    public PatternProviderMenu(int id, Inventory inventory, Container patterns, Container upgrades, Container card, Container accelerators,
                                @Nullable PatternProviderLogic logic, @Nullable Predicate<Player> valid) {
         super(ModMenus.PATTERN_PROVIDER.get(), id);
         this.valid = valid;
         this.logic = logic;
         this.card = card;
+        this.accelerators = accelerators;
         this.upgrades = upgrades;
         this.patternSlots = patterns.getContainerSize();
         this.data = logic == null ? new SimpleContainerData(3) : new ContainerData() {
@@ -91,13 +93,17 @@ public class PatternProviderMenu extends AbstractContainerMenu {
                 }
             });
         }
-        // The upgrade panel: Stack Upgrades (advanced only), then the FE Card
+        // The upgrade panel: Stack Upgrades (advanced only), the Accelerator Cards, then the FE Card with its priority under it
         int w = width();
-        for (int i = 0; i < upgrades.getContainerSize(); i++) {
+        int up = upgrades.getContainerSize();
+        for (int i = 0; i < up; i++) {
             addSlot(new UpgradeSlot(upgrades, i, UpgradePanel.slotX(w), UpgradePanel.slotY(i), t -> t == UpgradeItem.Type.STACK));
         }
-        addSlot(new UpgradeSlot(card, 0, UpgradePanel.slotX(w), UpgradePanel.slotY(upgrades.getContainerSize()),
+        addSlot(new UpgradeSlot(card, 0, UpgradePanel.slotX(w), UpgradePanel.slotY(up + dev.ironvault.power.Accelerator.SLOTS),
                 t -> t == UpgradeItem.Type.ENERGY));
+        for (int i = 0; i < dev.ironvault.power.Accelerator.SLOTS; i++) {
+            addSlot(new UpgradeSlot(accelerators, i, UpgradePanel.slotX(w), UpgradePanel.slotY(up + i), t -> t == UpgradeItem.Type.ACCELERATOR));
+        }
         addStandardInventorySlots(inventory, inventoryX(), inventoryY());
         addDataSlots(data);
     }
@@ -105,7 +111,8 @@ public class PatternProviderMenu extends AbstractContainerMenu {
     public static PatternProviderMenu client(int id, Inventory inventory, int patternSlots) {
         boolean advanced = patternSlots == PatternProviderLogic.ADVANCED_PATTERN_SLOTS;
         return new PatternProviderMenu(id, inventory, new SimpleContainer(advanced ? patternSlots : PatternProviderLogic.PATTERN_SLOTS),
-                new SimpleContainer(advanced ? PatternProviderLogic.STACK_SLOTS : 0), new SimpleContainer(1), null, null);
+                new SimpleContainer(advanced ? PatternProviderLogic.STACK_SLOTS : 0), new SimpleContainer(1),
+                new SimpleContainer(dev.ironvault.power.Accelerator.SLOTS), null, null);
     }
 
     /** Whether this is an Advanced Pattern Provider's window (45 pattern slots). */
@@ -139,9 +146,14 @@ public class PatternProviderMenu extends AbstractContainerMenu {
         return isAdvanced() ? (ADVANCED_WIDTH - 9 * 18) / 2 + 1 : 8;
     }
 
-    /** Slots in the upgrade panel: the Stack Upgrades and the FE Card. */
+    /** Slots in the upgrade panel: the Stack Upgrades, the Accelerator Cards and the FE Card. */
     public int panelSlots() {
-        return upgrades.getContainerSize() + 1;
+        return upgrades.getContainerSize() + dev.ironvault.power.Accelerator.SLOTS + 1;
+    }
+
+    /** How many times as fast the machines run with the Accelerator Cards in (1 without). */
+    public int speed() {
+        return 1 << Math.min(UpgradeItem.count(accelerators, UpgradeItem.Type.ACCELERATOR), dev.ironvault.Config.acceleratorMaxCards());
     }
 
     private int upgradeStart() {
@@ -196,7 +208,7 @@ public class PatternProviderMenu extends AbstractContainerMenu {
         if (!slot.hasItem()) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
         int cardSlot = cardSlot();
-        int playerStart = cardSlot + 1;
+        int playerStart = cardSlot + 1 + dev.ironvault.power.Accelerator.SLOTS;
         if (slotIndex < playerStart) {
             moveItemStackTo(stack, playerStart, playerStart + 36, true);
         } else if (PatternProviderLogic.accepts(stack)) {
@@ -205,6 +217,8 @@ public class PatternProviderMenu extends AbstractContainerMenu {
             UpgradeSlot.distribute(stack, slots, upgradeStart(), cardSlot);
         } else if (UpgradeItem.is(stack, UpgradeItem.Type.ENERGY)) {
             UpgradeSlot.distribute(stack, slots, cardSlot, cardSlot + 1);
+        } else if (UpgradeItem.is(stack, UpgradeItem.Type.ACCELERATOR)) {
+            UpgradeSlot.distribute(stack, slots, cardSlot + 1, playerStart);
         } else {
             return ItemStack.EMPTY;
         }

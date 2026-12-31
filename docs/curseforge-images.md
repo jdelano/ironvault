@@ -62,6 +62,8 @@ When 0.9.0 is released, swap in the 0.9.0 versions of two images and add three l
   `- **Portable Vault:** a Vault Chest to carry. Use it to open a terminal over the disk inside, anywhere, with no network.`
 - Under Storage, the first bullet: `in ten tiers, from Copper (1,024 items) to Singularity (over 268 million)`.
 - Under Storage, after the Disk Drive sentence: `A broken drive keeps its disks inside, like a shulker box.`
+- Under Autocrafting, Machines, add:
+  `- **Accelerator Cards** in a Pattern Provider or Interface make the machines it's attached to run 2, 4 or 8 times as fast, paid for in FE.`
 - Under Automation, replace the Level Emitters bullet with:
   `- **Level Emitters** give a redstone signal by how much of something the network holds, latched from low to full for farms, while a job crafts it, or **to craft it**: a job that needs what your farm makes turns the farm on until enough has come in.`
 

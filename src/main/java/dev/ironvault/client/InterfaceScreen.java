@@ -75,7 +75,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
     @Override
     protected void init() {
         super.init();
-        priority = new PriorityControl(leftPos, topPos, imageWidth, menu.advanced() ? InterfaceLogic.UPGRADE_SLOTS + 1 : 2, menu::hasEnergyCard,
+        priority = new PriorityControl(leftPos, topPos, imageWidth, menu.panelSlots(), menu::hasEnergyCard,
                 menu::priority, delta -> pressPriority(switch (delta) {
                     case 1 -> InterfaceMenu.BUTTON_PRIORITY_UP;
                     case -1 -> InterfaceMenu.BUTTON_PRIORITY_DOWN;
@@ -433,6 +433,7 @@ public class InterfaceScreen extends IronvaultScreen<InterfaceMenu> {
                 sx, STATUS_Y + 24, sw, GuiUtil.hint());
         GuiUtil.fittedText(g, font, menu.hasEnergyCard() ? Component.translatable("gui.ironvault.energy.on", menu.priority())
                 : Component.translatable("gui.ironvault.energy.off"), sx, STATUS_Y + 35, sw, GuiUtil.hint());
+        GuiUtil.fittedText(g, font, Component.translatable("gui.ironvault.accelerator.speed", menu.speed()), sx, STATUS_Y + 46, sw, GuiUtil.hint());
         if (priority != null) priority.extractLabel(g, font);
     }
 

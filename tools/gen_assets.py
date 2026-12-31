@@ -1140,6 +1140,11 @@ def tex_card(name, accent, symbol):
         img.putpixel((12, 6), rgb("#F4F1E6"))
         img.putpixel((12, 8), rgb("#F4F1E6"))
         d.line([8, 10, 11, 10], fill=rgb("#8B6A3E"))
+    elif symbol == "accelerator":
+        # Fast-forward: two chevrons, the machine runs faster
+        for x0 in (8, 11):
+            for (dx, dy) in ((0, 6), (0, 7), (0, 8), (0, 9), (0, 10), (1, 7), (1, 8), (1, 9)):
+                img.putpixel((x0 + dx, dy), rgb("#F4F1E6"))
     elif symbol == "energy":
         # A lightning bolt: powers machines
         for (x, y) in ((11, 5), (12, 5), (10, 6), (11, 6), (9, 7), (10, 7), (11, 7), (12, 7), (11, 8), (10, 9), (11, 9), (10, 10)):
@@ -1307,6 +1312,7 @@ def textures():
     tex_card("redstone_card", "#8E1B12", "redstone")
     tex_card("autocrafting_card", "#D9A066", "autocraft")
     tex_card("energy_card", "#E6B32A", "energy")
+    tex_card("accelerator_card", "#E8603A", "accelerator")
     tex_card("magnet_card", "#C9CBD0", "magnet")
     tex_card("restock_card", "#E8C04A", "restock")
     tex_card("pick_block_card", "#4FD1E8", "pick")
@@ -1849,7 +1855,7 @@ def models():
                  "wireless_pattern_terminal", "wireless_pattern_access_terminal", "wireless_crafting_status_terminal", "wireless_universal_terminal",
                  "magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card", "charging_card",
                  "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "chemical_disk_housing", "autocrafter_upgrade_kit",
-                 "energy_disk_housing", "energy_card", "network_visualizer", "pattern_editor",
+                 "energy_disk_housing", "energy_card", "accelerator_card", "network_visualizer", "pattern_editor",
                  "portable_vault"]:
         flat_item(item)
     facade_item()
@@ -2017,6 +2023,8 @@ def ferrite_data():
     tag("block", "needs_stone_tool", [m(b) for b in FERRITE_BLOCKS], namespace="minecraft")
     # Blocks a Pattern Provider fills by position (pattern input i into slot i). Empty here: other mods add their machines.
     tag("block", "keeps_pattern_layout", [], namespace="ironvault")
+    # Blocks Accelerator Cards never speed up: pack makers add machines that misbehave when sped up
+    tag("block", "not_accelerated", ["minecraft:spawner", "minecraft:trial_spawner"], namespace="ironvault")
     # What the Pattern Encoding Terminal's tree counts as raw materials: no pattern is made for them unless ticked.
     # Packs can add to it (or take from it with their own datapack).
     write_json(os.path.join(DATA, "tags", "item", "tree_raw_materials.json"), {"replace": False, "values": [
@@ -2333,6 +2341,10 @@ def recipes():
     # Charging Card: gold and a lightning rod around a circuit
     shaped("charging_card", ["GLG", "RCR", "GLG"], {"G": "minecraft:gold_ingot", "L": "minecraft:lightning_rod", "R": R, "C": C}, category="misc")
     RECIPES.extend(["magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card", "energy_card", "charging_card"])
+    # Accelerator Card: two clocks and two Speed Upgrades round an Advanced Vault Circuit, in gold
+    shaped("accelerator_card", ["GKG", "SAS", "GKG"], {"G": "minecraft:gold_ingot", "K": "minecraft:clock", "S": m("speed_upgrade"),
+                                                      "A": m("advanced_vault_circuit")}, category="misc")
+    RECIPES.extend(["accelerator_card"])
     RECIPES.extend(["storage_bus", "level_emitter", "interface", "advanced_interface", "slim_interface", "interface_from_slim",
                     "slim_advanced_interface", "advanced_interface_from_slim", "network_lock", "block_breaker", "block_placer", "ferrite_bead", "network_visualizer"])
     RECIPES.extend(["vault_circuit", "cable", "terminal", "crafting_terminal", "disk_drive", "advanced_disk_drive", "chest_link", "importer",
@@ -3025,6 +3037,8 @@ def build_lang():
         "item.ironvault.redstone_card": "Redstone Card",
         "item.ironvault.autocrafting_card": "Autocrafting Card",
         "item.ironvault.energy_card": "FE Card",
+        "item.ironvault.accelerator_card": "Accelerator Card",
+        "gui.ironvault.accelerator.speed": "Speed: %sx",
         "gui.ironvault.upgrade_slot.takes": "Takes: %s",
         "item.ironvault.magnet_card": "Magnet Card",
         "item.ironvault.restock_card": "Restock Card",
@@ -3838,6 +3852,11 @@ def build_lang():
                                     "the Power Cells can't hold charges it; devices",
                                     "with an FE Card power machines from it.",
                                     "Sneak-use in the air while empty to take it apart."],
+        "accelerator_card": ["Pattern Provider or Interface: the machines",
+                             "it's attached to run twice as fast for each",
+                             "card, up to 3 (8x). The network pays FE for",
+                             "every extra tick. Sneak-use it on a device",
+                             "to insert it."],
         "energy_card": ["Pattern Provider or Interface: powers the",
                         "machines it's attached to from the network's",
                         "FE Disks, as fast as they take it. Set a power",

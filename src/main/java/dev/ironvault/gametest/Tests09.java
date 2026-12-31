@@ -52,6 +52,7 @@ final class Tests09 {
         tests.register("portable_vault", () -> Tests09::portableVault);
         tests.register("disk_tiers_past_cosmic", () -> Tests09::diskTiersPastCosmic);
         tests.register("devices_keep_contents", () -> Tests09::devicesKeepContents);
+        tests.register("accelerator_card", () -> Tests09::acceleratorCard);
     }
 
     /**
@@ -605,5 +606,55 @@ final class Tests09 {
         part2.applyItem(blockingSlim);
         h.assertTrue(part2.logic().blocking(), "a provider's Blocking goes with it into its slim form");
         h.succeed();
+    }
+
+    /**
+     * Accelerator Cards: a furnace beside a Pattern Provider with three runs at 8x (four irons smelted in the time one
+     * would take a fifth of), a furnace on its own at 1x; the provider's upkeep pays for the seven extra ticks. A second
+     * provider with cards on the same furnace doesn't add to it. The cards come out of the provider through the
+     * sneak-use path too, and with none left the furnace is back to normal speed.
+     */
+    private static void acceleratorCard(GameTestHelper h) {
+        BlockPos providerPos = new BlockPos(0, 1, 0);
+        h.setBlock(providerPos, ModBlocks.PATTERN_PROVIDER.get());
+        powered(h, new BlockPos(1, 1, 0));
+        BlockPos fast = new BlockPos(0, 1, 1);
+        BlockPos slow = new BlockPos(3, 1, 3);
+        for (BlockPos f : List.of(fast, slow)) {
+            h.setBlock(f, Blocks.FURNACE);
+            var furnace = h.getBlockEntity(f, net.minecraft.world.level.block.entity.FurnaceBlockEntity.class);
+            furnace.setItem(0, new ItemStack(Items.RAW_IRON, 16));
+            furnace.setItem(1, new ItemStack(Items.COAL, 8));
+        }
+        var provider = h.getBlockEntity(providerPos, dev.ironvault.crafting.PatternProviderBlockEntity.class);
+        var cards = provider.logic().accelerator().cards();
+        for (int i = 0; i < 3; i++) {
+            h.assertTrue(provider.quickInsert(new ItemStack(ModItems.ACCELERATOR_CARD.get()), null)
+                    == dev.ironvault.block.QuickInsertTarget.Result.INSERTED, "a card sneak-used in");
+        }
+        h.assertValueEqual(provider.logic().accelerator().speed(), 8, "three cards: 8x");
+        // A second provider on its own powered network, against the same furnace from the other side
+        BlockPos secondPos = new BlockPos(0, 1, 2);
+        h.setBlock(secondPos, ModBlocks.PATTERN_PROVIDER.get());
+        powered(h, new BlockPos(1, 1, 2));
+        var second = h.getBlockEntity(secondPos, dev.ironvault.crafting.PatternProviderBlockEntity.class);
+        for (int i = 0; i < 3; i++) second.logic().accelerator().cards().setItem(i, new ItemStack(ModItems.ACCELERATOR_CARD.get()));
+        h.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> h.assertValueEqual(provider.energyUpkeep(), 1 + 7 * dev.ironvault.Config.acceleratorFePerTick(),
+                        "its upkeep pays for seven extra ticks of one furnace"))
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    int smelted = h.getBlockEntity(fast, net.minecraft.world.level.block.entity.FurnaceBlockEntity.class).getItem(2).getCount();
+                    int plain = h.getBlockEntity(slow, net.minecraft.world.level.block.entity.FurnaceBlockEntity.class).getItem(2).getCount();
+                    h.assertTrue(smelted >= 3 && smelted <= 5, "8x: 3 to 5 irons in about 105 ticks, not more with two providers (got " + smelted + ")");
+                    h.assertValueEqual(plain, 0, "the furnace on its own hasn't finished one");
+                    for (int i = 0; i < 3; i++) cards.setItem(i, ItemStack.EMPTY);
+                    for (int i = 0; i < 3; i++) second.logic().accelerator().cards().setItem(i, ItemStack.EMPTY);
+                    h.assertValueEqual(provider.logic().accelerator().speed(), 1, "cards out: 1x");
+                })
+                .thenIdle(2)
+                .thenExecute(() -> h.assertValueEqual(provider.energyUpkeep(), 1, "and its upkeep is back to 1 FE/t"))
+                .thenSucceed();
     }
 }

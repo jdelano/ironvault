@@ -32,6 +32,9 @@ or sneak-use it on the device.
 - **Autocrafting Card:** a Block Breaker restocks its tool; an Interface (regular or Advanced) has what it keeps
   crafted when the network runs out.
 - **FE Card:** a Pattern Provider or Interface powers its machines ([Power](power.md)).
+- **Accelerator Card:** up to 3 in a Pattern Provider or Interface; the machines it's attached to run 2, 4 or 8 times as
+  fast. The network pays FE for every extra tick (32 FE each by default), so a machine at 8x costs 224 FE/t more. One
+  device speeds a machine up at a time; Iron Vault's own blocks, crops and spawners are never sped up.
 - **Range, Dimensional and Link Upgrades:** for Wireless Antennas, Hubs and terminals.
 
 ## Wireless terminal cards

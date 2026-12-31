@@ -247,6 +247,8 @@ public final class ModItems {
             p -> new UpgradeItem(p, UpgradeItem.Type.AUTOCRAFTING), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> ENERGY_CARD = ITEMS.registerItem("energy_card",
             p -> new UpgradeItem(p, UpgradeItem.Type.ENERGY), p -> p.stacksTo(16));
+    public static final DeferredItem<UpgradeItem> ACCELERATOR_CARD = ITEMS.registerItem("accelerator_card",
+            p -> new UpgradeItem(p, UpgradeItem.Type.ACCELERATOR), p -> p.stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON));
     public static final DeferredItem<UpgradeItem> MAGNET_CARD = ITEMS.registerItem("magnet_card",
             p -> new UpgradeItem(p, UpgradeItem.Type.MAGNET), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> RESTOCK_CARD = ITEMS.registerItem("restock_card",

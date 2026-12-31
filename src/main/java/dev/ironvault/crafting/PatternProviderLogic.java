@@ -210,6 +210,14 @@ public class PatternProviderLogic {
             }
         };
         this.energy = new dev.ironvault.power.EnergySupply(host::level, host::pos, host::machineSides, host::markChanged);
+        this.accelerator = new dev.ironvault.power.Accelerator(host::level, host::pos, host::machineSides, host::markChanged);
+    }
+
+    /** The Accelerator Cards (see {@link dev.ironvault.power.Accelerator}). */
+    private final dev.ironvault.power.Accelerator accelerator;
+
+    public dev.ironvault.power.Accelerator accelerator() {
+        return accelerator;
     }
 
     public dev.ironvault.power.EnergySupply energy() {
@@ -815,6 +823,7 @@ public class PatternProviderLogic {
         output.putIntArray("pulses_waiting", pulsesWaiting.clone());
         output.putIntArray("pulse_timer", pulseTimer.clone());
         energy.save(output);
+        accelerator.save(output);
     }
 
     public void load(ValueInput input) {
@@ -835,6 +844,7 @@ public class PatternProviderLogic {
         loadInts(input, "pulses_waiting", pulsesWaiting);
         loadInts(input, "pulse_timer", pulseTimer);
         energy.load(input);
+        accelerator.load(input);
     }
 
     private static void loadInts(ValueInput input, String key, int[] into) {
@@ -845,6 +855,7 @@ public class PatternProviderLogic {
     /** Where a provider item's contents keep each part: patterns from 0, upgrade cards from 64, the FE Card at 72. */
     private static final int CONTENTS_UPGRADES = 64;
     private static final int CONTENTS_CARD = 72;
+    private static final int CONTENTS_ACCELERATORS = 73;
 
     /** Its settings, for a broken provider's item: Blocking, the redstone pulse and its FE Card's priority (only those not as new). */
     public void saveSettings(net.minecraft.world.level.storage.ValueOutput output) {
@@ -860,7 +871,7 @@ public class PatternProviderLogic {
     }
 
     public boolean hasContents() {
-        return !patterns.isEmpty() || !upgrades.isEmpty() || !energy.card().isEmpty();
+        return !patterns.isEmpty() || !upgrades.isEmpty() || !energy.card().isEmpty() || !accelerator.cards().isEmpty();
     }
 
     /**
@@ -868,16 +879,18 @@ public class PatternProviderLogic {
      * go into an Advanced one made from it as well.
      */
     public net.minecraft.world.item.component.ItemContainerContents contents() {
-        List<ItemStack> all = new ArrayList<>(java.util.Collections.nCopies(CONTENTS_CARD + 1, ItemStack.EMPTY));
+        List<ItemStack> all = new ArrayList<>(java.util.Collections.nCopies(CONTENTS_ACCELERATORS + dev.ironvault.power.Accelerator.SLOTS, ItemStack.EMPTY));
         for (int i = 0; i < patterns.getContainerSize(); i++) all.set(i, patterns.getItem(i).copy());
         for (int i = 0; i < upgrades.getContainerSize(); i++) all.set(CONTENTS_UPGRADES + i, upgrades.getItem(i).copy());
         all.set(CONTENTS_CARD, energy.card().getItem(0).copy());
+        for (int i = 0; i < dev.ironvault.power.Accelerator.SLOTS; i++) all.set(CONTENTS_ACCELERATORS + i, accelerator.cards().getItem(i).copy());
         return net.minecraft.world.item.component.ItemContainerContents.fromItems(all);
     }
 
     /** Puts a provider item's contents back (when it's placed); returns what didn't fit, for dropping. */
     public List<ItemStack> loadContents(net.minecraft.world.item.component.ItemContainerContents contents) {
-        net.minecraft.core.NonNullList<ItemStack> all = net.minecraft.core.NonNullList.withSize(CONTENTS_CARD + 1, ItemStack.EMPTY);
+        net.minecraft.core.NonNullList<ItemStack> all = net.minecraft.core.NonNullList.withSize(CONTENTS_ACCELERATORS + dev.ironvault.power.Accelerator.SLOTS,
+                ItemStack.EMPTY);
         contents.copyInto(all);
         List<ItemStack> left = new ArrayList<>();
         // Cards first: Stack Upgrades open the pattern rows
@@ -894,6 +907,10 @@ public class PatternProviderLogic {
             else left.add(s);
         }
         if (!all.get(CONTENTS_CARD).isEmpty()) energy.card().setItem(0, all.get(CONTENTS_CARD));
+        for (int i = 0; i < dev.ironvault.power.Accelerator.SLOTS; i++) {
+            ItemStack s = all.get(CONTENTS_ACCELERATORS + i);
+            if (!s.isEmpty()) accelerator.cards().setItem(i, s);
+        }
         return left;
     }
 
@@ -935,6 +952,7 @@ public class PatternProviderLogic {
             returns.set(i, ItemResource.EMPTY, 0);
         }
         energy.takeDrops(drops);
+        accelerator.takeDrops(drops);
         return drops;
     }
 }

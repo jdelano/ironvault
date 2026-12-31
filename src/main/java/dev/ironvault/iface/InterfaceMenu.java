@@ -44,7 +44,9 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
     /** The Advanced Interface's card slots (Stack Upgrades, an Autocrafting Card), then the FE Card's, in the upgrade panel. */
     public static final int UPGRADE_SLOT = InterfaceLogic.MAX_ENTRIES;
     public static final int ENERGY_SLOT = UPGRADE_SLOT + InterfaceLogic.UPGRADE_SLOTS;
-    public static final int PLAYER_START = ENERGY_SLOT + 1;
+    /** The Accelerator Cards' slots, after the FE Card's (shown above it in the panel). */
+    public static final int ACCELERATOR_SLOT = ENERGY_SLOT + 1;
+    public static final int PLAYER_START = ACCELERATOR_SLOT + dev.ironvault.power.Accelerator.SLOTS;
     public static final int BUTTON_ACCEPT = 0;
     public static final int BUTTON_EXACT = 1;
     /** Power priority down or up by one, or by ten. */
@@ -79,6 +81,7 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
     private final Container config;
     private final Container upgrades;
     private final Container energyCard;
+    private final Container accelerators;
     private final ContainerData data;
     private final @Nullable InterfaceLogic logic;
     private final Predicate<Player> valid;
@@ -89,12 +92,13 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
     private int syncTimer;
     private List<EntryView> clientEntries = List.of();
 
-    private InterfaceMenu(int id, Inventory inventory, Container config, Container upgrades, Container energyCard, ContainerData data,
-                          @Nullable InterfaceLogic logic, Predicate<Player> valid, boolean advanced, String tags) {
+    private InterfaceMenu(int id, Inventory inventory, Container config, Container upgrades, Container energyCard, Container accelerators,
+                          ContainerData data, @Nullable InterfaceLogic logic, Predicate<Player> valid, boolean advanced, String tags) {
         super(ModMenus.INTERFACE.get(), id);
         this.config = config;
         this.upgrades = upgrades;
         this.energyCard = energyCard;
+        this.accelerators = accelerators;
         this.data = data;
         this.logic = logic;
         this.valid = valid;
@@ -138,8 +142,13 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
                 }
             });
         }
-        addSlot(new UpgradeSlot(energyCard, 0, panelX, dev.ironvault.menu.UpgradePanel.slotY(advanced ? InterfaceLogic.UPGRADE_SLOTS : 1),
+        // The Accelerator Cards, then the FE Card with its priority under it
+        int base = advanced ? InterfaceLogic.UPGRADE_SLOTS : 1;
+        addSlot(new UpgradeSlot(energyCard, 0, panelX, dev.ironvault.menu.UpgradePanel.slotY(base + dev.ironvault.power.Accelerator.SLOTS),
                 t -> t == UpgradeItem.Type.ENERGY));
+        for (int i = 0; i < dev.ironvault.power.Accelerator.SLOTS; i++) {
+            addSlot(new UpgradeSlot(accelerators, i, panelX, dev.ironvault.menu.UpgradePanel.slotY(base + i), t -> t == UpgradeItem.Type.ACCELERATOR));
+        }
         addDataSlots(data);
         addStandardInventorySlots(inventory, 8, advanced ? ADVANCED_INVENTORY_Y : BASIC_INVENTORY_Y);
     }
@@ -164,7 +173,8 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
                 return 3;
             }
         };
-        return new InterfaceMenu(id, inventory, logic.config(), logic.upgrades(), logic.energy().card(), data, logic, valid, logic.advanced(),
+        return new InterfaceMenu(id, inventory, logic.config(), logic.upgrades(), logic.energy().card(), logic.accelerator().cards(), data, logic, valid,
+                logic.advanced(),
                 logic.tags().text());
     }
 
@@ -177,7 +187,7 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
         boolean advanced = buf.readBoolean();
         String tags = buf.readUtf(TagFilter.MAX_LENGTH);
         return new InterfaceMenu(id, inventory, new SimpleContainer(InterfaceLogic.MAX_ENTRIES), new SimpleContainer(InterfaceLogic.UPGRADE_SLOTS), new SimpleContainer(1),
-                new SimpleContainerData(3), null, p -> true, advanced, tags);
+                new SimpleContainer(dev.ironvault.power.Accelerator.SLOTS), new SimpleContainerData(3), null, p -> true, advanced, tags);
     }
 
     public boolean advanced() {
@@ -213,6 +223,16 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
 
     public int priority() {
         return data.get(2) - dev.ironvault.power.EnergySupply.MAX_PRIORITY;
+    }
+
+    /** How many times as fast the machines run with the Accelerator Cards in (1 without). */
+    public int speed() {
+        return 1 << Math.min(UpgradeItem.count(accelerators, UpgradeItem.Type.ACCELERATOR), dev.ironvault.Config.acceleratorMaxCards());
+    }
+
+    /** Slots in the upgrade panel, for placing the FE Card's priority under them. */
+    public int panelSlots() {
+        return (advanced ? InterfaceLogic.UPGRADE_SLOTS : 1) + dev.ironvault.power.Accelerator.SLOTS + 1;
     }
 
     public int unlockedEntries() {
@@ -299,7 +319,7 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
         Slot slot = slots.get(slotIndex);
         ItemStack stack = slot.getItem();
         if (stack.isEmpty()) return ItemStack.EMPTY;
-        if (slotIndex >= UPGRADE_SLOT && slotIndex <= ENERGY_SLOT) {
+        if (slotIndex >= UPGRADE_SLOT && slotIndex < PLAYER_START) {
             ItemStack copy = stack.copy();
             if (!moveItemStackTo(stack, PLAYER_START, PLAYER_START + 36, true)) return ItemStack.EMPTY;
             slot.setChanged();
@@ -307,6 +327,10 @@ public class InterfaceMenu extends AbstractContainerMenu implements TextMenu {
         }
         if (UpgradeItem.is(stack, UpgradeItem.Type.ENERGY)) {
             UpgradeSlot.distribute(stack, slots, ENERGY_SLOT, ENERGY_SLOT + 1);
+            return ItemStack.EMPTY;
+        }
+        if (UpgradeItem.is(stack, UpgradeItem.Type.ACCELERATOR)) {
+            UpgradeSlot.distribute(stack, slots, ACCELERATOR_SLOT, PLAYER_START);
             return ItemStack.EMPTY;
         }
         if (advanced && (UpgradeItem.is(stack, UpgradeItem.Type.STACK) || UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING))) {

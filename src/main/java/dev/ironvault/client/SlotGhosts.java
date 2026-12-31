@@ -39,6 +39,7 @@ public final class SlotGhosts {
             case CHARGING -> ModItems.CHARGING_CARD.get();
             case AUTOCRAFTING -> ModItems.AUTOCRAFTING_CARD.get();
             case ENERGY -> ModItems.ENERGY_CARD.get();
+            case ACCELERATOR -> ModItems.ACCELERATOR_CARD.get();
         };
     }
 

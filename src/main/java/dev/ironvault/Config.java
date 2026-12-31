@@ -34,6 +34,20 @@ public final class Config {
                     "(/ironvault trust <player>). Set to false to make every lock do nothing.")
             .define("accessControl", true);
 
+    public static final ModConfigSpec.BooleanValue ACCELERATOR_ENABLED = BUILDER
+            .comment("If true, Accelerator Cards in Pattern Providers and Interfaces speed up the machines they're attached to.",
+                    "Set to false to make the cards do nothing. Blocks tagged ironvault:not_accelerated are never sped up.")
+            .define("acceleratorEnabled", true);
+
+    public static final ModConfigSpec.IntValue ACCELERATOR_MAX_CARDS = BUILDER
+            .comment("Most Accelerator Cards one device uses: 1 runs machines at 2x speed, 2 at 4x, 3 at 8x.")
+            .defineInRange("acceleratorMaxCards", 3, 1, 3);
+
+    public static final ModConfigSpec.IntValue ACCELERATOR_FE_PER_TICK = BUILDER
+            .comment("FE the network pays for each extra tick an Accelerator Card gives a machine: a machine at 8x speed",
+                    "costs 7 times this per tick, on top of its own power.")
+            .defineInRange("acceleratorFePerTick", 32, 0, 100_000);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config() {
@@ -45,6 +59,18 @@ public final class Config {
 
     public static boolean accessControl() {
         return !SPEC.isLoaded() || ACCESS_CONTROL.getAsBoolean();
+    }
+
+    public static boolean acceleratorEnabled() {
+        return !SPEC.isLoaded() || ACCELERATOR_ENABLED.getAsBoolean();
+    }
+
+    public static int acceleratorMaxCards() {
+        return SPEC.isLoaded() ? ACCELERATOR_MAX_CARDS.getAsInt() : 3;
+    }
+
+    public static int acceleratorFePerTick() {
+        return SPEC.isLoaded() ? ACCELERATOR_FE_PER_TICK.getAsInt() : 32;
     }
 
     public static int advancedWirelessChunks() {

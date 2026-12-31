@@ -76,14 +76,17 @@ public class PatternProviderBlockEntity extends BlockEntity implements MenuProvi
 
     @Override
     public int energyUpkeep() {
-        return 1;
+        return 1 + logic.accelerator().upkeep();
     }
 
     public void serverTick() {
         if (!(level instanceof ServerLevel serverLevel)) return;
         logic.tickRedstone();
         StorageNetwork network = NetworkManager.get(serverLevel, worldPosition);
-        if (network != null && network.isPowered()) logic.serverTick(network);
+        if (network != null && network.isPowered()) {
+            logic.serverTick(network);
+            logic.accelerator().tick();
+        }
         if (network != null && logic.energy().active()) network.supplyEnergy();
     }
 
@@ -97,6 +100,9 @@ public class PatternProviderBlockEntity extends BlockEntity implements MenuProvi
     public dev.ironvault.block.QuickInsertTarget.Result quickInsert(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player) {
         if (dev.ironvault.item.UpgradeItem.is(stack, dev.ironvault.item.UpgradeItem.Type.STACK) && logic.advanced()) {
             return dev.ironvault.block.QuickInsertTarget.insertOne(logic.upgrades(), stack);
+        }
+        if (dev.ironvault.item.UpgradeItem.is(stack, dev.ironvault.item.UpgradeItem.Type.ACCELERATOR)) {
+            return dev.ironvault.block.QuickInsertTarget.insertOne(logic.accelerator().cards(), stack);
         }
         return dev.ironvault.item.UpgradeItem.is(stack, dev.ironvault.item.UpgradeItem.Type.ENERGY)
                 ? dev.ironvault.block.QuickInsertTarget.insertOne(logic.energy().card(), stack) : dev.ironvault.block.QuickInsertTarget.Result.REFUSED;
@@ -168,6 +174,6 @@ public class PatternProviderBlockEntity extends BlockEntity implements MenuProvi
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new PatternProviderMenu(id, inventory, logic.patterns(), logic.upgrades(), logic.energy().card(), logic, this::stillValid);
+        return new PatternProviderMenu(id, inventory, logic.patterns(), logic.upgrades(), logic.energy().card(), logic.accelerator().cards(), logic, this::stillValid);
     }
 }

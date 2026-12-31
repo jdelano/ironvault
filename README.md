@@ -74,7 +74,7 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 - **Creative Power Cell:** creative mode only (no recipe), for testing. Any network it touches runs for free, however much it uses, and it never runs down. Generators can't charge it, and the right-click status says "unlimited". Power Cells on the same network keep their charge.
 - **FE Disks and the FE Card:** see [Powering machines](#powering-machines).
 - **Out of power:** the network goes offline. Terminals show "No power" and Importers/Exporters stop, but nothing is lost. It restarts once the cells hold a second's worth of upkeep.
-- **Config:** `config/ironvault-common.toml` has `requirePower` (default `true`), the generators' output (Coal Generator, Solar Panel, Potato Battery), `advancedWirelessChunks` (default `9`; `0` turns off chunk loading) and `accessControl` (default `true`; `false` makes every Network Lock do nothing). Every option is also in the in-game config screen (Mods → Iron Vault → Config).
+- **Config:** `config/ironvault-common.toml` has `requirePower` (default `true`), the generators' output (Coal Generator, Solar Panel, Potato Battery), `advancedWirelessChunks` (default `9`; `0` turns off chunk loading) and `accessControl` (default `true`; `false` makes every Network Lock do nothing), and for Accelerator Cards `acceleratorEnabled` (default `true`), `acceleratorMaxCards` (default `3`, 8×) and `acceleratorFePerTick` (default `32`). Every option is also in the in-game config screen (Mods → Iron Vault → Config).
 - **Client config:** `config/ironvault-client.toml` has `theme` (`SYSTEM7`, the classic Mac OS look, or `VANILLA`), the Terminal size (`terminalWidth`, `terminalHeight`), how terminals sort and filter (`terminalSort`, `terminalSortDescending`, `terminalShow`; the terminal's sort, direction and show buttons change and save them, so every terminal, block or wireless, keeps them after a restart) and `jeiSearchSync` (search sync with JEI or REI).
 
 ### Powering machines
@@ -272,7 +272,7 @@ The planner works on the recipe graph, not a tree: each distinct item is planned
 
 ## Upgrade cards
 
-Every device keeps its cards the same way: in an **upgrade panel** hanging off the right edge of its window, one card per slot, each empty slot showing faded what it takes (hover it for the list). Shift-click a card in your inventory to fill every free slot that takes it, or sneak-use a card on the device (or on a part on a cable) to put one in. Anything a card adds to the window sits under the cards in the same panel: the Redstone Card's mode button, the Magnet Card's mode button, the FE Card's power priority. How many: 4 slots on most devices, 6 in a wireless terminal and an Advanced Interface (4 Stack Upgrades and an Autocrafting Card, then the FE Card), 5 on an Advanced Pattern Provider (4 Stack Upgrades, then the FE Card), 8 on an Advanced Autocrafter (4 Stack and 4 Speed Upgrades); one Redstone, Autocrafting or FE Card each.
+Every device keeps its cards the same way: in an **upgrade panel** hanging off the right edge of its window, one card per slot, each empty slot showing faded what it takes (hover it for the list). Shift-click a card in your inventory to fill every free slot that takes it, or sneak-use a card on the device (or on a part on a cable) to put one in. Anything a card adds to the window sits under the cards in the same panel: the Redstone Card's mode button, the Magnet Card's mode button, the FE Card's power priority. How many: 4 slots on most devices, 6 in a wireless terminal; Pattern Providers and Interfaces have 3 Accelerator Card slots above their FE Card (an Advanced Interface has 4 Stack Upgrades and an Autocrafting Card above those, an Advanced Pattern Provider 4 Stack Upgrades); 8 on an Advanced Autocrafter (4 Stack and 4 Speed Upgrades); one Redstone, Autocrafting or FE Card each.
 
 | Card | Goes in | Effect |
 |---|---|---|
@@ -291,6 +291,7 @@ Every device keeps its cards the same way: in an **upgrade panel** hanging off t
 | **Autocrafting Card** | Block Breaker | A pattern slot for its tool: a worn-out tool is replaced from storage or crafted |
 | | Interface and Advanced Interface (block or slim) | Crafts what an entry keeps ready when the network runs out |
 | **FE Card** | Pattern Provider, Interface (block or slim, Advanced too) | Powers the machines it's attached to from the network's FE Disks, with a priority (see [Powering machines](#powering-machines)) |
+| **Accelerator Card** | Pattern Provider, Interface (block or slim, Advanced too) | Up to 3: the machines it's attached to run 2, 4 or 8 times as fast. Each game tick their own logic runs 1, 3 or 7 more times, so a furnace smelts and burns fuel faster, and a machine with its own power uses that faster too. The network pays 32 FE for every extra tick of every machine (added to the device's upkeep). One device speeds a machine up at a time. It never speeds up Iron Vault's own blocks, crops or blocks in the `ironvault:not_accelerated` tag (spawners by default). |
 | **Magnet Card** | Wireless terminal | See below |
 | **Restock Card** | Wireless terminal | See below |
 | **Pick Block Card** | Wireless terminal | See below |
@@ -387,6 +388,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Redstone Card | `RTR` / `QCQ` / `RTR`: redstone, redstone torch, quartz, circuit |
 | Autocrafting Card | ` P ` / `RCR` / ` W `: paper, redstone, a Vault Circuit, a crafting table |
 | FE Card | `RCR` / `TVT` / `RCR`: redstone, copper ingot, redstone torch, circuit |
+| Accelerator Card | `GKG` / `SAS` / `GKG`: gold ingot, clock, Speed Upgrade, Advanced Vault Circuit |
 | Level Emitter | Cable + circuit + comparator + redstone torch (shapeless) |
 | Ferrite Bead (2) | ` N ` / `N N` / ` N `: Ferrite Nuggets |
 | Network Visualizer | `FGF` / `FCF` / ` K `: Ferrite Ingots, a glass pane, a Vault Circuit, a Cable |

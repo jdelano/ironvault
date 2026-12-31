@@ -61,13 +61,16 @@ public class InterfaceBlockEntity extends BlockEntity implements MenuProvider, P
 
     @Override
     public int energyUpkeep() {
-        return isAdvanced() ? 4 : 2;
+        return (isAdvanced() ? 4 : 2) + logic.accelerator().upkeep();
     }
 
     public void serverTick() {
         if (!(level instanceof ServerLevel serverLevel)) return;
         StorageNetwork network = NetworkManager.get(serverLevel, worldPosition);
-        if (network != null && network.isPowered()) logic.serverTick(network);
+        if (network != null && network.isPowered()) {
+            logic.serverTick(network);
+            logic.accelerator().tick();
+        }
         if (network != null && logic.energy().active()) network.supplyEnergy();
     }
 
@@ -113,6 +116,7 @@ public class InterfaceBlockEntity extends BlockEntity implements MenuProvider, P
     @Override
     public Result quickInsert(ItemStack stack, Player player) {
         if (UpgradeItem.is(stack, UpgradeItem.Type.ENERGY)) return QuickInsertTarget.insertOne(logic.energy().card(), stack);
+        if (UpgradeItem.is(stack, UpgradeItem.Type.ACCELERATOR)) return QuickInsertTarget.insertOne(logic.accelerator().cards(), stack);
         boolean takes = UpgradeItem.is(stack, UpgradeItem.Type.AUTOCRAFTING) || isAdvanced() && UpgradeItem.is(stack, UpgradeItem.Type.STACK);
         return takes ? QuickInsertTarget.insertOne(logic.upgrades(), stack) : Result.REFUSED;
     }

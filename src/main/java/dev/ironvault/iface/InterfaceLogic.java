@@ -206,6 +206,7 @@ public class InterfaceLogic {
     public InterfaceLogic(Host host) {
         this.host = host;
         this.energy = new dev.ironvault.power.EnergySupply(host::level, host::pos, host::machineSides, host::markChanged);
+        this.accelerator = new dev.ironvault.power.Accelerator(host::level, host::pos, host::machineSides, host::markChanged);
         Arrays.fill(settings, Settings.DEFAULT);
         stock = new Slots<>(MAX_ENTRIES, ItemResource.EMPTY, host::markChanged);
         fluidStock = new Slots<>(MAX_ENTRIES, FluidResource.EMPTY, host::markChanged);
@@ -229,6 +230,13 @@ public class InterfaceLogic {
     }
 
     /** The FE Card slot and power priority (see {@link dev.ironvault.power.EnergySupply}). */
+    /** The Accelerator Cards (see {@link dev.ironvault.power.Accelerator}). */
+    private final dev.ironvault.power.Accelerator accelerator;
+
+    public dev.ironvault.power.Accelerator accelerator() {
+        return accelerator;
+    }
+
     public dev.ironvault.power.EnergySupply energy() {
         return energy;
     }
@@ -887,6 +895,7 @@ public class InterfaceLogic {
         ContainerHelper.saveAllItems(output.child("config"), config.getItems());
         ContainerHelper.saveAllItems(output.child("upgrades"), upgrades.getItems());
         energy.save(output);
+        accelerator.save(output);
         output.store("settings", Settings.CODEC.listOf(), List.of(settings));
         output.putString("accept", accept.name());
         output.putBoolean("exact", exact);
@@ -906,6 +915,7 @@ public class InterfaceLogic {
         ContainerHelper.loadAllItems(input.childOrEmpty("upgrades"), upgrades.getItems());
         UpgradeItem.spread(upgrades);
         energy.load(input);
+        accelerator.load(input);
         Arrays.fill(settings, Settings.DEFAULT);
         List<Settings> saved = input.read("settings", Settings.CODEC.listOf()).orElse(List.of());
         for (int i = 0; i < Math.min(MAX_ENTRIES, saved.size()); i++) {
@@ -961,6 +971,7 @@ public class InterfaceLogic {
             if (!s.isEmpty()) drops.add(s);
         }
         energy.takeDrops(drops);
+        accelerator.takeDrops(drops);
         return drops;
     }
 
