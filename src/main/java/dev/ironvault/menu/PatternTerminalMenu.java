@@ -59,6 +59,11 @@ public class PatternTerminalMenu extends GridMenu {
     public static final int BUTTON_STONE_PREV = 9;
     /** Encode and upload on or off. */
     public static final int BUTTON_UPLOAD = 10;
+    /** Processing mode: every amount in the grid times 2 or 3, or divided by 2 or 3. */
+    public static final int BUTTON_TIMES_2 = 11;
+    public static final int BUTTON_DIVIDE_2 = 12;
+    public static final int BUTTON_TIMES_3 = 13;
+    public static final int BUTTON_DIVIDE_3 = 14;
 
     public static final int INPUT_START = 0;
     public static final int OUTPUT_START = INPUT_START + PatternData.INPUTS;
@@ -581,6 +586,10 @@ public class PatternTerminalMenu extends GridMenu {
                 refresh();
             }
             case BUTTON_SUBSTITUTES -> encoder.setSubstitutes(!encoder.substitutes());
+            case BUTTON_TIMES_2, BUTTON_DIVIDE_2, BUTTON_TIMES_3, BUTTON_DIVIDE_3 -> {
+                int factor = id == BUTTON_TIMES_3 || id == BUTTON_DIVIDE_3 ? 3 : 2;
+                if (!encoder.scale(factor, id == BUTTON_DIVIDE_2 || id == BUTTON_DIVIDE_3)) return false;
+            }
             default -> {
                 return super.clickMenuButton(player, id);
             }

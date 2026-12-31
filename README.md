@@ -108,6 +108,7 @@ The Cable is a *cable bus*: a cable core plus up to one part and one facade on e
 | **Block Placer** | Places a block from the network in the space in front of it, as a player would. List up to 9 blocks (click with one, shift-click one in your inventory, or drag it from JEI or REI); it places the first listed block the network holds, and waits while the space is taken. |
 | **Terminals** (every kind) | Use one on the side of a cable and it mounts as a thin screen panel facing out, instead of a full block. Same screen, same power use. Anywhere else it places as a full block. |
 | **Ferrite Bead** | Keeps a cable from joining the cable or device on one side, so two networks can run side by side, or a cable can pass a device without taking it in. Click it onto the cable arm that runs into the block (or sneak-use it on that block's face beside the cable, or use it on a free side of a cable before something goes there). Like AE2's Quartz Fiber, it still passes power: each network's upkeep can come from the other's Power Cells, FE Disks and standalone Autocrafters (after its own). It costs no upkeep. |
+| **Pattern Editor** | Use it in the air to change up to 27 encoded patterns at once: multiply or divide processing patterns' amounts, or replace an ingredient in all of them. See [Pattern tools](#pattern-tools). |
 | **Network Visualizer** | Right-click a cable or device, then hold it: that network shows over the world, through walls. Cables are cyan lines along the sides they join; devices are boxes coloured by what they do (blue storage, orange crafting, white terminals, purple Interfaces, yellow power, green wireless); cable parts are small boxes on their side (teal Importers, Exporters, Breakers and Placers, blue Storage Buses, red Ferrite Beads); a basic Wireless Hub's reach is a ring; wireless links are arrows from hub to client, green when connected, yellow when waiting for a place, red when out of range (with how far), grey when not loaded. Over the hotbar it counts the network's devices, cables, parts and links. Shows blocks within 64 of you, and only networks you may use; sneak-use in the air to stop. |
 | **Facade** | Use it on a cable to cover that side with any full block's look (four Cables around any full block make 4 facades). A part on that side shows through the middle, framed by the facade, and keeps working: right-click it through the frame to use it. A facade's face is solid, so ladders and torches hold on it. Facades only go on cables. |
 
@@ -171,6 +172,14 @@ A filter slot matches any version of its item: a damaged or enchanted sword matc
    To reuse a pattern, **sneak-use it in the air** (or encode an empty grid over it in the terminal) and it's a Blank Pattern again.
 4. In any Terminal the item now shows as craftable. Click it when none are stored (or Ctrl-click any time), choose an amount, check the summary (what it will craft, what it uses, anything missing), and press **Start**. **Preview** opens the whole job itemized like an invoice: a row for every item and fluid with its icon and how much comes from storage, is crafted on the way or is missing (missing rows in red), with totals underneath. Its **Tree** button shows the job as a tree instead: what each crafted thing is made from, with how much is needed there and whether it's crafted, taken from storage or missing. Click a row to open or shut its branch. Big jobs start folded (only the request's own ingredients show), an item crafted earlier in the tree shows "See above" rather than repeating its branch, and very deep or very large trees are cut short. You can start the job from there too.
    **Fluids and chemicals** a processing pattern makes show as craftable too, with "Craft" in place of an amount when none are stored. Click one (with nothing on the cursor) to ask for it: the amount is in millibuckets and the buttons step by 1, 10 and 64 buckets. The job, its preview and its tree work as for items, and the result goes to storage.
+
+### Pattern tools
+
+- **In the Pattern Encoding Terminal**, Processing mode has two small buttons beside the arrow: **×2** multiplies every amount in the grid (inputs and outputs, fluids and chemicals too) and **÷2** divides them. Hold Shift for ×3 and ÷3. A button greys out when an amount would pass 99 items or 99 buckets, or wouldn't divide evenly.
+- **The Pattern Editor** (Blank Pattern + Vault Circuit + Ferrite Ingot) changes up to 27 encoded patterns at once. Use it in the air to open its window and put patterns in its slots; closing the window gives them back.
+  - **Multiply** and **Divide** change every amount in the processing patterns by the factor beside them (2 to 99; Shift-click the arrows to step by 10). Crafting patterns keep the amounts their recipe sets.
+  - **Replace** puts one ingredient in place of another in every pattern, with the same amounts: click the left slot with what to replace and the right slot with what takes its place (an item, or a bucket or tank for its fluid or chemical; right-click for the container itself). The arrows button swaps them, to undo a replace. A crafting or smithing pattern changes only if a recipe takes the new ingredients, and then makes what that recipe makes (oak planks to birch planks turns an Oak Slab pattern into a Birch Slab one). A stonecutting pattern changes only if the stonecutter still makes its result.
+  - Under the buttons it says how many patterns changed; the ones left as they were are marked red.
 
 ### Stonecutting and smithing patterns
 
@@ -374,6 +383,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Level Emitter | Cable + circuit + comparator + redstone torch (shapeless) |
 | Ferrite Bead (2) | ` N ` / `N N` / ` N `: Ferrite Nuggets |
 | Network Visualizer | `FGF` / `FCF` / ` K `: Ferrite Ingots, a glass pane, a Vault Circuit, a Cable |
+| Pattern Editor | Blank Pattern + circuit + Ferrite Ingot (shapeless) |
 | Block Breaker | Cable + circuit + iron pickaxe (shapeless) |
 | Block Placer | Cable + circuit + dispenser (shapeless) |
 | Interface | `IHI` / `CXC` / `IHI`: iron, hopper, circuit, chest; or a Slim Interface on its own |

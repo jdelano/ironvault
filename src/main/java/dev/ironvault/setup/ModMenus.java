@@ -50,6 +50,8 @@ public final class ModMenus {
 
     public static final Supplier<MenuType<dev.ironvault.menu.WirelessCardsMenu>> WIRELESS_CARDS = MENUS.register("wireless_cards",
             () -> IMenuTypeExtension.create(dev.ironvault.menu.WirelessCardsMenu::client));
+    public static final Supplier<MenuType<dev.ironvault.menu.PatternEditorMenu>> PATTERN_EDITOR = MENUS.register("pattern_editor",
+            () -> IMenuTypeExtension.create((id, inv, buf) -> new dev.ironvault.menu.PatternEditorMenu(id, inv)));
     public static final Supplier<MenuType<dev.ironvault.menu.AntennaMenu>> ANTENNA = MENUS.register("wireless_antenna",
             () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.menu.AntennaMenu.client(id, inv)));
 

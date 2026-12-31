@@ -116,6 +116,7 @@ public class IronvaultClient {
     private static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.TERMINAL.get(), (GridMenu m, Inventory inv, Component title) -> new GridScreen<>(m, inv, title));
         event.register(ModMenus.CRAFTING_TERMINAL.get(), CraftingTerminalScreen::new);
+        event.register(ModMenus.PATTERN_EDITOR.get(), PatternEditorScreen::new);
         event.register(ModMenus.PATTERN_TERMINAL.get(), PatternTerminalScreen::new);
         event.register(ModMenus.PATTERN_PROVIDER.get(), PatternProviderScreen::new);
         event.register(ModMenus.DISK_DRIVE.get(), DiskDriveScreen::new);

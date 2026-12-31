@@ -39,6 +39,7 @@ final class Tests09 {
 
     static void register(DeferredRegister<Consumer<GameTestHelper>> tests) {
         tests.register("terminal_requests_fluids_and_chemicals", () -> Tests09::terminalRequestsFluids);
+        tests.register("pattern_tools", () -> Tests09::patternTools);
     }
 
     /**
@@ -112,5 +113,94 @@ final class Tests09 {
                     h.assertValueEqual(crafter.queueSize(), 0, "the job finished");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Pattern tools: a processing pattern's amounts (items, fluids, chemicals) multiplied and divided, refused past 99 or
+     * when they don't divide; ingredients replaced in processing, crafting and stonecutting patterns (a crafting pattern
+     * follows its recipe, or stays as it was when none fits); and the Pattern Editor's window doing it to all its patterns,
+     * and marking the ones it left.
+     */
+    private static void patternTools(GameTestHelper h) {
+        var level = h.getLevel();
+        ChemicalResource hydrogen = ChemicalResource.of(Identifier.fromNamespaceAndPath("mekanism", "hydrogen"));
+        net.neoforged.neoforge.fluids.FluidStack none = net.neoforged.neoforge.fluids.FluidStack.EMPTY;
+        PatternData smelt = PatternData.processing(
+                List.of(new ItemStack(Items.COBBLESTONE, 3), ItemStack.EMPTY, GhostChemical.stack(hydrogen, 1000)),
+                List.of(none, water().toStack(500), none),
+                List.of(new ItemStack(Items.STONE, 2), ItemStack.EMPTY),
+                List.of(none, lava().toStack(1000))).withFaces(List.of(1, PatternData.AUTO, PatternData.AUTO, PatternData.AUTO,
+                PatternData.AUTO, PatternData.AUTO, PatternData.AUTO, PatternData.AUTO, PatternData.AUTO));
+
+        PatternData doubled = dev.ironvault.crafting.PatternTools.scale(smelt, 2, false);
+        h.assertTrue(doubled != null, "a processing pattern doubles");
+        h.assertValueEqual(doubled.inputs().get(0).getCount(), 6, "6 cobblestone");
+        h.assertValueEqual(doubled.fluidInputs().get(1).getAmount(), 1000, "1 B of water");
+        h.assertValueEqual(GhostChemical.amount(doubled.inputs().get(2)), 2000, "2 B of hydrogen");
+        h.assertValueEqual(doubled.output().getCount(), 4, "4 stone");
+        h.assertValueEqual(doubled.fluidOutputs().getFirst().getAmount(), 2000, "2 B of lava");
+        h.assertValueEqual(doubled.faces().getFirst(), 1, "the input keeps its face");
+        h.assertValueEqual(dev.ironvault.crafting.PatternTools.scale(doubled, 2, true), smelt, "halved back to what it was");
+        h.assertTrue(dev.ironvault.crafting.PatternTools.scale(smelt, 3, true) == null, "500 mB doesn't divide by 3: left as it was");
+        h.assertTrue(dev.ironvault.crafting.PatternTools.scale(smelt, 34, false) == null, "102 cobblestone would pass 99");
+        h.assertTrue(dev.ironvault.crafting.PatternTools.scale(smelt, 33, false) != null, "99 cobblestone is fine");
+
+        List<ItemStack> plankRow = List.of(new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
+        PatternData slabs = new PatternData(plankRow, new ItemStack(Items.OAK_SLAB, 6));
+        h.assertTrue(dev.ironvault.crafting.PatternTools.scale(slabs, 2, false) == null, "a crafting pattern's amounts come from its recipe");
+
+        // Replace: processing keeps amounts; a fluid for a fluid; never across kinds
+        PatternData deepslate = dev.ironvault.crafting.PatternTools.replace(smelt, new ItemStack(Items.COBBLESTONE),
+                new ItemStack(Items.COBBLED_DEEPSLATE), level);
+        h.assertTrue(deepslate != null && deepslate.inputs().getFirst().is(Items.COBBLED_DEEPSLATE), "cobblestone replaced");
+        h.assertValueEqual(deepslate.inputs().getFirst().getCount(), 3, "3 of it, as before");
+        h.assertValueEqual(deepslate.fluidInputs().get(1).getAmount(), 500, "the water untouched");
+        PatternData lavaIn = dev.ironvault.crafting.PatternTools.replace(smelt, dev.ironvault.crafting.GhostFluid.stack(water(), 1),
+                dev.ironvault.crafting.GhostFluid.stack(lava(), 1), level);
+        h.assertTrue(lavaIn != null && lavaIn.fluidInputs().get(1).getFluid() == net.minecraft.world.level.material.Fluids.LAVA,
+                "water replaced by lava");
+        h.assertValueEqual(lavaIn.fluidInputs().get(1).getAmount(), 500, "500 mB, as before");
+        h.assertTrue(dev.ironvault.crafting.PatternTools.replace(smelt, new ItemStack(Items.COBBLESTONE),
+                dev.ironvault.crafting.GhostFluid.stack(lava(), 1), level) == null, "an item isn't replaced by a fluid");
+        h.assertTrue(dev.ironvault.crafting.PatternTools.replace(smelt, new ItemStack(Items.DIRT), new ItemStack(Items.SAND), level) == null,
+                "nothing to replace");
+
+        // Crafting: the recipe decides
+        PatternData birch = dev.ironvault.crafting.PatternTools.replace(slabs, new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.BIRCH_PLANKS), level);
+        h.assertTrue(birch != null && birch.output().is(Items.BIRCH_SLAB), "birch planks make birch slabs");
+        h.assertValueEqual(birch.output().getCount(), 6, "six of them");
+        h.assertTrue(dev.ironvault.crafting.PatternTools.replace(slabs, new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.DIRT), level) == null,
+                "no recipe takes three dirt: left as it was");
+        PatternData cut = PatternData.of(PatternData.Kind.STONECUTTING, List.of(new ItemStack(Items.STONE)), new ItemStack(Items.STONE_SLAB, 2));
+        h.assertTrue(dev.ironvault.crafting.PatternTools.replace(cut, new ItemStack(Items.STONE), new ItemStack(Items.COBBLESTONE), level) == null,
+                "a stonecutting pattern whose result the stonecutter no longer offers stays as it was");
+
+        // The Pattern Editor's window
+        net.minecraft.world.entity.player.Player player = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        dev.ironvault.menu.PatternEditorMenu menu = new dev.ironvault.menu.PatternEditorMenu(1, player.getInventory());
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternEditorMenu.BUTTON_MULTIPLY);
+        h.assertValueEqual(menu.lastAction(), dev.ironvault.menu.PatternEditorMenu.NEEDS_PATTERNS, "no patterns yet");
+        menu.patterns().setItem(0, encoded(smelt));
+        menu.patterns().setItem(1, encoded(slabs));
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternEditorMenu.BUTTON_FACTOR_UP);
+        h.assertValueEqual(menu.factor(), 3, "factor 3");
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternEditorMenu.BUTTON_MULTIPLY);
+        h.assertValueEqual(menu.lastAction(), dev.ironvault.menu.PatternEditorMenu.DID_MULTIPLY, "multiplied");
+        h.assertValueEqual(menu.changed(), 1, "the processing pattern changed");
+        h.assertValueEqual(menu.unchanged(), 1, "the crafting one didn't");
+        h.assertTrue(!menu.leftUnchanged(0) && menu.leftUnchanged(1), "the crafting one is marked");
+        h.assertValueEqual(dev.ironvault.crafting.PatternItem.data(menu.patterns().getItem(0)).inputs().getFirst().getCount(), 9, "9 cobblestone");
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternEditorMenu.BUTTON_REPLACE);
+        h.assertValueEqual(menu.lastAction(), dev.ironvault.menu.PatternEditorMenu.NEEDS_REPLACE_PAIR, "replace needs both slots");
+        menu.setGhost(0, new ItemStack(Items.OAK_PLANKS));
+        menu.setGhost(1, new ItemStack(Items.SPRUCE_PLANKS));
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternEditorMenu.BUTTON_REPLACE);
+        h.assertValueEqual(menu.changed(), 1, "the slab pattern changed");
+        h.assertTrue(dev.ironvault.crafting.PatternItem.data(menu.patterns().getItem(1)).output().is(Items.SPRUCE_SLAB), "spruce slabs now");
+        menu.clickMenuButton(player, dev.ironvault.menu.PatternEditorMenu.BUTTON_SWAP);
+        h.assertTrue(menu.from().is(Items.SPRUCE_PLANKS) && menu.to().is(Items.OAK_PLANKS), "swapped, to undo it");
+        // Closing gives the patterns back (vanilla's clearContainer, which only does so for a real server player)
+        h.succeed();
     }
 }

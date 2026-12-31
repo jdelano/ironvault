@@ -285,6 +285,101 @@ public class PatternEncoder {
         if (!ItemStack.matches(result, outputs.getItem(0))) outputs.setItem(0, result);
     }
 
+    /** How much a ghost stack asks for: millibuckets for a fluid or chemical marker, the count for an item. */
+    public static int ghostAmount(ItemStack s) {
+        if (GhostFluid.isFluid(s)) return GhostFluid.fluid(s).getAmount();
+        if (GhostChemical.isChemical(s)) return GhostChemical.amount(s);
+        return s.getCount();
+    }
+
+    /** The most a ghost slot can ask for of what {@code s} is: 99 items, or 99 buckets of a fluid or chemical. */
+    private static int ghostMax(ItemStack s) {
+        return GhostFluid.isFluid(s) || GhostChemical.isChemical(s) ? GhostFluid.MAX_AMOUNT : MAX_AMOUNT;
+    }
+
+    /** {@code s} asking for {@code amount} instead. */
+    private static ItemStack withAmount(ItemStack s, int amount) {
+        if (GhostFluid.isFluid(s)) return GhostFluid.stack(GhostFluid.resource(s), amount);
+        if (GhostChemical.isChemical(s)) return GhostChemical.stack(GhostChemical.resource(s), amount);
+        return s.copyWithCount(amount);
+    }
+
+    /** What a ghost stack is: 0 an item, 1 a fluid, 2 a chemical. */
+    public static int ghostKind(ItemStack s) {
+        return GhostFluid.isFluid(s) ? 1 : GhostChemical.isChemical(s) ? 2 : 0;
+    }
+
+    /** Whether two ghost stacks stand for the same thing, whatever their amounts: the same item and data, fluid or chemical. */
+    public static boolean sameGhost(ItemStack a, ItemStack b) {
+        if (a.isEmpty() || b.isEmpty() || ghostKind(a) != ghostKind(b)) return false;
+        return switch (ghostKind(a)) {
+            case 1 -> GhostFluid.resource(a).equals(GhostFluid.resource(b));
+            case 2 -> GhostChemical.resource(a).equals(GhostChemical.resource(b));
+            default -> ItemStack.isSameItemSameComponents(a, b);
+        };
+    }
+
+    /**
+     * Processing mode: multiplies (or divides) every amount in the grid, inputs and outputs, by {@code factor}. Changes
+     * nothing and answers false outside processing mode, with an empty grid, when an amount would pass what a slot can ask
+     * for (99 items, 99 buckets), or, dividing, when an amount doesn't divide evenly.
+     */
+    public boolean scale(int factor, boolean divide) {
+        if (!canScale(factor, divide)) return false;
+        for (SimpleContainer grid : List.of(inputs, outputs)) {
+            for (int i = 0; i < grid.getContainerSize(); i++) {
+                ItemStack s = grid.getItem(i);
+                if (s.isEmpty()) continue;
+                int amount = ghostAmount(s);
+                grid.setItem(i, withAmount(s, divide ? amount / factor : amount * factor));
+            }
+        }
+        onChange.run();
+        return true;
+    }
+
+    /** Whether {@link #scale} would change the grid. */
+    public boolean canScale(int factor, boolean divide) {
+        if (mode != Mode.PROCESSING || factor < 2 || isEmpty()) return false;
+        for (SimpleContainer grid : List.of(inputs, outputs)) {
+            for (int i = 0; i < grid.getContainerSize(); i++) {
+                ItemStack s = grid.getItem(i);
+                if (s.isEmpty()) continue;
+                int amount = ghostAmount(s);
+                if (divide ? amount % factor != 0 : (long) amount * factor > ghostMax(s)) return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Puts {@code to} in place of every ghost that is {@code from}, each keeping its amount, and answers how many slots
+     * changed. In processing mode outputs change too; in the other modes only inputs, and {@link #refresh} works out the
+     * result again. An item is only replaced by an item, a fluid by a fluid and a chemical by a chemical.
+     */
+    public int replace(ItemStack from, ItemStack to) {
+        if (from.isEmpty() || to.isEmpty() || ghostKind(from) != ghostKind(to) || sameGhost(from, to)) return 0;
+        int changed = 0;
+        for (int i = 0; i < mode.inputSlots(); i++) {
+            ItemStack s = inputs.getItem(i);
+            if (sameGhost(s, from)) {
+                inputs.setItem(i, withAmount(to, ghostAmount(s)));
+                changed++;
+            }
+        }
+        if (mode == Mode.PROCESSING) {
+            for (int i = 0; i < outputs.getContainerSize(); i++) {
+                ItemStack s = outputs.getItem(i);
+                if (sameGhost(s, from)) {
+                    outputs.setItem(i, withAmount(to, ghostAmount(s)));
+                    changed++;
+                }
+            }
+        }
+        if (changed > 0) onChange.run();
+        return changed;
+    }
+
     /** An input as a recipe sees it: one item, nothing for a fluid. */
     private static ItemStack plain(ItemStack s) {
         return s.isEmpty() || GhostFluid.isFluid(s) || GhostChemical.isChemical(s) ? ItemStack.EMPTY : s.copyWithCount(1);

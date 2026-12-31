@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "ironvault:blank_pattern",
+    "ironvault:vault_circuit",
+    "#c:ingots/ferrite"
+  ],
+  "result": {
+    "id": "ironvault:pattern_editor"
+  }
+}

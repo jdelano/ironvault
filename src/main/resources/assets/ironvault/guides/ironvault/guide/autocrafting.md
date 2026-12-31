@@ -10,6 +10,7 @@ item_ids:
   - ironvault:autocrafter_upgrade_kit
   - ironvault:blank_pattern
   - ironvault:encoded_pattern
+  - ironvault:pattern_editor
   - ironvault:pattern_provider
   - ironvault:advanced_pattern_provider
   - ironvault:slim_pattern_provider
@@ -48,6 +49,22 @@ item_ids:
 - **Faces:** in Processing mode, pick which face of the machine each input goes into; an **Advanced Pattern Provider**
   follows it.
 - **Substitutes:** lets a crafting pattern use other items its recipe accepts (birch planks for oak).
+- **×2 and ÷2:** in Processing mode, the buttons beside the arrow multiply or divide every amount in the grid (Shift:
+  ×3 and ÷3).
+
+## Pattern Editor
+
+<ItemImage id="ironvault:pattern_editor" scale="2" />
+
+Use the **Pattern Editor** in the air and put up to 27 encoded patterns in its window (closing it gives them back):
+
+- **Multiply** or **Divide** every amount in the processing patterns by the factor beside the buttons. A pattern stays
+  as it was if an amount would pass 99 items or 99 buckets, or wouldn't divide evenly.
+- **Replace** one ingredient with another in all of them, in the same amounts: click the left slot with what to replace
+  and the right slot with what takes its place (a bucket or tank sets its fluid or chemical). Crafting patterns change
+  only if a recipe takes the new ingredients, and then make that recipe's result (oak planks to birch planks turns
+  oak slabs into birch slabs).
+- Patterns left as they were are marked red, and the line under the buttons says why.
 
 ## Autocrafters
 

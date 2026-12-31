@@ -31,6 +31,9 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
     private @Nullable IconButton substitutesButton;
     private @Nullable IconButton facesButton;
     private @Nullable IconButton treeButton;
+    /** Processing mode: amounts times 2 (or 3 with Shift) above the arrow, divided below it. */
+    private @Nullable IconButton timesButton;
+    private @Nullable IconButton divideButton;
     private PatternEncoder.@Nullable Mode laidOutMode;
     /** Letters for the faces an input can go into, by {@link net.minecraft.core.Direction} ordinal. */
     private static final String[] FACE_KEYS = {"down", "up", "north", "south", "west", "east"};
@@ -97,6 +100,17 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
         substitutesButton.tint(c -> menu.substitutes() ? (GuiUtil.system7() ? 0xFF1E8C2E : 0xFF55E05A) : c)
                 .overlay(() -> menu.substitutes() ? null : Icons.STRIKE, c -> GuiUtil.system7() ? 0xFFC0392B : 0xFFFF5555);
         substitutesButton.visible = menu.mode() == PatternEncoder.Mode.CRAFTING;
+        // Processing: above the arrow, every amount times 2 (Shift: 3); below it, divided
+        int scaleX = x + PatternTerminalMenu.ARROW_X + 6;
+        timesButton = addRenderableWidget(new IconButton(scaleX, y + 4, 13, 11, () -> minecraft.hasShiftDown() ? Icons.TIMES_3 : Icons.TIMES_2, null,
+                () -> false, () -> Component.translatable("gui.ironvault.pattern.times").append("\n")
+                .append(Component.translatable("gui.ironvault.pattern.times.tooltip").withStyle(ChatFormatting.GRAY)),
+                b -> button(minecraft.hasShiftDown() ? PatternTerminalMenu.BUTTON_TIMES_3 : PatternTerminalMenu.BUTTON_TIMES_2)));
+        divideButton = addRenderableWidget(new IconButton(scaleX, y + 39, 13, 11, () -> minecraft.hasShiftDown() ? Icons.DIVIDE_3 : Icons.DIVIDE_2, null,
+                () -> false, () -> Component.translatable("gui.ironvault.pattern.divide").append("\n")
+                .append(Component.translatable("gui.ironvault.pattern.divide.tooltip").withStyle(ChatFormatting.GRAY)),
+                b -> button(minecraft.hasShiftDown() ? PatternTerminalMenu.BUTTON_DIVIDE_3 : PatternTerminalMenu.BUTTON_DIVIDE_2)));
+        timesButton.visible = divideButton.visible = menu.isProcessing();
         // Centred in the gap between the blank and the encoded pattern slots
         int gapTop = PatternTerminalMenu.BLANK_Y + 17;
         int gapBottom = PatternTerminalMenu.ENCODED_Y - 1;
@@ -145,6 +159,12 @@ public class PatternTerminalScreen extends GridScreen<PatternTerminalMenu> {
         }
         if (substitutesButton != null) substitutesButton.visible = menu.mode() == PatternEncoder.Mode.CRAFTING;
         if (facesButton != null) facesButton.visible = menu.isProcessing();
+        if (timesButton != null && divideButton != null) {
+            timesButton.visible = divideButton.visible = menu.isProcessing();
+            boolean shift = minecraft.hasShiftDown();
+            timesButton.active = menu.isProcessing() && menu.encoder().canScale(shift ? 3 : 2, false);
+            divideButton.active = menu.isProcessing() && menu.encoder().canScale(shift ? 3 : 2, true);
+        }
         if (treeButton != null) {
             treeButton.visible = !menu.isProcessing();
             treeButton.active = menu.encoder().pattern() != null;

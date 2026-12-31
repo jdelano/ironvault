@@ -519,6 +519,24 @@ def tex_network_visualizer():
     save(img, "item", "network_visualizer")
 
 
+def tex_pattern_editor():
+    """A platinum clipboard with a copper clip, holding a pattern sheet."""
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.rectangle([2, 2, 13, 15], fill=rgb(PLAT), outline=rgb("#8C8077"))
+    d.line([3, 3, 12, 3], fill=rgb(PLAT_HI))
+    d.line([3, 3, 3, 14], fill=rgb(PLAT_LIGHT))
+    d.line([4, 14, 12, 14], fill=rgb(PLAT_SHADE))
+    d.rectangle([4, 4, 11, 13], fill=rgb("#E8E2CF"), outline=rgb("#8A8270"))
+    for y in (6, 9):
+        for x in (5, 8):
+            d.rectangle([x, y, x + 1, y + 1], fill=rgb("#4FD1E8"))
+    d.line([5, 12, 9, 12], fill=rgb("#CFC8B2"))
+    d.rectangle([5, 1, 10, 3], fill=rgb(COPPER), outline=rgb(COPPER_LO))
+    d.line([6, 1, 9, 1], fill=rgb(COPPER_HI))
+    save(img, "item", "pattern_editor")
+
+
 def tex_wireless():
     img = new()
     d = ImageDraw.Draw(img)
@@ -1175,6 +1193,7 @@ def textures():
     tex_cable()
     tex_ferrite_bead()
     tex_network_visualizer()
+    tex_pattern_editor()
     tex_circuit()
     # Advanced: a blue board with gold traces and quartz crystals; Stellar: a violet board that glows, with echo shards
     tex_circuit("advanced_vault_circuit", board="#2A4D8F", edge="#16295A", trace="#F2C94C", chip="#1E1F24", led="#4FC9D9",
@@ -1766,7 +1785,7 @@ def models():
                  "wireless_pattern_terminal", "wireless_pattern_access_terminal", "wireless_crafting_status_terminal", "wireless_universal_terminal",
                  "magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card", "charging_card",
                  "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "chemical_disk_housing", "autocrafter_upgrade_kit",
-                 "energy_disk_housing", "energy_card", "network_visualizer"]:
+                 "energy_disk_housing", "energy_card", "network_visualizer", "pattern_editor"]:
         flat_item(item)
     facade_item()
     # An encoded pattern draws as what it makes while Shift is held (client EncodedPatternItemModel)
@@ -2190,11 +2209,13 @@ def recipes():
     shaped("job_requester", ["FKF", "CTC", "FWF"], {"F": "#c:ingots/ferrite", "K": "minecraft:comparator", "C": C,
                                                     "T": m("terminal"), "W": "minecraft:clock"})
     shapeless("pattern_access_terminal", [m("terminal"), m("blank_pattern"), "minecraft:ender_pearl"])
+    shapeless("pattern_editor", [m("blank_pattern"), C, "#c:ingots/ferrite"], category="misc")
     shaped("disk_workbench", ["ICI", "HWH", "III"], {"I": I, "C": C, "H": m("disk_housing"), "W": "minecraft:crafting_table"})
     RECIPES.append("disk_workbench")
     # One terminal for every crafting job: the four job terminals combined
     shapeless("universal_terminal", [m("crafting_terminal"), m("pattern_terminal"), m("pattern_access_terminal"),
                                      m("crafting_status_terminal")])
+    RECIPES.extend(["pattern_editor"])
     RECIPES.extend(["autocrafter", "advanced_autocrafter", "autocrafter_upgrade_kit", "blank_pattern", "pattern_terminal", "pattern_provider", "slim_pattern_provider",
                     "pattern_provider_from_slim", "advanced_pattern_provider", "slim_advanced_pattern_provider", "advanced_pattern_provider_from_slim", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal", "job_requester"])
     shapeless("wireless_crafting_terminal", [m("wireless_terminal"), "minecraft:crafting_table", C])
@@ -2429,6 +2450,27 @@ def build_lang():
         "item.ironvault.block_placer": "Block Placer",
         "item.ironvault.ferrite_bead": "Ferrite Bead",
         "item.ironvault.network_visualizer": "Network Visualizer",
+        "item.ironvault.pattern_editor": "Pattern Editor",
+        "gui.ironvault.pattern_editor.by": "By",
+        "gui.ironvault.pattern_editor.factor.tooltip": "The factor to multiply or divide by. Shift-click to change it by 10.",
+        "gui.ironvault.pattern_editor.multiply": "Multiply",
+        "gui.ironvault.pattern_editor.multiply.tooltip": "Multiplies every amount in the processing patterns above, inputs and outputs, by the factor. A pattern stays as it was if an amount would pass 99 items or 99 buckets. Crafting patterns keep the amounts their recipe sets.",
+        "gui.ironvault.pattern_editor.divide": "Divide",
+        "gui.ironvault.pattern_editor.divide.tooltip": "Divides every amount in the processing patterns above by the factor. A pattern stays as it was unless all its amounts divide evenly.",
+        "gui.ironvault.pattern_editor.swap": "Swap the two (to undo a replace)",
+        "gui.ironvault.pattern_editor.replace": "Replace",
+        "gui.ironvault.pattern_editor.replace.tooltip": "Puts the right-hand item, fluid or chemical in place of the left-hand one in every pattern above, in the same amounts. A crafting or smithing pattern changes only if a recipe takes the new ingredients, and then makes what that recipe makes; a stonecutting pattern only if its result stays the same.",
+        "gui.ironvault.pattern_editor.from": "What to replace",
+        "gui.ironvault.pattern_editor.to": "What takes its place",
+        "gui.ironvault.pattern_editor.ghost.tooltip": "Click with an item, or with a bucket or tank for the fluid or chemical in it (right-click for the bucket or tank itself). Click with an empty hand to clear.",
+        "gui.ironvault.pattern_editor.needs_patterns": "Put encoded patterns in the slots above first.",
+        "gui.ironvault.pattern_editor.needs_pair": "Set both slots: what to replace, then what replaces it, of one kind.",
+        "gui.ironvault.pattern_editor.changed": "Changed: %s",
+        "gui.ironvault.pattern_editor.unchanged": "Unchanged: %s",
+        "gui.ironvault.pattern_editor.why.multiply": "Red: crafting patterns, or over 99 (items or buckets).",
+        "gui.ironvault.pattern_editor.why.divide": "Red: crafting patterns, or not evenly divisible.",
+        "gui.ironvault.pattern_editor.why.replace": "Red: not used there, or no recipe fits.",
+        "gui.ironvault.pattern_editor.hint": "Put patterns in, then multiply, divide or replace. Closing gives them back.",
         "gui.ironvault.visualizer.link.connected": "Connected",
         "gui.ironvault.visualizer.link.waiting": "Waiting for a place (add a Link Upgrade)",
         "gui.ironvault.visualizer.link.out_of_range": "Out of range",
@@ -3048,6 +3090,10 @@ def build_lang():
         "gui.ironvault.pattern.substitutes.off": "Substitutes: exact items only",
         "gui.ironvault.pattern.substitutes.tooltip": "When allowed, a job short of an ingredient may use another item the recipe accepts in that slot (any planks for oak planks, ...)",
         "gui.ironvault.pattern.encode": "Encode",
+        "gui.ironvault.pattern.times": "Multiply amounts",
+        "gui.ironvault.pattern.times.tooltip": "Every amount in the grid, inputs and outputs, times 2 (with Shift, 3). Not past 99 items or 99 buckets.",
+        "gui.ironvault.pattern.divide": "Divide amounts",
+        "gui.ironvault.pattern.divide.tooltip": "Every amount in the grid divided by 2 (with Shift, 3), when they all divide evenly.",
         "gui.ironvault.pattern.encode.tooltip": "Writes the grid onto a Blank Pattern, or rewrites the pattern below. With an empty grid, wipes the pattern below back to a Blank Pattern.",
         "message.ironvault.pattern.cleared": "Pattern wiped: it is a Blank Pattern again",
         "tooltip.ironvault.pattern.wipe_hint": "Sneak-use in the air to wipe it back to a Blank Pattern",
@@ -3302,6 +3348,10 @@ def build_lang():
                           "its tool from a pattern. Leaves containers",
                           "and network devices alone. Use it on the",
                           "side of a cable."],
+        "pattern_editor": ["Use it to change encoded patterns in bulk:",
+                           "multiply or divide processing patterns'",
+                           "amounts, or replace an ingredient in every",
+                           "pattern at once."],
         "network_visualizer": ["Right-click a cable or device, then hold it:",
                                "that network's cables, devices, cable parts",
                                "and wireless links show through walls.",

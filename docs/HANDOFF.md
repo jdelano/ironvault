@@ -8,6 +8,12 @@
   1,000, `GridMenu.maxRequest`: 100,000 items or 100,000,000 mB). `CraftRequestPayload` / `CraftPlanPayload` carry a
   `Resource`. `GridMenu.request` returns a `CraftOutcome` (used by `handleCraftRequest` and the game test
   `terminal_requests_fluids_and_chemicals` in `Tests09`). Payload registrar version is "7".
+- Pattern tools: `PatternEncoder.scale/canScale` (processing; 99 items / `GhostFluid.MAX_AMOUNT` mB per slot) and
+  `replace` (same kind only, `sameGhost`: item with its data, fluid, chemical), shared by the encoder's ×2/÷2 buttons
+  (`PatternTerminalMenu.BUTTON_TIMES_2..DIVIDE_3`, Shift for 3) and `crafting/PatternTools`, which loads a pattern into a
+  throwaway encoder, changes it, `refresh`es (recipe result) and encodes again. `item/PatternEditorItem` opens
+  `menu/PatternEditorMenu` (27 temporary pattern slots given back in `removed`, two ghost slots, factor and results as
+  data slots, unchanged slots as a bit mask) / `client/PatternEditorScreen`. Test `pattern_tools` in `Tests09`.
 
 What 0.8.0 (with 0.7.1, never released, folded in) added:
 - Charging Card (`UpgradeItem.Type.CHARGING`, `WirelessCards.charge`: every 10 ticks, FE from `network.energyDisks()`

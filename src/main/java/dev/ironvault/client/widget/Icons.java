@@ -128,6 +128,40 @@ public final class Icons {
             "..#.#..",
             ".#...#.",
             "#.....#"};
+    /** Processing amounts times 2, and divided by 2. */
+    public static final String[] TIMES_2 = {
+            "....###",
+            "#.#...#",
+            ".#..###",
+            "#.#.#..",
+            "....###"};
+    public static final String[] DIVIDE_2 = {
+            ".#..###",
+            "......#",
+            "###.###",
+            "....#..",
+            ".#..###"};
+    public static final String[] TIMES_3 = {
+            "....###",
+            "#.#...#",
+            ".#..###",
+            "#.#...#",
+            "....###"};
+    public static final String[] DIVIDE_3 = {
+            ".#..###",
+            "......#",
+            "###.###",
+            "......#",
+            ".#..###"};
+    /** Swap two things: an arrow each way. */
+    public static final String[] SWAP = {
+            ".....#..",
+            "########",
+            ".....#..",
+            "........",
+            "..#.....",
+            "########",
+            "..#....."};
     public static final String[] CHECK = {
             "........#",
             ".......##",
