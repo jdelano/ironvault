@@ -652,7 +652,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             return;
         }
         List<Component> lines = new ArrayList<>(getTooltipFromItem(minecraft, v.stack()));
-        lines.add(Component.translatable("gui.ironvault.stored", String.format("%,d", v.amount())).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("gui.ironvault.stored", GuiUtil.fullCount(v.amount())).withStyle(ChatFormatting.GRAY));
         if (v.craftable()) {
             lines.add(Component.translatable(v.amount() == 0 ? "gui.ironvault.craftable.click" : "gui.ironvault.craftable.ctrl")
                     .withStyle(ChatFormatting.GREEN));

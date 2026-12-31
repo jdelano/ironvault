@@ -191,6 +191,11 @@ public final class ModItems {
             p -> new EnergyDiskItem(p, DiskTier.GALACTIC, GALACTIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
     public static final DeferredItem<EnergyDiskItem> COSMIC_ENERGY_DISK = ITEMS.registerItem("cosmic_energy_disk",
             p -> new EnergyDiskItem(p, DiskTier.COSMIC, COSMIC_CHIP), p -> p.stacksTo(1).rarity(Rarity.EPIC).fireResistant());
+    /** Endless cobblestone and water from a Disk Drive. */
+    public static final DeferredItem<dev.ironvault.item.InfiniteDiskItem> INFINITE_COBBLESTONE_DISK = ITEMS.registerItem("infinite_cobblestone_disk",
+            p -> dev.ironvault.item.InfiniteDiskItem.ofItem(p, () -> net.minecraft.world.item.Items.COBBLESTONE), p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
+    public static final DeferredItem<dev.ironvault.item.InfiniteDiskItem> INFINITE_WATER_DISK = ITEMS.registerItem("infinite_water_disk",
+            p -> dev.ironvault.item.InfiniteDiskItem.ofFluid(p, () -> net.minecraft.world.level.material.Fluids.WATER), p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
 
     public static final DeferredItem<WirelessTerminalItem> WIRELESS_TERMINAL = ITEMS.registerItem("wireless_terminal",
             p -> new WirelessTerminalItem(p, dev.ironvault.menu.TerminalKind.BASIC), p -> p.stacksTo(1));

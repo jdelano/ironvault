@@ -112,6 +112,7 @@ public final class Resources {
     }
 
     public static String fluidAmount(long mB) {
+        if (dev.ironvault.storage.InfiniteStorage.endless(mB)) return "\u221E";
         if (mB < 1_000) return mB + " mB";
         if (mB % 1_000 == 0 || mB >= 100_000) return String.format(Locale.ROOT, "%,d B", mB / 1_000);
         return String.format(Locale.ROOT, "%,.2f B", mB / 1_000.0).replaceAll("0+ B$", " B").replace(". B", " B");

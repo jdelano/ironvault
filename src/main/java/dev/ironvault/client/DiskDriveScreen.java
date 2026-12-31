@@ -157,6 +157,9 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
         return 0xFFE8402F;
     }
 
+    /** An Infinite Disk's bar: the violet of its label. */
+    private static final int INFINITE_BAR = 0xFF8C7BD1;
+
     /** A disk's size in items; for another mod's cell, its size if it has one (an infinite cell counts towards no total). FE disks count apart. */
     private static long capacity(ItemStack stack) {
         if (stack.getItem() instanceof EnergyDiskItem) return 0;
@@ -215,7 +218,10 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
             int by = sy + 5;
             GuiUtil.inset(g, bx - 1, by - 1, barW + 2, BAR_H + 2);
             g.fill(bx, by, bx + barW, by + BAR_H, GuiUtil.well());
-            if (hasDisk) {
+            if (stack.getItem() instanceof dev.ironvault.item.InfiniteDiskItem) {
+                // Endless: a violet bar all the way, its own colour so it doesn't read as full
+                g.fill(bx, by, bx + barW, by + BAR_H, INFINITE_BAR);
+            } else if (hasDisk) {
                 int w = (int) Math.round(barW * Math.min(1.0, fraction));
                 if (w > 0) g.fill(bx, by, bx + w, by + BAR_H, energy ? ENERGY_BAR : statusColor(fraction));
                 totalUsed += used(stack);
@@ -290,6 +296,9 @@ public class DiskDriveScreen extends IronvaultScreen<DiskDriveMenu> {
                 lines.add(stack.getHoverName());
                 disk.usageLines(stack, lines::add);
                 StorageDiskItem.filterLine(stack, lines::add);
+            } else if (stack.getItem() instanceof dev.ironvault.item.InfiniteDiskItem infinite) {
+                lines.add(stack.getHoverName());
+                infinite.infoLines(lines::add);
             } else if (stack.getItem() instanceof EnergyDiskItem disk) {
                 lines.add(stack.getHoverName());
                 lines.add(Component.translatable("tooltip.ironvault.disk.energy", String.format("%,d", EnergyDiskItem.shownEnergy(stack)),

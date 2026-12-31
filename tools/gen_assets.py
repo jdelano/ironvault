@@ -836,7 +836,7 @@ DRIVE_BAYS = len(DRIVE_COLS) * len(DRIVE_ROWS)
 # drive_disks.png palette: a 4x2 disk face per kind at ((k % 4) * 4, (k // 4) * 2); lights on row 14; casing at (15, 15).
 # "cell": another mod's storage cell (Applied Energistics 2), drawn as a grey cell with a teal label.
 DRIVE_KINDS = [f"{t}{f}" for t in ["copper", "iron", "gold", "diamond", "netherite", "stellar", "galactic", "cosmic"]
-               for f in ("", "_fluid", "_energy")] + ["cell"]
+               for f in ("", "_fluid", "_energy")] + ["cell", "infinite", "infinite_fluid"]
 # Chemical disks have their own palette, drive_disks_chemical.png, laid out the same way
 DRIVE_CHEMICAL_KINDS = [f"{t}_chemical" for t in ["copper", "iron", "gold", "diamond", "netherite", "stellar", "galactic", "cosmic"]]
 DRIVE_LIGHT_ROW = 14
@@ -853,6 +853,16 @@ def tex_drive_disks():
                 img.putpixel((x0 + x, y0 + 1), rgb("#41454C"))
             img.putpixel((x0 + 1, y0 + 1), rgb("#4FC9D9"))
             img.putpixel((x0 + 2, y0 + 1), rgb("#4FC9D9"))
+            continue
+        if kind.startswith("infinite"):
+            # Infinite Disks: a dark violet disk with a grey (cobblestone) or blue (water) label
+            body, dark, light = INFINITE_COLORS
+            label = FLUID_LABEL if kind.endswith("_fluid") else INFINITE_ITEM_LABEL
+            for x in range(4):
+                img.putpixel((x0 + x, y0), rgb(light))
+                img.putpixel((x0 + x, y0 + 1), rgb(body))
+            img.putpixel((x0 + 1, y0 + 1), rgb(label))
+            img.putpixel((x0 + 2, y0 + 1), rgb(label))
             continue
         tier = kind.split("_")[0]
         body, dark, light = DISK_COLORS[tier]
@@ -942,6 +952,30 @@ def energy_bolt(img, x, y):
     """A 4x6 lightning bolt whose top-left column is x, top row y."""
     for (dx, dy) in ((2, 0), (3, 0), (1, 1), (2, 1), (0, 2), (1, 2), (2, 2), (3, 2), (2, 3), (1, 4), (2, 4), (1, 5)):
         img.putpixel((x + dx, y + dy), rgb(ENERGY_BOLT))
+
+
+INFINITE_COLORS = ("#2B2540", "#120E1E", "#8C7BD1")
+INFINITE_ITEM_LABEL = "#7C7C80"
+
+
+def infinity_sign(img, x, y, color):
+    """An 8x3 infinity sign whose top-left is (x, y)."""
+    for dx, dy in ((1, 0), (2, 0), (5, 0), (6, 0), (0, 1), (3, 1), (4, 1), (7, 1), (1, 2), (2, 2), (5, 2), (6, 2)):
+        img.putpixel((x + dx, y + dy), rgb(color))
+
+
+def tex_infinite_disk(name, label, sign):
+    """An Infinite Disk: a dark violet disk whose label carries an infinity sign."""
+    body, dark, light = INFINITE_COLORS
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.rectangle([2, 2, 13, 13], fill=rgb(body), outline=rgb(dark))
+    d.line([3, 3, 12, 3], fill=rgb(light))
+    d.rectangle([5, 2, 10, 6], fill=rgb("#B9BCC2"), outline=rgb("#6A6D73"))
+    d.rectangle([8, 3, 9, 5], fill=rgb("#3B3D43"))
+    d.rectangle([3, 7, 12, 13], fill=rgb(label), outline=rgb(dark))
+    infinity_sign(img, 4, 9, sign)
+    save(img, "item", name)
 
 
 def tex_disk(name, body, dark, light, fluid=False, energy=False, chemical=False):
@@ -1228,6 +1262,8 @@ def textures():
     tex_energy_housing()
     for tier, colors in DISK_COLORS.items():
         tex_disk(f"{tier}_energy_disk", *colors, energy=True)
+    tex_infinite_disk("infinite_cobblestone_disk", INFINITE_ITEM_LABEL, "#F4F1E6")
+    tex_infinite_disk("infinite_water_disk", FLUID_LABEL, FLUID_DROP)
     tex_chip("iron_storage_chip", "#C9CBD0", "#EDEEF0")
     tex_chip("gold_storage_chip", "#F2C94C", "#FFF0A8")
     tex_chip("diamond_storage_chip", "#4EE6D6", "#B8FFF6")
@@ -1797,6 +1833,8 @@ def models():
         flat_item(f"{tier}_fluid_disk")
         flat_item(f"{tier}_chemical_disk")
         flat_item(f"{tier}_energy_disk")
+    flat_item("infinite_cobblestone_disk")
+    flat_item("infinite_water_disk")
 
 
 
@@ -2166,6 +2204,12 @@ def recipes():
     for tier in TIERS:
         shapeless(f"{tier}_energy_disk", [m("energy_disk_housing"), m(f"{tier}_storage_chip")], category="misc")
     RECIPES.extend(["energy_disk_housing"] + [f"{tier}_energy_disk" for tier in TIERS])
+    # Infinite Disks: two water buckets in a fluid housing (an infinite water source); lava over water in an item
+    # housing (a cobblestone generator). The buckets come back.
+    shaped("infinite_water_disk", [" W ", "AHA", " W "], {"W": "minecraft:water_bucket", "A": A, "H": m("fluid_disk_housing")}, category="misc")
+    shaped("infinite_cobblestone_disk", [" L ", "AHA", " W "], {"L": "minecraft:lava_bucket", "W": "minecraft:water_bucket", "A": A,
+                                                               "H": m("disk_housing")}, category="misc")
+    RECIPES.extend(["infinite_water_disk", "infinite_cobblestone_disk"])
     RECIPES.extend(["vault_chest", "copper_storage_chip", "copper_storage_disk", "disk_housing", "iron_storage_chip", "gold_storage_chip", "diamond_storage_chip", "netherite_storage_chip",
                     "stellar_storage_chip", "stellar_storage_disk", "galactic_storage_chip", "galactic_storage_disk",
                     "cosmic_storage_chip", "cosmic_storage_disk"])
@@ -2899,6 +2943,9 @@ def build_lang():
         "item.ironvault.stellar_energy_disk": "Stellar FE Disk",
         "item.ironvault.galactic_energy_disk": "Galactic FE Disk",
         "item.ironvault.cosmic_energy_disk": "Cosmic FE Disk",
+        "item.ironvault.infinite_cobblestone_disk": "Infinite Cobblestone Disk",
+        "item.ironvault.infinite_water_disk": "Infinite Water Disk",
+        "tooltip.ironvault.infinite_disk.supply": "Endless %s",
         "item.ironvault.iron_storage_chip": "Iron Storage Chip",
         "item.ironvault.gold_storage_chip": "Gold Storage Chip",
         "item.ironvault.diamond_storage_chip": "Diamond Storage Chip",
@@ -3660,6 +3707,12 @@ def build_lang():
                               "Interface: has what it keeps",
                               "crafted when the network runs out.",
                               "Sneak-use it on a device to insert it."],
+        "infinite_cobblestone_disk": ["In a Disk Drive, the network never runs out",
+                                      "of cobblestone. Cobblestone put away goes",
+                                      "into it, so it never fills your other disks."],
+        "infinite_water_disk": ["In a Disk Drive, the network never runs out",
+                                "of water. Water put away goes into it, so",
+                                "it never fills your other disks."],
         "copper_energy_disk": ["Stores 1,000,000 FE in a Disk Drive. FE the",
                              "Power Cells can't hold charges it; devices",
                              "with an FE Card power machines from it.",

@@ -806,6 +806,70 @@
             "model": "ironvault:block/drive/disk_cell_9"
           }
         ],
+        "infinite": [
+          {
+            "model": "ironvault:block/drive/disk_infinite_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_9"
+          }
+        ],
+        "infinite_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_0"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_1"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_2"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_3"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_4"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_5"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_6"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_7"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_8"
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_9"
+          }
+        ],
         "copper_chemical": [
           {
             "model": "ironvault:block/drive/disk_copper_chemical_0"
@@ -2216,6 +2280,90 @@
           },
           {
             "model": "ironvault:block/drive/disk_cell_9",
+            "y": 90
+          }
+        ],
+        "infinite": [
+          {
+            "model": "ironvault:block/drive/disk_infinite_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_9",
+            "y": 90
+          }
+        ],
+        "infinite_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_0",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_1",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_2",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_3",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_4",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_5",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_6",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_7",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_8",
+            "y": 90
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_9",
             "y": 90
           }
         ],
@@ -3742,6 +3890,90 @@
             "y": 180
           }
         ],
+        "infinite": [
+          {
+            "model": "ironvault:block/drive/disk_infinite_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_9",
+            "y": 180
+          }
+        ],
+        "infinite_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_0",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_1",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_2",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_3",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_4",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_5",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_6",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_7",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_8",
+            "y": 180
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_9",
+            "y": 180
+          }
+        ],
         "copper_chemical": [
           {
             "model": "ironvault:block/drive/disk_copper_chemical_0",
@@ -5262,6 +5494,90 @@
           },
           {
             "model": "ironvault:block/drive/disk_cell_9",
+            "y": 270
+          }
+        ],
+        "infinite": [
+          {
+            "model": "ironvault:block/drive/disk_infinite_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_9",
+            "y": 270
+          }
+        ],
+        "infinite_fluid": [
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_0",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_1",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_2",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_3",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_4",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_5",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_6",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_7",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_8",
+            "y": 270
+          },
+          {
+            "model": "ironvault:block/drive/disk_infinite_fluid_9",
             "y": 270
           }
         ],

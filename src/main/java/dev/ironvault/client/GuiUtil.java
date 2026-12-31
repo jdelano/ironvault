@@ -583,14 +583,20 @@ public final class GuiUtil {
         }
     }
 
-    /** Large item counts in a compact form: 999, 1.2k, 15k, 3.4M. */
+    /** Large item counts in a compact form: 999, 1.2k, 15k, 3.4M; "∞" for an Infinite Disk's. */
     public static String formatCount(long n) {
+        if (dev.ironvault.storage.InfiniteStorage.endless(n)) return "\u221E";
         if (n < 1_000) return Long.toString(n);
         if (n < 10_000) return String.format("%.1fk", n / 1_000.0).replace(".0k", "k");
         if (n < 1_000_000) return (n / 1_000) + "k";
         if (n < 10_000_000) return String.format("%.1fM", n / 1_000_000.0).replace(".0M", "M");
         if (n < 1_000_000_000) return (n / 1_000_000) + "M";
         return String.format("%.1fB", n / 1_000_000_000.0);
+    }
+
+    /** A full count for tooltips: "12,500", or "∞" for an Infinite Disk's. */
+    public static String fullCount(long n) {
+        return dev.ironvault.storage.InfiniteStorage.endless(n) ? "\u221E" : String.format("%,d", n);
     }
 
     /** Half-size count text in the bottom-right corner of an item. */

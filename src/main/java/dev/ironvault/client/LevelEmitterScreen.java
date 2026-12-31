@@ -132,7 +132,7 @@ public class LevelEmitterScreen extends IronvaultScreen<LevelEmitterMenu> {
             FluidResource fluid = GhostFluid.resource(watched);
             Component name = fluid.isEmpty() ? watched.getHoverName() : fluid.getHoverName();
             GuiUtil.fittedText(g, font, name, textX, LevelEmitterMenu.SLOT_Y - 1, imageWidth - textX - 8, GuiUtil.label());
-            String amount = !GuiUtil.bucketed(watched) ? String.format(java.util.Locale.ROOT, "%,d", menu.stored()) : Resources.fluidAmount(menu.stored());
+            String amount = !GuiUtil.bucketed(watched) ? GuiUtil.fullCount(menu.stored()) : Resources.fluidAmount(menu.stored());
             g.text(font, Component.translatable("gui.ironvault.level_emitter.stored", amount), textX, LevelEmitterMenu.SLOT_Y + 9,
                     GuiUtil.hint(), false);
         }

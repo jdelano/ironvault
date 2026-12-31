@@ -17,6 +17,8 @@ item_ids:
   - ironvault:cosmic_storage_disk
   - ironvault:copper_fluid_disk
   - ironvault:copper_energy_disk
+  - ironvault:infinite_cobblestone_disk
+  - ironvault:infinite_water_disk
 ---
 
 # Storage
@@ -36,6 +38,17 @@ bucket for each item the same chip would, **FE Disks** store power ([Power](powe
 
 A disk is a Disk Housing plus a Storage Chip. Sneak-use a disk on a drive, Vault Chest or Autocrafter to put it in;
 sneak-use an empty disk in the air to get both parts back. What a disk holds stays on it, wherever it goes.
+
+## Infinite Disks
+
+An **Infinite Cobblestone Disk** or **Infinite Water Disk** in a Disk Drive never runs out: terminals show ∞, and jobs
+take as much as they need. Cobblestone or water put away goes into the disk, so it never fills your other disks, and
+what's taken comes from your other storage first. They go only in Disk Drives.
+
+<Row>
+  <RecipeFor id="ironvault:infinite_cobblestone_disk" />
+  <RecipeFor id="ironvault:infinite_water_disk" />
+</Row>
 
 ## Disk Drives
 

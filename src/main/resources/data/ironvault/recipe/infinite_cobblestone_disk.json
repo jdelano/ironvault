@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "L": "minecraft:lava_bucket",
+    "W": "minecraft:water_bucket",
+    "A": "ironvault:advanced_vault_circuit",
+    "H": "ironvault:disk_housing"
+  },
+  "pattern": [
+    " L ",
+    "AHA",
+    " W "
+  ],
+  "result": {
+    "id": "ironvault:infinite_cobblestone_disk"
+  }
+}

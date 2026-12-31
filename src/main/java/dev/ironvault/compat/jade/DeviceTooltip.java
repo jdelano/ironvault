@@ -66,6 +66,8 @@ enum DeviceTooltip implements IBlockComponentProvider {
             } else if (stack.getItem() instanceof StorageDiskItem disk) {
                 used += disk.usedUnits(stack);
                 capacity += disk.tier().capacity();
+            } else if (stack.getItem() instanceof dev.ironvault.item.InfiniteDiskItem) {
+                // Endless: counts as a disk, towards no total
             } else if (dev.ironvault.compat.ForeignCells.isCell(stack)) {
                 var info = dev.ironvault.compat.ForeignCells.info(stack);
                 used += info.used();

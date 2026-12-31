@@ -50,6 +50,8 @@
       "ironvault:stellar_energy_disk",
       "ironvault:galactic_energy_disk",
       "ironvault:cosmic_energy_disk",
+      "ironvault:infinite_water_disk",
+      "ironvault:infinite_cobblestone_disk",
       "ironvault:vault_chest",
       "ironvault:copper_storage_chip",
       "ironvault:copper_storage_disk",

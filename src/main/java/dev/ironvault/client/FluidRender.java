@@ -27,6 +27,7 @@ public final class FluidRender {
 
     /** Short amount for a grid cell: "250mB", "12B", "1.5B", "64kB". */
     public static String shortAmount(long mB) {
+        if (dev.ironvault.storage.InfiniteStorage.endless(mB)) return "\u221E";
         if (mB < 1_000) return mB + "mB";
         if (mB < 10_000) return String.format(Locale.ROOT, "%.1fB", mB / 1_000.0).replace(".0B", "B");
         return GuiUtil.formatCount(mB / 1_000) + "B";
@@ -34,6 +35,7 @@ public final class FluidRender {
 
     /** Full amount for tooltips: "12,500 mB". */
     public static String longAmount(long mB) {
+        if (dev.ironvault.storage.InfiniteStorage.endless(mB)) return "\u221E";
         return String.format(Locale.ROOT, "%,d mB", mB);
     }
 }

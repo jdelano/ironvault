@@ -177,14 +177,16 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
         return getBlockState().is(dev.ironvault.setup.ModBlocks.ADVANCED_DISK_DRIVE.get());
     }
 
-    /** What goes in a drive slot: an Iron Vault disk (items, fluids or FE), or another mod's storage cell. */
+    /** What goes in a drive slot: an Iron Vault disk (items, fluids, FE or an Infinite Disk), or another mod's storage cell. */
     public static boolean isMedia(ItemStack stack) {
-        return stack.getItem() instanceof StorageDiskItem || stack.getItem() instanceof EnergyDiskItem || ForeignCells.isCell(stack);
+        return stack.getItem() instanceof StorageDiskItem || stack.getItem() instanceof EnergyDiskItem
+                || stack.getItem() instanceof dev.ironvault.item.InfiniteDiskItem || ForeignCells.isCell(stack);
     }
 
     /** How full the disk or cell is, 0 to 1, as the item says (on the client, what the server last sent). */
     public static double fill(ItemStack stack) {
         if (stack.getItem() instanceof EnergyDiskItem) return EnergyDiskItem.fillFraction(stack);
+        if (stack.getItem() instanceof dev.ironvault.item.InfiniteDiskItem) return 0;
         return stack.getItem() instanceof StorageDiskItem ? StorageDiskItem.fillFraction(stack) : ForeignCells.info(stack).fill();
     }
 
@@ -300,6 +302,10 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
                         advanced ? priority : InventoryStorage.DEFAULT_PRIORITY);
                 continue;
             }
+            if (stack.getItem() instanceof dev.ironvault.item.InfiniteDiskItem infinite) {
+                if (!infinite.isFluid()) consumer.accept(infinite.itemStorage());
+                continue;
+            }
             if (!(stack.getItem() instanceof StorageDiskItem disk) || disk.kind() != dev.ironvault.storage.DiskKind.ITEM) continue;
             DiskStorage storage = new DiskStorage(data.getOrCreate(ensureId(stack)), disk.tier(), () -> usageDirty = true);
             storage.withDiskFilter(DiskFilter.of(stack));
@@ -322,6 +328,10 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
             if (cell != null) {
                 cell.provide(s -> { }, list::add, advanced ? filter::accepts : r -> true, advanced ? filter::accepts : r -> true,
                         advanced ? priority : InventoryStorage.DEFAULT_PRIORITY);
+                continue;
+            }
+            if (stack.getItem() instanceof dev.ironvault.item.InfiniteDiskItem infinite) {
+                if (infinite.isFluid()) consumer.accept(infinite.fluidStorage());
                 continue;
             }
             if (!(stack.getItem() instanceof StorageDiskItem disk) || !disk.isFluid()) continue;
@@ -491,6 +501,7 @@ public class DiskDriveBlockEntity extends BlockEntity implements MenuProvider, S
             ItemStack stack = disks.getItem(i);
             String kind = stack.getItem() instanceof StorageDiskItem disk ? disk.tier().getSerializedName() + (disk.isFluid() ? "_fluid" : disk.kind() == dev.ironvault.storage.DiskKind.CHEMICAL ? "_chemical" : "")
                     : stack.getItem() instanceof EnergyDiskItem energy ? energy.tier().getSerializedName() + "_energy"
+                    : stack.getItem() instanceof dev.ironvault.item.InfiniteDiskItem infinite ? (infinite.isFluid() ? "infinite_fluid" : "infinite")
                     : ForeignCells.isCell(stack) ? "cell" : null;
             if (kind == null) continue;
             int bay = bay(i, advanced);

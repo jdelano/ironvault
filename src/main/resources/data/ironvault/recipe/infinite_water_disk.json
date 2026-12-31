@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "W": "minecraft:water_bucket",
+    "A": "ironvault:advanced_vault_circuit",
+    "H": "ironvault:fluid_disk_housing"
+  },
+  "pattern": [
+    " W ",
+    "AHA",
+    " W "
+  ],
+  "result": {
+    "id": "ironvault:infinite_water_disk"
+  }
+}

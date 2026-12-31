@@ -19,6 +19,8 @@ import dev.ironvault.packet.CraftPlanPayload;
 import dev.ironvault.setup.ModBlocks;
 import dev.ironvault.setup.ModItems;
 import dev.ironvault.storage.ChemicalResource;
+import dev.ironvault.storage.InfiniteStorage;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -45,6 +47,7 @@ final class Tests09 {
         tests.register("pattern_tools", () -> Tests09::patternTools);
         tests.register("level_emitter_latched", () -> Tests09::levelEmitterLatched);
         tests.register("level_emitter_crafting_modes", () -> Tests09::levelEmitterCraftingModes);
+        tests.register("infinite_disks", () -> Tests09::infiniteDisks);
     }
 
     /**
@@ -302,5 +305,91 @@ final class Tests09 {
                     h.assertTrue(!network(h, new BlockPos(0, 1, 0)).patterns().containsKey(cobble), "no longer craftable");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Infinite Disks: endless cobblestone and water from a Disk Drive. Taking never runs out and comes from other storage
+     * first (cobblestone stored before the disk went in is used up); what's put away of them goes into the disk and
+     * fills no other; anything else goes where it did. A job for furnaces runs on the cobblestone, and with the disk
+     * taken out the network has only what its other disks hold.
+     */
+    private static void infiniteDisks(GameTestHelper h) {
+        BlockPos at = new BlockPos(0, 1, 0);
+        h.setBlock(at, ModBlocks.DISK_DRIVE.get());
+        powered(h, new BlockPos(1, 1, 0));
+        h.setBlock(new BlockPos(0, 1, 1), ModBlocks.AUTOCRAFTER.get());
+        h.setBlock(new BlockPos(1, 1, 1), ModBlocks.TERMINAL.get());
+        DiskDriveBlockEntity drive = h.getBlockEntity(at, DiskDriveBlockEntity.class);
+        var disks = drive.getDisks();
+        disks.setItem(0, new ItemStack(ModItems.IRON_DISK.get()));
+        disks.setItem(1, new ItemStack(ModItems.IRON_FLUID_DISK.get()));
+        ItemResource cobble = ItemResource.of(Items.COBBLESTONE);
+        ItemResource stone = ItemResource.of(Items.STONE);
+        ItemResource furnace = ItemResource.of(Items.FURNACE);
+        network(h, at).insert(cobble, 100, false);
+        ItemStack infiniteCobble = new ItemStack(ModItems.INFINITE_COBBLESTONE_DISK.get());
+        h.assertTrue(DiskDriveBlockEntity.isMedia(infiniteCobble), "an Infinite Disk goes in a Disk Drive");
+        disks.setItem(2, infiniteCobble);
+        disks.setItem(3, new ItemStack(ModItems.INFINITE_WATER_DISK.get()));
+        h.assertValueEqual(drive.energyUpkeep(), 5, "1 FE/t for the drive and 1 for each disk");
+
+        StorageNetwork net = network(h, at);
+        h.assertTrue(InfiniteStorage.endless(net.count(cobble)), "the network's cobblestone is endless");
+        h.assertTrue(InfiniteStorage.endless(net.itemTotals().get(cobble)), "and so is what a terminal shows");
+        h.assertTrue(InfiniteStorage.endless(net.countFluid(water())), "and its water");
+        h.assertValueEqual(net.extract(cobble, 1_000_000, false), 1_000_000L, "a million cobblestone taken");
+        h.assertValueEqual(inDisks(drive, cobble), 0L, "the 100 stored before came out first");
+        h.assertTrue(InfiniteStorage.endless(net.count(cobble)), "and there's still no end");
+        h.assertValueEqual(net.insert(cobble, 5000, false), 5000L, "5,000 cobblestone put away");
+        h.assertValueEqual(inDisks(drive, cobble), 0L, "into the Infinite Disk: the Storage Disk holds none");
+        h.assertValueEqual(net.insert(stone, 10, false), 10L, "stone put away");
+        h.assertValueEqual(inDisks(drive, stone), 10L, "goes on the Storage Disk");
+        h.assertValueEqual(net.extractFluid(water(), 1_000_000_000L, false), 1_000_000_000L, "a million buckets of water taken");
+        h.assertValueEqual(net.insertFluid(water(), 5000, false), 5000L, "5 B of water put away");
+        h.assertValueEqual(net.insertFluid(lava(), 1000, false), 1000L, "and 1 B of lava");
+        h.assertValueEqual(fluidInDisks(drive, water()), 0L, "the Fluid Disk holds no water");
+        h.assertValueEqual(fluidInDisks(drive, lava()), 1000L, "but holds the lava");
+
+        // Furnaces from endless cobblestone
+        var crafter = h.getBlockEntity(new BlockPos(0, 1, 1), AutocrafterBlockEntity.class);
+        ItemStack C = new ItemStack(Items.COBBLESTONE);
+        crafter.getPatterns().setItem(0, encoded(new dev.ironvault.crafting.PatternData(
+                List.of(C, C, C, C, ItemStack.EMPTY, C, C, C, C), new ItemStack(Items.FURNACE))));
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        TerminalBlockEntity terminal = h.getBlockEntity(new BlockPos(1, 1, 1), TerminalBlockEntity.class);
+        GridMenu menu = (GridMenu) terminal.createShownMenu(1, player.getInventory(), List.of());
+        GridMenu.CraftOutcome many = menu.request(player, furnace, 10_000, false);
+        h.assertValueEqual(many.state(), CraftPlanPayload.OK, "10,000 furnaces can be made");
+        h.assertValueEqual(many.plan().reserve.get(cobble), 80_000L, "from 80,000 cobblestone");
+        h.assertValueEqual(menu.request(player, furnace, 3, true).state(), CraftPlanPayload.STARTED, "a job for 3 starts");
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertValueEqual(network(h, at).count(furnace), 3L, "3 furnaces made"))
+                .thenExecute(() -> {
+                    h.assertValueEqual(inDisks(drive, cobble), 0L, "no cobblestone left over on the Storage Disk");
+                    disks.setItem(2, ItemStack.EMPTY);
+                    disks.setItem(3, ItemStack.EMPTY);
+                    StorageNetwork after = network(h, at);
+                    h.assertValueEqual(after.count(cobble), 0L, "with the Infinite Disk out, no cobblestone");
+                    h.assertValueEqual(after.countFluid(water()), 0L, "and no water");
+                    h.assertValueEqual(after.count(stone), 10L, "the rest as it was");
+                })
+                .thenSucceed();
+    }
+
+    /** How much of an item the drive's own disks hold, apart from what an Infinite Disk offers. */
+    private static long inDisks(DiskDriveBlockEntity drive, ItemResource resource) {
+        long[] sum = {0};
+        drive.provideStorages(s -> {
+            if (!(s instanceof InfiniteStorage<?>)) sum[0] += s.amount(resource);
+        });
+        return sum[0];
+    }
+
+    private static long fluidInDisks(DiskDriveBlockEntity drive, FluidResource resource) {
+        long[] sum = {0};
+        drive.provideFluidStorages(s -> {
+            if (!(s instanceof InfiniteStorage<?>)) sum[0] += s.amount(resource);
+        });
+        return sum[0];
     }
 }
