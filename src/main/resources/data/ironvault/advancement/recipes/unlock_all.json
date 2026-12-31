@@ -78,6 +78,7 @@
       "ironvault:link_upgrade",
       "ironvault:disk_workbench",
       "ironvault:pattern_editor",
+      "ironvault:portable_vault",
       "ironvault:autocrafter",
       "ironvault:advanced_autocrafter",
       "ironvault:autocrafter_upgrade_kit",

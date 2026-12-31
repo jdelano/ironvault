@@ -90,6 +90,9 @@ public final class ModItems {
             dev.ironvault.item.NetworkVisualizerItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<dev.ironvault.item.PatternEditorItem> PATTERN_EDITOR = ITEMS.registerItem("pattern_editor",
             dev.ironvault.item.PatternEditorItem::new, p -> p.stacksTo(1));
+    public static final DeferredItem<dev.ironvault.item.PortableVaultItem> PORTABLE_VAULT = ITEMS.registerItem("portable_vault",
+            dev.ironvault.item.PortableVaultItem::new, p -> p.stacksTo(1).component(net.minecraft.core.component.DataComponents.TOOLTIP_DISPLAY,
+                    net.minecraft.world.item.component.TooltipDisplay.DEFAULT.withHidden(net.minecraft.core.component.DataComponents.CONTAINER, true)));
     public static final DeferredItem<FacadeItem> FACADE = ITEMS.registerItem("facade", FacadeItem::new);
 
     public static final DeferredItem<BlockItem> POWER_CELL = ITEMS.registerSimpleBlockItem("power_cell", ModBlocks.POWER_CELL);

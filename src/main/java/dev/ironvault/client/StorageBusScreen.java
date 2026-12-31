@@ -17,6 +17,8 @@ public class StorageBusScreen extends IronvaultScreen<StorageBusMenu> {
     private Button modeButton;
     private Button accessButton;
     private final FieldSet fields;
+    private static final int LIMIT_X = 40;
+    private static final int LIMIT_W = 50;
 
     public StorageBusScreen(StorageBusMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 176, StorageBusMenu.INVENTORY_Y + 82);
@@ -37,10 +39,15 @@ public class StorageBusScreen extends IronvaultScreen<StorageBusMenu> {
         addRenderableWidget(ThemedButton.builder(Component.literal("+10"), b -> press(StorageBusMenu.BUTTON_PRIORITY_PLUS_10)).bounds(leftPos + 148, y, 22, 14).build());
         addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.clear_filter"), b -> press(StorageBusMenu.BUTTON_CLEAR))
                 .bounds(leftPos + 135, topPos + 77, 34, 12).build());
-        EditBox tags = addRenderableWidget(fields.add(font, leftPos + 7, topPos + StorageBusMenu.TAGS_Y, imageWidth - 14, 0,
+        EditBox tags = addRenderableWidget(fields.add(font, leftPos + 7, topPos + StorageBusMenu.TAGS_Y, imageWidth - 14, StorageBusMenu.FIELD_TAGS,
                 menu.tags(), dev.ironvault.storage.TagFilter.MAX_LENGTH, s -> true, Component.translatable("gui.ironvault.tags")));
         tags.setHint(Component.translatable("gui.ironvault.tags.hint").withStyle(ChatFormatting.GRAY));
         tags.setTooltip(Tooltip.create(Component.translatable("gui.ironvault.tags.tooltip")));
+        EditBox limit = addRenderableWidget(fields.add(font, leftPos + LIMIT_X, topPos + StorageBusMenu.LIMIT_Y, LIMIT_W, StorageBusMenu.FIELD_LIMIT,
+                menu.limit() > 0 ? Integer.toString(menu.limit()) : "", 6, s -> s.isEmpty() || s.matches("\\d+"),
+                Component.translatable("gui.ironvault.storage_bus.limit")));
+        limit.setHint(Component.translatable("gui.ironvault.exporter.keep.any").withStyle(ChatFormatting.GRAY));
+        limit.setTooltip(Tooltip.create(Component.translatable("gui.ironvault.storage_bus.limit.tooltip")));
     }
 
     @Override
@@ -96,5 +103,8 @@ public class StorageBusScreen extends IronvaultScreen<StorageBusMenu> {
         g.text(font, Component.translatable("gui.ironvault.priority"), 8, 39, GuiUtil.label(), false);
         GuiUtil.centeredText(g, font, Component.literal(Integer.toString(menu.priority())), 120, 39, GuiUtil.fieldText());
         g.text(font, Component.translatable("gui.ironvault.storage_bus.hint"), 8, 78, GuiUtil.hint(), false);
+        g.text(font, Component.translatable("gui.ironvault.storage_bus.limit"), 8, StorageBusMenu.LIMIT_Y + 3, GuiUtil.label(), false);
+        g.text(font, Component.translatable("gui.ironvault.storage_bus.limit.each"), LIMIT_X + LIMIT_W + 4, StorageBusMenu.LIMIT_Y + 3,
+                GuiUtil.label(), false);
     }
 }

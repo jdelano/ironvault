@@ -136,6 +136,7 @@ public class IronvaultClient {
         event.register(ModMenus.CRAFTING_STATUS.get(), CraftingStatusScreen::new);
         event.register(ModMenus.PATTERN_ACCESS.get(), PatternAccessScreen::new);
         event.register(ModMenus.VAULT_CHEST.get(), (dev.ironvault.menu.VaultChestMenu m, Inventory inv, Component title) -> new GridScreen<>(m, inv, title));
+        event.register(ModMenus.PORTABLE_VAULT.get(), (dev.ironvault.menu.PortableVaultMenu m, Inventory inv, Component title) -> new GridScreen<>(m, inv, title));
     }
 
     /**

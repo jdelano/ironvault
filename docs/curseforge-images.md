@@ -57,6 +57,9 @@ When 0.9.0 is released, swap in the 0.9.0 versions of two images and add three l
   `- **Request anything a pattern makes** from any terminal: items, and fluids or chemicals in millibuckets. The preview itemizes what the job uses, crafts and is missing, or shows it as a tree.`
 - Under Storage, after the Fluid Disks bullet:
   `- **Infinite Disks:** an Infinite Cobblestone or Water Disk in a Disk Drive never runs out, and takes in what's put away of it, so cobblestone never clutters your other disks.`
+- Under Storage, add to the Storage Buses sentence: `, and a limit of each item they keep in what they face`.
+- Under Terminals (or Storage), add:
+  `- **Portable Vault:** a Vault Chest to carry. Use it to open a terminal over the disk inside, anywhere, with no network.`
 - Under Automation, replace the Level Emitters bullet with:
   `- **Level Emitters** give a redstone signal by how much of something the network holds, latched from low to full for farms, while a job crafts it, or **to craft it**: a job that needs what your farm makes turns the farm on until enough has come in.`
 

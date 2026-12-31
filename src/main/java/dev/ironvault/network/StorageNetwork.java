@@ -98,6 +98,29 @@ public class StorageNetwork {
         this.beadLinks = List.copyOf(beadLinks);
     }
 
+    /** The one storage of a network with no blocks (a Portable Vault's disk); null for a network of blocks. */
+    private @Nullable StorageProvider portable;
+
+    /**
+     * A network with no blocks whose only storage is {@code provider}: what a Portable Vault's terminal works on while
+     * its window is open. It needs no power, has no Autocrafters, and is nobody's but its holder's. Call
+     * {@link #release()} when done with it.
+     */
+    public static StorageNetwork portable(ServerLevel level, StorageProvider provider) {
+        StorageNetwork network = new StorageNetwork(level, Map.of(), List.of());
+        network.portable = provider;
+        return network;
+    }
+
+    public boolean isPortable() {
+        return portable != null;
+    }
+
+    /** Stops a portable network's indices following its disk. */
+    public void release() {
+        invalidate();
+    }
+
     /**
      * The other networks this one shares power with: across its Ferrite Beads, and across theirs, and so on (the beads
      * a network has are found when it's built, from both sides).
@@ -607,6 +630,10 @@ public class StorageNetwork {
     private <S extends ResourceStorage<?>> List<S> gatherNow(BiConsumer<StorageProvider, Consumer<S>> provide) {
         gathers++;
         List<S> list = new ArrayList<>();
+        if (portable != null) {
+            provide.accept(portable, list::add);
+            return java.util.Collections.unmodifiableList(list);
+        }
         if (!isPowered()) return java.util.Collections.unmodifiableList(list);
         for (BlockEntity be : devices()) {
             if (!(be instanceof StorageProvider provider) || be.isRemoved()) continue;

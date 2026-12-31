@@ -537,6 +537,25 @@ def tex_pattern_editor():
     save(img, "item", "pattern_editor")
 
 
+def tex_portable_vault():
+    """A Portable Vault: a platinum case with a carrying handle, a small terminal screen, and a disk slot below it."""
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.line([5, 0, 10, 0], fill=rgb("#8C8077"))
+    d.line([5, 0, 5, 2], fill=rgb("#8C8077"))
+    d.line([10, 0, 10, 2], fill=rgb("#8C8077"))
+    d.rectangle([2, 2, 13, 14], fill=rgb(PLAT), outline=rgb("#8C8077"))
+    d.line([3, 3, 12, 3], fill=rgb(PLAT_HI))
+    d.line([3, 3, 3, 13], fill=rgb(PLAT_LIGHT))
+    d.line([4, 13, 12, 13], fill=rgb(PLAT_SHADE))
+    d.rectangle([4, 4, 11, 8], fill=rgb(SCREEN), outline=rgb(BEZEL))
+    d.line([5, 6, 8, 6], fill=rgb(PHOSPHOR))
+    d.line([4, 11, 11, 11], fill=rgb(INK))
+    d.line([5, 10, 10, 10], fill=rgb(PLAT_SHADE))
+    img.putpixel((11, 10), rgb(LED_ON))
+    save(img, "item", "portable_vault")
+
+
 def tex_wireless():
     img = new()
     d = ImageDraw.Draw(img)
@@ -1228,6 +1247,7 @@ def textures():
     tex_ferrite_bead()
     tex_network_visualizer()
     tex_pattern_editor()
+    tex_portable_vault()
     tex_circuit()
     # Advanced: a blue board with gold traces and quartz crystals; Stellar: a violet board that glows, with echo shards
     tex_circuit("advanced_vault_circuit", board="#2A4D8F", edge="#16295A", trace="#F2C94C", chip="#1E1F24", led="#4FC9D9",
@@ -1821,7 +1841,8 @@ def models():
                  "wireless_pattern_terminal", "wireless_pattern_access_terminal", "wireless_crafting_status_terminal", "wireless_universal_terminal",
                  "magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card", "charging_card",
                  "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "chemical_disk_housing", "autocrafter_upgrade_kit",
-                 "energy_disk_housing", "energy_card", "network_visualizer", "pattern_editor"]:
+                 "energy_disk_housing", "energy_card", "network_visualizer", "pattern_editor",
+                 "portable_vault"]:
         flat_item(item)
     facade_item()
     # An encoded pattern draws as what it makes while Shift is held (client EncodedPatternItemModel)
@@ -2260,6 +2281,9 @@ def recipes():
     shapeless("universal_terminal", [m("crafting_terminal"), m("pattern_terminal"), m("pattern_access_terminal"),
                                      m("crafting_status_terminal")])
     RECIPES.extend(["pattern_editor"])
+    # Portable Vault: a Terminal over a Vault Circuit in an iron case
+    shaped("portable_vault", [" T ", "ICI", " I "], {"T": m("terminal"), "C": C, "I": I}, category="misc")
+    RECIPES.extend(["portable_vault"])
     RECIPES.extend(["autocrafter", "advanced_autocrafter", "autocrafter_upgrade_kit", "blank_pattern", "pattern_terminal", "pattern_provider", "slim_pattern_provider",
                     "pattern_provider_from_slim", "advanced_pattern_provider", "slim_advanced_pattern_provider", "advanced_pattern_provider_from_slim", "crafting_status_terminal", "pattern_access_terminal", "universal_terminal", "job_requester"])
     shapeless("wireless_crafting_terminal", [m("wireless_terminal"), "minecraft:crafting_table", C])
@@ -2502,6 +2526,11 @@ def build_lang():
         "item.ironvault.ferrite_bead": "Ferrite Bead",
         "item.ironvault.network_visualizer": "Network Visualizer",
         "item.ironvault.pattern_editor": "Pattern Editor",
+        "item.ironvault.portable_vault": "Portable Vault",
+        "tooltip.ironvault.portable_vault.empty": "No disk: use it and put one in the slot at the right",
+        "tooltip.ironvault.portable_vault.disk": "Disk: %s",
+        "gui.ironvault.no_storage.portable_hint": "Put a disk in the slot at the right",
+        "gui.ironvault.empty.portable": "The disk is empty",
         "gui.ironvault.pattern_editor.by": "By",
         "gui.ironvault.pattern_editor.factor.tooltip": "The factor to multiply or divide by. Shift-click to change it by 10.",
         "gui.ironvault.pattern_editor.multiply": "Multiply",
@@ -2570,6 +2599,9 @@ def build_lang():
         "gui.ironvault.storage_bus.hint": "Empty filter = accept all",
         "gui.ironvault.storage_bus.filter_tooltip": "The filter limits what the network may store here. Everything stored is still visible.",
         "gui.ironvault.storage_bus.access_tooltip": "In Only: the network can store here but not see or take items. Out Only: the network never adds items.",
+        "gui.ironvault.storage_bus.limit": "Limit",
+        "gui.ironvault.storage_bus.limit.each": "of each",
+        "gui.ironvault.storage_bus.limit.tooltip": "The network puts at most this many of each item here (this many buckets of each fluid or chemical); the rest goes to other storage. What's already here stays. Empty: no limit.",
         "item.ironvault.vault_circuit": "Vault Circuit",
         "item.ironvault.advanced_vault_circuit": "Advanced Vault Circuit",
         "item.ironvault.stellar_vault_circuit": "Stellar Vault Circuit",
@@ -3364,8 +3396,9 @@ def build_lang():
                        "Sneak-use on a chest to mount it as a thin plate,",
                        "or use it on the side of a cable."],
         "storage_bus": ["A Chest Link with settings: a filter,",
-                        "a priority (higher fills first) and",
-                        "insert/extract modes. Sneak-use on a chest.",
+                        "a priority (higher fills first), insert/extract",
+                        "modes and a limit of each item it stores.",
+                        "Sneak-use on a chest.",
                         "On a tank it stores fluids; a bucket in",
                         "the filter lists that fluid."],
         "interface": ["Where pipes, hoppers and other blocks meet the",
@@ -3404,6 +3437,11 @@ def build_lang():
                           "its tool from a pattern. Leaves containers",
                           "and network devices alone. Use it on the",
                           "side of a cable."],
+        "portable_vault": ["A Vault Chest to carry: use it to open a",
+                           "terminal over the disk inside, anywhere,",
+                           "with no network and no power. Any Storage,",
+                           "Fluid or Chemical Disk fits; it goes in the",
+                           "slot at the right of the window."],
         "pattern_editor": ["Use it to change encoded patterns in bulk:",
                            "multiply or divide processing patterns'",
                            "amounts, or replace an ingredient in every",

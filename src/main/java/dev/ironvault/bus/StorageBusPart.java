@@ -28,11 +28,13 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Like a Chest Link, with settings: a filter for what may be stored, a priority (higher is filled
- * first), and an access mode (insert and extract, insert only, or extract only).
+ * first), an access mode (insert and extract, insert only, or extract only), and a limit: at most that many of each
+ * kind are put in the target (buckets of each fluid or chemical), the rest going to other storage.
  */
 public class StorageBusPart extends Part implements MenuProvider {
     public static final int FILTER_SLOTS = 9;
     public static final int MAX_PRIORITY = 999;
+    public static final int MAX_LIMIT = 999_999;
 
     public enum Access {
         BOTH, INSERT_ONLY, EXTRACT_ONLY;
@@ -53,6 +55,8 @@ public class StorageBusPart extends Part implements MenuProvider {
     private TagFilter tags = TagFilter.EMPTY;
     private int priority;
     private Access access = Access.BOTH;
+    /** At most this many of each item (buckets of each fluid or chemical) go into the target; 0 for no limit. */
+    private int limit;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -125,6 +129,20 @@ public class StorageBusPart extends Part implements MenuProvider {
         setChanged();
     }
 
+    public int limit() {
+        return limit;
+    }
+
+    public void setLimit(int limit) {
+        this.limit = Math.clamp(limit, 0, MAX_LIMIT);
+        setChanged();
+    }
+
+    /** How much of an insert fits under the limit, given how much the target holds (in the limit's units times {@code unit}). */
+    private long underLimit(long amount, long held, long unit) {
+        return limit <= 0 ? amount : Math.max(0, Math.min(amount, limit * unit - held));
+    }
+
     public void setPriority(int priority) {
         this.priority = Mth.clamp(priority, -MAX_PRIORITY, MAX_PRIORITY);
         setChanged();
@@ -167,7 +185,8 @@ public class StorageBusPart extends Part implements MenuProvider {
             @Override
             public long insert(ItemResource resource, long amount, boolean simulate) {
                 if (access == Access.EXTRACT_ONLY || !accepts(resource)) return 0;
-                return inner.insert(resource, amount, simulate);
+                long room = underLimit(amount, limit > 0 ? inner.amount(resource) : 0, 1);
+                return room <= 0 ? 0 : inner.insert(resource, room, simulate);
             }
 
             @Override
@@ -216,7 +235,8 @@ public class StorageBusPart extends Part implements MenuProvider {
             @Override
             public long insert(FluidResource resource, long amount, boolean simulate) {
                 if (access == Access.EXTRACT_ONLY || !accepts(resource)) return 0;
-                return inner.insert(resource, amount, simulate);
+                long room = underLimit(amount, limit > 0 ? inner.amount(resource) : 0, 1000);
+                return room <= 0 ? 0 : inner.insert(resource, room, simulate);
             }
 
             @Override
@@ -268,7 +288,11 @@ public class StorageBusPart extends Part implements MenuProvider {
             public long insert(dev.ironvault.storage.ChemicalResource resource, long amount, boolean simulate) {
                 if (access == Access.EXTRACT_ONLY || !accepts(resource)) return 0;
                 dev.ironvault.storage.ChemicalHandler tanks = chemicalTarget();
-                return tanks == null ? 0 : tanks.insert(resource, amount, simulate);
+                if (tanks == null) return 0;
+                long held = 0;
+                if (limit > 0) for (int i = 0; i < tanks.tanks(); i++) if (resource.equals(tanks.resource(i))) held += tanks.amount(i);
+                long room = underLimit(amount, held, 1000);
+                return room <= 0 ? 0 : tanks.insert(resource, room, simulate);
             }
 
             @Override
@@ -296,7 +320,10 @@ public class StorageBusPart extends Part implements MenuProvider {
 
     @Override
     public boolean onUse(Player player) {
-        if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> buf.writeUtf(tags.text(), TagFilter.MAX_LENGTH));
+        if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> {
+            buf.writeUtf(tags.text(), TagFilter.MAX_LENGTH);
+            buf.writeVarInt(limit);
+        });
         return true;
     }
 
@@ -307,6 +334,7 @@ public class StorageBusPart extends Part implements MenuProvider {
         if (!tags.text().isEmpty()) output.putString("tags", tags.text());
         output.putInt("priority", priority);
         output.putString("access", access.name());
+        if (limit > 0) output.putInt("limit", limit);
     }
 
     @Override
@@ -316,6 +344,7 @@ public class StorageBusPart extends Part implements MenuProvider {
         whitelist = input.getBooleanOr("whitelist", true);
         tags = TagFilter.parse(input.getStringOr("tags", ""));
         priority = input.getIntOr("priority", 0);
+        limit = Math.clamp(input.getIntOr("limit", 0), 0, MAX_LIMIT);
         try {
             access = Access.valueOf(input.getStringOr("access", "BOTH"));
         } catch (IllegalArgumentException e) {
@@ -330,6 +359,6 @@ public class StorageBusPart extends Part implements MenuProvider {
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new StorageBusMenu(id, inventory, filter, data, this, tags.text());
+        return new StorageBusMenu(id, inventory, filter, data, this, tags.text(), limit);
     }
 }

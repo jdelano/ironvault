@@ -11,9 +11,7 @@ pages, so add-ons may have gained features since.
 - **Bulk Disk:** one item type, a practically unlimited count, and nugget↔ingot↔block compression. (M–L)
 - **A disk with no type limit, and a disk that holds items and fluids together.** (S–M)
 - **Tiers past Cosmic** (16.7M items), to match MEGA Cells' largest (256M). (S)
-- **Portable disk** with its own terminal. (S)
 - **One-disk cable part.** (S)
-- **A per-item limit on the Storage Bus.** (S)
 
 ## Autocrafting
 
@@ -79,7 +77,8 @@ regular Interfaces; cheaper advanced recipes; encode and upload (pattern trees i
 
 Requesting fluids and chemicals from a terminal; pattern tools (×2/÷2 in the encoder; the Pattern Editor multiplies,
 divides and replaces ingredients in up to 27 patterns at once); Level Emitter modes: latched (low to full), while crafting,
-and to craft (a job's request runs a farm by redstone); Infinite Cobblestone and Water Disks.
+and to craft (a job's request runs a farm by redstone); Infinite Cobblestone and Water Disks; the Storage Bus limit; the Portable
+Vault.
 
 ## Done since the 0.5 add-on survey
 

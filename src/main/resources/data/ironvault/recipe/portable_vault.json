@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": "ironvault:terminal",
+    "C": "ironvault:vault_circuit",
+    "I": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    " T ",
+    "ICI",
+    " I "
+  ],
+  "result": {
+    "id": "ironvault:portable_vault"
+  }
+}

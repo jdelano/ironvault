@@ -33,6 +33,8 @@ hand for its window.
 
 - **Chest Link:** adds the inventory it faces to the network.
 - **Storage Bus:** a Chest Link with a [filter](network.md#filters), a priority and an access mode; on a tank it stores fluids.
+  Its **Limit** keeps at most that many of each item in what it faces (buckets for fluids and chemicals); the rest goes
+  to other storage.
 - **Importer:** pulls items (and fluids from a tank) from what it faces into the network.
 - **Exporter:** pushes what its filter allows into what it faces. **Keep** tops a target up to an amount; **Craft if
   missing** asks the Autocrafters when storage has none.

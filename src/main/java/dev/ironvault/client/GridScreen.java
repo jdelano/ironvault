@@ -597,10 +597,12 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             // Nothing to show because there's nowhere to keep anything, not because the storage is empty
             if (!s7) g.fill(gx, gy, gx + columns * 18 - 2, gy + rows * 18 - 2, 0xA0000000);
             GuiUtil.centeredText(g, font, Component.translatable("gui.ironvault.no_storage"), cx, cy - 14, GuiUtil.alert());
-            GuiUtil.centeredWrapped(g, font, Component.translatable("gui.ironvault.no_storage.hint"), cx, cy + 4,
+            GuiUtil.centeredWrapped(g, font, Component.translatable(menu instanceof dev.ironvault.menu.PortableVaultMenu
+                            ? "gui.ironvault.no_storage.portable_hint" : "gui.ironvault.no_storage.hint"), cx, cy + 4,
                     columns * 18 - 12, s7 ? 0xFF000000 : 0xFFE0E0E0);
         } else if (view.isEmpty()) {
-            Component msg = lastSearch.isBlank() ? Component.translatable("gui.ironvault.empty") : Component.translatable("gui.ironvault.no_results");
+            Component msg = !lastSearch.isBlank() ? Component.translatable("gui.ironvault.no_results")
+                    : Component.translatable(menu instanceof dev.ironvault.menu.PortableVaultMenu ? "gui.ironvault.empty.portable" : "gui.ironvault.empty");
             if (!s7) {
                 int mw = font.width(msg) / 2 + 4;
                 g.fill(cx - mw, cy - 7, cx + mw, cy + 7, 0xC0303030);

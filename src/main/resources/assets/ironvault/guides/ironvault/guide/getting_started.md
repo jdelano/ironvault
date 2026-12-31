@@ -7,6 +7,7 @@ navigation:
 item_ids:
   - ironvault:vault_chest
   - ironvault:copper_storage_disk
+  - ironvault:portable_vault
 ---
 
 # Getting started
@@ -22,6 +23,11 @@ It needs no power on its own, and its recipe uses only copper, glass and wood, s
 redstone. Link several Vault Chests with [Cable](network.md) and each one's screen shows them all.
 
 <RecipeFor id="ironvault:vault_chest" />
+
+A **Portable Vault** is a Vault Chest to carry: use it to open a terminal over the disk inside, anywhere. Any disk fits,
+in the slot at the right of its window, and what's on it goes with you.
+
+<RecipeFor id="ironvault:portable_vault" />
 
 ## A real network
 

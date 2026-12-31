@@ -48,6 +48,8 @@ final class Tests09 {
         tests.register("level_emitter_latched", () -> Tests09::levelEmitterLatched);
         tests.register("level_emitter_crafting_modes", () -> Tests09::levelEmitterCraftingModes);
         tests.register("infinite_disks", () -> Tests09::infiniteDisks);
+        tests.register("storage_bus_limit", () -> Tests09::storageBusLimit);
+        tests.register("portable_vault", () -> Tests09::portableVault);
     }
 
     /**
@@ -391,5 +393,83 @@ final class Tests09 {
             if (!(s instanceof InfiniteStorage<?>)) sum[0] += s.amount(resource);
         });
         return sum[0];
+    }
+
+    /**
+     * A Storage Bus with a limit of 100 puts at most 100 of each item in its chest, ahead of the disks (it has the higher
+     * priority); the rest goes to the disk. Taken down below the limit, the chest is topped up again; something already
+     * over the limit stays as it is and gets no more.
+     */
+    private static void storageBusLimit(GameTestHelper h) {
+        StorageNetwork net = IronvaultGameTests.diskNetwork(h);
+        BlockPos chestPos = new BlockPos(0, 1, 2);
+        h.setBlock(chestPos, Blocks.CHEST);
+        var chest = h.getBlockEntity(chestPos, net.minecraft.world.level.block.entity.ChestBlockEntity.class);
+        chest.setItem(0, new ItemStack(Items.GOLD_INGOT, 64));
+        chest.setItem(1, new ItemStack(Items.GOLD_INGOT, 64));
+        chest.setItem(2, new ItemStack(Items.GOLD_INGOT, 64));
+        var bus = (dev.ironvault.bus.StorageBusPart) IronvaultGameTests.part(h, new BlockPos(0, 1, 1), Direction.SOUTH,
+                dev.ironvault.bus.PartType.STORAGE_BUS);
+        bus.setPriority(20);
+        bus.setLimit(100);
+        h.assertValueEqual(bus.limit(), 100, "a limit of 100");
+        ItemResource iron = ItemResource.of(Items.IRON_INGOT);
+        ItemResource gold = ItemResource.of(Items.GOLD_INGOT);
+        net = network(h, new BlockPos(0, 1, 0));
+        h.assertValueEqual(net.insert(iron, 250, false), 250L, "250 iron put away");
+        h.assertValueEqual(chest.countItem(Items.IRON_INGOT), 100, "100 of them in the chest");
+        h.assertValueEqual(net.count(iron), 250L, "all 250 in the network");
+        h.assertValueEqual(net.insert(iron, 50, false), 50L, "50 more");
+        h.assertValueEqual(chest.countItem(Items.IRON_INGOT), 100, "none of them in the chest, at its limit");
+        for (int i = 0, left = 30; i < chest.getContainerSize() && left > 0; i++) {
+            if (chest.getItem(i).is(Items.IRON_INGOT)) left -= chest.removeItem(i, left).getCount();
+        }
+        h.assertValueEqual(net.insert(iron, 40, false), 40L, "with 30 taken out of the chest, 40 put away");
+        h.assertValueEqual(chest.countItem(Items.IRON_INGOT), 100, "the chest topped up to 100 again");
+        h.assertValueEqual(net.insert(gold, 10, false), 10L, "10 gold put away");
+        h.assertValueEqual(chest.countItem(Items.GOLD_INGOT), 192, "the chest's 192 gold, over the limit, get no more");
+        bus.setLimit(0);
+        net = network(h, new BlockPos(0, 1, 0));
+        h.assertValueEqual(net.insert(iron, 20, false), 20L, "with no limit");
+        h.assertValueEqual(chest.countItem(Items.IRON_INGOT), 120, "the chest takes them all");
+        h.succeed();
+    }
+
+    /**
+     * A Portable Vault opens a terminal over the disk inside it, with no network: items shift-clicked in go onto the disk,
+     * which gets an id kept on the item, and its usage when the window closes. The vault can't be moved while its window
+     * is open, the window closes if it's gone, and the disk comes out through the side slot.
+     */
+    private static void portableVault(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        var item = ModItems.PORTABLE_VAULT.get();
+        ItemStack vault = new ItemStack(item);
+        dev.ironvault.item.PortableVaultItem.setDisk(vault, new ItemStack(ModItems.IRON_DISK.get()));
+        player.getInventory().setItem(0, vault);
+        player.getInventory().setItem(1, new ItemStack(Items.IRON_INGOT, 32));
+        var menu = item.createMenu(1, player, 0);
+        int hotbar = 27;
+        menu.quickMoveStack(player, hotbar + 1);
+        h.assertTrue(player.getInventory().getItem(1).isEmpty(), "32 iron shift-clicked in");
+        menu.clicked(hotbar, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        h.assertTrue(menu.getCarried().isEmpty() && player.getInventory().getItem(0).is(item), "the vault itself stays put");
+        menu.removed(player);
+
+        ItemStack disk = dev.ironvault.item.PortableVaultItem.disk(player.getInventory().getItem(0));
+        java.util.UUID id = disk.get(dev.ironvault.setup.ModComponents.DISK_ID.get());
+        h.assertTrue(id != null, "the disk got an id, kept on the vault");
+        var inv = dev.ironvault.storage.DiskSavedData.get(h.getLevel().getServer()).getOrCreate(id);
+        h.assertValueEqual(inv.amountOf(ItemResource.of(Items.IRON_INGOT)), 32L, "the iron is on the disk");
+        var usage = disk.get(dev.ironvault.setup.ModComponents.DISK_USAGE.get());
+        h.assertTrue(usage != null && usage.used() == 32, "and the disk shows 32 used");
+
+        menu = item.createMenu(2, player, 0);
+        h.assertTrue(menu.stillValid(player), "open again");
+        menu.clicked(36, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        h.assertTrue(menu.getCarried().is(ModItems.IRON_DISK.get()), "the disk taken out of the side slot");
+        h.assertTrue(dev.ironvault.item.PortableVaultItem.disk(player.getInventory().getItem(0)).isEmpty(), "the vault is empty");
+        player.getInventory().setItem(0, ItemStack.EMPTY);
+        h.assertTrue(!menu.stillValid(player), "with the vault gone, the window closes");
+        h.succeed();
     }
 }

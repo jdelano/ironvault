@@ -47,6 +47,8 @@ public final class ModMenus {
 
     public static final Supplier<MenuType<dev.ironvault.menu.VaultChestMenu>> VAULT_CHEST = MENUS.register("vault_chest",
             () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.menu.VaultChestMenu.client(id, inv)));
+    public static final Supplier<MenuType<dev.ironvault.menu.PortableVaultMenu>> PORTABLE_VAULT = MENUS.register("portable_vault",
+            () -> IMenuTypeExtension.create((id, inv, buf) -> dev.ironvault.menu.PortableVaultMenu.client(id, inv)));
 
     public static final Supplier<MenuType<dev.ironvault.menu.WirelessCardsMenu>> WIRELESS_CARDS = MENUS.register("wireless_cards",
             () -> IMenuTypeExtension.create(dev.ironvault.menu.WirelessCardsMenu::client));
