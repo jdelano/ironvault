@@ -9,17 +9,18 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.resource.Resource;
 
 /**
  * Server to client: what changed in the network an open terminal is attached to. The first update of a terminal
  * ({@code full}) starts from nothing; later ones carry only items and fluids whose amount changed, an amount of 0 meaning
  * it is gone. Items travel as numbered {@link GridUpdate}s: their data only the first time. A large change arrives over
- * several updates of at most about 512 KB. {@code craftables} comes only when the list changed.
+ * several updates of at most about 512 KB. {@code craftables} (items, fluids and chemicals the network's patterns make)
+ * comes only when the list changed.
  */
 public record GridContentsPayload(int containerId, boolean full, boolean connected, boolean powered, boolean storage,
                                   List<GridUpdate> entries, List<FluidEntry> fluids, List<ChemicalEntry> chemicals,
-                                  Optional<List<ItemResource>> craftables)
+                                  Optional<List<Resource>> craftables)
         implements CustomPacketPayload {
     public static final Type<GridContentsPayload> TYPE = new Type<>(Ironvault.id("grid_contents"));
     public static final StreamCodec<RegistryFriendlyByteBuf, GridContentsPayload> STREAM_CODEC = StreamCodec.composite(
@@ -31,7 +32,7 @@ public record GridContentsPayload(int containerId, boolean full, boolean connect
             GridUpdate.STREAM_CODEC.apply(ByteBufCodecs.list()), GridContentsPayload::entries,
             FluidEntry.STREAM_CODEC.apply(ByteBufCodecs.list()), GridContentsPayload::fluids,
             ChemicalEntry.STREAM_CODEC.apply(ByteBufCodecs.list()), GridContentsPayload::chemicals,
-            ByteBufCodecs.optional(ItemResource.STREAM_CODEC.apply(ByteBufCodecs.list())), GridContentsPayload::craftables,
+            ByteBufCodecs.optional(dev.ironvault.crafting.Resources.STREAM_CODEC.apply(ByteBufCodecs.list())), GridContentsPayload::craftables,
             GridContentsPayload::new);
 
     @Override

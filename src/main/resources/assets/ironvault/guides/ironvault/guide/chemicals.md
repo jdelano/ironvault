@@ -36,7 +36,8 @@ Autocrafters keep chemicals they make between steps in their built-in chemical m
 ## Terminals
 
 Chemicals show in a terminal with Mekanism's own icons. With a Mekanism tank on the cursor, left-click a chemical to
-fill the tank, or right-click anywhere in the grid to empty the tank into the network.
+fill the tank, or right-click anywhere in the grid to empty the tank into the network. A chemical a pattern makes is
+marked craftable: click it with an empty cursor to request some, in millibuckets.
 
 ## Buses and Interfaces
 

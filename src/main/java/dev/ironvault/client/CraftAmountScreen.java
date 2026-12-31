@@ -19,11 +19,12 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.resource.Resource;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Choose how many of an item to craft, preview what it will use (and what is missing), then start.
- * The terminal stays open underneath; Escape or Back returns to it.
+ * Choose how many of an item to craft (or how much of a fluid or chemical, in mB), preview what it will use (and what is
+ * missing), then start. The terminal stays open underneath; Escape or Back returns to it.
  */
 public class CraftAmountScreen extends Screen {
     private static final int W = 220;
@@ -33,8 +34,11 @@ public class CraftAmountScreen extends Screen {
 
     private final Screen parent;
     private final GridMenu menu;
-    private final ItemResource resource;
+    private final Resource resource;
     private final ItemStack icon;
+    /** One unit: an item, or a bucket (1,000 mB) of a fluid or chemical. */
+    private final int unit;
+    private final int max;
     private EditBox amountBox;
     private Button startButton;
     private Button previewButton;
@@ -54,18 +58,20 @@ public class CraftAmountScreen extends Screen {
         };
     }
 
-    public CraftAmountScreen(Screen parent, GridMenu menu, ItemResource resource) {
-        this(parent, menu, resource, 1);
+    public CraftAmountScreen(Screen parent, GridMenu menu, Resource resource) {
+        this(parent, menu, resource, Resources.bucketed(resource) ? 1_000 : 1);
     }
 
-    /** Opens with {@code amount} filled in. */
-    public CraftAmountScreen(Screen parent, GridMenu menu, ItemResource resource, int amount) {
+    /** Opens with {@code amount} filled in (mB for a fluid or chemical). */
+    public CraftAmountScreen(Screen parent, GridMenu menu, Resource resource, int amount) {
         super(Component.translatable("gui.ironvault.craft.title"));
         this.parent = parent;
         this.menu = menu;
         this.resource = resource;
-        this.icon = resource.toStack(1);
-        this.amountText = Integer.toString(Math.max(1, Math.min(100_000, amount)));
+        this.icon = Resources.icon(resource);
+        this.unit = Resources.bucketed(resource) ? 1_000 : 1;
+        this.max = GridMenu.maxRequest(resource);
+        this.amountText = Integer.toString(Math.max(1, Math.min(max, amount)));
     }
 
     /**
@@ -100,7 +106,8 @@ public class CraftAmountScreen extends Screen {
         amountBox.setBordered(false);
         amountBox.setTextColor(GuiUtil.fieldText());
         amountBox.setTextShadow(!GuiUtil.system7());
-        amountBox.setFilter(s -> s.isEmpty() || (s.matches("\\d{1,6}")));
+        // Up to 100,000 items, or 100,000 buckets of a fluid or chemical typed in mB
+        amountBox.setFilter(s -> s.isEmpty() || (s.matches(unit > 1 ? "\\d{1,9}" : "\\d{1,6}")));
         amountBox.setValue(amountText);
         amountBox.setResponder(s -> {
             amountText = s;
@@ -111,10 +118,12 @@ public class CraftAmountScreen extends Screen {
         });
         addRenderableWidget(amountBox);
         setInitialFocus(amountBox);
+        // Steps of 1, 10 and 64: items, or buckets of a fluid or chemical
         int[] deltas = {-64, -10, -1, 1, 10, 64};
         for (int i = 0; i < deltas.length; i++) {
             int d = deltas[i];
-            addRenderableWidget(ThemedButton.builder(Component.literal((d > 0 ? "+" : "") + d), b -> adjust(d))
+            String label = (d > 0 ? "+" : "") + d + (unit > 1 ? " B" : "");
+            addRenderableWidget(ThemedButton.builder(Component.literal(label), b -> adjust(d * unit))
                     .bounds(x + 10 + i * 34, y + TOP + 48, 32, 16).build());
         }
         // The summary above updates by itself; Preview opens the full itemized list
@@ -145,7 +154,7 @@ public class CraftAmountScreen extends Screen {
         if (canStart()) send(true);
     }
 
-    ItemResource resource() {
+    Resource resource() {
         return resource;
     }
 
@@ -155,15 +164,15 @@ public class CraftAmountScreen extends Screen {
 
     int amount() {
         try {
-            return Math.max(1, Math.min(100_000, Integer.parseInt(amountBox.getValue())));
+            return Math.max(1, Math.min(max, Integer.parseInt(amountBox.getValue())));
         } catch (NumberFormatException e) {
-            return 1;
+            return unit;
         }
     }
 
     private void adjust(int delta) {
-        int value = Math.max(1, Math.min(100_000, amount() + delta));
-        if (amount() == 1 && delta > 1) value = delta; // 1 + 64 -> 64, which is what people expect
+        int value = (int) Math.max(1, Math.min(max, (long) amount() + delta));
+        if (amount() == unit && delta > unit) value = delta; // 1 + 64 -> 64 (1 B + 64 B -> 64 B), which is what people expect
         amountBox.setValue(Integer.toString(value));
         send(false);
     }
@@ -226,10 +235,12 @@ public class CraftAmountScreen extends Screen {
         int y = top();
         GuiUtil.window(g, font, x, y, W, H, title, false, mouseX, mouseY);
         GuiUtil.slot(g, x + 9, y + TOP + 4);
-        g.item(icon, x + 10, y + TOP + 5);
-        g.text(font, icon.getHoverName(), x + 32, y + TOP + 9, GuiUtil.label(), false);
+        GuiUtil.resourceIcon(g, resource, x + 10, y + TOP + 5);
+        g.text(font, Resources.name(resource), x + 32, y + TOP + 9, GuiUtil.label(), false);
         g.text(font, Component.translatable("gui.ironvault.craft.amount"), x + 10, y + TOP + 33, GuiUtil.label(), false);
         GuiUtil.textField(g, x + 60, y + TOP + 30, 100, 13);
+        // A fluid or chemical is typed in millibuckets
+        if (unit > 1) g.text(font, "mB", x + 164, y + TOP + 33, GuiUtil.label(), false);
         GuiUtil.well(g, x + 9, y + TOP + 70, W - 18, H - TOP - 100);
 
         List<Component> lines = new ArrayList<>();

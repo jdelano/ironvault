@@ -1,7 +1,15 @@
 # Handoff notes (for continuing in a new Claude Code session)
 
-`main` is release 0.8.0 (tag `v0.8.0`; jars for every release are on the `downloads` branch), the same as `v0.6-wip`
-(0.7.1, never released, is folded into it). What 0.8.0 added:
+`main` is release 0.8.0 (tag `v0.8.0`; jars for every release are on the `downloads` branch). `v0.6-wip` carries
+0.9.0 work on top of it (`docs/releases/0.9.0.md`):
+- Fluids and chemicals requested from a terminal: craftables are any `Resource` (`GridSync`, `GridContentsPayload`
+  with `Resources.STREAM_CODEC`, `GridMenu.getClientCraftables`); `GridScreen.rebuildView` adds craftable fluids and
+  chemicals with amount 0 and marks them; a click with an empty cursor opens `CraftAmountScreen` for them (mB, unit
+  1,000, `GridMenu.maxRequest`: 100,000 items or 100,000,000 mB). `CraftRequestPayload` / `CraftPlanPayload` carry a
+  `Resource`. `GridMenu.request` returns a `CraftOutcome` (used by `handleCraftRequest` and the game test
+  `terminal_requests_fluids_and_chemicals` in `Tests09`). Payload registrar version is "7".
+
+What 0.8.0 (with 0.7.1, never released, folded in) added:
 - Charging Card (`UpgradeItem.Type.CHARGING`, `WirelessCards.charge`: every 10 ticks, FE from `network.energyDisks()`
   into each inventory item's `Capabilities.Energy.ITEM`; `testItemEnergy` stands in for an FE item in game tests).
 - Advanced Pattern Provider block and slim part (`PatternProviderLogic(host, advanced)`: 45 slots, a row of 9 open plus
@@ -18,7 +26,7 @@
   `ARROW_X` 85, `OUT_X` 116.
 - Pattern trees: `crafting/PatternTree` (recipe index per RecipeManager, rows with `Status`, `Choice` overrides, raw tag
   `ironvault:tree_raw_materials`, `convertsBack` skips round trips), `PatternTerminalMenu.tree`, `PatternTreeRequestPayload`
-  / `PatternTreePayload`, `client/PatternTreeScreen`. Payload registrar version is "6".
+  / `PatternTreePayload`, `client/PatternTreeScreen`. Payload registrar version was "6" in 0.8.0.
 - Standalone Autocrafters: 9 input, 6 output and 6 Keep slots (both grids 2x3) (player-only, used only for ingredients the recipe gives
   back, returned there); per-input-slot reservations (`reserve`, saved as "standalone_reserved", synced in
   `AutocrafterMemoryPayload.State.reserved`; `RESERVE_BUTTONS` + slot from the screen's padlock mode). Switched by `AutocrafterBlockEntity.setStandalone` (saved "standalone_mode"; not while `busy()`; disks and built-in memory
@@ -222,7 +230,7 @@ stripped of data the recipe doesn't need (`PatternTerminalMenu.fitAlternatives`/
 
 ## Build environment
 - JDK 25 (`apt-get install openjdk-25-jdk-headless`), then `./gradlew build` and `./gradlew runGameTestServer` (143 tests; 147 with `-PwithAe2`; `-PtestOnly=bench_max` runs the benchmark; `-PtestOnly=<text>` runs only the tests whose names contain it; `-PwithMysticalAgriculture` adds the Master and worn Infusion Crystal job tests and the standalone crystal test, and MA, like
-Curios, makes the 16 mock-server-player tests fail (MA sends them a payload they can't receive); `-PwithCurios` adds the Curios test, and with Curios the tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client). `StressTests` log timings and sizes with "[stress]".
+Curios, makes the 17 mock-server-player tests fail (MA sends them a payload they can't receive); `-PwithCurios` adds the Curios test, and with Curios the tests that use mock server players fail because Curios can't sync their slots; `-PwithMekanism` runs Mekanism in the client, and the same 17 fail on its `mekanism:player_data` payload). `StressTests` log timings and sizes with "[stress]".
 - Network hosts needed: maven.neoforged.net, maven.blamejared.com (JEI), cursemaven.com (Mystical Agriculture, Jade,
   REI, Architectury, Cloth Config), plugins.gradle.org, plugins-artifacts.gradle.org, services.gradle.org,
   piston-meta.mojang.com, piston-data.mojang.com, launchermeta.mojang.com, libraries.minecraft.net,

@@ -226,8 +226,7 @@ public class CraftPreviewScreen extends Screen {
 
         // The request: what it makes and how many
         GuiUtil.slot(g, x + 8, y + TOP + 2);
-        ItemStack target = parent.icon();
-        g.item(target, x + 9, y + TOP + 3);
+        GuiUtil.resourceIcon(g, plan == null ? parent.resource() : plan.resource(), x + 9, y + TOP + 3);
         int amount = plan == null ? parent.amount() : plan.amount();
         GuiUtil.fittedText(g, font, Resources.line(plan == null ? parent.resource() : plan.resource(), amount), x + 30, y + TOP + 7,
                 w - 38, GuiUtil.label());

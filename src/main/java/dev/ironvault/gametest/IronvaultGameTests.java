@@ -170,6 +170,7 @@ public final class IronvaultGameTests {
                 case "stress_interface_ticks", "network_keeps_storage_lists", "network_index_matches_storage" -> 100;
                 case "stress_big_network" -> 300;
                 case "bench_max_network" -> 6000;
+                case "terminal_requests_fluids_and_chemicals" -> 300;
                 case "pattern_provider_redstone_pulse" -> 100;
                 case "grid_machine_job_end_to_end" -> 400;
                 case "master_infusion_crystal_reused", "worn_infusion_crystals_used_up" -> 200;

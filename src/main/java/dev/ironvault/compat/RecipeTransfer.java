@@ -170,7 +170,7 @@ public final class RecipeTransfer {
         }
         // For a missing slot, the first item it accepts that the network has a pattern for
         Map<Integer, ItemResource> craftable = new LinkedHashMap<>();
-        Set<ItemResource> craftables = menu.getClientCraftables();
+        Set<net.neoforged.neoforge.transfer.resource.Resource> craftables = menu.getClientCraftables();
         for (int index : missing) {
             for (ItemStack s : grid.get(index).items()) {
                 ItemResource res = ItemResource.of(s);

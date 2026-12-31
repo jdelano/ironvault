@@ -7,10 +7,9 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
-import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /** Server to client: the preview of a crafting request, or the outcome of starting one. */
-public record CraftPlanPayload(ItemResource resource, int amount, int state, List<ResourceEntry> used, List<ResourceEntry> missing,
+public record CraftPlanPayload(net.neoforged.neoforge.transfer.resource.Resource resource, int amount, int state, List<ResourceEntry> used, List<ResourceEntry> missing,
                                List<ResourceEntry> crafted, Memory memory, List<TreeNode> tree) implements CustomPacketPayload {
     /** One node of the plan as a tree (see {@link dev.ironvault.crafting.PlanTree}). */
     public record TreeNode(net.neoforged.neoforge.transfer.resource.Resource resource, long amount, int depth, int kind) {
@@ -69,7 +68,7 @@ public record CraftPlanPayload(ItemResource resource, int amount, int state, Lis
 
     public static final Type<CraftPlanPayload> TYPE = new Type<>(Ironvault.id("craft_plan"));
     public static final StreamCodec<RegistryFriendlyByteBuf, CraftPlanPayload> STREAM_CODEC = StreamCodec.composite(
-            ItemResource.STREAM_CODEC, CraftPlanPayload::resource,
+            dev.ironvault.crafting.Resources.STREAM_CODEC, CraftPlanPayload::resource,
             ByteBufCodecs.VAR_INT, CraftPlanPayload::amount,
             ByteBufCodecs.VAR_INT, CraftPlanPayload::state,
             ResourceEntry.STREAM_CODEC.apply(ByteBufCodecs.list(256)), CraftPlanPayload::used,

@@ -50,6 +50,7 @@ final class Tests07 {
         tests.register("stonecutting_and_smithing_patterns", () -> Tests07::stonecuttingAndSmithing);
         CacheTests.register(tests);
         BenchTests.register(tests);
+        Tests09.register(tests);
         tests.register("chemical_disk_storage", () -> Tests07::chemicalDisks);
         tests.register("encode_and_upload", () -> Tests07::encodeAndUpload);
         tests.register("network_visualizer_map", () -> Tests07::networkVisualizer);

@@ -2748,7 +2748,7 @@ def build_lang():
         "gui.ironvault.autocrafter.hint": "Insert patterns",
         "gui.ironvault.autocrafter.ready": "Request what its patterns make from any Terminal",
         "gui.ironvault.autocrafter.cancel": "Cancel",
-        "message.ironvault.craft.started": "Crafting %s x %s",
+        "message.ironvault.craft.started": "Crafting %s",
         "message.ironvault.craft.done": "Finished crafting %s",
         "block.ironvault.wireless_antenna": "Wireless Antenna",
         "block.ironvault.wireless_hub": "Wireless Hub",

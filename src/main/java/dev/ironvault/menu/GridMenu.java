@@ -68,7 +68,7 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
     private boolean clientConnected = true;
     private boolean clientPowered = true;
     private boolean clientStorage = true;
-    private java.util.Set<ItemResource> clientCraftables = java.util.Set.of();
+    private java.util.Set<net.neoforged.neoforge.transfer.resource.Resource> clientCraftables = java.util.Set.of();
     private int clientVersion;
 
     /**
@@ -307,8 +307,8 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         return clientVersion;
     }
 
-    /** Items the network's Autocrafters can make. */
-    public java.util.Set<ItemResource> getClientCraftables() {
+    /** Items, fluids and chemicals the network's Autocrafters and Pattern Providers can make. */
+    public java.util.Set<net.neoforged.neoforge.transfer.resource.Resource> getClientCraftables() {
         return clientCraftables;
     }
 
@@ -360,10 +360,8 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
                 || network.blockEntities().stream().anyMatch(be -> be instanceof dev.ironvault.block.entity.VaultChestBlockEntity));
         boolean powered = network != null && network.isPowered();
         boolean storage = powered && (!network.storages().isEmpty() || !network.fluidStorages().isEmpty() || !network.chemicalStorages().isEmpty());
-        java.util.Set<ItemResource> craftables = new java.util.HashSet<>();
-        if (network != null) {
-            for (var key : network.patterns().keySet()) if (key instanceof ItemResource item) craftables.add(item);
-        }
+        // Fluids and chemicals too: a terminal can ask for any of them
+        java.util.Set<net.neoforged.neoforge.transfer.resource.Resource> craftables = network == null ? java.util.Set.of() : network.patterns().keySet();
         // Only what changed since the last update that went out whole, where the network can tell
         StorageNetwork.ItemSync point = network == null ? StorageNetwork.ItemSync.NONE : network.itemSyncPoint();
         java.util.Set<ItemResource> changed = network == null ? null : network.itemChangesSince(syncedItems);
@@ -546,15 +544,30 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         broadcastChanges();
     }
 
+    /** The most a terminal may ask for at once: 100,000 items, or 100,000 buckets of a fluid or chemical (in mB). */
+    public static int maxRequest(net.neoforged.neoforge.transfer.resource.Resource resource) {
+        return dev.ironvault.crafting.Resources.bucketed(resource) ? 100_000_000 : 100_000;
+    }
+
+    /** What came of a crafting request: its state (see {@link dev.ironvault.packet.CraftPlanPayload}), the plan, the memory. */
+    public record CraftOutcome(int state, dev.ironvault.crafting.@Nullable CraftingPlan plan, dev.ironvault.packet.CraftPlanPayload.Memory memory) {
+    }
+
     /**
-     * Plans (and, if {@code start}, starts) crafting {@code amount} of {@code resource}; replies with a preview.
-     * The job goes to the least busy Autocrafter whose crafting memory can hold its intermediates.
+     * Plans (and, if {@code start}, starts) crafting {@code amount} of {@code resource}, an item, fluid or chemical (fluids
+     * and chemicals in mB); replies with a preview. The job goes to the least busy Autocrafter whose crafting memory can
+     * hold its intermediates.
      */
-    public void handleCraftRequest(ServerPlayer player, ItemResource resource, int amount, boolean start) {
+    public void handleCraftRequest(ServerPlayer player, net.neoforged.neoforge.transfer.resource.Resource resource, int amount, boolean start) {
+        CraftOutcome outcome = request(player, resource, amount, start);
+        reply(player, resource, amount, outcome.state(), outcome.plan(), outcome.memory());
+    }
+
+    /** As {@link #handleCraftRequest}, without the reply. */
+    public CraftOutcome request(ServerPlayer player, net.neoforged.neoforge.transfer.resource.Resource resource, int amount, boolean start) {
         StorageNetwork network = network();
         if (network == null || !network.isPowered()) {
-            reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.NO_NETWORK, null, dev.ironvault.packet.CraftPlanPayload.Memory.NONE);
-            return;
+            return new CraftOutcome(dev.ironvault.packet.CraftPlanPayload.NO_NETWORK, null, dev.ironvault.packet.CraftPlanPayload.Memory.NONE);
         }
         dev.ironvault.crafting.CraftingPlan plan = network.plan(resource, amount, network.resourceStock(), network.patterns());
         List<dev.ironvault.crafting.AutocrafterBlockEntity> crafters = network.autocrafters();
@@ -576,26 +589,21 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
             int state = !plan.isPossible() ? dev.ironvault.packet.CraftPlanPayload.MISSING
                     : crafters.isEmpty() ? dev.ironvault.packet.CraftPlanPayload.NO_AUTOCRAFTER
                     : !fits ? dev.ironvault.packet.CraftPlanPayload.NO_MEMORY : dev.ironvault.packet.CraftPlanPayload.OK;
-            reply(player, resource, amount, state, plan, memory);
-            return;
+            return new CraftOutcome(state, plan, memory);
         }
         dev.ironvault.crafting.AutocrafterBlockEntity crafter = dev.ironvault.crafting.JobPlacement.pick(crafters, plan);
         if (crafter == null) {
             int state = crafters.isEmpty() ? dev.ironvault.packet.CraftPlanPayload.NO_AUTOCRAFTER
                     : fits ? dev.ironvault.packet.CraftPlanPayload.NO_CRAFTER : dev.ironvault.packet.CraftPlanPayload.NO_MEMORY;
-            reply(player, resource, amount, state, plan, memory);
-            return;
+            return new CraftOutcome(state, plan, memory);
         }
         dev.ironvault.crafting.CraftingJob job = dev.ironvault.crafting.CraftingJob.start(plan, network, player.getUUID());
-        if (job == null) {
-            reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.CHANGED, plan, memory);
-            return;
-        }
+        if (job == null) return new CraftOutcome(dev.ironvault.packet.CraftPlanPayload.CHANGED, plan, memory);
         crafter.addJob(job);
         markDirty();
-        player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.ironvault.craft.started", amount, resource.getHoverName())
-                .withStyle(net.minecraft.ChatFormatting.GREEN));
-        reply(player, resource, amount, dev.ironvault.packet.CraftPlanPayload.STARTED, plan, memory);
+        player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.ironvault.craft.started",
+                dev.ironvault.crafting.Resources.line(resource, amount)).withStyle(net.minecraft.ChatFormatting.GREEN));
+        return new CraftOutcome(dev.ironvault.packet.CraftPlanPayload.STARTED, plan, memory);
     }
 
     private static List<dev.ironvault.packet.ResourceEntry> entries(java.util.Map<net.neoforged.neoforge.transfer.resource.Resource, Long> map) {
@@ -606,7 +614,8 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         return list;
     }
 
-    private static void reply(ServerPlayer player, ItemResource resource, int amount, int state, dev.ironvault.crafting.@Nullable CraftingPlan plan,
+    private static void reply(ServerPlayer player, net.neoforged.neoforge.transfer.resource.Resource resource, int amount, int state,
+                              dev.ironvault.crafting.@Nullable CraftingPlan plan,
                               dev.ironvault.packet.CraftPlanPayload.Memory memory) {
         PacketDistributor.sendToPlayer(player, new dev.ironvault.packet.CraftPlanPayload(resource, amount, state,
                 plan == null ? List.of() : entries(plan.reserve),

@@ -392,11 +392,24 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         viewVersion = menu.getClientVersion();
         dev.ironvault.storage.SearchQuery query = dev.ironvault.storage.SearchQuery.parse(lastSearch);
         List<ViewEntry> list = new ArrayList<>();
-        Set<ItemResource> craftables = menu.getClientCraftables();
+        Set<net.neoforged.neoforge.transfer.resource.Resource> craftables = menu.getClientCraftables();
         List<GridEntry> all = new ArrayList<>(menu.getClientEntries());
         Set<ItemResource> stored = new HashSet<>();
         for (GridEntry e : all) stored.add(e.resource());
-        for (ItemResource c : craftables) if (!stored.contains(c)) all.add(new GridEntry(c, 0));
+        // What the network can craft but holds none of shows too, with "Craft" for its amount: items, fluids, chemicals
+        List<FluidEntry> fluids = new ArrayList<>(menu.getClientFluids());
+        List<dev.ironvault.packet.ChemicalEntry> chemicals = new ArrayList<>(menu.getClientChemicals());
+        Set<FluidResource> storedFluids = new HashSet<>();
+        for (FluidEntry f : fluids) storedFluids.add(f.resource());
+        Set<dev.ironvault.storage.ChemicalResource> storedChemicals = new HashSet<>();
+        for (dev.ironvault.packet.ChemicalEntry c : chemicals) storedChemicals.add(c.resource());
+        for (net.neoforged.neoforge.transfer.resource.Resource c : craftables) {
+            if (c instanceof ItemResource item && !stored.contains(item)) all.add(new GridEntry(item, 0));
+            else if (c instanceof FluidResource fluid && !storedFluids.contains(fluid)) fluids.add(new FluidEntry(fluid, 0));
+            else if (c instanceof dev.ironvault.storage.ChemicalResource chemical && !storedChemicals.contains(chemical)) {
+                chemicals.add(new dev.ironvault.packet.ChemicalEntry(chemical, 0));
+            }
+        }
         for (GridEntry e : all) {
             ItemResource resource = e.resource();
             if (!craftFilter.shows(craftables.contains(resource))) continue;
@@ -406,17 +419,21 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             if (!query.matches(name, mod, () -> resource.typeHolder().tags().map(net.minecraft.tags.TagKey::location), () -> tooltipText(resource, stack))) continue;
             list.add(new ViewEntry(e.resource(), null, null, e.amount(), stack, name, mod, craftables.contains(e.resource())));
         }
-        for (FluidEntry f : craftFilter.shows(false) ? menu.getClientFluids() : List.<FluidEntry>of()) {
+        for (FluidEntry f : fluids) {
+            boolean craftable = craftables.contains(f.resource());
+            if (!craftFilter.shows(craftable)) continue;
             String name = f.resource().getHoverName().getString();
             String mod = BuiltInRegistries.FLUID.getKey(f.resource().getFluid()).getNamespace();
             if (!query.matches(name, mod, () -> f.resource().typeHolder().tags().map(net.minecraft.tags.TagKey::location))) continue;
-            list.add(new ViewEntry(null, f.resource(), null, f.amount(), ItemStack.EMPTY, name, mod, false));
+            list.add(new ViewEntry(null, f.resource(), null, f.amount(), ItemStack.EMPTY, name, mod, craftable));
         }
-        for (dev.ironvault.packet.ChemicalEntry c : craftFilter.shows(false) ? menu.getClientChemicals() : List.<dev.ironvault.packet.ChemicalEntry>of()) {
+        for (dev.ironvault.packet.ChemicalEntry c : chemicals) {
+            boolean craftable = craftables.contains(c.resource());
+            if (!craftFilter.shows(craftable)) continue;
             String name = c.resource().name().getString();
             String mod = c.resource().id().getNamespace();
             if (!query.matches(name, mod, java.util.stream.Stream::empty)) continue;
-            list.add(new ViewEntry(null, null, c.resource(), c.amount(), ItemStack.EMPTY, name, mod, false));
+            list.add(new ViewEntry(null, null, c.resource(), c.amount(), ItemStack.EMPTY, name, mod, craftable));
         }
         Comparator<ViewEntry> byName = Comparator.comparing(v -> v.name().toLowerCase(Locale.ROOT));
         Comparator<ViewEntry> cmp = switch (sortMode) {
@@ -539,10 +556,10 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
                     int iy = gy + r * 18;
                     if (v.fluid() != null) {
                         FluidRender.icon(g, v.fluid(), ix, iy);
-                        GuiUtil.smallCount(g, font, FluidRender.shortAmount(v.amount()), ix, iy);
+                        GuiUtil.smallCount(g, font, v.amount() == 0 ? I18nText.craft() : FluidRender.shortAmount(v.amount()), ix, iy);
                     } else if (v.chemical() != null) {
                         ChemicalRender.icon(g, v.chemical(), ix, iy);
-                        GuiUtil.smallCount(g, font, FluidRender.shortAmount(v.amount()), ix, iy);
+                        GuiUtil.smallCount(g, font, v.amount() == 0 ? I18nText.craft() : FluidRender.shortAmount(v.amount()), ix, iy);
                     } else {
                         g.fakeItem(v.stack(), ix, iy);
                         g.itemDecorations(font, v.stack(), ix, iy, "");
@@ -613,7 +630,8 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             List<Component> lines = new ArrayList<>();
             lines.add(v.fluid().getHoverName());
             lines.add(Component.translatable("gui.ironvault.stored", FluidRender.longAmount(v.amount())).withStyle(ChatFormatting.GRAY));
-            lines.add(Component.translatable("gui.ironvault.fluid.fill").withStyle(ChatFormatting.GRAY));
+            if (v.amount() > 0) lines.add(Component.translatable("gui.ironvault.fluid.fill").withStyle(ChatFormatting.GRAY));
+            if (v.craftable()) lines.add(Component.translatable("gui.ironvault.craftable.click").withStyle(ChatFormatting.GREEN));
             g.setTooltipForNextFrame(font, lines, Optional.empty(), mouseX, mouseY);
             return;
         }
@@ -621,8 +639,11 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
             List<Component> lines = new ArrayList<>();
             lines.add(v.chemical().name());
             lines.add(Component.translatable("gui.ironvault.stored", FluidRender.longAmount(v.amount())).withStyle(ChatFormatting.GRAY));
-            lines.add(Component.translatable(dev.ironvault.storage.Chemicals.available() ? "gui.ironvault.chemical.fill" : "gui.ironvault.chemical.no_mekanism")
-                    .withStyle(ChatFormatting.GRAY));
+            if (v.amount() > 0 || !dev.ironvault.storage.Chemicals.available()) {
+                lines.add(Component.translatable(dev.ironvault.storage.Chemicals.available() ? "gui.ironvault.chemical.fill" : "gui.ironvault.chemical.no_mekanism")
+                        .withStyle(ChatFormatting.GRAY));
+            }
+            if (v.craftable()) lines.add(Component.translatable("gui.ironvault.craftable.click").withStyle(ChatFormatting.GREEN));
             // The mod's display name, as item tooltips and JEI show it ("Modern Mekanism"), not its id
             String ns = v.chemical().id().getNamespace();
             String modName = net.neoforged.fml.ModList.get().getModContainerById(ns).map(c -> c.getModInfo().getDisplayName()).orElse(ns);
@@ -682,6 +703,9 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
                 } else {
                     sendAction(ItemResource.EMPTY, button == 0 ? GridActionPayload.INSERT_CARRIED : GridActionPayload.INSERT_ONE);
                 }
+            } else if (v != null && (v.fluid() != null || v.chemical() != null)) {
+                // With an empty hand a fluid or chemical can't be taken, so a click asks for more of it, if it's craftable
+                if (v.craftable() && button == 0) minecraft.setScreen(new CraftAmountScreen(this, menu, v.fluid() != null ? v.fluid() : v.chemical()));
             } else if (v != null && v.item() != null) {
                 if (v.craftable() && (v.amount() == 0 || event.hasControlDown())) {
                     minecraft.setScreen(new CraftAmountScreen(this, menu, v.item()));

@@ -16,6 +16,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.resource.Resource;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -37,7 +38,7 @@ public final class GridSync {
     private final Map<ItemResource, Integer> serials = new HashMap<>();
     private final Map<FluidResource, Long> fluids = new HashMap<>();
     private final Map<dev.ironvault.storage.ChemicalResource, Long> chemicals = new HashMap<>();
-    private Set<ItemResource> craftables = Set.of();
+    private Set<Resource> craftables = Set.of();
     private int nextSerial = 1;
     private boolean sentAny;
     private boolean connected;
@@ -54,7 +55,7 @@ public final class GridSync {
     /** The next update for the client, or null when it is already up to date. */
     public @Nullable GridContentsPayload next(int containerId, boolean connected, boolean powered, boolean storage,
                                               Map<ItemResource, Long> snapshot, Map<FluidResource, Long> fluidSnapshot,
-                                              Set<ItemResource> craftables, RegistryAccess registries) {
+                                              Set<? extends Resource> craftables, RegistryAccess registries) {
         return next(containerId, connected, powered, storage, snapshot, fluidSnapshot, Map.of(), craftables, registries);
     }
 
@@ -62,7 +63,7 @@ public final class GridSync {
     public @Nullable GridContentsPayload next(int containerId, boolean connected, boolean powered, boolean storage,
                                               Map<ItemResource, Long> snapshot, Map<FluidResource, Long> fluidSnapshot,
                                               Map<dev.ironvault.storage.ChemicalResource, Long> chemicalSnapshot,
-                                              Set<ItemResource> craftables, RegistryAccess registries) {
+                                              Set<? extends Resource> craftables, RegistryAccess registries) {
         return next(containerId, connected, powered, storage, snapshot, null, fluidSnapshot, chemicalSnapshot, craftables, registries);
     }
 
@@ -74,7 +75,7 @@ public final class GridSync {
                                               Map<ItemResource, Long> snapshot, @Nullable Set<ItemResource> changedItems,
                                               Map<FluidResource, Long> fluidSnapshot,
                                               Map<dev.ironvault.storage.ChemicalResource, Long> chemicalSnapshot,
-                                              Set<ItemResource> craftables, RegistryAccess registries) {
+                                              Set<? extends Resource> craftables, RegistryAccess registries) {
         more = false;
         List<GridUpdate> changes = changedItems != null && sentAny ? itemChangesOf(snapshot, changedItems, registries) : itemChanges(snapshot, registries);
         List<FluidEntry> fluidChanges = fluidChanges(fluidSnapshot);
@@ -221,7 +222,7 @@ public final class GridSync {
         private final Map<Integer, ItemResource> bySerial = new HashMap<>();
         private final Map<FluidResource, Long> fluids = new LinkedHashMap<>();
         private final Map<dev.ironvault.storage.ChemicalResource, Long> chemicals = new LinkedHashMap<>();
-        private Set<ItemResource> craftables = Set.of();
+        private Set<Resource> craftables = Set.of();
 
         public void apply(GridContentsPayload update) {
             if (update.full()) {
@@ -264,7 +265,8 @@ public final class GridSync {
             return chemicals;
         }
 
-        public Set<ItemResource> craftables() {
+        /** Items, fluids and chemicals the network can craft. */
+        public Set<Resource> craftables() {
             return craftables;
         }
     }

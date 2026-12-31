@@ -33,6 +33,8 @@ item_ids:
    other machines) in a **Pattern Provider** against the machine.
 3. In any Terminal the item now shows as craftable: click it, pick an amount and press **Start**. **Preview** lists the
    whole job; its **Tree** button shows what each crafted thing is made from, with big jobs folded down.
+4. A fluid or chemical a processing pattern makes shows as craftable as well ("Craft" when none is stored). Click it
+   with an empty cursor and ask for an amount in millibuckets.
 
 ## Encoding
 

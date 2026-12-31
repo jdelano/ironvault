@@ -3,7 +3,7 @@
 Compared against Applied Energistics 2 and its popular add-ons (ExtendedAE, Advanced AE, MEGA Cells, AE2 Things,
 AE2WTLib, Applied Flux, Applied Mekanistics, Merequester and others). Effort: S small, M medium, L large.
 
-Last checked against the code in December 2026 (0.8.0). The add-on survey behind it came from GitHub and CurseForge
+Last checked against the code in December 2026 (0.9.0 in progress). The add-on survey behind it came from GitHub and CurseForge
 pages, so add-ons may have gained features since.
 
 ## Storage
@@ -19,8 +19,6 @@ pages, so add-ons may have gained features since.
 
 ## Autocrafting
 
-- **Request fluids and chemicals from a terminal.** Terminals list craftable items only; a fluid or chemical on its
-  own is asked for through a Job Requester (or an Interface or Exporter). AE2 lets you request them directly. (S–M)
 - **Pattern tools:** multiply or divide amounts, and replace an ingredient. (S)
 - **Level Emitter extras:** a crafting mode (a signal while a craft is running, or a craft started by redstone) and a
   latched threshold. (S)
@@ -75,6 +73,10 @@ near-instant Advanced Autocrafters (bulk crafting); terminal search by tooltip t
 Workbench; the crafting preview's tree view; Mekanism chemicals (Applied Mekanistics' ground: chemical disks,
 terminals, buses, Interfaces with tubes, processing patterns); the in-game guide (GuideME); the Autocrafting Card in
 regular Interfaces; cheaper advanced recipes; encode and upload (pattern trees included); Pattern Access search and highlight; the Network Visualizer; big networks kept fast (an index of what storage holds, kept lists, terminals sending only changes, plain cables not ticking; benchmarked on a network at the size cap).
+
+## Done in 0.9.0 so far
+
+Requesting fluids and chemicals from a terminal.
 
 ## Done since the 0.5 add-on survey
 
