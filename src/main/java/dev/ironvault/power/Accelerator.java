@@ -4,6 +4,7 @@ import dev.ironvault.Config;
 import dev.ironvault.item.UpgradeItem;
 import dev.ironvault.network.NetworkBlock;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -70,6 +71,26 @@ public final class Accelerator {
     };
     /** Machines it sped up last tick, for its upkeep. */
     private int accelerated;
+    /** How often it looks at its sides again for machines (between looks it keeps the ones it found). */
+    static final int RESCAN_TICKS = 20;
+    /** The machines on its sides as of the last look. */
+    private final List<Target> targets = new ArrayList<>();
+    private long scannedAt = Long.MIN_VALUE;
+
+    /** A machine beside it: its block entity, and its ticker for the block state it had when last asked. */
+    private static final class Target {
+        final BlockPos at;
+        final BlockEntity be;
+        BlockState state;
+        @Nullable BlockEntityTicker<BlockEntity> ticker;
+
+        Target(BlockPos at, BlockEntity be, BlockState state, @Nullable BlockEntityTicker<BlockEntity> ticker) {
+            this.at = at;
+            this.be = be;
+            this.state = state;
+            this.ticker = ticker;
+        }
+    }
 
     public Accelerator(Supplier<@Nullable Level> level, Supplier<BlockPos> pos, Supplier<Direction[]> sides, Runnable changed) {
         this.level = level;
@@ -113,21 +134,49 @@ public final class Accelerator {
             claims.tick = now;
             claims.positions.clear();
         }
+        if (scannedAt == Long.MIN_VALUE || now - scannedAt >= RESCAN_TICKS || now < scannedAt) scan(serverLevel, now);
+        for (Target t : targets) {
+            // Broken, replaced or unloaded since the last look
+            if (t.be.isRemoved()) continue;
+            BlockState state = serverLevel.getBlockState(t.at);
+            if (state != t.state) {
+                t.state = state;
+                t.ticker = accelerable(state) ? ticker(serverLevel, state, t.be) : null;
+            }
+            if (t.ticker == null || !claims.positions.add(t.at.asLong())) continue;
+            long profile = dev.ironvault.TickProfiler.begin();
+            for (int i = 0; i < extra && !t.be.isRemoved(); i++) {
+                t.ticker.tick(serverLevel, t.at, serverLevel.getBlockState(t.at), t.be);
+            }
+            dev.ironvault.TickProfiler.end("accelerator: the machines' own extra ticks", profile);
+            accelerated++;
+        }
+    }
+
+    /** Looks at its sides for machines with something to tick. */
+    private void scan(ServerLevel serverLevel, long now) {
+        scannedAt = now;
+        targets.clear();
         BlockPos here = pos.get();
         for (Direction dir : sides.get()) {
             BlockPos at = here.relative(dir);
             if (!serverLevel.isLoaded(at)) continue;
             BlockState state = serverLevel.getBlockState(at);
-            if (state.getBlock() instanceof NetworkBlock || state.is(NOT_ACCELERATED)) continue;
+            if (!accelerable(state)) continue;
             BlockEntity be = serverLevel.getBlockEntity(at);
             if (be == null || be.isRemoved()) continue;
             BlockEntityTicker<BlockEntity> ticker = ticker(serverLevel, state, be);
-            if (ticker == null || !claims.positions.add(at.asLong())) continue;
-            for (int i = 0; i < extra && !be.isRemoved() && serverLevel.getBlockEntity(at) == be; i++) {
-                ticker.tick(serverLevel, at, serverLevel.getBlockState(at), be);
-            }
-            accelerated++;
+            if (ticker != null) targets.add(new Target(at.immutable(), be, state, ticker));
         }
+    }
+
+    /**
+     * Whether a block may be sped up: not one of Iron Vault's own (its generators would make power for less than the
+     * extra ticks cost only at default settings), and not one tagged {@code ironvault:not_accelerated}.
+     */
+    public static boolean accelerable(BlockState state) {
+        if (state.getBlock() instanceof NetworkBlock || state.is(NOT_ACCELERATED)) return false;
+        return !"ironvault".equals(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace());
     }
 
     @SuppressWarnings("unchecked")

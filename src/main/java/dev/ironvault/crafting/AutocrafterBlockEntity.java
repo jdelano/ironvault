@@ -168,7 +168,6 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     /** The disks' tooltips (items stored) need refreshing. */
     private boolean usageDirty = true;
     /** The game tick a busy Autocrafter last took this idle one on as a helper (each one helps one at a time). */
-    private long claimedAt = Long.MIN_VALUE;
     /** The game tick this idle one last did work on another Autocrafter's job. */
     private long helpedAt = Long.MIN_VALUE;
     /** What it last helped with: the job's target and amount, and the output of the step it worked on. */
@@ -821,19 +820,28 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     /**
-     * Spare Autocrafters on the network that can help with this one's job this operation: idle ones (no job of their
-     * own) that no other busy Autocrafter has taken on yet. Each works on steps of the job with its own crafts and
-     * lanes, so a big job goes faster, and its steps run side by side, for every spare Autocrafter.
+     * As a spare Autocrafter (no job of its own), works on a running job of another one on the network, in its own
+     * operation: its crafts and lanes go to that job's steps, so a big job goes faster and its steps run side by side,
+     * for every spare Autocrafter. Spares pick different jobs, and a different one each operation, so all running jobs
+     * get help; and since each works on its own ticks, a base's many spares don't all work in one Autocrafter's tick.
      */
-    private List<AutocrafterBlockEntity> helpers(StorageNetwork network, long time) {
-        List<AutocrafterBlockEntity> list = new ArrayList<>();
-        for (AutocrafterBlockEntity other : network.autocrafters()) {
-            // Autocrafters work on ticks of their own (spread by position): a spare one helps once per operation
-            if (other == this || !other.jobs.isEmpty() || other.claimedAt != Long.MIN_VALUE && time - other.claimedAt < INTERVAL) continue;
-            other.claimedAt = time;
-            list.add(other);
+    private void helpOut(ServerLevel level, StorageNetwork network, long time) {
+        List<AutocrafterBlockEntity> owners = network.jobsWantingHelp();
+        if (owners.isEmpty()) return;
+        int start = (int) Math.floorMod(Long.hashCode(worldPosition.asLong()) + time / INTERVAL, (long) owners.size());
+        // If the job it picks has nothing for it, it tries a couple of others
+        for (int k = 0; k < Math.min(3, owners.size()); k++) {
+            AutocrafterBlockEntity owner = owners.get((start + k) % owners.size());
+            if (owner == this || owner.isRemoved()) continue;
+            CraftingJob job = owner.jobs.peek();
+            if (job == null || job.stepsDone()) continue;
+            int step = job.help(level, network, worker(), owner.memory());
+            if (step < 0) continue;
+            helped(job, step, time);
+            owner.usageDirty = true;
+            owner.setChanged();
+            return;
         }
-        return list;
     }
 
     private void helped(CraftingJob job, int step, long time) {
@@ -891,7 +899,11 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         long time = serverLevel.getGameTime();
         // Each Autocrafter works on ticks of its own, spread by position: a base's hundreds don't all work on one tick
         long phased = time + Long.hashCode(worldPosition.asLong());
-        if (usageDirty && Math.floorMod(phased, 20) == 0) refreshDiskUsage(serverLevel);
+        if (usageDirty && Math.floorMod(phased, 20) == 0) {
+            long profile = dev.ironvault.TickProfiler.begin();
+            refreshDiskUsage(serverLevel);
+            dev.ironvault.TickProfiler.end("autocrafter: refreshing its memory disks' usage", profile);
+        }
         if (Math.floorMod(phased, INTERVAL) != 0) return;
         StorageNetwork network = NetworkManager.get(serverLevel, worldPosition);
         if (standaloneMode) {
@@ -900,36 +912,53 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         }
         if (network == null || !network.isPowered()) return;
         CraftingJob job = jobs.peek();
-        if (job == null && takeQueuedJob(network)) job = jobs.peek();
+        if (job == null) {
+            long profile = dev.ironvault.TickProfiler.begin();
+            boolean took = takeQueuedJob(network);
+            dev.ironvault.TickProfiler.end("autocrafter: taking over a queued job", profile);
+            if (took) job = jobs.peek();
+        }
         if (job == null) {
             // Leftovers of a job cancelled while storage was full or out of reach go home once there's room
             if (Math.floorMod(phased, 20) == 0) {
                 CraftingMemory memory = memory();
                 if (!memory.isEmpty()) {
+                    long profile = dev.ironvault.TickProfiler.begin();
                     CraftingJob.emptyMemory(network, memory);
+                    dev.ironvault.TickProfiler.end("autocrafter: emptying leftovers into storage", profile);
                     usageDirty = true;
                 }
             }
+            long profile = dev.ironvault.TickProfiler.begin();
+            helpOut(serverLevel, network, time);
+            dev.ironvault.TickProfiler.end("autocrafter: helping with another one's job", profile);
             return;
         }
         CraftingMemory memory = memory();
         if (!job.stepsDone()) {
-            List<AutocrafterBlockEntity> helpers = helpers(network, time);
-            List<CraftingJob.Worker> workers = new ArrayList<>(1 + helpers.size());
-            workers.add(worker());
-            for (AutocrafterBlockEntity helper : helpers) workers.add(helper.worker());
-            int[] worked = job.tick(serverLevel, network, workers, memory);
-            for (int i = 0; i < helpers.size(); i++) helpers.get(i).helped(job, worked[i + 1], time);
-            job.setHelpers((int) java.util.Arrays.stream(worked, 1, worked.length).filter(w -> w >= 0).count());
+            // Spare Autocrafters help in operations of their own (helpOut), spread over the ticks
+            long profile = dev.ironvault.TickProfiler.begin();
+            job.tick(serverLevel, network, List.of(worker()), memory);
+            dev.ironvault.TickProfiler.end("autocrafter: working its own job's steps", profile);
+            job.setHelpers(job.takeHelpers());
         } else if (job.isAwaiting()) {
             job.setHelpers(0);
             job.setWaitingForResults();
-        } else if (job.flush(network, memory)) {
+        } else if (flushTimed(job, network, memory)) {
             jobs.poll();
             notifyRequester(serverLevel, job, Component.translatable("message.ironvault.craft.done", Resources.line(job.target, job.amount)));
         }
         usageDirty = true;
         setChanged();
+    }
+
+    private static boolean flushTimed(CraftingJob job, StorageNetwork network, CraftingMemory memory) {
+        long profile = dev.ironvault.TickProfiler.begin();
+        try {
+            return job.flush(network, memory);
+        } finally {
+            dev.ironvault.TickProfiler.end("autocrafter: emptying a finished job's memory into storage", profile);
+        }
     }
 
     private static void notifyRequester(ServerLevel level, CraftingJob job, Component message) {

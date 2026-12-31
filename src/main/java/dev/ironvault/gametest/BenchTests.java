@@ -64,12 +64,15 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.slf4j.Logger;
 
 /**
- * The biggest base we can imagine, as one network at the size cap (8,192 blocks): 500 Advanced Disk Drives of Cosmic
- * disks holding 10,000 kinds of items, 400 Autocrafters, 150 Interfaces, 200 Pattern Providers by furnaces, 720 cable
- * parts of every kind, Vault Chests, Job Requesters keeping stock, terminals open for six players, wireless, a Ferrite
- * Bead, generators, and thousands of cables. Measures whole server ticks with the base busy and idle, and with
- * {@link TickProfiler} the cost of every block and part type and of the network's own work. Writes a report to
- * {@code bench-report.txt} in the run folder. Runs only when asked: {@code -PtestOnly=bench}.
+ * The biggest base we can imagine, as one network at the size cap (8,192 blocks): 500 Advanced Disk Drives of Cosmic,
+ * Quantum and Singularity disks (and Infinite Disks) holding 10,000 kinds of items, 400 Autocrafters, 150 Interfaces,
+ * 200 Pattern Providers by furnaces (many sped up by Accelerator Cards), 784 cable parts of every kind (Storage and
+ * Conversion Monitors, Level Emitters in every mode, Storage Buses with a Limit), Vault Chests, Job Requesters keeping
+ * stock, terminals open for six players and a Portable Vault for a seventh, wireless, a Ferrite Bead, generators, and
+ * thousands of cables. Measures whole server ticks with the base busy and idle, how much it crafts, and with
+ * {@link TickProfiler} the cost of every block and part type and of the network's own work; checks that the 0.9.0
+ * blocks work in it. Writes a report to {@code bench-report.txt} in the run folder. Runs only when asked:
+ * {@code -PtestOnly=bench}.
  */
 final class BenchTests {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -96,12 +99,15 @@ final class BenchTests {
                 .thenExecute(b::endSample)
                 .thenExecute(b::build)
                 .thenIdle(400)
+                .thenExecute(b::startMade)
                 .thenExecute(() -> b.sample("Busy: jobs crafting and smelting, parts moving items, 6 terminals open"))
                 .thenIdle(WINDOW)
                 .thenExecute(b::endSample)
                 .thenExecute(() -> b.profile("busy"))
                 .thenIdle(WINDOW)
                 .thenExecute(b::endProfile)
+                .thenExecute(b::endMade)
+                .thenExecute(b::checks)
                 .thenExecute(b::goIdle)
                 .thenIdle(100)
                 .thenExecute(() -> b.sample("Idle: no crafting jobs (parts and terminals still running)"))
@@ -110,6 +116,7 @@ final class BenchTests {
                 .thenExecute(() -> b.profile("idle"))
                 .thenIdle(WINDOW)
                 .thenExecute(b::endProfile)
+                .thenExecute(b::checks)
                 .thenExecute(b::report)
                 .thenSucceed();
     }
@@ -125,12 +132,17 @@ final class BenchTests {
         final List<BlockPos> breakerFronts = new ArrayList<>();
         final List<BlockPos> placerFronts = new ArrayList<>();
         final List<ChunkPos> forced = new ArrayList<>();
+        final List<dev.ironvault.power.Accelerator> accelerators = new ArrayList<>();
+        final List<dev.ironvault.bus.StorageMonitorPart> monitors = new ArrayList<>();
         final StringBuilder report = new StringBuilder();
         final Map<String, Integer> built = new LinkedHashMap<>();
         BlockPos anchor = BlockPos.ZERO;
         ItemStack visualizer = ItemStack.EMPTY;
         String sampling;
         List<Long> samples;
+        /** Garbage-collection time (ms) in each sampled tick, alongside {@link #samples}. */
+        List<Long> gcSamples;
+        long gcBefore = gcMillis();
         String profiling;
         long profileStart;
         int ticks;
@@ -147,7 +159,13 @@ final class BenchTests {
             ticks++;
             // The duration of the server tick that just ended (MinecraftServer keeps the last 100)
             long last = server.getTickTimesNanos()[Math.floorMod(server.getTickCount() - 1, 100)];
-            if (samples != null) samples.add(last);
+            long gc = gcMillis();
+            if (samples != null) {
+                samples.add(last);
+                gcSamples.add(gc - gcBefore);
+            }
+            TickProfiler.noteGc(gc - gcBefore);
+            gcBefore = gc;
             TickProfiler.tickBoundary(last);
             if (players.isEmpty()) return;
             // Mock players aren't ticked by a connection: do for them what a real player's tick does for Iron Vault
@@ -178,16 +196,37 @@ final class BenchTests {
         void sample(String name) {
             sampling = name;
             samples = new ArrayList<>();
+            gcSamples = new ArrayList<>();
+        }
+
+        /** Total time the JVM's collectors have spent, in ms. */
+        static long gcMillis() {
+            long total = 0;
+            for (var gc : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) total += Math.max(0, gc.getCollectionTime());
+            return total;
         }
 
         void endSample() {
+            // The three slowest ticks, with the garbage collection that fell in them
+            List<Integer> order = new ArrayList<>();
+            for (int i = 0; i < samples.size(); i++) order.add(i);
+            order.sort((a, b) -> Long.compare(samples.get(b), samples.get(a)));
+            StringBuilder slowest = new StringBuilder("    slowest ticks:");
+            for (int i = 0; i < Math.min(3, order.size()); i++) {
+                int at = order.get(i);
+                // The collectors' clock is read mid-tick, so a pause in this tick shows in this reading or the next
+                long gc = gcSamples.get(at) + (at + 1 < gcSamples.size() ? gcSamples.get(at + 1) : 0);
+                slowest.append(String.format("  %.2f ms (GC around it %d ms)", samples.get(at) / 1e6, gc));
+            }
+            long gcTotal = gcSamples.stream().mapToLong(Long::longValue).sum();
             long[] t = samples.stream().mapToLong(Long::longValue).sorted().toArray();
             samples = null;
+            gcSamples = null;
             double avg = Arrays.stream(t).average().orElse(0) / 1e6;
             String line = String.format("%-75s avg %6.2f ms   p50 %6.2f   p95 %6.2f   p99 %6.2f   max %6.2f   (%d ticks)",
                     sampling, avg, pct(t, 50), pct(t, 95), pct(t, 99), t.length == 0 ? 0 : t[t.length - 1] / 1e6, t.length);
             LOGGER.info("[bench] {}", line);
-            report.append(line).append('\n');
+            report.append(line).append('\n').append(slowest).append(String.format("   GC in the window: %d ms%n", gcTotal));
         }
 
         static double pct(long[] sorted, int p) {
@@ -255,6 +294,70 @@ final class BenchTests {
                 report.append(line).append('\n');
             }
             LOGGER.info("[bench] profiled {}: Iron Vault blocks {} ms a tick", profiling, String.format("%.2f", blocks / 1000));
+        }
+
+        static final List<Item> MADE = List.of(Items.TORCH, Items.CHEST, Items.STONE_BRICKS, Items.LADDER, Items.OAK_SLAB, Items.GLASS,
+                Items.IRON_BARS, Items.PAPER);
+        long madeBefore;
+        int madeFrom;
+
+        long made() {
+            StorageNetwork net = NetworkManager.get(level, h.absolutePos(anchor));
+            long total = 0;
+            if (net != null) for (Item item : MADE) total += net.count(ItemResource.of(item));
+            return total;
+        }
+
+        void startMade() {
+            madeBefore = made();
+            madeFrom = ticks;
+        }
+
+        /** How much the Job Requesters' items grew in storage over the busy windows: a measure of crafting speed. */
+        void endMade() {
+            long made = made() - madeBefore;
+            String line = String.format("Crafted into storage over the busy windows: %,d of the Job Requesters' items in %d ticks (%,.0f a tick)",
+                    made, ticks - madeFrom, made / (double) Math.max(1, ticks - madeFrom));
+            LOGGER.info("[bench] {}", line);
+            report.append(line).append('\n');
+        }
+
+        /** Whether the 0.9.0 blocks do what they should in the running base, for the report. */
+        void checks() {
+            StorageNetwork network = NetworkManager.get(level, h.absolutePos(anchor));
+            if (network == null) return;
+            var water = net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.WATER);
+            StorageNetwork net = network;
+            int speeding = 0;
+            int machines = 0;
+            for (var a : accelerators) {
+                if (a.accelerated() > 0) speeding++;
+                machines += a.accelerated();
+            }
+            int right = 0;
+            for (var m : monitors) if (m.amount() == net.countAny(m.resource())) right++;
+            boolean endless = dev.ironvault.storage.InfiniteStorage.endless(net.count(ItemResource.of(Items.COBBLESTONE)))
+                    && dev.ironvault.storage.InfiniteStorage.endless(net.countFluid(water));
+            int emittersOn = 0;
+            int emitterCount = 0;
+            for (BlockEntity be : net.blockEntities()) {
+                if (!(be instanceof CableBusBlockEntity bus)) continue;
+                for (Part part : bus.parts().values()) {
+                    if (part instanceof dev.ironvault.bus.LevelEmitterPart e) {
+                        emitterCount++;
+                        if (e.lit()) emittersOn++;
+                    }
+                }
+            }
+            int portable = -1;
+            for (ServerPlayer p : players) {
+                if (p.containerMenu instanceof dev.ironvault.menu.PortableVaultMenu menu && menu.network() != null) portable = menu.network().itemTotals().size();
+            }
+            String line = String.format("Checks: %d of %d accelerated devices speeding up %d machines; %d of %d monitors showing the network's"
+                            + " amount; cobblestone and water endless: %s; %d of %d Level Emitters on; Portable Vault sees %,d kinds; network upkeep %,d FE/t",
+                    speeding, accelerators.size(), machines, right, monitors.size(), endless ? "yes" : "NO", emittersOn, emitterCount, portable, net.upkeep());
+            LOGGER.info("[bench] {}", line);
+            report.append(line).append('\n');
         }
 
         /** Stops every job and every Job Requester: what's left is the base at rest. */
@@ -352,6 +455,7 @@ final class BenchTests {
             x = providerTower(x, 25, providerCorners) + GAP;
             x = providerTower(x, 25, providerCorners) + GAP;
             for (int t = 0; t < 4; t++) x = partTower(x, 45) + GAP;
+            x = monitorTower(x, 16) + GAP;
             int busEnd = x;
             for (int bx = busStart; bx <= busEnd; bx++) {
                 if (!(level.getBlockEntity(h.absolutePos(new BlockPos(bx, 1, CZ))) instanceof CableBusBlockEntity)) set(new BlockPos(bx, 1, CZ), ModBlocks.CABLE.get());
@@ -415,12 +519,30 @@ final class BenchTests {
             DiskDriveBlockEntity drive = be(at, DiskDriveBlockEntity.class);
             // Two drives in a hundred hold FE disks: power for the FE Cards
             boolean energy = n % 50 == 0;
-            for (int i = 0; i < drive.slots(); i++) {
-                drive.getDisks().setItem(i, new ItemStack(energy ? ModItems.COSMIC_ENERGY_DISK.get() : ModItems.COSMIC_DISK.get()));
+            if (energy) {
+                for (int i = 0; i < drive.slots(); i++) drive.getDisks().setItem(i, new ItemStack(ModItems.COSMIC_ENERGY_DISK.get()));
+                count("Advanced Disk Drives (20 Cosmic FE disks)", 1);
+                count("Cosmic FE disks", drive.slots());
+                return;
             }
-            count(energy ? "Advanced Disk Drives (20 Cosmic FE disks)" : "Advanced Disk Drives (20 Cosmic disks)", 1);
-            count(energy ? "Cosmic FE disks" : "Cosmic disks", drive.slots());
+            // One in ten of Singularity disks, one in ten of Quantum, the rest Cosmic
+            Item disk = n % 10 == 1 ? ModItems.SINGULARITY_DISK.get() : n % 10 == 2 ? ModItems.QUANTUM_DISK.get() : ModItems.COSMIC_DISK.get();
+            String kind = n % 10 == 1 ? "Singularity" : n % 10 == 2 ? "Quantum" : "Cosmic";
+            for (int i = 0; i < drive.slots(); i++) drive.getDisks().setItem(i, new ItemStack(disk));
+            // Two drives also hold an Infinite Cobblestone Disk and an Infinite Water Disk
+            if (infiniteDrives < 2 && n % 10 == 5) {
+                infiniteDrives++;
+                drive.getDisks().setItem(0, new ItemStack(ModItems.INFINITE_COBBLESTONE_DISK.get()));
+                drive.getDisks().setItem(1, new ItemStack(ModItems.INFINITE_WATER_DISK.get()));
+                count("Infinite Disks (cobblestone and water)", 2);
+                count(kind + " disks", drive.slots() - 2);
+            } else {
+                count(kind + " disks", drive.slots());
+            }
+            count("Advanced Disk Drives (20 " + kind + " disks)", 1);
         }
+
+        int infiniteDrives;
 
         static final List<ItemStack> CRAFTING = new ArrayList<>();
         static final List<ItemStack> SMELTING = new ArrayList<>();
@@ -514,6 +636,10 @@ final class BenchTests {
             for (int i = 0; i < InterfaceLogic.MAX_UPGRADES; i++) logic.upgrades().setItem(i, new ItemStack(ModItems.STACK_UPGRADE.get()));
             // A fifth of them craft what they're short of
             if (n % 5 == 0) logic.upgrades().setItem(InterfaceLogic.MAX_UPGRADES, new ItemStack(ModItems.AUTOCRAFTING_CARD.get()));
+            if (n % 5 == 1) {
+                logic.accelerator().cards().setItem(0, new ItemStack(ModItems.ACCELERATOR_CARD.get()));
+                count("Accelerator Cards on Interfaces (by chests: nothing to speed up)", 1);
+            }
             for (int i = 0; i < InterfaceLogic.MAX_ENTRIES; i++) {
                 int group = i / 15;
                 if (group == 0) {
@@ -581,6 +707,13 @@ final class BenchTests {
                     PatternProviderBlockEntity p = be(at, PatternProviderBlockEntity.class);
                     for (int i = 0; i < 3; i++) p.logic().patterns().setItem(i, SMELTING.get((n + i) % SMELTING.size()).copy());
                     if (n % 20 == 0) p.logic().energy().card().setItem(0, new ItemStack(ModItems.ENERGY_CARD.get()));
+                    // A quarter run their furnace at 8x (three Accelerator Cards), another quarter at 2x (one)
+                    int cards = n % 4 == 1 ? 3 : n % 4 == 3 ? 1 : 0;
+                    for (int i = 0; i < cards; i++) p.logic().accelerator().cards().setItem(i, new ItemStack(ModItems.ACCELERATOR_CARD.get()));
+                    if (cards > 0) {
+                        accelerators.add(p.logic().accelerator());
+                        count("Accelerator Cards (furnaces at 2x and 8x)", cards);
+                    }
                     count(advanced ? "Advanced Pattern Providers (by a furnace)" : "Pattern Providers (by a furnace)", 1);
                     n++;
                 }
@@ -616,7 +749,11 @@ final class BenchTests {
                             set(front, Blocks.CHEST);
                             ChestBlockEntity chest = be(front, ChestBlockEntity.class);
                             for (int s = 0; s < 27; s++) chest.setItem(s, new ItemStack(STOCKED.get(s % STOCKED.size()), 64));
-                            part(spine, d, PartType.STORAGE_BUS, "Storage Buses (on a full chest)");
+                            var bus = (dev.ironvault.bus.StorageBusPart) part(spine, d, PartType.STORAGE_BUS, "Storage Buses (on a full chest)");
+                            if (y % 4 == 0) {
+                                bus.setLimit(32);
+                                count("  of them with a Limit of 32", 1);
+                            }
                         } else if (d == Direction.WEST) {
                             set(front, Blocks.BARREL);
                             part(spine, d, PartType.CHEST_LINK, "Chest Links");
@@ -634,6 +771,25 @@ final class BenchTests {
                             var emitter = (dev.ironvault.bus.LevelEmitterPart) part(spine, d, PartType.LEVEL_EMITTER, "Level Emitters");
                             emitter.getFilter().setItem(0, new ItemStack(Items.IRON_INGOT));
                             emitter.setThreshold(1_000);
+                            // The 0.9.0 modes: latched, while crafting (torches, always being crafted), to craft (a farm item)
+                            switch (emitters++ % 4) {
+                                case 1 -> {
+                                    emitter.setMode(dev.ironvault.bus.LevelEmitterPart.MODE_LATCHED);
+                                    emitter.setUntil(50_000_000);
+                                    count("  of them latched", 1);
+                                }
+                                case 2 -> {
+                                    emitter.getFilter().setItem(0, new ItemStack(Items.TORCH));
+                                    emitter.setMode(dev.ironvault.bus.LevelEmitterPart.MODE_WHILE_CRAFTING);
+                                    count("  of them on while crafting", 1);
+                                }
+                                case 3 -> {
+                                    emitter.getFilter().setItem(0, new ItemStack(missing(emitters)));
+                                    emitter.setMode(dev.ironvault.bus.LevelEmitterPart.MODE_TO_CRAFT);
+                                    count("  of them to craft (offering a farm's item)", 1);
+                                }
+                                default -> { }
+                            }
                         } else {
                             westPart(spine, front, y);
                         }
@@ -644,6 +800,7 @@ final class BenchTests {
         }
 
         int west;
+        int emitters;
 
         void westPart(BlockPos spine, BlockPos front, int y) {
             int k = west++ % 9;
@@ -663,6 +820,9 @@ final class BenchTests {
                             advanced ? PartType.ADVANCED_PATTERN_PROVIDER : PartType.PATTERN_PROVIDER,
                             advanced ? "Slim Advanced Pattern Providers" : "Slim Pattern Providers");
                     p.logic().patterns().setItem(0, SMELTING.get(west % SMELTING.size()).copy());
+                    p.logic().accelerator().cards().setItem(0, new ItemStack(ModItems.ACCELERATOR_CARD.get()));
+                    accelerators.add(p.logic().accelerator());
+                    count("Accelerator Cards (furnaces at 2x and 8x)", 1);
                 }
                 case 4 -> part(spine, Direction.WEST, List.of(PartType.TERMINAL, PartType.CRAFTING_TERMINAL, PartType.PATTERN_TERMINAL,
                         PartType.CRAFTING_STATUS_TERMINAL, PartType.UNIVERSAL_TERMINAL).get(west % 5), "Terminal parts");
@@ -682,6 +842,33 @@ final class BenchTests {
                     part(spine, Direction.WEST, PartType.IMPORTER, "Importers (from a chest)");
                 }
             }
+        }
+
+        /**
+         * Monitors on all four sides of a spine: three Storage Monitors and a Conversion Monitor a level, showing what jobs
+         * use and make (their counts change all the time), the endless cobblestone, and water.
+         */
+        int monitorTower(int cx, int levels) {
+            List<ItemStack> shown = new ArrayList<>();
+            for (Item item : List.of(Items.OAK_PLANKS, Items.STICK, Items.TORCH, Items.STONE, Items.GLASS, Items.IRON_INGOT, Items.CHEST,
+                    Items.STONE_BRICKS, Items.PAPER, Items.LADDER, Items.OAK_SLAB, Items.IRON_BARS, Items.COAL, Items.SAND)) {
+                shown.add(new ItemStack(item));
+            }
+            shown.add(new ItemStack(Items.COBBLESTONE));
+            shown.add(dev.ironvault.crafting.GhostFluid.ghostFrom(new ItemStack(Items.WATER_BUCKET), true));
+            int n = 0;
+            for (int y = 2; y < 2 + levels; y++) {
+                BlockPos spine = new BlockPos(cx, y, CZ);
+                member(spine, ModBlocks.CABLE.get());
+                for (Direction d : SIDES) {
+                    boolean conversion = d == Direction.WEST;
+                    var monitor = (dev.ironvault.bus.StorageMonitorPart) part(spine, d, conversion ? PartType.CONVERSION_MONITOR : PartType.STORAGE_MONITOR,
+                            conversion ? "Conversion Monitors" : "Storage Monitors");
+                    monitor.setWatched(shown.get(n++ % shown.size()).copy());
+                    monitors.add(monitor);
+                }
+            }
+            return cx;
         }
 
         Part part(BlockPos spine, Direction side, PartType type, String what) {
@@ -768,6 +955,33 @@ final class BenchTests {
             }
             count("players with a terminal open", players.size());
             if (players.isEmpty()) return;
+            ServerPlayer carrier = h.makeMockServerPlayerInLevel();
+            acceptPayloads(carrier);
+            carrier.setPos(Vec3.atCenterOf(h.absolutePos(anchor)).add(0, 3, -3));
+            ItemStack disk = new ItemStack(ModItems.SINGULARITY_DISK.get());
+            java.util.UUID id = java.util.UUID.randomUUID();
+            disk.set(ModComponents.DISK_ID.get(), id);
+            var inv = dev.ironvault.storage.DiskSavedData.get(server).getOrCreate(id);
+            int put = 0;
+            for (Item item : BuiltInRegistries.ITEM) {
+                if (put >= 2_000 || item == Items.AIR || item.getDefaultMaxStackSize() < 64) continue;
+                inv.insert(ItemResource.of(item), 5_000, dev.ironvault.storage.DiskTier.SINGULARITY.capacity(),
+                        dev.ironvault.storage.DiskTier.SINGULARITY.maxTypes(), false);
+                put++;
+            }
+            // The game has fewer stackable items than that: named ledgers make up the rest
+            for (int i = 0; put < 2_000; i++, put++) {
+                ItemStack ledger = new ItemStack(Items.PAPER);
+                ledger.set(DataComponents.CUSTOM_NAME, Component.literal("Field notes " + i));
+                inv.insert(ItemResource.of(ledger), 50 + i, dev.ironvault.storage.DiskTier.SINGULARITY.capacity(),
+                        dev.ironvault.storage.DiskTier.SINGULARITY.maxTypes(), false);
+            }
+            ItemStack vault = new ItemStack(ModItems.PORTABLE_VAULT.get());
+            dev.ironvault.item.PortableVaultItem.setDisk(vault, disk);
+            carrier.getInventory().setItem(4, vault);
+            carrier.containerMenu = ModItems.PORTABLE_VAULT.get().createMenu(1, carrier, 4);
+            players.add(carrier);
+            count("player with a Portable Vault open (Singularity disk, 2,000 kinds)", 1);
             ServerPlayer first = players.get(0);
             ItemStack terminal = new ItemStack(ModItems.WIRELESS_TERMINAL.get());
             terminal.set(ModComponents.WIRELESS_LINK.get(), GlobalPos.of(level.dimension(), h.absolutePos(anchor)));

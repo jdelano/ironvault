@@ -28,10 +28,29 @@ public final class PatternRecipes {
     public record Crafted(ItemStack result, List<ItemStack> remainders) {
     }
 
+    /**
+     * The recipe last found for each result, tried first next time: finding a crafting recipe from scratch checks the
+     * grid against every crafting recipe in the game, and an Autocrafter with helpers asks for one per helper per tick.
+     * A hint is used only if its recipe takes the grid, and all of them are forgotten when the recipes are reloaded.
+     */
+    private static @Nullable Object hintsFor;
+    private static final java.util.Map<net.minecraft.world.item.Item, RecipeHolder<CraftingRecipe>> CRAFTING_HINTS = new java.util.HashMap<>();
+    private static final java.util.Map<net.minecraft.world.item.Item, RecipeHolder<SmithingRecipe>> SMITHING_HINTS = new java.util.HashMap<>();
+
+    private static void checkHints(Object manager) {
+        if (manager != hintsFor) {
+            hintsFor = manager;
+            CRAFTING_HINTS.clear();
+            SMITHING_HINTS.clear();
+        }
+    }
+
     /** One craft of the pattern with these items in its slots, or null if its recipe doesn't take them. */
     public static @Nullable Crafted craft(PatternData pattern, List<ItemStack> grid, ServerLevel level) {
         if (pattern.processing()) return null;
         var manager = level.getServer().getRecipeManager();
+        checkHints(manager);
+        net.minecraft.world.item.Item makes = pattern.output().getItem();
         switch (pattern.kind()) {
             case STONECUTTING -> {
                 SingleRecipeInput input = new SingleRecipeInput(slot(grid, 0));
@@ -44,15 +63,21 @@ public final class PatternRecipes {
             }
             case SMITHING -> {
                 SmithingRecipeInput input = new SmithingRecipeInput(slot(grid, 0), slot(grid, 1), slot(grid, 2));
-                Optional<RecipeHolder<SmithingRecipe>> holder = manager.getRecipeFor(RecipeType.SMITHING, input, level);
+                RecipeHolder<SmithingRecipe> hint = SMITHING_HINTS.get(makes);
+                Optional<RecipeHolder<SmithingRecipe>> holder = hint != null ? manager.getRecipeFor(RecipeType.SMITHING, input, level, hint)
+                        : manager.getRecipeFor(RecipeType.SMITHING, input, level);
                 if (holder.isEmpty()) return null;
-                ItemStack result = holder.get().value().assemble(input);
-                return result.isEmpty() ? null : new Crafted(result, List.of());
+                SMITHING_HINTS.put(makes, holder.get());
+                ItemStack made = holder.get().value().assemble(input);
+                return made.isEmpty() ? null : new Crafted(made, List.of());
             }
             default -> {
                 CraftingInput input = CraftingInput.of(3, 3, grid);
-                Optional<RecipeHolder<CraftingRecipe>> holder = manager.getRecipeFor(RecipeType.CRAFTING, input, level);
+                RecipeHolder<CraftingRecipe> hint = CRAFTING_HINTS.get(makes);
+                Optional<RecipeHolder<CraftingRecipe>> holder = hint != null ? manager.getRecipeFor(RecipeType.CRAFTING, input, level, hint)
+                        : manager.getRecipeFor(RecipeType.CRAFTING, input, level);
                 if (holder.isEmpty()) return null;
+                CRAFTING_HINTS.put(makes, holder.get());
                 return new Crafted(holder.get().value().assemble(input), holder.get().value().getRemainingItems(input));
             }
         }

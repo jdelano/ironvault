@@ -245,33 +245,14 @@ public class LevelEmitterPart extends Part implements MenuProvider {
 
     /** Whether a running job on the network still has some of {@code resource} to make, or waits for it to come back. */
     private static boolean crafting(StorageNetwork network, net.neoforged.neoforge.transfer.resource.Resource resource) {
-        for (dev.ironvault.crafting.AutocrafterBlockEntity crafter : network.autocrafters()) {
-            var it = crafter.jobs().iterator();
-            if (!it.hasNext()) continue;
-            dev.ironvault.crafting.CraftingJob job = it.next();
-            if (job.isFinished()) continue;
-            if (job.awaited(resource) > 0) return true;
-            for (int i = job.stepIndex(); i < job.stepCount(); i++) {
-                dev.ironvault.crafting.CraftingJob.StepState step = job.step(i);
-                if (step.done() < step.crafts() && step.pattern().mainOutput().equals(resource)) return true;
-            }
-        }
-        return false;
+        return network.isCrafting(resource);
     }
 
     /** To craft: whether a job waits on this emitter for what it makes. */
     private boolean asked(StorageNetwork network) {
         dev.ironvault.crafting.PatternData pattern = craftPattern();
         if (pattern == null || level() == null) return false;
-        net.minecraft.core.GlobalPos here = net.minecraft.core.GlobalPos.of(level().dimension(), host.getBlockPos());
-        for (dev.ironvault.crafting.AutocrafterBlockEntity crafter : network.autocrafters()) {
-            for (dev.ironvault.crafting.CraftingJob job : crafter.jobs()) {
-                for (dev.ironvault.crafting.CraftingJob.Machine m : job.machines()) {
-                    if (m.pos().equals(here) && m.step() < job.stepCount() && job.step(m.step()).pattern().equals(pattern)) return true;
-                }
-            }
-        }
-        return false;
+        return network.machineAsked(net.minecraft.core.GlobalPos.of(level().dimension(), host.getBlockPos()), pattern);
     }
 
     @Override

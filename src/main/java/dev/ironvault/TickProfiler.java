@@ -49,6 +49,20 @@ public final class TickProfiler {
         if (begin != 0L) add(key, System.nanoTime() - begin);
     }
 
+    /**
+     * Java garbage collection since the last call, kept with Iron Vault's times in the slowest ticks (not in the totals):
+     * a collection pauses whatever code is running, and shows up as that code's time.
+     */
+    public static void noteGc(long millis) {
+        if (enabled && millis > 0) current.merge("Java garbage collection (pausing everything)", millis * 1_000_000, Long::sum);
+    }
+
+    /** Counts {@code n} things under {@code key}, with no time (shown as its calls a tick). */
+    public static void count(Object key, int n) {
+        if (!enabled) return;
+        STATS.computeIfAbsent(key, k -> new long[2])[1] += n;
+    }
+
     private static void add(Object key, long nanos) {
         long[] s = STATS.computeIfAbsent(key, k -> new long[2]);
         s[0] += nanos;

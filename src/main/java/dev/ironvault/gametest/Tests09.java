@@ -641,6 +641,10 @@ final class Tests09 {
         powered(h, new BlockPos(1, 1, 2));
         var second = h.getBlockEntity(secondPos, dev.ironvault.crafting.PatternProviderBlockEntity.class);
         for (int i = 0; i < 3; i++) second.logic().accelerator().cards().setItem(i, new ItemStack(ModItems.ACCELERATOR_CARD.get()));
+        // Iron Vault's own generators beside it are never sped up (an accelerated Solar Panel could make free power)
+        h.setBlock(new BlockPos(0, 2, 0), ModBlocks.SOLAR_PANEL.get());
+        h.setBlock(new BlockPos(0, 0, 0), ModBlocks.POTATO_BATTERY.get());
+        h.assertFalse(dev.ironvault.power.Accelerator.accelerable(ModBlocks.COAL_GENERATOR.get().defaultBlockState()), "a Coal Generator isn't sped up");
         h.startSequence()
                 .thenIdle(5)
                 .thenExecute(() -> h.assertValueEqual(provider.energyUpkeep(), 1 + 7 * dev.ironvault.Config.acceleratorFePerTick(),

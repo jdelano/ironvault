@@ -283,6 +283,42 @@ public class CraftingJob {
         this.helpers = helpers;
     }
 
+    /** Spare Autocrafters that worked on this job since its owner's last operation (not saved). */
+    private int helpedSince;
+
+    /** How many spare Autocrafters worked on it since this was last asked; the owner asks once per operation. */
+    public int takeHelpers() {
+        int n = helpedSince;
+        helpedSince = 0;
+        return n;
+    }
+
+    /**
+     * A spare Autocrafter's turn on this job, in its own operation: like a helper in {@link #tick}, up to its crafts on
+     * each of as many steps as it has lanes, the current step topped up from storage and later ones only from what's
+     * in hand. @return the first step it worked on, or -1 if it found nothing to do.
+     */
+    public int help(ServerLevel level, StorageNetwork network, Worker worker, CraftingMemory memory) {
+        int first = -1;
+        int lanes = worker.lanes();
+        for (int i = stepIndex; i < steps.size() && lanes > 0; i++) {
+            if (finished(i)) continue;
+            boolean current = i == stepIndex;
+            int done = 0;
+            while (done < worker.crafts() && !finished(i)) {
+                int got = attemptMany(level, network, i, memory, current, worker.crafts() - done);
+                if (got == 0) break;
+                done += got;
+            }
+            if (done == 0) continue;
+            lanes--;
+            if (first < 0) first = i;
+        }
+        advance();
+        if (first >= 0) helpedSince++;
+        return first;
+    }
+
     /**
      * The status to show: a job whose processing results are still out is waiting for its machines, even when
      * its next step lacks ingredients (they are those results) or every machine is full (they are busy with it).
@@ -497,6 +533,7 @@ public class CraftingJob {
             return n;
         }
         if (pattern.processing() || pattern.substitutes()) {
+            long profile = dev.ironvault.TickProfiler.begin();
             int done = 0;
             while (done < max && !finished(index)) {
                 Attempt result = attempt(level, network, index, memory, topUp);
@@ -506,6 +543,8 @@ public class CraftingJob {
                 }
                 done++;
             }
+            dev.ironvault.TickProfiler.end(pattern.processing() ? "job: batches to machines, one at a time" : "job: crafts with substitutes, one at a time", profile);
+            dev.ironvault.TickProfiler.count("job: batches and crafts one at a time (count)", done);
             return done;
         }
         int n = Math.min(max, step.crafts() - step.done());
@@ -563,8 +602,11 @@ public class CraftingJob {
         }
         if (step.pattern().processing()) {
             GlobalPos machine = null;
-            for (PatternProviderLogic p : network.patternProviders()) {
-                if (p.hasPattern(step.pattern()) && (machine = p.push(step.pattern())) != null) break;
+            // Providers whose machines had no room earlier this tick aren't asked again until the next
+            for (PatternProviderLogic p : network.providersWith(step.pattern())) {
+                if (network.hadNoRoom(p, step.pattern())) continue;
+                if ((machine = p.push(step.pattern())) != null) break;
+                network.noteNoRoom(p, step.pattern());
             }
             if (machine == null && step.pattern().ingredients().isEmpty()) machine = network.emitToCraft(step.pattern());
             if (machine == null) return Attempt.NO_MACHINE;

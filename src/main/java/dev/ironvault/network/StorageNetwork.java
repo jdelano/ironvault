@@ -666,6 +666,26 @@ public class StorageNetwork {
         return autocrafterList;
     }
 
+    private long helpAt = Long.MIN_VALUE;
+    private final List<dev.ironvault.crafting.AutocrafterBlockEntity> wantingHelp = new ArrayList<>();
+
+    /**
+     * The Autocrafters on the network whose running job still has steps to work, as of the first time this is asked in a
+     * game tick: spare Autocrafters pick one of their jobs to help with.
+     */
+    public List<dev.ironvault.crafting.AutocrafterBlockEntity> jobsWantingHelp() {
+        long now = level.getGameTime();
+        if (helpAt != now || !valid) {
+            helpAt = now;
+            wantingHelp.clear();
+            for (dev.ironvault.crafting.AutocrafterBlockEntity a : autocrafters()) {
+                var it = a.jobs().iterator();
+                if (it.hasNext() && !it.next().stepsDone()) wantingHelp.add(a);
+            }
+        }
+        return wantingHelp;
+    }
+
     /**
      * Whether any Autocrafter on the network has a job waiting behind its running one, as of the first time this is asked
      * in a game tick: idle Autocrafters look for one to take over only then.
@@ -683,6 +703,108 @@ public class StorageNetwork {
             }
         }
         return queuedJobs;
+    }
+
+    private long craftingAt = Long.MIN_VALUE;
+    private long askedAt = Long.MIN_VALUE;
+    private final Map<net.neoforged.neoforge.transfer.resource.Resource, Boolean> craftingNow = new HashMap<>();
+    private final Map<net.minecraft.core.GlobalPos, List<dev.ironvault.crafting.PatternData>> machinesAsked = new HashMap<>();
+
+    /**
+     * Whether a running job on the network still has some of {@code resource} to make, or waits for it to come back;
+     * the answer for each resource is kept for the rest of the game tick (Level Emitters set to "while crafting").
+     */
+    public boolean isCrafting(net.neoforged.neoforge.transfer.resource.Resource resource) {
+        long now = level.getGameTime();
+        if (craftingAt != now || !valid) {
+            craftingAt = now;
+            craftingNow.clear();
+        }
+        Boolean known = craftingNow.get(resource);
+        if (known != null) return known;
+        boolean crafting = false;
+        search:
+        for (dev.ironvault.crafting.AutocrafterBlockEntity crafter : autocrafters()) {
+            // Only an Autocrafter's running job is crafting: the ones queued behind it haven't started
+            var it = crafter.jobs().iterator();
+            if (!it.hasNext()) continue;
+            dev.ironvault.crafting.CraftingJob job = it.next();
+            if (job.isFinished()) continue;
+            if (job.awaited(resource) > 0) {
+                crafting = true;
+                break;
+            }
+            for (int i = job.stepIndex(); i < job.stepCount(); i++) {
+                dev.ironvault.crafting.CraftingJob.StepState step = job.step(i);
+                if (step.done() < step.crafts() && step.pattern().mainOutput().equals(resource)) {
+                    crafting = true;
+                    break search;
+                }
+            }
+        }
+        craftingNow.put(resource, crafting);
+        return crafting;
+    }
+
+    /**
+     * Whether a job waits on the machine at {@code pos} for a step made by {@code pattern}, as of the first time this is
+     * asked in a game tick (Level Emitters set to "to craft").
+     */
+    public boolean machineAsked(net.minecraft.core.GlobalPos pos, dev.ironvault.crafting.PatternData pattern) {
+        long now = level.getGameTime();
+        if (askedAt != now || !valid) {
+            askedAt = now;
+            machinesAsked.clear();
+            for (dev.ironvault.crafting.AutocrafterBlockEntity crafter : autocrafters()) {
+                for (dev.ironvault.crafting.CraftingJob job : crafter.jobs()) {
+                    for (dev.ironvault.crafting.CraftingJob.Machine m : job.machines()) {
+                        if (m.step() < job.stepCount()) machinesAsked.computeIfAbsent(m.pos(), k -> new ArrayList<>()).add(job.step(m.step()).pattern());
+                    }
+                }
+            }
+        }
+        List<dev.ironvault.crafting.PatternData> asked = machinesAsked.get(pos);
+        return asked != null && asked.contains(pattern);
+    }
+
+    private long providersAt = Long.MIN_VALUE;
+    private List<dev.ironvault.crafting.PatternProviderLogic> providerList = List.of();
+    private final Map<dev.ironvault.crafting.PatternData, List<dev.ironvault.crafting.PatternProviderLogic>> providersByPattern = new HashMap<>();
+    private final Map<dev.ironvault.crafting.PatternData, Set<dev.ironvault.crafting.PatternProviderLogic>> noRoom = new HashMap<>();
+
+    private void refreshProviders() {
+        long now = level.getGameTime();
+        if (providersAt == now && valid) return;
+        providersAt = now;
+        providerList = patternProviders();
+        providersByPattern.clear();
+        noRoom.clear();
+    }
+
+    /**
+     * The Pattern Providers on the network that hold {@code pattern}, as of the first time it is asked in a game tick:
+     * a job sending batches to machines looks here rather than through every provider for each batch.
+     */
+    public List<dev.ironvault.crafting.PatternProviderLogic> providersWith(dev.ironvault.crafting.PatternData pattern) {
+        refreshProviders();
+        return providersByPattern.computeIfAbsent(pattern, key -> {
+            List<dev.ironvault.crafting.PatternProviderLogic> list = new ArrayList<>();
+            for (dev.ironvault.crafting.PatternProviderLogic p : providerList) if (p.hasPattern(key)) list.add(p);
+            return list;
+        });
+    }
+
+    /** Whether {@code provider} had no machine with room for a batch of {@code pattern} earlier this game tick. */
+    public boolean hadNoRoom(dev.ironvault.crafting.PatternProviderLogic provider, dev.ironvault.crafting.PatternData pattern) {
+        refreshProviders();
+        Set<dev.ironvault.crafting.PatternProviderLogic> full = noRoom.get(pattern);
+        return full != null && full.contains(provider);
+    }
+
+    /** Notes that {@code provider} had no machine with room for a batch of {@code pattern}: it isn't asked again this tick. */
+    public void noteNoRoom(dev.ironvault.crafting.PatternProviderLogic provider, dev.ironvault.crafting.PatternData pattern) {
+        refreshProviders();
+        noRoom.computeIfAbsent(pattern, key -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>())).add(provider);
     }
 
     /** Every Pattern Provider on the network: blocks and cable parts. */

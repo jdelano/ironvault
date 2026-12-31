@@ -267,7 +267,7 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
         return playerSlotStart;
     }
 
-    protected @Nullable StorageNetwork network() {
+    public @Nullable StorageNetwork network() {
         return host == null ? null : host.getNetwork();
     }
 
