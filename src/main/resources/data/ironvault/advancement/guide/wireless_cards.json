@@ -36,12 +36,22 @@
       "conditions": {
         "items": [
           {
-            "items": "ironvault:pick_block_card"
+            "items": "ironvault:auto_stock_card"
           }
         ]
       }
     },
     "has_3": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ironvault:pick_block_card"
+          }
+        ]
+      }
+    },
+    "has_4": {
       "trigger": "minecraft:inventory_changed",
       "conditions": {
         "items": [
@@ -57,7 +67,8 @@
       "has_0",
       "has_1",
       "has_2",
-      "has_3"
+      "has_3",
+      "has_4"
     ]
   ],
   "parent": "ironvault:guide/wireless"

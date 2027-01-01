@@ -26,6 +26,11 @@ public class ItemUpgradeContainer extends SimpleContainer {
         return slot.stack(player);
     }
 
+    /** Where the terminal is kept. */
+    public dev.ironvault.item.TerminalSlot slot() {
+        return slot;
+    }
+
     public static SimpleContainer read(ItemStack stack) {
         SimpleContainer c = new SimpleContainer(dev.ironvault.item.WirelessTerminalItem.SLOTS);
         stack.getOrDefault(ModComponents.UPGRADES.get(), ItemContainerContents.EMPTY).copyInto(c.getItems());

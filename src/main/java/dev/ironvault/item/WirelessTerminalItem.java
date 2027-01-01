@@ -112,6 +112,13 @@ public class WirelessTerminalItem extends Item {
                 Component.translatable("gui.ironvault.wireless_cards")), buf -> buf.writeVarInt(slot.inventorySlot()));
     }
 
+    /** Opens the terminal's Auto-stock list (from the button under its cards). */
+    public static void openAutoStock(ServerPlayer player, TerminalSlot slot) {
+        if (!(slot.stack(player).getItem() instanceof WirelessTerminalItem item)) return;
+        player.openMenu(new SimpleMenuProvider((id, inv, p) -> new dev.ironvault.menu.AutoStockMenu(id, inv, slot, item),
+                Component.translatable("gui.ironvault.auto_stock")), buf -> buf.writeVarInt(slot.inventorySlot()));
+    }
+
     /** The inventory slot of what the player holds in that hand. */
     public static int slotOf(Player player, InteractionHand hand) {
         return hand == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : Inventory.SLOT_OFFHAND;

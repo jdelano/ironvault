@@ -37,17 +37,38 @@ public class WirelessCardsScreen extends IronvaultScreen<WirelessCardsMenu> {
                     }
                 }));
         magnetButton.visible = menu.hasCard(UpgradeItem.Type.MAGNET);
+        autoStockButton = addRenderableWidget(IconButton.tool(leftPos + dev.ironvault.menu.UpgradePanel.slotX(imageWidth) - 1,
+                topPos + dev.ironvault.menu.UpgradePanel.controlsY(WirelessTerminalItem.SLOTS), () -> Icons.AUTO_STOCK, () -> false,
+                () -> Component.translatable("gui.ironvault.auto_stock.open").append("\n")
+                        .append(Component.translatable("gui.ironvault.auto_stock.open.tooltip").withStyle(ChatFormatting.GRAY)),
+                b -> {
+                    if (menu.clickMenuButton(minecraft.player, GridMenu.BUTTON_AUTO_STOCK)) {
+                        minecraft.gameMode.handleInventoryButtonClick(menu.containerId, GridMenu.BUTTON_AUTO_STOCK);
+                    }
+                }));
+        placeAutoStockButton();
+    }
+
+    private @Nullable IconButton autoStockButton;
+
+    /** The Auto-stock button: under the magnet's, or in its place without a Magnet Card. */
+    private void placeAutoStockButton() {
+        if (autoStockButton == null) return;
+        autoStockButton.visible = menu.hasCard(UpgradeItem.Type.AUTO_STOCK);
+        autoStockButton.setY(topPos + dev.ironvault.menu.UpgradePanel.controlsY(WirelessTerminalItem.SLOTS)
+                + (menu.hasCard(UpgradeItem.Type.MAGNET) ? 20 : 0));
     }
 
     @Override
     protected int upgradePanelExtra() {
-        return menu.hasCard(UpgradeItem.Type.MAGNET) ? 20 : 0;
+        return (menu.hasCard(UpgradeItem.Type.MAGNET) ? 20 : 0) + (menu.hasCard(UpgradeItem.Type.AUTO_STOCK) ? 20 : 0);
     }
 
     @Override
     protected void containerTick() {
         super.containerTick();
         if (magnetButton != null) magnetButton.visible = menu.hasCard(UpgradeItem.Type.MAGNET);
+        placeAutoStockButton();
     }
 
     private String[] magnetIcon() {

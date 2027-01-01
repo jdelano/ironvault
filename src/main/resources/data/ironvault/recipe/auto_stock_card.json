@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "ironvault:restock_card",
+    "minecraft:comparator",
+    "#c:chests"
+  ],
+  "result": {
+    "id": "ironvault:auto_stock_card"
+  }
+}

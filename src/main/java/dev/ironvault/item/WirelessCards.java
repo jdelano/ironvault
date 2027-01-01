@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -27,6 +28,8 @@ import org.jspecify.annotations.Nullable;
  * <ul>
  *   <li>Magnet Card: pulls dropped items within {@link #MAGNET_RANGE} blocks into the inventory or the network.</li>
  *   <li>Restock Card: keeps stackable hotbar stacks full from the network.</li>
+ *   <li>Auto-stock Card: keeps set amounts of listed items anywhere in the inventory, and can send what's over them
+ *   back.</li>
  *   <li>Pick Block Card: pick block takes the block from the network when it isn't in the inventory.</li>
  * </ul>
  * The Universal Card is handled by {@link WirelessTerminalItem} when the terminal opens.
@@ -109,6 +112,10 @@ public final class WirelessCards {
             ItemStack terminal = find(player, UpgradeItem.Type.RESTOCK);
             if (!terminal.isEmpty()) restock(player, terminal);
         }
+        if (time % RESTOCK_INTERVAL == 5 && !player.hasInfiniteMaterials() && player.containerMenu == player.inventoryMenu) {
+            ItemStack terminal = find(player, UpgradeItem.Type.AUTO_STOCK);
+            if (!terminal.isEmpty()) autoStock(player, terminal);
+        }
     }
 
     /** Pulls nearby items: into the inventory, or (network mode, when in range) straight into storage. */
@@ -161,14 +168,18 @@ public final class WirelessCards {
         }
     }
 
-    /** Tops up stackable hotbar stacks from the network. */
+    /**
+     * Tops up stackable hotbar stacks from the network. Items an Auto-stock Card keeps are left to it, so the two don't
+     * fill and empty the same stack in turn.
+     */
     public static void restock(ServerPlayer player, ItemStack terminal) {
         StorageNetwork network = null;
         boolean changed = false;
         Inventory inventory = player.getInventory();
+        AutoStockList kept = autoStockList(find(player, UpgradeItem.Type.AUTO_STOCK));
         for (int i = 0; i < Inventory.getSelectionSize(); i++) {
             ItemStack stack = inventory.getItem(i);
-            if (stack.isEmpty() || stack == terminal || !stack.isStackable()) continue;
+            if (stack.isEmpty() || stack == terminal || !stack.isStackable() || lists(kept, stack)) continue;
             int missing = stack.getMaxStackSize() - stack.getCount();
             if (missing <= 0) continue;
             if (network == null) {
@@ -182,6 +193,100 @@ public final class WirelessCards {
             }
         }
         if (changed) player.inventoryMenu.broadcastChanges();
+    }
+
+    /** A terminal's Auto-stock list (empty for none, or for no terminal). */
+    public static AutoStockList autoStockList(ItemStack terminal) {
+        return terminal.isEmpty() ? AutoStockList.EMPTY : terminal.getOrDefault(dev.ironvault.setup.ModComponents.AUTO_STOCK.get(), AutoStockList.EMPTY);
+    }
+
+    private static boolean lists(AutoStockList list, ItemStack stack) {
+        for (ItemStack item : list.itemList()) if (!item.isEmpty() && ItemStack.isSameItemSameComponents(item, stack)) return true;
+        return false;
+    }
+
+    /**
+     * Keeps the amounts an Auto-stock list sets: what the inventory (main inventory, hotbar and off hand) holds of each
+     * listed item under its amount comes from the network, as far as it has it and the inventory has room; with "send
+     * extras" on, what's over it goes back to the network, from the main inventory first and the held stack last. Items
+     * match exactly (damage, enchantments, name).
+     */
+    public static void autoStock(ServerPlayer player, ItemStack terminal) {
+        AutoStockList list = autoStockList(terminal);
+        if (list.isEmpty()) return;
+        StorageNetwork network = null;
+        boolean changed = false;
+        Inventory inventory = player.getInventory();
+        List<ItemStack> items = list.itemList();
+        for (int e = 0; e < items.size(); e++) {
+            ItemStack item = items.get(e);
+            if (item.isEmpty()) continue;
+            int want = list.amount(e);
+            int have = 0;
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                if (isArmor(i)) continue;
+                ItemStack stack = inventory.getItem(i);
+                if (stack != terminal && ItemStack.isSameItemSameComponents(stack, item)) have += stack.getCount();
+            }
+            if (have == want || have > want && !list.returnExtras()) continue;
+            if (network == null) {
+                network = network(player, terminal);
+                if (network == null) return;
+            }
+            if (have < want) {
+                int take = Math.min(want - have, room(inventory, item));
+                if (take <= 0) continue;
+                long got = network.extract(ItemResource.of(item), take, false);
+                if (got <= 0) continue;
+                ItemStack given = item.copyWithCount((int) got);
+                inventory.add(given);
+                // What didn't fit after all goes back
+                if (!given.isEmpty()) network.insert(ItemResource.of(given), given.getCount(), false);
+                changed = true;
+            } else {
+                int extra = have - want;
+                for (int i : returnOrder(inventory)) {
+                    if (extra <= 0) break;
+                    ItemStack stack = inventory.getItem(i);
+                    if (stack == terminal || !ItemStack.isSameItemSameComponents(stack, item)) continue;
+                    int n = Math.min(extra, stack.getCount());
+                    int stored = (int) network.insert(ItemResource.of(stack), n, false);
+                    if (stored <= 0) break;
+                    stack.shrink(stored);
+                    extra -= stored;
+                    changed = true;
+                }
+            }
+        }
+        if (changed) player.inventoryMenu.broadcastChanges();
+    }
+
+    private static boolean isArmor(int slot) {
+        return slot >= Inventory.INVENTORY_SIZE && slot != Inventory.SLOT_OFFHAND;
+    }
+
+    /** How many of an item the main inventory and hotbar can still take: room in its stacks, and empty slots. */
+    private static int room(Inventory inventory, ItemStack item) {
+        int room = 0;
+        int max = item.getMaxStackSize();
+        for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.isEmpty()) room += max;
+            else if (ItemStack.isSameItemSameComponents(stack, item)) room += Math.max(0, Math.min(max, stack.getMaxStackSize()) - stack.getCount());
+        }
+        return room;
+    }
+
+    /** Where extras are taken from: the main inventory from its end, then the hotbar, the held stack, the off hand. */
+    private static int[] returnOrder(Inventory inventory) {
+        int selected = inventory.getSelectedSlot();
+        int[] order = new int[Inventory.INVENTORY_SIZE + 1];
+        int k = 0;
+        for (int i = Inventory.INVENTORY_SIZE - 1; i >= Inventory.getSelectionSize(); i--) order[k++] = i;
+        for (int i = Inventory.getSelectionSize() - 1; i >= 0; i--) if (i != selected) order[k++] = i;
+        order[k++] = selected;
+        order[k] = Inventory.SLOT_OFFHAND;
+        return order;
     }
 
     /**

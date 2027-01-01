@@ -149,6 +149,8 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
     private int magnetMode;
     /** Cycles the Magnet Card's mode on the terminal the player holds. */
     public static final int BUTTON_MAGNET = 100;
+    /** Opens the terminal's Auto-stock list. */
+    public static final int BUTTON_AUTO_STOCK = 101;
 
     public boolean hasCard(UpgradeItem.Type type) {
         return upgrades != null && UpgradeItem.count(upgrades, type) > 0;
@@ -161,6 +163,12 @@ public class GridMenu extends AbstractContainerMenu implements TerminalMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (id == BUTTON_AUTO_STOCK && hasCard(UpgradeItem.Type.AUTO_STOCK)) {
+            if (upgrades instanceof ItemUpgradeContainer c && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                dev.ironvault.item.WirelessTerminalItem.openAutoStock(sp, c.slot());
+            }
+            return true;
+        }
         if (id != BUTTON_MAGNET || !hasCard(UpgradeItem.Type.MAGNET)) return false;
         if (upgrades instanceof ItemUpgradeContainer c) {
             ItemStack terminal = c.stack();

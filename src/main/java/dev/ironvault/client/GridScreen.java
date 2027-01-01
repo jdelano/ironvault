@@ -191,6 +191,16 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
                         }
                     }));
             magnetButton.visible = menu.hasCard(UpgradeItem.Type.MAGNET);
+            autoStockButton = addRenderableWidget(IconButton.tool(leftPos + GridMenu.sideSlotX(imageWidth) - 1,
+                    topPos + GridMenu.UPGRADE_Y + menu.sideSlotCount() * 18 + 2, () -> dev.ironvault.client.widget.Icons.AUTO_STOCK, () -> false,
+                    () -> Component.translatable("gui.ironvault.auto_stock.open").append("\n")
+                            .append(Component.translatable("gui.ironvault.auto_stock.open.tooltip").withStyle(ChatFormatting.GRAY)),
+                    b -> {
+                        if (menu.clickMenuButton(minecraft.player, GridMenu.BUTTON_AUTO_STOCK)) {
+                            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, GridMenu.BUTTON_AUTO_STOCK);
+                        }
+                    }));
+            placeAutoStockButton();
         }
         draggingThumb = false;
         heldArrow = 0;
@@ -333,10 +343,24 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
         return magnetButton != null && magnetButton.visible;
     }
 
+    private @Nullable IconButton autoStockButton;
+
+    /** The Auto-stock button: under the magnet's, or in its place without a Magnet Card. */
+    private void placeAutoStockButton() {
+        if (autoStockButton == null) return;
+        autoStockButton.visible = menu.hasCard(UpgradeItem.Type.AUTO_STOCK);
+        autoStockButton.setY(topPos + GridMenu.UPGRADE_Y + menu.sideSlotCount() * 18 + 2 + (showsMagnet() ? 20 : 0));
+    }
+
+    private boolean showsAutoStock() {
+        return autoStockButton != null && autoStockButton.visible;
+    }
+
     @Override
     protected void containerTick() {
         super.containerTick();
         if (magnetButton != null) magnetButton.visible = menu.hasCard(UpgradeItem.Type.MAGNET);
+        placeAutoStockButton();
         if (heldArrow != 0 && ++heldTicks > REPEAT_DELAY) scrollRow = Mth.clamp(scrollRow + heldArrow, 0, maxScroll());
         // Pull changes made in the recipe viewer's search bar into the terminal while sync is on
         if (!ClientConfig.jeiSync() || !SearchSync.available()) return;
@@ -518,7 +542,7 @@ public class GridScreen<T extends GridMenu> extends IronvaultScreen<T> {
     /** The Magnet Card's mode button under the cards in the upgrade panel (wireless terminals, Vault Chest). */
     @Override
     protected int upgradePanelExtra() {
-        return showsMagnet() ? 20 : 0;
+        return (showsMagnet() ? 20 : 0) + (showsAutoStock() ? 20 : 0);
     }
 
     // --------------------------------------------------------------- drawing

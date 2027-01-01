@@ -22,7 +22,6 @@ Nothing left from the survey.
 
 ## Wireless and terminals
 
-- **Auto-stock:** keeps set amounts in your whole inventory. Restock only refills the hotbar. (S)
 - **View cells:** preset terminal filters. (S)
 
 ## Power
@@ -76,7 +75,7 @@ and to craft (a job's request runs a farm by redstone); Infinite Cobblestone and
 Vault; Quantum and Singularity disks (64M and 256M items); Disk Drives and Pattern Providers keep their contents when
 broken, with their settings (packing tape itself is left to other mods). The combined import/export bus from the
 survey is the Advanced Interface, which pushes into and pulls from the machine beside it per entry. The Accelerator Card
-(machines at 2x, 4x or 8x for FE, with a server config and an exclude tag). Storage and Conversion Monitors. The Vacuum.
+(machines at 2x, 4x or 8x for FE, with a server config and an exclude tag). Storage and Conversion Monitors. The Vacuum. The Auto-stock Card.
 
 ## Done since the 0.5 add-on survey
 

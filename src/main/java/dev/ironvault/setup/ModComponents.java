@@ -55,6 +55,10 @@ public final class ModComponents {
     public static final Supplier<DataComponentType<Integer>> MAGNET_MODE = COMPONENTS.registerComponentType("magnet_mode",
             b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
 
+    /** What a wireless terminal's Auto-stock Card keeps in the player's inventory. */
+    public static final Supplier<DataComponentType<dev.ironvault.item.AutoStockList>> AUTO_STOCK = COMPONENTS.registerComponentType("auto_stock",
+            b -> b.persistent(dev.ironvault.item.AutoStockList.CODEC).networkSynchronized(dev.ironvault.item.AutoStockList.STREAM_CODEC));
+
     /** The tab a wireless terminal with a Universal Card shows. */
     public static final Supplier<DataComponentType<dev.ironvault.menu.TerminalKind>> TERMINAL_TAB = COMPONENTS.registerComponentType("terminal_tab",
             b -> b.persistent(dev.ironvault.menu.TerminalKind.CODEC).networkSynchronized(

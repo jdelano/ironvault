@@ -34,6 +34,7 @@ public final class SlotGhosts {
             case REDSTONE -> ModItems.REDSTONE_CARD.get();
             case MAGNET -> ModItems.MAGNET_CARD.get();
             case RESTOCK -> ModItems.RESTOCK_CARD.get();
+            case AUTO_STOCK -> ModItems.AUTO_STOCK_CARD.get();
             case PICK_BLOCK -> ModItems.PICK_BLOCK_CARD.get();
             case UNIVERSAL -> ModItems.UNIVERSAL_CARD.get();
             case CHARGING -> ModItems.CHARGING_CARD.get();

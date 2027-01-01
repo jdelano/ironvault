@@ -42,5 +42,5 @@ says (`~sharpness` finds swords and books with Sharpness). Double quotes keep wo
 
 Sneak-use a **Wireless Terminal** on any network block to link it, then use it within range of a **Wireless Antenna**
 on that network (64 blocks, more with Range Upgrades; a Dimensional Upgrade removes the limit). Its card slots take
-the [wireless cards](upgrades.md): Magnet, Restock, Pick Block, Charging and Universal. There are wireless versions of
+the [wireless cards](upgrades.md): Magnet, Restock, Auto-stock, Pick Block, Charging and Universal. There are wireless versions of
 every terminal, and a key you can bind to open yours.

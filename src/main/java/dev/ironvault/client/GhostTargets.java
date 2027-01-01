@@ -77,6 +77,18 @@ public final class GhostTargets {
                 if (menu.isBreaker() || !menu.isVacuum() && !BlockPlacerPart.placeable(one)) yield List.of();
                 yield row(s, one, BlockPlacerPart.FILTER_SLOTS, WorldPartMenu.FILTER_X, menu.rowY(), menu.containerId, menu::setFilter);
             }
+            case AutoStockScreen s -> {
+                dev.ironvault.menu.AutoStockMenu menu = s.getMenu();
+                if (one.isEmpty()) yield List.of();
+                List<Target> targets = new ArrayList<>();
+                for (int i = 0; i < dev.ironvault.item.AutoStockList.SIZE; i++) {
+                    int entry = i;
+                    Rect2i area = new Rect2i(s.getGuiLeft() + dev.ironvault.menu.AutoStockMenu.GRID_X + (i % dev.ironvault.menu.AutoStockMenu.COLUMNS) * 18,
+                            s.getGuiTop() + dev.ironvault.menu.AutoStockMenu.GRID_Y + (i / dev.ironvault.menu.AutoStockMenu.COLUMNS) * 18, 16, 16);
+                    targets.add(new Target(area, () -> ClientPacketDistributor.sendToServer(new SetFilterPayload(menu.containerId, entry, one.copy()))));
+                }
+                yield targets;
+            }
             case LevelEmitterScreen s -> {
                 LevelEmitterMenu menu = s.getMenu();
                 if (either.isEmpty()) yield List.of();

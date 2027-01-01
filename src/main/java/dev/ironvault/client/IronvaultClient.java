@@ -129,6 +129,7 @@ public class IronvaultClient {
         event.register(ModMenus.WORLD_PART.get(), WorldPartScreen::new);
         event.register(ModMenus.ANTENNA.get(), AntennaScreen::new);
         event.register(ModMenus.WIRELESS_CARDS.get(), WirelessCardsScreen::new);
+        event.register(ModMenus.AUTO_STOCK.get(), AutoStockScreen::new);
         event.register(ModMenus.WIRELESS_HUB.get(), WirelessHubScreen::new);
         event.register(ModMenus.AUTOCRAFTER.get(), AutocrafterScreen::new);
         event.register(ModMenus.JOB_REQUESTER.get(), JobRequesterScreen::new);

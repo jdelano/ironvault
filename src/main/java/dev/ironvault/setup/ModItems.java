@@ -256,6 +256,8 @@ public final class ModItems {
             p -> new UpgradeItem(p, UpgradeItem.Type.MAGNET), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> RESTOCK_CARD = ITEMS.registerItem("restock_card",
             p -> new UpgradeItem(p, UpgradeItem.Type.RESTOCK), p -> p.stacksTo(16));
+    public static final DeferredItem<UpgradeItem> AUTO_STOCK_CARD = ITEMS.registerItem("auto_stock_card",
+            p -> new UpgradeItem(p, UpgradeItem.Type.AUTO_STOCK), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> PICK_BLOCK_CARD = ITEMS.registerItem("pick_block_card",
             p -> new UpgradeItem(p, UpgradeItem.Type.PICK_BLOCK), p -> p.stacksTo(16));
     public static final DeferredItem<UpgradeItem> CHARGING_CARD = ITEMS.registerItem("charging_card",

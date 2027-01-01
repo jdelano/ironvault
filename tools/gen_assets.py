@@ -1155,6 +1155,13 @@ def tex_card(name, accent, symbol):
         d.line([12, 6, 12, 10], fill=rgb("#F4F1E6"))
         img.putpixel((11, 7), rgb("#F4F1E6"))
         img.putpixel((13, 7), rgb("#F4F1E6"))
+    elif symbol == "autostock":
+        # An arrow down into a tray: items arrive where they're wanted
+        d.line([10, 5, 10, 8], fill=rgb("#F4F1E6"))
+        d.line([9, 7, 11, 7], fill=rgb("#F4F1E6"))
+        d.line([8, 10, 12, 10], fill=rgb("#F4F1E6"))
+        img.putpixel((8, 9), rgb("#F4F1E6"))
+        img.putpixel((12, 9), rgb("#F4F1E6"))
     elif symbol == "pick":
         # A crosshair over a small block
         d.rectangle([9, 6, 11, 8], fill=rgb("#8B6A3E"), outline=rgb("#F4F1E6"))
@@ -1347,6 +1354,7 @@ def textures():
     tex_card("accelerator_card", "#E8603A", "accelerator")
     tex_card("magnet_card", "#C9CBD0", "magnet")
     tex_card("restock_card", "#E8C04A", "restock")
+    tex_card("auto_stock_card", "#7FB3FF", "autostock")
     tex_card("pick_block_card", "#4FD1E8", "pick")
     tex_card("universal_card", "#7A3FB0", "universal")
     tex_card("charging_card", "#3FD18A", "charging")
@@ -1889,7 +1897,7 @@ def models():
                  "stellar_storage_chip", "galactic_storage_chip", "cosmic_storage_chip", "quantum_storage_chip", "singularity_storage_chip",
                  "range_upgrade", "dimensional_upgrade", "speed_upgrade", "stack_upgrade", "link_upgrade", "redstone_card", "wireless_crafting_terminal",
                  "wireless_pattern_terminal", "wireless_pattern_access_terminal", "wireless_crafting_status_terminal", "wireless_universal_terminal",
-                 "magnet_card", "restock_card", "pick_block_card", "universal_card", "autocrafting_card", "charging_card",
+                 "magnet_card", "restock_card", "auto_stock_card", "pick_block_card", "universal_card", "autocrafting_card", "charging_card",
                  "facade", "blank_pattern", "encoded_pattern", "fluid_disk_housing", "chemical_disk_housing", "autocrafter_upgrade_kit",
                  "energy_disk_housing", "energy_card", "accelerator_card", "network_visualizer", "pattern_editor",
                  "portable_vault"]:
@@ -2373,6 +2381,9 @@ def recipes():
     E = "minecraft:ender_pearl"
     shaped("magnet_card", ["IRI", "ECE", "IRI"], {"I": I, "R": R, "E": E, "C": C}, category="misc")
     shaped("restock_card", ["IHI", "RCR", "IHI"], {"I": I, "H": "minecraft:hopper", "R": R, "C": C}, category="misc")
+    # Auto-stock Card: a Restock Card that counts (a comparator) and reaches the whole inventory (a chest)
+    shapeless("auto_stock_card", [m("restock_card"), "minecraft:comparator", "#c:chests"], category="misc")
+    RECIPES.extend(["auto_stock_card"])
     shaped("pick_block_card", [" S ", "RCR", " E "], {"S": "minecraft:spyglass", "R": R, "C": C, "E": E}, category="misc")
     shaped("universal_card", [" U ", "ECE", " R "], {"U": m("universal_terminal"), "E": E, "C": C, "R": R}, category="misc")
     # Autocrafting Card: within reach once there's a network: paper, redstone, a circuit and a crafting table
@@ -2467,8 +2478,8 @@ GUIDE = [
      "Combine the Crafting, Pattern Encoding, Pattern Access and Crafting Status Terminals into a Universal Terminal."),
     ("wireless", "terminal", "wireless_terminal", [m("wireless_terminal")], "Pocket Vault",
      "Craft a Wireless Terminal and a Wireless Antenna. Sneak-use the terminal on the network to bind it."),
-    ("wireless_cards", "wireless", "magnet_card", [m("magnet_card"), m("restock_card"), m("pick_block_card"), m("universal_card")],
-     "Feature Creep", "Craft an expansion card for your Wireless Terminal: Magnet, Restock, Pick Block or Universal."),
+    ("wireless_cards", "wireless", "magnet_card", [m("magnet_card"), m("restock_card"), m("auto_stock_card"), m("pick_block_card"), m("universal_card")],
+     "Feature Creep", "Craft an expansion card for your Wireless Terminal: Magnet, Restock, Auto-stock, Pick Block or Universal."),
     ("wireless_hub", "wireless", "wireless_hub", [m("wireless_hub"), m("advanced_wireless_hub")], "No Strings Attached",
      "Craft a Wireless Hub, then link Wireless Clients to it to join other networks to yours without cable."),
 ]
@@ -3100,6 +3111,7 @@ def build_lang():
         "gui.ironvault.upgrade_slot.takes": "Takes: %s",
         "item.ironvault.magnet_card": "Magnet Card",
         "item.ironvault.restock_card": "Restock Card",
+        "item.ironvault.auto_stock_card": "Auto-stock Card",
         "item.ironvault.pick_block_card": "Pick Block Card",
         "item.ironvault.universal_card": "Universal Card",
         "item.ironvault.charging_card": "Charging Card",
@@ -3108,6 +3120,17 @@ def build_lang():
         "gui.ironvault.magnet.inventory": "Magnet: into the inventory",
         "gui.ironvault.magnet.inventory.tooltip": "Items within 8 blocks fly to you. Click to send them to the network.",
         "gui.ironvault.magnet.network": "Magnet: into the network",
+        "gui.ironvault.auto_stock": "Auto-stock",
+        "gui.ironvault.auto_stock.label": "Keep in your inventory:",
+        "gui.ironvault.auto_stock.keep": "Keep",
+        "gui.ironvault.auto_stock.amount.tooltip": "How many to keep, from 0 to %s. The mouse wheel on an item changes it by 1, or by a stack with Shift.",
+        "gui.ironvault.auto_stock.hint": "Click an item to set its amount.",
+        "gui.ironvault.auto_stock.slot": "Click with an item to list it (to keep as many as you hold, or a stack for one), or shift-click one in your inventory. Right-click an item to take it off the list.",
+        "gui.ironvault.auto_stock.extras.off": "Extras: kept",
+        "gui.ironvault.auto_stock.extras.on": "Extras: sent to the network",
+        "gui.ironvault.auto_stock.extras.tooltip": "Kept: it only tops up what runs short. Sent to the network: what you carry over an item's amount goes back too; an amount of 0 sends all of it, to clear junk as you pick it up.",
+        "gui.ironvault.auto_stock.open": "Auto-stock list",
+        "gui.ironvault.auto_stock.open.tooltip": "Which items the Auto-stock Card keeps in your inventory, and how many.",
         "gui.ironvault.magnet.network.tooltip": "Items within 8 blocks go straight into storage while you're in range (into your inventory when you're not). Click to turn the magnet off.",
         "message.ironvault.pick_block.full": "No room in your inventory",
         "tooltip.ironvault.wireless.range": "Range: %s blocks",
@@ -3860,6 +3883,11 @@ def build_lang():
                          "hotbar full from the network while you're in",
                          "range. Works while the terminal is anywhere",
                          "in your inventory."],
+        "auto_stock_card": ["Wireless terminal: keeps set amounts of up to",
+                            "18 items anywhere in your inventory, from the",
+                            "network while you're in range, and can send",
+                            "what's over them back. Set the list with the",
+                            "button under the terminal's card slots."],
         "pick_block_card": ["Wireless terminal: pick block (middle click)",
                             "takes a stack of the block from the network",
                             "when you have none. Works while the terminal",

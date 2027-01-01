@@ -115,6 +115,7 @@
       "ironvault:speed_upgrade",
       "ironvault:stack_upgrade",
       "ironvault:redstone_card",
+      "ironvault:auto_stock_card",
       "ironvault:magnet_card",
       "ironvault:restock_card",
       "ironvault:pick_block_card",

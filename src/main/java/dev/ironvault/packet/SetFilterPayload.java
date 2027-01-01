@@ -34,5 +34,8 @@ public record SetFilterPayload(int containerId, int slot, ItemStack stack) imple
         if (player.containerMenu instanceof dev.ironvault.crafting.JobRequesterMenu menu && menu.stillValid(player)) menu.setTarget(payload.slot(), payload.stack());
         if (player.containerMenu instanceof dev.ironvault.iface.InterfaceMenu menu && menu.stillValid(player)) menu.setTarget(payload.slot(), payload.stack());
         if (player.containerMenu instanceof dev.ironvault.menu.LevelEmitterMenu menu && menu.stillValid(player) && payload.slot() == 0) menu.setWatched(payload.stack());
+        if (player.containerMenu instanceof dev.ironvault.menu.AutoStockMenu menu && menu.stillValid(player)) {
+            menu.setEntry(payload.slot(), payload.stack(), dev.ironvault.menu.AutoStockMenu.startingAmount(payload.stack().copyWithCount(1)));
+        }
     }
 }

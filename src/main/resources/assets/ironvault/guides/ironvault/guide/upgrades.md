@@ -41,6 +41,8 @@ or sneak-use it on the device.
 
 - **Magnet Card:** pulls dropped items to you, or straight into storage.
 - **Restock Card:** keeps the stacks in your hotbar full.
+- **Auto-stock Card:** keeps set amounts of up to 18 items anywhere in your inventory, and can send what's over them
+  back (an amount of 0 sends all of it). The button under the terminal's card slots opens its list.
 - **Pick Block Card:** pick block takes a stack out of storage.
 - **Charging Card:** charges the FE items in your inventory from the network's FE Disks.
 - **Universal Card:** the terminal opens as a Universal Terminal.

@@ -387,6 +387,16 @@ public final class Icons {
             ".##...##.....",
             "..#####......",
             "...###......."};
+    /** Auto-stock list: an arrow down into a tray. */
+    public static final String[] AUTO_STOCK = {
+            "....#....",
+            "....#....",
+            "..#####..",
+            "...###...",
+            "....#....",
+            "#.......#",
+            "#.......#",
+            "#########"};
     /** Once per pulse: one square pulse. */
     public static final String[] REDSTONE_PULSE = {
             "...###...",

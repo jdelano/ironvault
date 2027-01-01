@@ -56,6 +56,7 @@ final class Tests09 {
         tests.register("accelerator_card", () -> Tests09::acceleratorCard);
         tests.register("storage_monitors", () -> Tests09::storageMonitors);
         tests.register("vacuum", () -> Tests09::vacuum);
+        tests.register("auto_stock", () -> Tests09::autoStock);
     }
 
     /**
@@ -795,5 +796,66 @@ final class Tests09 {
                     h.assertFalse(coalDrop[0].isAlive(), "and off the ground");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * The Auto-stock Card keeps set amounts anywhere in the inventory: torches topped up to 80 from the network, ender
+     * pearls as far as it has them, none of what it lacks; extras left alone, or (switched on) sent back, all of an item
+     * kept at 0. The Restock Card leaves listed items to it. The window writes the list onto the terminal.
+     */
+    private static void autoStock(GameTestHelper h) {
+        var player = IronvaultGameTests.wirelessPlayer(h, ModItems.AUTO_STOCK_CARD.get(), ModItems.RESTOCK_CARD.get());
+        StorageNetwork net = network(h, new BlockPos(0, 1, 0));
+        ItemStack terminal = player.getInventory().getItem(4);
+        ItemResource torch = ItemResource.of(Items.TORCH);
+        ItemResource cobble = ItemResource.of(Items.COBBLESTONE);
+        net.insert(torch, 200, false);
+        net.insert(cobble, 10, false);
+        net.insert(ItemResource.of(Items.ENDER_PEARL), 5, false);
+        var items = List.of(new ItemStack(Items.TORCH), new ItemStack(Items.COBBLESTONE), new ItemStack(Items.ENDER_PEARL), new ItemStack(Items.BREAD));
+        terminal.set(dev.ironvault.setup.ModComponents.AUTO_STOCK.get(), dev.ironvault.item.AutoStockList.of(items, new int[]{80, 0, 16, 5}, false));
+        var inv = player.getInventory();
+        inv.setItem(20, new ItemStack(Items.TORCH, 10));
+        inv.setItem(0, new ItemStack(Items.COBBLESTONE, 40));
+
+        dev.ironvault.item.WirelessCards.autoStock(player, terminal);
+        h.assertValueEqual(inv.countItem(Items.TORCH), 80, "torches topped up to 80, wherever they go in the inventory");
+        h.assertValueEqual(net.count(torch), 130L, "70 came from the network");
+        h.assertValueEqual(inv.countItem(Items.ENDER_PEARL), 5, "all 5 ender pearls the network had");
+        h.assertValueEqual(inv.countItem(Items.BREAD), 0, "no bread: the network has none");
+        h.assertValueEqual(inv.countItem(Items.COBBLESTONE), 40, "extras kept: the cobblestone over 0 stays");
+
+        dev.ironvault.item.WirelessCards.restock(player, terminal);
+        h.assertValueEqual(inv.getItem(0).getCount(), 40, "the Restock Card leaves a listed item's hotbar stack to Auto-stock");
+
+        terminal.set(dev.ironvault.setup.ModComponents.AUTO_STOCK.get(), dev.ironvault.item.AutoStockList.of(items, new int[]{80, 0, 16, 5}, true));
+        inv.setItem(30, new ItemStack(Items.TORCH, 30));
+        dev.ironvault.item.WirelessCards.autoStock(player, terminal);
+        h.assertValueEqual(inv.countItem(Items.COBBLESTONE), 0, "extras sent back: all the cobblestone (kept at 0) goes");
+        h.assertValueEqual(net.count(cobble), 50L, "into the network");
+        h.assertValueEqual(inv.countItem(Items.TORCH), 80, "and the 30 torches over 80");
+        h.assertValueEqual(net.count(torch), 160L, "back in the network");
+        h.assertTrue(inv.getItem(4) == terminal, "the terminal itself stays put");
+
+        var menu = new dev.ironvault.menu.AutoStockMenu(1, inv, dev.ironvault.item.TerminalSlot.inventory(4),
+                (dev.ironvault.item.WirelessTerminalItem) terminal.getItem());
+        h.assertTrue(menu.entry(0).is(Items.TORCH) && menu.amount(0) == 80, "the window shows the list");
+        ItemStack arrows = new ItemStack(Items.ARROW, 32);
+        menu.setEntry(5, arrows, dev.ironvault.menu.AutoStockMenu.startingAmount(arrows));
+        var list = terminal.get(dev.ironvault.setup.ModComponents.AUTO_STOCK.get());
+        h.assertTrue(list != null && list.item(5).is(Items.ARROW) && list.amount(5) == 32, "an entry set in the window is kept on the terminal, 32 as held");
+        menu.setText(player, 5, "100");
+        menu.clickMenuButton(player, dev.ironvault.menu.AutoStockMenu.BUTTON_STEP + 5 * 4 + 1);
+        h.assertValueEqual(terminal.get(dev.ironvault.setup.ModComponents.AUTO_STOCK.get()).amount(5), 101, "typed 100, then one more with the wheel");
+        menu.clickMenuButton(player, dev.ironvault.menu.AutoStockMenu.BUTTON_EXTRAS);
+        h.assertFalse(terminal.get(dev.ironvault.setup.ModComponents.AUTO_STOCK.get()).returnExtras(), "extras switched back to kept");
+
+        player.setPos(player.position().add(500, 0, 0));
+        inv.setItem(30, ItemStack.EMPTY);
+        inv.setItem(20, new ItemStack(Items.TORCH, 10));
+        int before = inv.countItem(Items.TORCH);
+        dev.ironvault.item.WirelessCards.autoStock(player, terminal);
+        h.assertValueEqual(inv.countItem(Items.TORCH), before, "nothing out of range");
+        h.succeed();
     }
 }

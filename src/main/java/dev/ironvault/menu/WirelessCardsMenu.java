@@ -83,6 +83,10 @@ public class WirelessCardsMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (id == GridMenu.BUTTON_AUTO_STOCK && hasCard(UpgradeItem.Type.AUTO_STOCK)) {
+            if (slot != null && player instanceof net.minecraft.server.level.ServerPlayer sp) dev.ironvault.item.WirelessTerminalItem.openAutoStock(sp, slot);
+            return true;
+        }
         if (id != GridMenu.BUTTON_MAGNET || !hasCard(UpgradeItem.Type.MAGNET)) return false;
         if (cards instanceof ItemUpgradeContainer c) {
             ItemStack terminal = c.stack();
