@@ -117,7 +117,8 @@ public final class WirelessCards {
         if (mode == MAGNET_OFF) return;
         StorageNetwork network = mode == MAGNET_NETWORK ? network(player, terminal) : null;
         for (ItemEntity item : player.level().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(MAGNET_RANGE),
-                e -> e.isAlive() && !e.hasPickUpDelay() && (e.getTarget() == null || e.getTarget().equals(player.getUUID())))) {
+                e -> e.isAlive() && !e.hasPickUpDelay() && (e.getTarget() == null || e.getTarget().equals(player.getUUID()))
+                        && !e.getPersistentData().contains("PreventRemoteMovement"))) {
             if (network != null) {
                 ItemStack stack = item.getItem();
                 int count = stack.getCount();

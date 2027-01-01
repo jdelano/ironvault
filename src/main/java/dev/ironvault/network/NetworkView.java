@@ -162,7 +162,7 @@ public record NetworkView(BlockPos target, List<Cable> cables, List<Device> devi
     public static byte kind(PartType type) {
         return switch (type) {
             case STORAGE_BUS, CHEST_LINK -> STORAGE;
-            case IMPORTER, EXPORTER, BLOCK_BREAKER, BLOCK_PLACER -> IO;
+            case IMPORTER, EXPORTER, BLOCK_BREAKER, BLOCK_PLACER, VACUUM -> IO;
             case TERMINAL, CRAFTING_TERMINAL, PATTERN_TERMINAL, CRAFTING_STATUS_TERMINAL, PATTERN_ACCESS_TERMINAL, UNIVERSAL_TERMINAL -> TERMINAL;
             case PATTERN_PROVIDER, ADVANCED_PATTERN_PROVIDER -> CRAFTING;
             case INTERFACE, ADVANCED_INTERFACE -> INTERFACE;

@@ -456,6 +456,20 @@ def tex_block_placer_front():
     ], {"h": "#C8C4BE", "s": "#9C9892", "d": "#6E6A66"})
 
 
+def tex_vacuum_front():
+    # An intake: rings narrowing to a dark throat, lit from the top left
+    tex_world_part_front("vacuum_front", "#3FBFB0", [
+        "..hhhh..",
+        ".h....d.",
+        "h..ss..d",
+        "h.s##t.d",
+        "h.s##t.d",
+        "h..tt..d",
+        ".d....d.",
+        "..dddd..",
+    ], {"h": "#C9CBD0", "d": "#7C7E84", "s": "#8FE3D8", "t": "#2F8F85", "#": "#0E1414"})
+
+
 def tex_ferrite_bead():
     # Sintered ferrite: a dark blue-grey with a fine grain, lighter rims where the collar's faces meet
     import random
@@ -1267,6 +1281,7 @@ def textures():
     tex_part_front("exporter_front", PORT_ORANGE)
     tex_block_breaker_front()
     tex_block_placer_front()
+    tex_vacuum_front()
     tex_machine_back()
     tex_cable()
     tex_ferrite_bead()
@@ -1517,11 +1532,13 @@ PART_BOXES = {
     "exporter": [([5, 5, 0], [11, 11, 2]), ([4, 4, 2], [12, 12, 4]), ([3, 3, 4], [13, 13, 5])],
     "block_breaker": [([2, 2, 0], [14, 14, 2]), ([4, 4, 2], [12, 12, 3]), ([5, 5, 3], [11, 11, 5])],
     "block_placer": [([2, 2, 0], [14, 14, 2]), ([4, 4, 2], [12, 12, 3]), ([5, 5, 3], [11, 11, 5])],
+    "vacuum": [([2, 2, 0], [14, 14, 2]), ([4, 4, 2], [12, 12, 3]), ([5, 5, 3], [11, 11, 5])],
 }
 
 
 # Parts whose plate also shows the icon on its outer face (seen when nothing is in front, and as an item).
-OUTER_FRONT_PARTS = {"slim_pattern_provider", "slim_advanced_pattern_provider", "slim_interface", "slim_advanced_interface", "block_breaker", "block_placer"}
+OUTER_FRONT_PARTS = {"slim_pattern_provider", "slim_advanced_pattern_provider", "slim_interface", "slim_advanced_interface", "block_breaker", "block_placer",
+                     "vacuum"}
 
 
 def part_model(part, boxes):
@@ -2208,6 +2225,9 @@ def recipes():
     RECIPES.extend(["storage_monitor", "conversion_monitor"])
     shapeless("block_breaker", [m("cable"), C, "minecraft:iron_pickaxe"])
     shapeless("block_placer", [m("cable"), C, "minecraft:dispenser"])
+    # Vacuum: an Importer that reaches out, with an ender pearl
+    shapeless("vacuum", [m("importer"), "minecraft:ender_pearl"])
+    RECIPES.extend(["vacuum"])
     shaped("ferrite_bead", [" N ", "N N", " N "], {"N": "#c:nuggets/ferrite"}, count=2)
     shaped("network_visualizer", ["FGF", "FCF", " K "], {"F": "#c:ingots/ferrite", "G": "#c:glass_panes", "C": m("vault_circuit"),
                                                          "K": m("cable")}, category="misc")
@@ -2429,8 +2449,8 @@ GUIDE = [
      "Craft a Network Lock: only you and the players you trust can use, build onto or break the network it is part of."),
     ("level_emitter", "automation", "level_emitter", [m("level_emitter")], "A Watched Pot",
      "Craft a Level Emitter: a redstone signal when the network holds enough of something, or too little."),
-    ("world_parts", "automation", "block_breaker", [m("block_breaker"), m("block_placer")], "Heavy Machinery",
-     "Craft a Block Breaker or a Block Placer: the network mines and builds right in front of a cable."),
+    ("world_parts", "automation", "block_breaker", [m("block_breaker"), m("block_placer"), m("vacuum")], "Heavy Machinery",
+     "Craft a Block Breaker, a Block Placer or a Vacuum: the network mines, builds and gathers right in front of a cable."),
     ("pattern_terminal", "crafting_terminal", "pattern_terminal", [m("pattern_terminal")], "Write It Down",
      "Craft a Pattern Encoding Terminal and encode a recipe onto a Blank Pattern. No ingredients needed."),
     ("autocrafting", "pattern_terminal", "autocrafter", [m("autocrafter")], "Let It Craft Itself",
@@ -2585,6 +2605,7 @@ def build_lang():
         "jade.ironvault.helping": "Helping: making %s",
         "item.ironvault.block_breaker": "Block Breaker",
         "item.ironvault.block_placer": "Block Placer",
+        "item.ironvault.vacuum": "Vacuum",
         "item.ironvault.ferrite_bead": "Ferrite Bead",
         "item.ironvault.network_visualizer": "Network Visualizer",
         "item.ironvault.pattern_editor": "Pattern Editor",
@@ -2649,6 +2670,15 @@ def build_lang():
         "gui.ironvault.block_placer.nothing_listed": "List the blocks to place",
         "gui.ironvault.block_placer.none_stored": "No listed block is stored",
         "gui.ironvault.block_placer.slot": "Click with a block to list it, or shift-click one in your inventory. The placer uses the first listed block the network holds.",
+        "gui.ironvault.vacuum.working": "Pulling in items",
+        "gui.ironvault.vacuum.idle": "No items in range",
+        "gui.ironvault.vacuum.full": "Storage is full: items stay where they lie",
+        "gui.ironvault.vacuum.slot": "Click with an item to list it, or shift-click one in your inventory. Items match by kind, whatever their damage, enchantments or name.",
+        "gui.ironvault.vacuum.mode.tooltip": "Only listed items: pulls in only what's listed. All but listed: pulls in everything else (with an empty list, everything).",
+        "gui.ironvault.vacuum.range": "Range: %s (%s)",
+        "gui.ironvault.vacuum.range.tooltip": "It takes items lying within this many blocks of the block in front of it, in every direction: 0 is just that block. Items a player throws wait two seconds first, as for picking them up. Every 2 blocks of range cost 1 FE/t more.",
+        "gui.ironvault.vacuum.range_down": "Reach less far",
+        "gui.ironvault.vacuum.range_up": "Reach further",
         "item.ironvault.exporter": "Exporter",
         "item.ironvault.facade": "Facade",
         "item.ironvault.facade.of": "%s Facade",
@@ -3542,6 +3572,12 @@ def build_lang():
                          "so two networks can run side by side. Power",
                          "still crosses it: each network's upkeep can",
                          "come from the other's Power Cells and FE Disks."],
+        "vacuum": ["Pulls dropped items near the block in front",
+                   "of it into the network: a mob farm's drops,",
+                   "a Block Breaker's, anything lying around.",
+                   "Reaches up to 8 blocks from that block; list",
+                   "items to take only those, or all but those.",
+                   "Use it on the side of a cable."],
         "block_placer": ["Places blocks from the network in front of it,",
                          "as a player would. List up to 9 blocks; it",
                          "places the first one stored.",

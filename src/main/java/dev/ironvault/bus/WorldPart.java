@@ -3,6 +3,7 @@ package dev.ironvault.bus;
 import com.mojang.authlib.GameProfile;
 import dev.ironvault.block.QuickInsertTarget;
 import dev.ironvault.item.UpgradeItem;
+import dev.ironvault.menu.WorldPartMenu;
 import dev.ironvault.network.StorageNetwork;
 import dev.ironvault.security.NetworkAccess;
 import java.util.List;
@@ -24,9 +25,10 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 
 /**
- * A part that works on the world in front of it rather than on an inventory: the Block Breaker and the Block Placer.
- * Both take Speed Upgrades (faster) and a Redstone Card (on with a signal, without one, or once per pulse). They act
- * as a stand-in player with the cable owner's identity, so claim and protection mods treat them as that player.
+ * A part that works on the world in front of it rather than on an inventory: the Block Breaker, the Block Placer and
+ * the Vacuum. They take Speed Upgrades (faster) and a Redstone Card (on with a signal, without one, or once per pulse).
+ * The breaker and placer act as a stand-in player with the cable owner's identity, so claim and protection mods treat
+ * them as that player.
  */
 public abstract class WorldPart extends Part implements MenuProvider, QuickInsertTarget {
     /** Ticks between attempts for 0 to 4 Speed Upgrades. */
@@ -83,7 +85,8 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
         public int get(int id) {
             return switch (id) {
                 case 0 -> redstone.ordinal();
-                default -> status();
+                case 1 -> status();
+                default -> extraData(id);
             };
         }
 
@@ -94,7 +97,7 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
 
         @Override
         public int getCount() {
-            return 2;
+            return WorldPartMenu.DATA_COUNT;
         }
     };
 
@@ -113,6 +116,14 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
 
     protected ContainerData data() {
         return data;
+    }
+
+    /** Which window it opens: {@link WorldPartMenu#KIND_PLACER}, {@code KIND_BREAKER} or {@code KIND_VACUUM}. */
+    public abstract int menuKind();
+
+    /** What the window shows past the redstone mode and status (ids 2 and up): the Vacuum's range and list mode. */
+    protected int extraData(int id) {
+        return 0;
     }
 
     public TransferPart.Redstone redstone() {
@@ -166,8 +177,13 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
     }
 
     /** The text for a status, shared by the window and Jade. */
-    public static String statusKey(int status, boolean breaker, boolean pulse) {
-        String kind = "gui.ironvault." + (breaker ? "block_breaker." : "block_placer.");
+    public static String statusKey(int status, int menuKind, boolean pulse) {
+        boolean vacuum = menuKind == WorldPartMenu.KIND_VACUUM;
+        String kind = "gui.ironvault." + switch (menuKind) {
+            case WorldPartMenu.KIND_BREAKER -> "block_breaker.";
+            case WorldPartMenu.KIND_VACUUM -> "vacuum.";
+            default -> "block_placer.";
+        };
         return switch (status) {
             case STATUS_NO_NETWORK -> "gui.ironvault.status.no_network";
             case STATUS_NO_POWER -> "gui.ironvault.status.no_power";
@@ -177,7 +193,7 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
             case STATUS_NO_TOOL -> "gui.ironvault.block_breaker.no_tool";
             case STATUS_CRAFTING_TOOL -> "gui.ironvault.block_breaker.crafting_tool";
             case STATUS_CANT_CRAFT -> "gui.ironvault.block_breaker.cant_craft";
-            case STATUS_FULL -> "gui.ironvault.block_breaker.full";
+            case STATUS_FULL -> vacuum ? kind + "full" : "gui.ironvault.block_breaker.full";
             case STATUS_REFUSED -> kind + "refused";
             case STATUS_NOTHING_LISTED -> "gui.ironvault.block_placer.nothing_listed";
             case STATUS_NONE_STORED -> "gui.ironvault.block_placer.none_stored";
@@ -191,7 +207,7 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
     }
 
     public String statusKey() {
-        return statusKey(status(), this instanceof BlockBreakerPart, hasRedstoneCard() && redstone == TransferPart.Redstone.PULSE);
+        return statusKey(status(), menuKind(), hasRedstoneCard() && redstone == TransferPart.Redstone.PULSE);
     }
 
     @Override
@@ -262,7 +278,7 @@ public abstract class WorldPart extends Part implements MenuProvider, QuickInser
 
     @Override
     public boolean onUse(Player player) {
-        if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> buf.writeBoolean(this instanceof BlockBreakerPart));
+        if (level() != null && !level().isClientSide()) player.openMenu(this, buf -> buf.writeVarInt(menuKind()));
         return true;
     }
 

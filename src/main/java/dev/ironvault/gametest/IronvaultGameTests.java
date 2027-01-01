@@ -175,6 +175,7 @@ public final class IronvaultGameTests {
                 case "pattern_provider_redstone_pulse" -> 100;
                 case "accelerator_card" -> 200;
                 case "storage_monitors" -> 100;
+                case "vacuum" -> 220;
                 case "grid_machine_job_end_to_end" -> 400;
                 case "master_infusion_crystal_reused", "worn_infusion_crystals_used_up" -> 200;
                 default -> 20;

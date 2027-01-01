@@ -8,7 +8,7 @@ Iron Vault is a full storage, management and retrieval system in the spirit of A
 - **No channels.** Every connected cable and device is one network. Connect as many devices as you like.
 - **Simple power.** A copper Solar Panel, a Coal Generator or a Potato Battery feeding a Power Cell runs a starter network, and other mods' FE generators work too. Networks whose devices cost nothing to run need no power at all. Power can be turned off in the config.
 - **One connection per machine.** FE Disks in a Disk Drive store power for your machines, and a Pattern Provider or Interface with an **FE Card** powers the machine it's attached to as well as feeding it items, like a USB-C cable.
-- **AE2-style parts.** Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Ferrite Beads, Block Breakers and Block Placers are thin plates on a cable bus, mounted on the side of a cable. Filters take items, tags (`#minecraft:logs`) and mods (`@create`), to allow or to block. Exporters can keep a set amount in a machine and order what's missing from the Autocrafters, and a Redstone Card puts Importers and Exporters under redstone control. Facades cover cables with any block's look.
+- **AE2-style parts.** Importers, Exporters, Chest Links, Storage Buses, Level Emitters, Ferrite Beads, Block Breakers, Block Placers and Vacuums are thin plates on a cable bus, mounted on the side of a cable. Filters take items, tags (`#minecraft:logs`) and mods (`@create`), to allow or to block. Exporters can keep a set amount in a machine and order what's missing from the Autocrafters, and a Redstone Card puts Importers and Exporters under redstone control. Facades cover cables with any block's look.
 - **Plays well with pipes.** An **Interface** lets any mod's pipes, conduits and hoppers (or any other block next to it) put items and fluids into the network and take out what it keeps ready. The **Advanced Interface** adds rows, per-item amounts to keep and to leave in the network, a filter on what may come in, and with an **Autocrafting Card** it crafts what runs out. Slim versions of both mount on a cable.
 - **Your network, your rules.** A **Network Lock** keeps a network to you and the players you trust: nobody else can open its windows, use its wireless terminals, cable into it or break it. Trust a player as a **User** (its terminals: put items in, take them out, craft) or an **Admin** (everything).
 - **Fluids too.** Fluid Disks store fluids alongside your items. Fill and empty buckets right in the Terminal, and Importers, Exporters and Storage Buses work on tanks. Processing patterns can take and make fluids.
@@ -63,6 +63,7 @@ Add a **Disk Drive** and **Storage Disks** for dense storage, then **Autocrafter
 | Job Requester | 2 |
 | Interface / Advanced Interface (block or slim) | 2 / 4 |
 | Block Breaker, Block Placer | 2 + 1 per Speed Upgrade |
+| Vacuum | 2 + 1 per Speed Upgrade + 1 per 2 blocks of range |
 | Network Lock | 0 |
 
 - **Power Cell:** stores 100,000 FE, accepts FE from any side (Iron Vault generators or any mod's) as fast as it comes, with no rate limit, and shows its charge as a battery gauge on its sides. Right-click it to see stored energy and the network's upkeep.
@@ -108,6 +109,7 @@ The Cable is a *cable bus*: a cable core plus up to one part and one facade on e
 | **Conversion Monitor** | A Storage Monitor (copper bezel) that's also a quick way in and out of storage for its item: use it with the item to put the stack in (use it again at once: every one you carry goes in), and empty-handed to take a stack out. Sneak-use it empty-handed to lock it. |
 | **Block Breaker** | Breaks the block in front of it with the tool in its slot and puts the drops into the network, every 16 ticks (faster with Speed Upgrades). It needs a tool, and only breaks what that tool is made for (a pickaxe mines stone, not dirt; a shovel dirt, not stone). The tool's enchantments apply (Fortune, Silk Touch, Unbreaking) and it wears out as it would in your hand. With an **Autocrafting Card**, a pattern slot appears: put in a pattern for its tool, and when the tool breaks it takes an unused one from storage, or has the Autocrafters craft one. It leaves containers and Iron Vault devices alone and stops when the network has no room for the drops. |
 | **Block Placer** | Places a block from the network in the space in front of it, as a player would. List up to 9 blocks (click with one, shift-click one in your inventory, or drag it from JEI or REI); it places the first listed block the network holds, and waits while the space is taken. |
+| **Vacuum** | Pulls dropped items lying near the block in front of it into the network: a mob farm's drops, a Block Breaker's, anything on the ground. It reaches 0 to 8 blocks from that block in every direction (set with − and + in its window; 3 to start, a 7×7×7 area). List up to 9 items and take **only those**, or **all but those** (with an empty list, everything); items match by kind, whatever their damage, enchantments or name. Items wait out their pickup delay as for a player (2 seconds after a player throws one), and it leaves items meant for one player and items other mods mark as not to be moved (`PreventRemoteMovement`, which the Magnet Card now honours too). What storage can't take stays on the ground. Speed Upgrades make it look more often; a Redstone Card switches it. |
 | **Terminals** (every kind) | Use one on the side of a cable and it mounts as a thin screen panel facing out, instead of a full block. Same screen, same power use. Anywhere else it places as a full block. |
 | **Ferrite Bead** | Keeps a cable from joining the cable or device on one side, so two networks can run side by side, or a cable can pass a device without taking it in. Click it onto the cable arm that runs into the block (or sneak-use it on that block's face beside the cable, or use it on a free side of a cable before something goes there). Like AE2's Quartz Fiber, it still passes power: each network's upkeep can come from the other's Power Cells, FE Disks and standalone Autocrafters (after its own). It costs no upkeep. |
 | **Pattern Editor** | Use it in the air to change up to 27 encoded patterns at once: multiply or divide processing patterns' amounts, or replace an ingredient in all of them. See [Pattern tools](#pattern-tools). |
@@ -282,14 +284,14 @@ Every device keeps its cards the same way: in an **upgrade panel** hanging off t
 | **Link Upgrade** | Wireless Hub | 8 more clients each |
 | **Dimensional Upgrade** | Wireless Antenna or wireless terminal | Unlimited range, from any dimension. The network's area must stay loaded. |
 | **Speed Upgrade** | Importer, Exporter | Transfers more often: every 10 → 6 → 4 → 2 → 1 ticks |
-| | Block Breaker, Block Placer | Works more often: every 16 → 8 → 4 → 2 → 1 ticks |
+| | Block Breaker, Block Placer, Vacuum | Works more often: every 16 → 8 → 4 → 2 → 1 ticks |
 | | Autocrafter | Up to 2; its 2 crafts per operation again each: 2 → 4 → 6 |
 | | Advanced Autocrafter | 8 times as many crafts per operation each: 8 → 64 → 512 → 4,096 → 32,768 (every 4 ticks) |
 | **Stack Upgrade** | Importer, Exporter | Doubles the items moved per transfer: 16 → 32 → 64 → 128 → 256 |
 | | Advanced Autocrafter, Advanced Pattern Provider | Another row of 9 pattern slots each: 9 → 18 → 27 → 36 → 45 |
 | | Job Requester | Another row of 8 jobs each: 8 → 16 → 24 → 32 → 40 |
 | | Advanced Interface (block or slim) | Another row of 9 entries each: 9 → 18 → 27 → 36 → 45 |
-| **Redstone Card** | Importer, Exporter, Block Breaker, Block Placer | Redstone control, with a mode button under the cards |
+| **Redstone Card** | Importer, Exporter, Block Breaker, Block Placer, Vacuum | Redstone control, with a mode button under the cards |
 | **Autocrafting Card** | Block Breaker | A pattern slot for its tool: a worn-out tool is replaced from storage or crafted |
 | | Interface and Advanced Interface (block or slim) | Crafts what an entry keeps ready when the network runs out |
 | **FE Card** | Pattern Provider, Interface (block or slim, Advanced too) | Powers the machines it's attached to from the network's FE Disks, with a priority (see [Powering machines](#powering-machines)) |
@@ -399,6 +401,7 @@ Day-one items use only copper, glass and wood. Power uses copper and cobblestone
 | Pattern Editor | Blank Pattern + circuit + Ferrite Ingot (shapeless) |
 | Block Breaker | Cable + circuit + iron pickaxe (shapeless) |
 | Block Placer | Cable + circuit + dispenser (shapeless) |
+| Vacuum | Importer + ender pearl (shapeless) |
 | Interface | `IHI` / `CXC` / `IHI`: iron, hopper, circuit, chest; or a Slim Interface on its own |
 | Advanced Interface | `GDG` / `AXA` / `GEG`: gold, diamond, Advanced Vault Circuit, Interface, ender pearl; or a Slim Advanced Interface on its own |
 | Slim Interface | an Interface on its own |

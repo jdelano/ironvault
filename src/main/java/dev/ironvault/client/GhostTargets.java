@@ -74,8 +74,8 @@ public final class GhostTargets {
             }
             case WorldPartScreen s -> {
                 WorldPartMenu menu = s.getMenu();
-                if (menu.isBreaker() || !BlockPlacerPart.placeable(one)) yield List.of();
-                yield row(s, one, BlockPlacerPart.FILTER_SLOTS, WorldPartMenu.FILTER_X, WorldPartMenu.ROW_Y, menu.containerId, menu::setFilter);
+                if (menu.isBreaker() || !menu.isVacuum() && !BlockPlacerPart.placeable(one)) yield List.of();
+                yield row(s, one, BlockPlacerPart.FILTER_SLOTS, WorldPartMenu.FILTER_X, menu.rowY(), menu.containerId, menu::setFilter);
             }
             case LevelEmitterScreen s -> {
                 LevelEmitterMenu menu = s.getMenu();

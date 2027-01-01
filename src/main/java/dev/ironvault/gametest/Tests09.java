@@ -55,6 +55,7 @@ final class Tests09 {
         tests.register("devices_keep_contents", () -> Tests09::devicesKeepContents);
         tests.register("accelerator_card", () -> Tests09::acceleratorCard);
         tests.register("storage_monitors", () -> Tests09::storageMonitors);
+        tests.register("vacuum", () -> Tests09::vacuum);
     }
 
     /**
@@ -728,5 +729,71 @@ final class Tests09 {
 
     private static DiskDriveBlockEntity drive(GameTestHelper h) {
         return h.getBlockEntity(new BlockPos(0, 1, 0), DiskDriveBlockEntity.class);
+    }
+
+    /** An item lying still (no gravity, no motion) at the centre of a block, ready to be picked up. */
+    private static net.minecraft.world.entity.item.ItemEntity drop(GameTestHelper h, BlockPos rel, ItemStack stack) {
+        net.minecraft.world.phys.Vec3 at = net.minecraft.world.phys.Vec3.atCenterOf(h.absolutePos(rel));
+        var item = new net.minecraft.world.entity.item.ItemEntity(h.getLevel(), at.x, at.y, at.z, stack);
+        item.setNoGravity(true);
+        item.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        item.setNoPickUpDelay();
+        h.getLevel().addFreshEntity(item);
+        return item;
+    }
+
+    /**
+     * The Vacuum takes items lying within its range of the block in front of it into the network; not ones still in
+     * their pickup delay, ones another mod marked as not to be moved, or ones out of range (until the range grows). With
+     * a list of copper in "only listed" mode it takes copper and leaves coal; in "all but listed" it takes the coal.
+     */
+    private static void vacuum(GameTestHelper h) {
+        StorageNetwork net = IronvaultGameTests.diskNetwork(h);
+        var vacuum = (dev.ironvault.bus.VacuumPart) IronvaultGameTests.part(h, new BlockPos(0, 1, 1), Direction.SOUTH,
+                dev.ironvault.bus.PartType.VACUUM);
+        h.assertValueEqual(vacuum.range(), dev.ironvault.bus.VacuumPart.DEFAULT_RANGE, "it starts with a range of 3");
+        h.assertValueEqual(vacuum.energyUpkeep(), 3, "2 FE/t, and 1 for its 3 blocks of range");
+        var iron = drop(h, new BlockPos(1, 2, 4), new ItemStack(Items.IRON_INGOT, 5));
+        var waiting = drop(h, new BlockPos(0, 1, 3), new ItemStack(Items.GOLD_INGOT, 3));
+        waiting.setPickUpDelay(600);
+        var kept = drop(h, new BlockPos(-1, 1, 3), new ItemStack(Items.DIAMOND, 2));
+        kept.getPersistentData().putBoolean("PreventRemoteMovement", true);
+        var far = drop(h, new BlockPos(0, 1, 7), new ItemStack(Items.EMERALD, 4));
+        ItemResource copper = ItemResource.of(Items.COPPER_INGOT);
+        ItemResource coal = ItemResource.of(Items.COAL);
+        net.minecraft.world.entity.item.ItemEntity[] coalDrop = {null};
+        h.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(n.count(ItemResource.of(Items.IRON_INGOT)), 5L, "the 5 iron in range went into the network");
+                    h.assertFalse(iron.isAlive(), "and off the ground");
+                    h.assertTrue(waiting.isAlive() && n.count(ItemResource.of(Items.GOLD_INGOT)) == 0, "gold still in its pickup delay stays");
+                    h.assertTrue(kept.isAlive() && n.count(ItemResource.of(Items.DIAMOND)) == 0, "diamonds marked PreventRemoteMovement stay");
+                    h.assertTrue(far.isAlive() && n.count(ItemResource.of(Items.EMERALD)) == 0, "emeralds 5 blocks past the front are out of range");
+                    vacuum.setRange(5);
+                    h.assertValueEqual(vacuum.energyUpkeep(), 4, "range 5: 2 FE/t more");
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(ItemResource.of(Items.EMERALD)), 4L, "range 5 reaches the emeralds");
+                    vacuum.setFilter(0, new ItemStack(Items.COPPER_INGOT));
+                    vacuum.setWhitelist(true);
+                    drop(h, new BlockPos(0, 2, 3), new ItemStack(Items.COPPER_INGOT, 7));
+                    coalDrop[0] = drop(h, new BlockPos(1, 1, 3), new ItemStack(Items.COAL, 6));
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    StorageNetwork n = network(h, new BlockPos(0, 1, 0));
+                    h.assertValueEqual(n.count(copper), 7L, "only listed: the copper goes in");
+                    h.assertTrue(coalDrop[0].isAlive() && n.count(coal) == 0, "and the coal stays");
+                    vacuum.setWhitelist(false);
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    h.assertValueEqual(network(h, new BlockPos(0, 1, 0)).count(coal), 6L, "all but listed: now the coal goes in");
+                    h.assertFalse(coalDrop[0].isAlive(), "and off the ground");
+                })
+                .thenSucceed();
     }
 }

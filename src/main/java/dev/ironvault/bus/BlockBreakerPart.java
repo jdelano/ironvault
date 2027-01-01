@@ -70,6 +70,11 @@ public class BlockBreakerPart extends WorldPart {
     }
 
     @Override
+    public int menuKind() {
+        return WorldPartMenu.KIND_BREAKER;
+    }
+
+    @Override
     public PartType type() {
         return PartType.BLOCK_BREAKER;
     }
@@ -199,6 +204,6 @@ public class BlockBreakerPart extends WorldPart {
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new WorldPartMenu(id, inventory, this, tool, getUpgrades(), data(), true);
+        return new WorldPartMenu(id, inventory, this, tool, getUpgrades(), data(), WorldPartMenu.KIND_BREAKER);
     }
 }

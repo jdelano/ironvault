@@ -46,6 +46,8 @@ hand for its window.
   *while crafting*, while a job is making it; and *to craft*, which makes it craftable: a job that needs it turns the
   signal on (to run a farm or machine) until enough has come into the network.
 - **Block Breaker / Block Placer:** break the block in front with a tool from its slot, or place one from the network.
+- **Vacuum:** pulls dropped items near the block in front of it into the network (a mob farm's drops), up to 8 blocks
+  from that block. List items to take only those, or all but those.
 - **Slim Interface, Slim Pattern Provider** and every **Terminal** mount on cables as thin plates too.
 
 ## Facades and Ferrite Beads

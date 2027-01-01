@@ -296,6 +296,31 @@
             "x": 90
           }
         },
+        "vacuum": {
+          "north": {
+            "model": "ironvault:block/part_vacuum"
+          },
+          "south": {
+            "model": "ironvault:block/part_vacuum",
+            "y": 180
+          },
+          "east": {
+            "model": "ironvault:block/part_vacuum",
+            "y": 90
+          },
+          "west": {
+            "model": "ironvault:block/part_vacuum",
+            "y": 270
+          },
+          "up": {
+            "model": "ironvault:block/part_vacuum",
+            "x": 270
+          },
+          "down": {
+            "model": "ironvault:block/part_vacuum",
+            "x": 90
+          }
+        },
         "level_emitter": {
           "north": {
             "model": "ironvault:block/part_level_emitter"

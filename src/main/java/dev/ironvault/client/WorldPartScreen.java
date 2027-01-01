@@ -15,20 +15,35 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 
-/** Block Breaker and Block Placer: the tool slot or the list of blocks, a status line, and the upgrade panel. */
+/**
+ * Block Breaker, Block Placer and Vacuum: the tool slot or the list, a status line, and the upgrade panel; the Vacuum
+ * also has its list mode and its range.
+ */
 public class WorldPartScreen extends IronvaultScreen<WorldPartMenu> {
     private static final net.minecraft.world.item.ItemStack TOOL_GHOST = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE);
     private static final net.minecraft.world.item.ItemStack PATTERN_GHOST = new net.minecraft.world.item.ItemStack(dev.ironvault.setup.ModItems.ENCODED_PATTERN.get());
 
+    private static final int RANGE_BUTTON = 14;
+
     private IconButton redstoneButton;
+    private net.minecraft.client.gui.components.Button modeButton;
 
     public WorldPartScreen(WorldPartMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, 176, WorldPartMenu.INVENTORY_Y + 82);
-        this.inventoryLabelY = WorldPartMenu.INVENTORY_Y - 11;
+        super(menu, inventory, title, 176, menu.inventoryY() + 82);
+        this.inventoryLabelY = menu.inventoryY() - 11;
     }
 
     private String key(String suffix) {
         return "gui.ironvault." + (menu.isBreaker() ? "block_breaker." : "block_placer.") + suffix;
+    }
+
+    private Component modeLabel() {
+        return Component.translatable(menu.isWhitelist() ? "gui.ironvault.mode.whitelist" : "gui.ironvault.mode.blacklist");
+    }
+
+    private Component rangeText() {
+        int side = dev.ironvault.bus.VacuumPart.areaSide(menu.range());
+        return Component.translatable("gui.ironvault.vacuum.range", menu.range(), side + "\u00D7" + side + "\u00D7" + side);
     }
 
     @Override
@@ -38,7 +53,20 @@ public class WorldPartScreen extends IronvaultScreen<WorldPartMenu> {
                 topPos + dev.ironvault.menu.UpgradePanel.controlsY(dev.ironvault.item.UpgradeItem.SLOTS),
                 this::redstoneIcon, () -> false, this::redstoneTooltip, b -> press(WorldPartMenu.BUTTON_REDSTONE)));
         redstoneButton.visible = menu.hasRedstoneCard();
-        if (!menu.isBreaker()) {
+        if (menu.isVacuum()) {
+            modeButton = addRenderableWidget(ThemedButton.builder(modeLabel(), b -> press(WorldPartMenu.BUTTON_MODE))
+                    .bounds(leftPos + 7, topPos + 17, 110, 16)
+                    .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("gui.ironvault.vacuum.mode.tooltip"))).build());
+            addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.clear_filter"), b -> press(WorldPartMenu.BUTTON_CLEAR))
+                    .bounds(leftPos + imageWidth - 55, topPos + 17, 48, 16).build());
+            int y = topPos + WorldPartMenu.VACUUM_RANGE_Y - 1;
+            addRenderableWidget(ThemedButton.builder(Component.literal("-"), b -> press(WorldPartMenu.BUTTON_RANGE_DOWN))
+                    .bounds(leftPos + imageWidth - 8 - 2 * RANGE_BUTTON - 2, y, RANGE_BUTTON, RANGE_BUTTON)
+                    .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("gui.ironvault.vacuum.range_down"))).build());
+            addRenderableWidget(ThemedButton.builder(Component.literal("+"), b -> press(WorldPartMenu.BUTTON_RANGE_UP))
+                    .bounds(leftPos + imageWidth - 8 - RANGE_BUTTON, y, RANGE_BUTTON, RANGE_BUTTON)
+                    .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("gui.ironvault.vacuum.range_up"))).build());
+        } else if (!menu.isBreaker()) {
             addRenderableWidget(ThemedButton.builder(Component.translatable("gui.ironvault.clear_filter"), b -> press(WorldPartMenu.BUTTON_CLEAR))
                     .bounds(leftPos + imageWidth - 41, topPos + 16, 34, 12).build());
         }
@@ -67,6 +95,7 @@ public class WorldPartScreen extends IronvaultScreen<WorldPartMenu> {
     protected void containerTick() {
         super.containerTick();
         redstoneButton.visible = menu.hasRedstoneCard();
+        if (modeButton != null) modeButton.setMessage(modeLabel());
     }
 
     @Override
@@ -84,9 +113,18 @@ public class WorldPartScreen extends IronvaultScreen<WorldPartMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractLabels(g, mouseX, mouseY);
-        // The placer's Clear button sits at the right of the label line
-        int labelW = menu.isBreaker() ? imageWidth - 16 : imageWidth - 41 - 4 - 8;
-        GuiUtil.fittedText(g, font, Component.translatable(key("label")), 8, 19, labelW, GuiUtil.label());
+        if (menu.isVacuum()) {
+            // The range, left of its - and + buttons; hovered, what it covers
+            int rangeW = imageWidth - 8 - 2 * RANGE_BUTTON - 2 - 4 - 8;
+            GuiUtil.fittedText(g, font, rangeText(), 8, WorldPartMenu.VACUUM_RANGE_Y + 3, rangeW, GuiUtil.label());
+            if (menu.getCarried().isEmpty() && isHovering(8, WorldPartMenu.VACUUM_RANGE_Y, rangeW, RANGE_BUTTON, mouseX, mouseY)) {
+                g.setTooltipForNextFrame(font, font.split(Component.translatable("gui.ironvault.vacuum.range.tooltip"), 220), mouseX, mouseY);
+            }
+        } else {
+            // The placer's Clear button sits at the right of the label line
+            int labelW = menu.isBreaker() ? imageWidth - 16 : imageWidth - 41 - 4 - 8;
+            GuiUtil.fittedText(g, font, Component.translatable(key("label")), 8, 19, labelW, GuiUtil.label());
+        }
         if (menu.isBreaker()) {
             boolean pattern = menu.slots.get(dev.ironvault.bus.BlockBreakerPart.PATTERN_SLOT).isActive();
             int hintX = (pattern ? WorldPartMenu.PATTERN_X : WorldPartMenu.TOOL_X) + 22;
@@ -98,12 +136,13 @@ public class WorldPartScreen extends IronvaultScreen<WorldPartMenu> {
         }
         int status = menu.status();
         boolean pulse = menu.hasRedstoneCard() && menu.redstone() == TransferPart.Redstone.PULSE;
-        String textKey = WorldPart.statusKey(status, menu.isBreaker(), pulse);
+        String textKey = WorldPart.statusKey(status, menu.kind(), pulse);
         boolean ok = !WorldPart.isAlert(status);
         Component text = Component.translatable(textKey);
-        boolean cut = GuiUtil.fittedText(g, font, text, 8, WorldPartMenu.STATUS_Y, imageWidth - 16, ok ? GuiUtil.hint() : GuiUtil.alert());
-        if (cut && mouseX >= leftPos + 8 && mouseX < leftPos + imageWidth - 8 && mouseY >= topPos + WorldPartMenu.STATUS_Y - 1
-                && mouseY < topPos + WorldPartMenu.STATUS_Y + 9) {
+        int statusY = menu.statusY();
+        boolean cut = GuiUtil.fittedText(g, font, text, 8, statusY, imageWidth - 16, ok ? GuiUtil.hint() : GuiUtil.alert());
+        if (cut && mouseX >= leftPos + 8 && mouseX < leftPos + imageWidth - 8 && mouseY >= topPos + statusY - 1
+                && mouseY < topPos + statusY + 9) {
             g.setTooltipForNextFrame(font, text, mouseX, mouseY);
         }
     }
@@ -126,7 +165,8 @@ public class WorldPartScreen extends IronvaultScreen<WorldPartMenu> {
     protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractTooltip(g, mouseX, mouseY);
         if (!menu.isBreaker() && menu.getCarried().isEmpty() && hoveredSlot != null && menu.slots.indexOf(hoveredSlot) < dev.ironvault.bus.BlockPlacerPart.FILTER_SLOTS && !hoveredSlot.hasItem()) {
-            g.setTooltipForNextFrame(font, font.split(Component.translatable("gui.ironvault.block_placer.slot"), 200), mouseX, mouseY);
+            String slotKey = menu.isVacuum() ? "gui.ironvault.vacuum.slot" : "gui.ironvault.block_placer.slot";
+            g.setTooltipForNextFrame(font, font.split(Component.translatable(slotKey), 200), mouseX, mouseY);
         }
     }
 }

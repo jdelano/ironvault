@@ -45,6 +45,11 @@ public class BlockPlacerPart extends WorldPart {
     }
 
     @Override
+    public int menuKind() {
+        return WorldPartMenu.KIND_PLACER;
+    }
+
+    @Override
     public PartType type() {
         return PartType.BLOCK_PLACER;
     }
@@ -113,6 +118,6 @@ public class BlockPlacerPart extends WorldPart {
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        return new WorldPartMenu(id, inventory, this, filter, getUpgrades(), data(), false);
+        return new WorldPartMenu(id, inventory, this, filter, getUpgrades(), data(), WorldPartMenu.KIND_PLACER);
     }
 }

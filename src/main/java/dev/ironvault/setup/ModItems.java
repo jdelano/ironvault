@@ -85,6 +85,7 @@ public final class ModItems {
     public static final DeferredItem<PartItem> LEVEL_EMITTER = ITEMS.registerItem("level_emitter", p -> new PartItem(p, PartType.LEVEL_EMITTER));
     public static final DeferredItem<PartItem> BLOCK_BREAKER = ITEMS.registerItem("block_breaker", p -> new PartItem(p, PartType.BLOCK_BREAKER));
     public static final DeferredItem<PartItem> BLOCK_PLACER = ITEMS.registerItem("block_placer", p -> new PartItem(p, PartType.BLOCK_PLACER));
+    public static final DeferredItem<PartItem> VACUUM = ITEMS.registerItem("vacuum", p -> new PartItem(p, PartType.VACUUM));
     public static final DeferredItem<PartItem> FERRITE_BEAD = ITEMS.registerItem("ferrite_bead", p -> new PartItem(p, PartType.FERRITE_BEAD));
     public static final DeferredItem<PartItem> STORAGE_MONITOR = ITEMS.registerItem("storage_monitor", p -> new PartItem(p, PartType.STORAGE_MONITOR));
     public static final DeferredItem<PartItem> CONVERSION_MONITOR = ITEMS.registerItem("conversion_monitor", p -> new PartItem(p, PartType.CONVERSION_MONITOR));
